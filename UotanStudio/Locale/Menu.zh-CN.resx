@@ -491,7 +491,7 @@
     <value>禁用</value>
   </data>
   <data name="Plugin_UseTemplate" xml:space="preserve">
-    <value>使用模板</value>
+    <value>使用工作流模板</value>
   </data>
   <data name="Plugin_Remove" xml:space="preserve">
     <value>移除</value>
@@ -524,7 +524,7 @@
     <value>自动化流已移除</value>
   </data>
   <data name="Plugin_TemplateApplied" xml:space="preserve">
-    <value>模板已添加到节点画布</value>
+    <value>工作流模板已添加到节点画布</value>
   </data>
   <data name="Plugin_EditorUnavailable" xml:space="preserve">
     <value>节点编辑器当前不可用。</value>
@@ -874,9 +874,6 @@
   <data name="FlowManager_Tab_Nodes" xml:space="preserve">
     <value>节点目录</value>
   </data>
-  <data name="FlowManager_AllowDeviceModification" xml:space="preserve">
-    <value>允许修改设备</value>
-  </data>
   <data name="FlowManager_Rename" xml:space="preserve">
     <value>重命名</value>
   </data>
@@ -900,12 +897,6 @@
   </data>
   <data name="FlowManager_Node_Outputs" xml:space="preserve">
     <value>输出预期</value>
-  </data>
-  <data name="FlowManager_Node_NoDevice" xml:space="preserve">
-    <value>不需要设备</value>
-  </data>
-  <data name="FlowManager_Node_AnyDevice" xml:space="preserve">
-    <value>任意受支持设备</value>
   </data>
   <data name="FlowManager_BuiltIn" xml:space="preserve">
     <value>内置</value>

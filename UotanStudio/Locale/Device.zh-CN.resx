@@ -417,6 +417,57 @@
   <data name="Device_DiagPort" xml:space="preserve">
     <value>诊断端口</value>
   </data>
+  <data name="Device_DiagInfo" xml:space="preserve">
+    <value>DIAG 接口</value>
+  </data>
+  <data name="Device_DiagReadOnly" xml:space="preserve">
+    <value>仅显示发现阶段的只读信息，不会自动读取 NV 或 EFS 数据。</value>
+  </data>
+  <data name="Device_DiagTransport" xml:space="preserve">
+    <value>传输方式</value>
+  </data>
+  <data name="Device_DiagEndpoint" xml:space="preserve">
+    <value>端点键</value>
+  </data>
+  <data name="Device_DiagBaseband" xml:space="preserve">
+    <value>基带信息</value>
+  </data>
+  <data name="Device_DiagBasebandUnavailable" xml:space="preserve">
+    <value>尚未执行通用基带查询</value>
+  </data>
+  <data name="Device_DiagNv" xml:space="preserve">
+    <value>编号 NV</value>
+  </data>
+  <data name="Device_DiagNvSummary" xml:space="preserve">
+    <value>支持读取；不会自动读取 NV 条目</value>
+  </data>
+  <data name="Device_DiagEfs" xml:space="preserve">
+    <value>EFS2</value>
+  </data>
+  <data name="Device_DiagEfsSummary" xml:space="preserve">
+    <value>支持只读目录/文件操作；不会自动读取文件</value>
+  </data>
+  <data name="Device_DiagLogs" xml:space="preserve">
+    <value>日志帧</value>
+  </data>
+  <data name="Device_DiagLogSummary" xml:space="preserve">
+    <value>设备管理器未采集日志帧</value>
+  </data>
+  <data name="Device_DiagBasebandSection" xml:space="preserve"><value>基带信息</value></data>
+  <data name="Device_DiagChipPlatform" xml:space="preserve"><value>芯片平台</value></data>
+  <data name="Device_DiagModemVersion" xml:space="preserve"><value>Modem 版本</value></data>
+  <data name="Device_DiagBuildId" xml:space="preserve"><value>Build ID</value></data>
+  <data name="Device_DiagIdentitySection" xml:space="preserve"><value>设备身份</value></data>
+  <data name="Device_DiagImei" xml:space="preserve"><value>IMEI</value></data>
+  <data name="Device_DiagMeid" xml:space="preserve"><value>MEID</value></data>
+  <data name="Device_DiagDeviceSerial" xml:space="preserve"><value>设备序列号</value></data>
+  <data name="Device_DiagStorageSection" xml:space="preserve"><value>存储与诊断</value></data>
+  <data name="Device_DiagUnavailable" xml:space="preserve"><value>暂不可用</value></data>
+  <data name="Device_DiagNvReadable" xml:space="preserve"><value>可读</value></data>
+  <data name="Device_DiagNvNotReadable" xml:space="preserve"><value>不可读</value></data>
+  <data name="Device_DiagEfsAccessible" xml:space="preserve"><value>可访问</value></data>
+  <data name="Device_DiagEfsNotAccessible" xml:space="preserve"><value>不可访问</value></data>
+  <data name="Device_DiagLogInactive" xml:space="preserve"><value>未活动</value></data>
   <data name="Device_UsbIds" xml:space="preserve">
     <value>厂商/产品 ID</value>
   </data>

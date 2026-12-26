@@ -54,10 +54,11 @@ public sealed partial class FlashViewModel
     [ObservableProperty]
     private int _unisocFlashModeIndex = 1;
 
-    /// <summary>Selected post-flash action index: reboot or power off.
-    /// <para>所选烧录后动作索引：重启或关机。</para></summary>
-    [ObservableProperty]
-    private int _unisocPostActionIndex;
+    internal static bool CanRepartition(IEnumerable<FlashPartitionEntry> rows)
+    {
+        var images = rows.Where(row => !row.IsScriptStep && !row.IsDestructiveErase);
+        return images.Any() && images.All(row => row.IsSelected && !string.IsNullOrWhiteSpace(row.Name));
+    }
 
     /// <summary>Whether the loaded package is a UNISOC PAC whose plan owns the grid rows.
     /// <para>已加载的包是否为其计划拥有网格行的紫光展锐 PAC。</para></summary>
@@ -482,6 +483,61 @@ public sealed partial class FlashViewModel
             2 => UnisocFlashMode.FullErase,
             _ => UnisocFlashMode.PartitionErase,
         };
+        var layoutBox = Field<ComboBox>("UnisocLayoutBox");
+        var format = layoutBox.SelectedIndex switch
+        {
+            0 => UnisocRepartitionFormat.Unspecified,
+            1 => UnisocRepartitionFormat.DirectMiB,
+            2 => UnisocRepartitionFormat.VendorExtTable,
+            _ => (UnisocRepartitionFormat?)null
+        };
+        if (format is null)
+        {
+            return;
+        }
+
+        var rebuild = format != UnisocRepartitionFormat.Unspecified;
+        var frozenPackage = _loadedPath;
+        var frozenRows = Partitions.Where(row => !row.IsScriptStep && row.IsSelected).ToArray();
+        if (frozenRows.Length == 0)
+        {
+            AppendLog(language.GetString("Flash_NoPartitionSelected"));
+            return;
+        }
+
+        if (rebuild)
+        {
+            layoutBox.SelectedIndex = 0;
+            if (!CanRepartition(Partitions))
+            {
+                AppendLog(language.GetString("Flash_RepartitionIncomplete"));
+                return;
+            }
+
+            _confirming = true;
+            try
+            {
+                var formatName = language.GetString(format == UnisocRepartitionFormat.DirectMiB
+                    ? "Flash_DirectLayout" : "Flash_VendorLayout");
+                if (!await DialogService.ConfirmDangerousAsync(owner, new DangerousConfirmRequest
+                {
+                    TabTitle = language.GetString("Flash_Unisoc"),
+                    Title = language.GetString("Flash_Repartition"),
+                    Detail = string.Format(CultureInfo.CurrentCulture, language.GetString("Flash_RepartitionConfirm"),
+                        frozenPackage, formatName),
+                    ConfirmWord = UnisocFlashOptions.RepartitionConfirmationPhrase,
+                    DeviceIdentifier = frozenIdentity
+                }).ConfigureAwait(true))
+                {
+                    return;
+                }
+            }
+            finally
+            {
+                _confirming = false;
+            }
+        }
+
         if (mode == UnisocFlashMode.FullErase)
         {
             bool wipeConfirmed;
@@ -510,7 +566,10 @@ public sealed partial class FlashViewModel
             Mode = mode,
             FlashConfirmation = UnisocFlashOptions.ConfirmationPhrase,
             WipeConfirmation = mode == UnisocFlashMode.FullErase ? UnisocFlashOptions.WipeConfirmationPhrase : null,
-            Completion = UnisocPostActionIndex == 1 ? UnisocCompletionMode.PowerOff : UnisocCompletionMode.Reboot,
+            Completion = RebootRequested ? UnisocCompletionMode.Reboot : UnisocCompletionMode.PowerOff,
+            ApplyRepartition = rebuild,
+            RepartitionFormat = format.Value,
+            RepartitionConfirmation = rebuild ? UnisocFlashOptions.RepartitionConfirmationPhrase : null,
         };
         bool confirmed;
         _confirming = true;
@@ -533,7 +592,10 @@ public sealed partial class FlashViewModel
         if (!confirmed) return;
 
         if (SelectedDevice is not { Key: var currentKey } ||
-            !string.Equals(currentKey, frozenDeviceKey, StringComparison.Ordinal))
+            !string.Equals(currentKey, frozenDeviceKey, StringComparison.Ordinal) ||
+            PackagePath != frozenPackage || _loadedPath != frozenPackage ||
+            (rebuild && !CanRepartition(Partitions)) ||
+            !frozenRows.SequenceEqual(Partitions.Where(row => !row.IsScriptStep && row.IsSelected)))
         {
             AppendLog(_localizer.GetString("Flash_PackageChanged"));
             return;

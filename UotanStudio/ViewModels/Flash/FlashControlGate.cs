@@ -66,7 +66,7 @@ internal sealed class FlashControlGate
     internal static FlashControlGate SharedFlash(string name, bool busyDisabled = false) => new(name,
         static context => context.Mode != FlashDeviceMode.None &&
                 (context.Kind is not (FlashDeviceKind.Hdc or FlashDeviceKind.Sunxi or FlashDeviceKind.Unisoc or
-                FlashDeviceKind.Amlogic) ||
+                FlashDeviceKind.Amlogic or FlashDeviceKind.Tegra) ||
                 (context.Mode == FlashDeviceMode.Sunxi && context.IsSunxiFes && context.HasSunxiPackage) ||
                 (context.Mode == FlashDeviceMode.Unisoc && context.IsUnisocFdl2 && context.HasUnisocPackage) ||
                 (context.Mode == FlashDeviceMode.Amlogic && context.HasAmlogicPackage)) &&
@@ -186,16 +186,15 @@ internal sealed class FlashControlGate
         static context => context.Mode != FlashDeviceMode.None && context.Kind == FlashDeviceKind.Unknown,
         busyDisabled);
 
-    /// <summary>
-    /// A/B slot switching: offered to every selected device with an unrestricted kind except a Rockchip endpoint,
-    /// because it is a fastboot operation that neither a bootrom nor a loader can answer.
-    /// <para>A/B 槽位切换：提供给除瑞芯微端点外任何没有受限种类的已选设备，因为它是 bootrom 与 loader 都无法应答的
-    /// fastboot 操作。</para>
-    /// </summary>
+    internal static FlashControlGate EraseSelected(string name, bool busyDisabled = false) => new(name,
+        static context => context.HasSelectedPartitions && (context.Mode is FlashDeviceMode.Edl or FlashDeviceMode.Mtk ||
+            (context.Mode == FlashDeviceMode.Rkdl && context.Stage != RockchipStage.Maskrom) ||
+            (context.Mode == FlashDeviceMode.Unisoc && context.IsUnisocFdl2 && context.HasUnisocPackage) ||
+            (context.Mode == FlashDeviceMode.Fastboot && !context.IsSpacemiTFastboot)), busyDisabled);
+
     internal static FlashControlGate SlotSwitch(string name, bool busyDisabled = false) => new(name,
-        static context => context.Mode is not (FlashDeviceMode.None or FlashDeviceMode.Rkdl) &&
-            context.Kind == FlashDeviceKind.Unknown,
-        busyDisabled);
+        static context => context.Mode == FlashDeviceMode.Edl ||
+            (context.Mode == FlashDeviceMode.Fastboot && !context.IsSpacemiTFastboot), busyDisabled);
 
     /// <summary>
     /// The boot-loader download: offered to the modes whose devices can load one, plus the SpacemiT gadget while it is
@@ -208,6 +207,7 @@ internal sealed class FlashControlGate
     internal static FlashControlGate LoaderOnly(string name, bool busyDisabled = false) => new(name,
         static context => ((context.Mode is FlashDeviceMode.Edl or FlashDeviceMode.Mtk or FlashDeviceMode.Rkdl) &&
                 context.Kind == FlashDeviceKind.Unknown) ||
+            (context.Mode == FlashDeviceMode.Sunxi && !context.IsSunxiFes) ||
             (context.Kind == FlashDeviceKind.Fastboot && context.IsSpacemiTFastboot &&
                 context.FastbootStage != SpacemiTBootStage.Uboot),
         busyDisabled);
@@ -248,15 +248,11 @@ internal sealed class FlashControlGate
         busyDisabled);
 
     /// <summary>
-    /// The NVIDIA Tegra section and its controls: offered only to a Tegra endpoint, which owns the only action set that
-    /// endpoint currently has. No shared action can run against a Tegra boot ROM because it answers RCM alone.
-    /// <para>NVIDIA Tegra 分类及其控件：只提供给 Tegra 端点，该端点当前拥有的动作集合仅此一处。没有任何通用动作能作用于
-    /// Tegra boot ROM，因为它只应答 RCM。</para>
+    /// Tegra reboot targets require a live Android shell, never the APX boot ROM.
+    /// <para>Tegra 重启目标需要在线 Android shell，不可在 APX 引导阶段执行。</para>
     /// </summary>
     internal static FlashControlGate Tegra(string name, bool busyDisabled = false) => new(name,
-        static context => context.Mode == FlashDeviceMode.Tegra &&
-            context.Kind is FlashDeviceKind.Unknown or FlashDeviceKind.Tegra,
-        busyDisabled);
+        static context => context.Kind == FlashDeviceKind.Adb, busyDisabled);
 
     /// <summary>
     /// A control that no device restricts: it is offered whenever a device is selected or not, and only the page's

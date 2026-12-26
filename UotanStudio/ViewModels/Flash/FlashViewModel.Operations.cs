@@ -157,7 +157,6 @@ public sealed partial class FlashViewModel
     /// </summary>
     private readonly Dictionary<FlashPartitionEntry, MtkScatterPartition> _mtkPartitions = [];
     private string? _mtkLoaderPath;
-    private IReadOnlyList<MtkLoaderEntryInfo> _mtkLoaderEntries = [];
     /// <summary>
     /// Pick-time ceiling for a custom EDL programmer file, mirroring the folder scan's 256 MiB bound.
     /// <para>自选 EDL programmer 文件的选择期上限，与目录扫描的 256 MiB 上限保持同一量级。</para>
@@ -204,13 +203,13 @@ public sealed partial class FlashViewModel
         LocalizedOption.FromText("2048"),
         LocalizedOption.FromText("4096"));
     private readonly LocalizedOptionSet _edlSlotOptions = LocalizedOptionSet.FromOptions(
-        LocalizedOption.FromResource("Flash_Auto"),
-        LocalizedOption.FromText("1"),
-        LocalizedOption.FromText("2"));
+        LocalizedOption.FromResource("Flash_KeepSlot"),
+        LocalizedOption.FromText("A (1)"),
+        LocalizedOption.FromText("B (2)"));
     private readonly LocalizedOptionSet _mtkProtocolOptions = new(
         "Flash_MtkProtocolXFlash", "Flash_MtkProtocolLegacy", "Flash_MtkProtocolXml");
-    private readonly LocalizedOptionSet _mtkStageOptions = new(
-        "Flash_MtkStageAuto", "Flash_MtkStageBootRom", "Flash_MtkStagePreloader", "Flash_MtkStageDa");
+    private readonly LocalizedOptionSet _mtkLegacyCompletionOptions = new(
+        "Flash_MtkLegacyStandard", "Flash_MtkLegacyWait");
     private readonly LocalizedOptionSet _mtkRpmbModeOptions = new(
         "Flash_MtkRpmbModeFrames", "Flash_MtkRpmbModeByteRange", "Flash_MtkRpmbModeFullArea");
 
@@ -360,6 +359,7 @@ public sealed partial class FlashViewModel
             return;
         }
 
+        ResetSensitiveOptions();
         if (File.Exists(path) && RockchipConfigFile.LooksLike(path))
         {
             await ImportRkConfigAsync(path).ConfigureAwait(true);
@@ -1782,11 +1782,11 @@ public sealed partial class FlashViewModel
 
     internal void OnReadbackSelectedClick(object? sender, RoutedEventArgs e)
     {
-        if (SelectedDevice?.Protocol == DeviceProtocolKind.Mtk || _mtkResolution is not null)
+        if (SelectedDevice?.Protocol == DeviceProtocolKind.Mtk)
         {
             OnMtkReadbackClick(sender, e);
         }
-        else if (SelectedDevice?.Protocol == DeviceProtocolKind.Edl || _edlEntries.Count > 0)
+        else if (SelectedDevice?.Protocol == DeviceProtocolKind.Edl)
         {
             OnEdlReadbackClick(sender, e);
         }
@@ -1974,20 +1974,11 @@ public sealed partial class FlashViewModel
     }
 
     /// <summary>
-    /// Loads a boot loader for the selected device: EDL sends the programmer the Qualcomm section names so the bootrom
-    /// leaves Sahara and comes back up in Firehose, MTK uses the <c>loader</c> row when the grid carries one and
-    /// otherwise picks a preloader (DA) package, and Rockchip validates the loader row, applies it, downloads it to
-    /// the device and waits for the loader-stage re-enumeration.
-    /// <para>为所选设备加载引导：EDL 发送高通分类指定的 programmer，使 bootrom 离开 Sahara 并以 Firehose 重新应答；
-    /// MTK 在条目列表带 <c>loader</c> 行时使用该行，否则改为选择 preloader（DA）包；瑞芯微校验 loader 行、应用后下载到
-    /// 设备，并等待 loader 阶段的重枚举。</para>
+    /// Sends the selected EDL programmer, starts FES, loads a Rockchip or SpacemiT boot chain, or picks a DA
+    /// for the next MediaTek operation. The menu can separately adopt a loader row without sending it.
+    /// <para>发送高通引导、引导 FES、加载瑞芯微或进迭时空引导链，或选择联发科下次操作所用的 DA。
+    /// 下拉菜单可仅采用加载器行，不立即发送。</para>
     /// </summary>
-    /// <remarks>
-    /// The EDL branch never opens a picker of its own: the Qualcomm section owns the programmer choice, and the
-    /// load-boot button stays closed until that choice names a file. The picker fallbacks below belong to MTK alone.
-    /// <para>EDL 分支绝不自行打开选择框：programmer 由高通分类负责，且在该选择给出文件之前发送引导按钮保持关闭。
-    /// 下面的选择器回退只属于 MTK。</para>
-    /// </remarks>
     internal async void OnLoadBootClick(object? sender, RoutedEventArgs e)
     {
         if (SelectedDevice is not { } device)
@@ -2002,11 +1993,10 @@ public sealed partial class FlashViewModel
                 await SendEdlProgrammerAsync(device).ConfigureAwait(true);
                 break;
             case DeviceProtocolKind.Mtk:
-                if (!await TryLoadBootFromLoaderRowAsync().ConfigureAwait(true))
-                {
-                    OnChooseMtkDaClick(sender, e);
-                }
-
+                OnChooseMtkDaClick(sender, e);
+                break;
+            case DeviceProtocolKind.Sunxi when CanBootSunxi:
+                OnSunxiBootFesClick(sender, e);
                 break;
             case DeviceProtocolKind.Rkdl:
                 await ChooseRkLoaderAsync();
@@ -2384,6 +2374,7 @@ public sealed partial class FlashViewModel
                 _lastObservedDevice?.Protocol != currentDevice?.Protocol)
             {
                 _lastObservedDevice = currentDevice;
+                ResetSensitiveOptions();
                 ExpandDeviceProtocolSection(currentDevice?.Protocol);
                 ResetRkStorageOptions();
                 RestoreDeviceStatus(currentDevice?.Key);
@@ -2588,8 +2579,6 @@ public sealed partial class FlashViewModel
             FlashControlGate.Section("EdlClearSignatureButton", FlashDeviceMode.Edl));
         RegisterGate("EdlSetBootableButton",
             FlashControlGate.Section("EdlSetBootableButton", FlashDeviceMode.Edl));
-        RegisterGate("EdlPartitionDigestButton",
-            FlashControlGate.Section("EdlPartitionDigestButton", FlashDeviceMode.Edl));
         RegisterGate("EdlBootImageBox",
             FlashControlGate.Section("EdlBootImageBox", FlashDeviceMode.Edl));
         RegisterGate("EdlBootImageButton",
@@ -2598,8 +2587,6 @@ public sealed partial class FlashViewModel
             FlashControlGate.Section("EdlRebootTargetBox", FlashDeviceMode.Edl));
         RegisterGate("EdlRebootTargetButton",
             FlashControlGate.Section("EdlRebootTargetButton", FlashDeviceMode.Edl));
-        RegisterGate("EdlReadLunButton", FlashControlGate.Section("EdlReadLunButton", FlashDeviceMode.Edl));
-        RegisterGate("EdlResetButton", FlashControlGate.Section("EdlResetButton", FlashDeviceMode.Edl));
         UpdateEdlRebootTargetOptions();
     }
 
@@ -2831,31 +2818,7 @@ public sealed partial class FlashViewModel
         set => field = value ?? [];
     } = [];
 
-    /// <summary>
-    /// Resolves the current MediaTek boot stage: an explicit declaration in the stage combo outranks the state string
-    /// discovery reported, and while the declaration stays on "follow detection" the discovery value is used verbatim,
-    /// including the empty string discovery could not decide.
-    /// <para>取当前的联发科启动阶段：阶段选择框里的显式声明优先于发现层给出的状态字符串；声明停留在“按检测”档时
-    /// 完全跟随发现层，包括发现层无法判定的空串。</para>
-    /// </summary>
-    /// <value>
-    /// A stage token, or an empty string when neither discovery nor the user decided one.
-    /// <para>阶段标记；发现层与用户都未给出时为空串。</para>
-    /// </value>
-    private string MtkStage
-    {
-        get
-        {
-            var declared = Field<ComboBox>("MtkStageBox").SelectedIndex switch
-            {
-                1 => MtkStageBootRom,
-                2 => MtkStagePreloader,
-                3 => MtkStageDa,
-                _ => string.Empty,
-            };
-            return declared.Length > 0 ? declared : SelectedDevice?.State ?? string.Empty;
-        }
-    }
+    private string MtkStage => SelectedDevice is { Protocol: DeviceProtocolKind.Mtk } device ? device.State : string.Empty;
 
     /// <summary>
     /// Whether the selected device's observed protocol stage can still accept a boot loader; the load-boot
@@ -2865,7 +2828,7 @@ public sealed partial class FlashViewModel
     /// loader（usbplug）的瑞芯微设备将其禁用，因为引导下载无法再次执行。</para>
     /// </summary>
     internal bool CanLoadBoot => SelectedDevice is not { } device ||
-        IsSpacemiTSelected ||
+        IsSpacemiTSelected || CanBootSunxi ||
         FlashDeviceUiPolicy.IsLoaderStageLoadable(device.Protocol, EdlStage, MtkStage, RkStage);
 
     /// <summary>
@@ -2911,26 +2874,26 @@ public sealed partial class FlashViewModel
         var isMtkUsb = isMtk && SelectedDevice is { Transport: DeviceTransportKind.Usb };
 
         var edlFirehose = isEdl && EdlStage == EdlProtocolState.Firehose;
-        var edlSaharaCommandMode = isEdl && EdlStage is not (EdlProtocolState.Firehose or EdlProtocolState.Streaming);
 
         SetControlEnabled("EdlSetBootableButton", !_busy && edlFirehose);
-        SetControlEnabled("EdlPartitionDigestButton", !_busy && edlFirehose);
+        UpdateSharedActions();
         SetControlEnabled("ReadPartitionTableButton", !_busy && (!isEdl || edlFirehose));
         var mtkStage = MtkStage;
 
         UpdateRootControlsState();
         SetControlEnabled("LoadBootButton", !_busy && CanSendBootLoader);
-        SetControlEnabled("FlashSelectedButton", !_busy && (
-            protocol == DeviceProtocolKind.Edl
-                ? HasSelectedEdlEntries()
-                : HasSelectedPartitions));
-        SetControlEnabled("ReadbackSelectedButton", !_busy && (
-            (protocol == DeviceProtocolKind.Edl && edlFirehose && HasSelectedEdlEntries()) ||
-            (protocol == DeviceProtocolKind.Mtk && _mtkResolution is not null && Partitions.Any(p => p.IsSelected)) ||
-            (IsSpacemiTSelected && HasSelectedPartitions)));
-        var mtkProtocolReady = !_busy && protocol is DeviceProtocolKind.Mtk && mtkStage != MtkStageLogging;
-        SetControlEnabled("MtkXmlPropertyBox", mtkProtocolReady);
-        SetControlEnabled("MtkXmlPropertyQueryButton", mtkProtocolReady);
+        var hasRows = Partitions.Any(row => row.IsSelected && !row.IsScriptStep && IsWritableEntry(row));
+        var selected = protocol switch
+        {
+            DeviceProtocolKind.Edl => HasSelectedEdlEntries(),
+            DeviceProtocolKind.Sunxi or DeviceProtocolKind.Unisoc or DeviceProtocolKind.Amlogic => hasRows,
+            _ => HasSelectedPartitions
+        };
+        SetControlEnabled("FlashSelectedButton", !_busy && selected);
+        SetControlEnabled("EraseSelectedButton", !_busy && hasRows && (!isEdl || edlFirehose));
+        SetControlEnabled("ReadbackSelectedButton", !_busy && hasRows &&
+            (edlFirehose || IsSpacemiTSelected || protocol is DeviceProtocolKind.Sunxi or DeviceProtocolKind.Unisoc));
+        UpdateMtkControls(isMtk, isMtkUsb, mtkStage);
         UpdateEdlProgrammerUiState();
     }
 
@@ -2939,7 +2902,7 @@ public sealed partial class FlashViewModel
     /// <para>判断是否选中了可回读的 EDL 条目。</para>
     /// </summary>
     private bool HasSelectedEdlEntries()
-        => Partitions.Any(row => row.IsSelected && IsWritableEntry(row));
+        => Partitions.Any(row => row.IsSelected && !row.IsScriptStep && IsWritableEntry(row));
 
     /// <remarks>
     /// While busy only the controls whose own gate turns them off during an operation are closed; page scrolling,
@@ -3616,6 +3579,12 @@ public sealed partial class FlashViewModel
     private async Task RunMtkDeviceInfoAsync()
     {
         var language = _localizer;
+        if (SelectedMtkProtocol != MtkDaProtocol.XFlash)
+        {
+            AppendLog(language.GetString("Flash_MtkInfoXFlashOnly"));
+            return;
+        }
+
         var deviceKey = SelectedDevice?.Key;
         var epoch = BeginDeviceStatusRefresh();
         List<FlashDeviceStatusEntry> rows = [];
@@ -3623,11 +3592,6 @@ public sealed partial class FlashViewModel
         await RunWithReadyMtkOperationAsync(async (session, token) =>
         {
             ran = true;
-            if (SelectedMtkProtocol != MtkDaProtocol.XFlash)
-            {
-                AppendLog(language.GetString("Flash_MtkSpeedFamilyUnsupported"));
-                return;
-            }
 
             if (session.DeviceInfo is { } identity)
             {
@@ -3728,7 +3692,7 @@ public sealed partial class FlashViewModel
         {
             await FlashSpacemiTPackageAsync();
         }
-        else if (SelectedDevice?.Protocol == DeviceProtocolKind.Mtk || _mtkResolution is not null)
+        else if (SelectedDevice?.Protocol == DeviceProtocolKind.Mtk)
         {
             OnMtkFlashClick(sender, e);
         }
@@ -3826,21 +3790,27 @@ public sealed partial class FlashViewModel
     /// </summary>
     /// <param name="device">The confirmed USB EDL device.<para>已确认的 USB EDL 设备。</para></param>
     /// <param name="owner">The window owning the confirmation dialogs. <para>持有确认对话框的窗口。</para></param>
-    private async Task RunEdlBundleAsync(DetectedDevice? device, Window owner)
+    private async Task RunEdlBundleAsync(DetectedDevice device, Window owner)
     {
         var language = _localizer;
         var programmerImages = EffectiveEdlProgrammerImages;
         var programmerPath = EffectiveEdlProgrammer;
         if (!_flatBinPackage || (programmerPath is null && programmerImages is null)) return;
         if (PackagePath != _loadedPath) return;
-        if (SelectedDevice is not DetectedDevice current || current.Key != device!.Key ||
-                 (await Task.Run(App.DeviceMonitor.Scan)).All(found =>
-                     found.Key != device.Key || found.Protocol != DeviceProtocolKind.Edl))
+        var folder = _loadedPath;
+        if (!IsCurrentEdlTarget(device) ||
+            (await Task.Run(App.DeviceMonitor.Scan)).All(found =>
+                found.Key != device.Key || found.Protocol != DeviceProtocolKind.Edl) ||
+            !IsCurrentEdlTarget(device) || _busy || _confirming || PackagePath != folder || _loadedPath != folder)
         {
             return;
         }
 
-        if (!TryReadEdlBundleTuning(out var bundleTuning)) return;
+        if (!TryReadEdlBundleTuning(out var policy)) return;
+        var bundleTuning = policy with
+        {
+            ConfirmPackageAsync = (hazards, token) => ConfirmEdlPackageAsync(owner, device, folder, policy, hazards, token)
+        };
         if (!TryBuildEdlInitialization(out var initialization)) return;
         using var cancellation = new CancellationTokenSource();
         _flashCancellation = cancellation;
@@ -3850,24 +3820,16 @@ public sealed partial class FlashViewModel
         FlashPartitionEntry? bundleActiveRow = null;
         try
         {
-            var selectedEdlLabels = Partitions
-                .Where(row => row.IsSelected && _edlEntries.ContainsKey(row))
-                .Select(row => _edlEntries[row].Label)
-                .Where(label => label.Length > 0)
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .ToArray();
-            var bundleLabels = selectedEdlLabels.Length > 0 && selectedEdlLabels.Length < _edlEntries.Count
-                ? selectedEdlLabels
-                : null;
-            var bundleRows = Partitions
-                .Where(row => _edlEntries.TryGetValue(row, out var entry) &&
-                    (bundleLabels is null || (entry.Label.Length > 0 &&
-                        bundleLabels.Contains(entry.Label, StringComparer.OrdinalIgnoreCase))))
-                .ToArray();
-            if (bundleRows.Length > 0)
+            var rows = Partitions.Where(row => _edlEntries.ContainsKey(row)).ToArray();
+            if (!TrySelectBundleLabels(rows.Select(row => (_edlEntries[row].Label, row.IsSelected)).ToArray(),
+                    out var bundleLabels))
             {
-                SetRowsQueued(bundleRows);
+                AppendLog(language.GetString("Flash_AmbiguousLabels"));
+                return;
             }
+
+            var bundleRows = rows.Where(row => row.IsSelected).ToArray();
+            SetRowsQueued(bundleRows);
 
             var rowsByName = new Dictionary<string, FlashPartitionEntry>(StringComparer.OrdinalIgnoreCase);
             foreach (var row in bundleRows)
@@ -3960,10 +3922,10 @@ public sealed partial class FlashViewModel
                         null, update.BytesUploaded, imageBytes));
                 }
             });
-            var warnings = await App.DeviceMonitor.FlashEdlBundleAsync(device!, _loadedPath, programmerPath ?? string.Empty,
+            var warnings = await App.DeviceMonitor.FlashEdlBundleAsync(device, folder, programmerPath ?? string.Empty,
                 cancellation.Token, Field<CheckBox>("ContinueOnFailureBox").IsChecked == true,
                 Field<CheckBox>("SkipAbsentSourcesBox").IsChecked == true, bundleLabels, progress,
-                verify: false, skipUfsProvision: false, bundleTuning,
+                verify: VerifyAfterFlash, skipUfsProvision: false, bundleTuning,
                 initialization, chunkProgress, programmerProgress, programmerImages);
             if (bundleActiveRow is { State: FlashRowState.Running })
             {
@@ -4046,7 +4008,7 @@ public sealed partial class FlashViewModel
             maxPayload = parsedMaxPayload;
         }
 
-        if (!string.IsNullOrWhiteSpace(Field<TextBox>("EdlPagesPerBlockBox").Text))
+        if (SelectedEdlNand && !string.IsNullOrWhiteSpace(Field<TextBox>("EdlPagesPerBlockBox").Text))
         {
             if (!long.TryParse(Field<TextBox>("EdlPagesPerBlockBox").Text, out var parsedPagesPerBlock) ||
                 parsedPagesPerBlock is < 0 or > 65535)
@@ -4169,11 +4131,11 @@ public sealed partial class FlashViewModel
 
     internal async void OnEraseSelectedClick(object? sender, RoutedEventArgs e)
     {
-        if (SelectedDevice?.Protocol == DeviceProtocolKind.Mtk || _mtkResolution is not null)
+        if (SelectedDevice?.Protocol == DeviceProtocolKind.Mtk)
         {
             OnMtkEraseClick(sender, e);
         }
-        else if (SelectedDevice?.Protocol == DeviceProtocolKind.Edl || _edlEntries.Count > 0)
+        else if (SelectedDevice?.Protocol == DeviceProtocolKind.Edl)
         {
             OnEdlEraseClick(sender, e);
         }
@@ -4295,11 +4257,26 @@ public sealed partial class FlashViewModel
         if (_busy || _confirming || SelectedDevice is not { } device ||
             TopLevel.GetTopLevel(Surface) is not Window owner) return;
         var language = _localizer;
+        if (device.Protocol == DeviceProtocolKind.Edl && action == SlotAction.ResetCurrent)
+        {
+            return;
+        }
+
+        var actionKey = action switch
+        {
+            SlotAction.SetA => "Flash_SlotSetA",
+            SlotAction.SetB => "Flash_SlotSetB",
+            _ => "Flash_SlotResetCurrent"
+        };
         _confirming = true;
         bool confirmed;
-        try { confirmed = await DialogService.ConfirmAsync(owner, language.GetString("Flash_SwitchSlot"), device.DisplayName); }
+        try
+        {
+            confirmed = await DialogService.ConfirmAsync(owner, language.GetString("Flash_SwitchSlot"),
+                $"{device.DisplayName} · {language.GetString(actionKey)}");
+        }
         finally { _confirming = false; }
-        if (!confirmed) return;
+        if (!confirmed || SelectedDevice?.Key != device.Key) return;
 
         if (device.Protocol == DeviceProtocolKind.Fastboot)
         {
@@ -4353,12 +4330,7 @@ public sealed partial class FlashViewModel
         }
         else if (device.Protocol == DeviceProtocolKind.Edl)
         {
-            var targetSlot = action switch
-            {
-                SlotAction.SetA => "a",
-                SlotAction.SetB => "b",
-                _ => "a"
-            };
+            var targetSlot = action == SlotAction.SetB ? "b" : "a";
             await RunEdlPowerRequestAsync("Flash_SwitchSlot", "Flash_EdlSetActiveSlotConfirm",
                 "Flash_EdlSetActiveSlotDone",
                 (session, cancellationToken) => EdlMaintenanceOperations.SetActiveSlotAsync(session, targetSlot,
@@ -4461,7 +4433,7 @@ public sealed partial class FlashViewModel
             return;
         }
         var plainOptions = erase || Field<CheckBox>("DeleteCowBox").IsChecked == true || Field<CheckBox>("EraseDataBox").IsChecked == true ||
-            Field<CheckBox>("RebootAfterBox").IsChecked == true || Field<CheckBox>("DisableVBMetaBox").IsChecked == true || Field<CheckBox>("AddRootBox").IsChecked == true;
+            RebootRequested || Field<CheckBox>("DisableVBMetaBox").IsChecked == true || Field<CheckBox>("AddRootBox").IsChecked == true;
         if (device.Protocol != DeviceProtocolKind.Fastboot && plainOptions && !IsOptionlessRun(device.Protocol, erase))
         {
             AppendLog(_localizer.GetString("Flash_ModeMismatch"));
@@ -4480,7 +4452,7 @@ public sealed partial class FlashViewModel
         var language = _localizer;
         var deleteCow = !erase && Field<CheckBox>("DeleteCowBox").IsChecked == true;
         var eraseData = !erase && Field<CheckBox>("EraseDataBox").IsChecked == true;
-        var rebootAfter = !erase && Field<CheckBox>("RebootAfterBox").IsChecked == true;
+        var rebootAfter = !erase && device.Protocol == DeviceProtocolKind.Fastboot && RebootRequested;
         var disableVBMeta = !erase && Field<CheckBox>("DisableVBMetaBox").IsChecked == true;
         var addRoot = !erase && Field<CheckBox>("AddRootBox").IsChecked == true;
         if (disableVBMeta && !selected.Any(entry => entry.EffectiveCommand == "flash" &&
@@ -4608,6 +4580,12 @@ public sealed partial class FlashViewModel
                 {
                     var edlSources = await StageEdlCompressedRowsAsync(selected, staged, language,
                         cancellation.Token).ConfigureAwait(true);
+                    var verify = VerifyAfterFlash;
+                    if (verify && selected.Any(row => !_edlEntries.ContainsKey(row) &&
+                        IsAndroidSparseImageFile(edlSources.GetValueOrDefault(row, row.FilePath))))
+                    {
+                        throw new InvalidOperationException(language.GetString("Flash_EdlSparseVerifyUnsupported"));
+                    }
                     await App.DeviceMonitor.RunEdlAsync(device, async edl =>
                     {
                         FirehoseGptSnapshot? deviceGpt = null;
@@ -4633,11 +4611,11 @@ public sealed partial class FlashViewModel
                                     ? await FlashService.Default.FlashEdlPartitionAsync(
                                         edl, CloneEntryWithStagedSource(entry, edlSources.GetValueOrDefault(row)),
                                         Path.GetDirectoryName(row.FilePath)!, imageSet, progress, cancellation.Token,
-                                        verify: false, initialization)
+                                        verify, initialization)
                                     : await FlashService.Default.FlashEdlPartitionAsync(
                                         edl, CloneEntryWithStagedSource(entry, edlSources.GetValueOrDefault(row)),
                                         Path.GetDirectoryName(row.FilePath)!,
-                                        EffectiveEdlProgrammer, progress, cancellation.Token, verify: false,
+                                        EffectiveEdlProgrammer, progress, cancellation.Token, verify,
                                         initialization);
                             }
                             else
@@ -4648,7 +4626,7 @@ public sealed partial class FlashViewModel
                                     SelectedEdlLun, gptEntryLba, gptEntryCount, gptEntrySize,
                                     cancellation.Token).ConfigureAwait(true);
                                 result = await ProgramEdlGptRowAsync(firehose, snapshot, row.Name,
-                                    edlSources.GetValueOrDefault(row, row.FilePath), language,
+                                    edlSources.GetValueOrDefault(row, row.FilePath), language, verify,
                                     cancellation.Token, chunk =>
                                     {
                                         if (chunk.TotalBytes > 0)
@@ -4881,7 +4859,7 @@ public sealed partial class FlashViewModel
                                     progress, cancellation.Token)
                                 : await FlashService.FlashRkdlAsync(target, entry.Name,
                                     prepared.GetValueOrDefault(entry, entry.FilePath), EffectiveRkLoaderPath,
-                                    progress, cancellation.Token, parameterPath: rkParameterPath)
+                                    progress, cancellation.Token, verify: VerifyAfterFlash, parameterPath: rkParameterPath)
                             : await FlashService.Default.FlashImageAsync(target, entry.Name,
                                 prepared.GetValueOrDefault(entry, entry.FilePath), progress, cancellation.Token);
                     AppendLog(result.Summary);
@@ -5035,10 +5013,11 @@ public sealed partial class FlashViewModel
     /// <param name="partitionName">Exact GPT partition name. <para>精确的 GPT 分区名。</para></param>
     /// <param name="source">The (possibly staged) source image path. <para>（可能已暂存的）源镜像路径。</para></param>
     /// <param name="language">Localizer supplying the result text. <para>提供结果文本的本地化器。</para></param>
+    /// <param name="verify">Read back raw writes. <para>回读校验原始镜像。</para></param>
     /// <param name="cancellationToken">Token cancelling the write. <para>取消写入的令牌。</para></param>
     /// <returns>The flash result of the single row. <para>该行的刷写结果。</para></returns>
     private static async Task<FlashResult> ProgramEdlGptRowAsync(FirehoseProtocol firehose,
-        FirehoseGptSnapshot snapshot, string partitionName, string source, ILocalizer language,
+        FirehoseGptSnapshot snapshot, string partitionName, string source, ILocalizer language, bool verify,
         CancellationToken cancellationToken, Action<EdlProgramChunkProgress>? chunkProgress = null)
     {
         if (IsAndroidSparseImageFile(source))
@@ -5069,7 +5048,7 @@ public sealed partial class FlashViewModel
         }
 
         var written = await firehose.ProgramRawPartitionFromFileAsync(snapshot, partitionName, source,
-            verify: false, cancellationToken: cancellationToken, chunkProgress: chunkProgress)
+            verify: verify, cancellationToken: cancellationToken, chunkProgress: chunkProgress)
             .ConfigureAwait(true);
         return new FlashResult
         {
@@ -5120,10 +5099,10 @@ public sealed partial class FlashViewModel
         using var cancellation = new CancellationTokenSource();
         _flashCancellation = cancellation;
         SetBusy(true);
-        Field<ComboBox>("MtkEntryIndexBox").ItemsSource = null;
-        Field<ComboBox>("MtkEntryIndexBox").SelectedIndex = -1;
-        _mtkLoaderEntries = [];
         _mtkLoaderPath = null;
+        ClearMtkMatch();
+        Field<TextBox>("MtkDaPathBox").Text = string.Empty;
+        ToolTip.SetTip(Field<TextBox>("MtkDaPathBox"), null);
         try
         {
             if (!await ApplyMtkLoaderFileAsync(path, cancellation.Token).ConfigureAwait(true))
@@ -5160,11 +5139,13 @@ public sealed partial class FlashViewModel
         _flashCancellation = cancellation;
         SetBusy(true);
         _mtkEmi = null;
+        Field<TextBox>("MtkEmiPathBox").Text = string.Empty;
+        ToolTip.SetTip(Field<TextBox>("MtkEmiPathBox"), null);
         try
         {
             _mtkEmi = ReadEmi(path);
-            Field<TextBlock>("MtkEmiPathText").Text = Path.GetFileName(path);
-            ToolTip.SetTip(Field<TextBlock>("MtkEmiPathText"), path);
+            Field<TextBox>("MtkEmiPathBox").Text = Path.GetFileName(path);
+            ToolTip.SetTip(Field<TextBox>("MtkEmiPathBox"), path);
             AppendLog(string.Format(CultureInfo.InvariantCulture,
                 _localizer.GetString("Flash_Log_FileChosen"), Path.GetFileName(path)));
         }
@@ -5188,10 +5169,10 @@ public sealed partial class FlashViewModel
         });
         if (_busy || _confirming || folders.Count != 1 || folders[0].TryGetLocalPath() is not { } path) return;
         _mtkKeyDirectory = Directory.Exists(path) ? path : null;
-        Field<TextBlock>("MtkKeyDirText").Text = _mtkKeyDirectory is { } directory
+        Field<TextBox>("MtkKeyDirBox").Text = _mtkKeyDirectory is { } directory
             ? Path.GetFileName(directory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))
             : string.Empty;
-        ToolTip.SetTip(Field<TextBlock>("MtkKeyDirText"), _mtkKeyDirectory ?? string.Empty);
+        ToolTip.SetTip(Field<TextBox>("MtkKeyDirBox"), _mtkKeyDirectory ?? string.Empty);
         AppendLog(_mtkKeyDirectory is null
             ? _localizer.GetString("Flash_MtkKeyDir")
             : $"{_localizer.GetString("Flash_MtkKeyDir")}: {_mtkKeyDirectory}");
@@ -5208,8 +5189,8 @@ public sealed partial class FlashViewModel
         });
         if (_busy || _confirming || files.Count != 1 || files[0].TryGetLocalPath() is not { } path) return;
         _mtkAuthFile = File.Exists(path) ? path : null;
-        Field<TextBlock>("MtkAuthFileText").Text = _mtkAuthFile is { } file ? Path.GetFileName(file) : string.Empty;
-        ToolTip.SetTip(Field<TextBlock>("MtkAuthFileText"), _mtkAuthFile ?? string.Empty);
+        Field<TextBox>("MtkAuthFileBox").Text = _mtkAuthFile is { } file ? Path.GetFileName(file) : string.Empty;
+        ToolTip.SetTip(Field<TextBox>("MtkAuthFileBox"), _mtkAuthFile ?? string.Empty);
         AppendLog(_mtkAuthFile is null
             ? _localizer.GetString("Flash_MtkAuthFile")
             : $"{_localizer.GetString("Flash_MtkAuthFile")}: {_mtkAuthFile}");
@@ -5328,15 +5309,6 @@ public sealed partial class FlashViewModel
 
 
     /// <summary>
-    /// Resets the selected EDL device over firehose; the user must confirm before the command is sent.
-    /// <para>经 firehose 复位所选 EDL 设备；执行前需用户确认。</para>
-    /// </summary>
-    internal async void OnEdlResetClick(object? sender, RoutedEventArgs e)
-        => await RunEdlPowerRequestAsync("Flash_EdlReset", "Flash_EdlResetConfirm", "Flash_EdlResetDone",
-            (session, cancellationToken) => EdlMaintenanceOperations.PowerAsync(session, RebootOption.Reset,
-                cancellationToken));
-
-    /// <summary>
     /// Normalises the slot text to a lowercase identifier that may be sent: the two slot lineages emit
     /// either <c>slot="a"</c> or <c>slot="1"</c>, so both a/b and 0/1 are accepted here and the value the
     /// user wrote is forwarded unchanged, with no conversion.
@@ -5394,35 +5366,6 @@ public sealed partial class FlashViewModel
             SetBusy(false);
             UpdateEdlButton();
         }
-    }
-
-    /// <summary>
-    /// Confirms a region action that submits a command to a device: the dialog body names the target too, so an
-    /// intent formed for a previous device cannot land on the current lease.
-    /// <para>确认一个会向设备提交命令的区域动作：对话框正文同时点名目标设备，避免把上一台设备的
-    /// 意图落到当前租约上。</para>
-    /// </summary>
-    /// <param name="titleKey">The localized action title key. <para>本地化动作标题的键。</para></param>
-    /// <returns><see langword="true"/> when the user confirmed.
-    /// <para>用户确认时为 <see langword="true"/>。</para></returns>
-    private async Task<bool> ConfirmEdlRegionWriteAsync(string titleKey)
-    {
-        if (_confirming || TopLevel.GetTopLevel(Surface) is not Window owner || SelectedDevice is not { } device)
-        {
-            return false;
-        }
-
-        var language = _localizer;
-        _confirming = true;
-        bool confirmed;
-        try
-        {
-            confirmed = await DialogService.ConfirmAsync(owner, language.GetString(titleKey),
-                $"{language.GetString("Flash_EdlRegionConfirmBody")}{Environment.NewLine}{device.DisplayName}");
-        }
-        finally { _confirming = false; }
-
-        return confirmed;
     }
 
     /// <summary>
@@ -5561,7 +5504,9 @@ public sealed partial class FlashViewModel
     /// <param name="e">The routed click event. <para>点击路由事件。</para></param>
     internal async void OnEdlReadLunClick(object? sender, RoutedEventArgs e)
     {
-        if (_busy || _confirming || TopLevel.GetTopLevel(Surface) is not Window owner) return;
+        if (_busy || _confirming || TopLevel.GetTopLevel(Surface) is not Window owner ||
+            SelectedDevice is not { Protocol: DeviceProtocolKind.Edl } device) return;
+        var lun = SelectedEdlLun;
         var language = _localizer;
         _confirming = true;
         IReadOnlyList<IStorageFolder> folders;
@@ -5575,9 +5520,9 @@ public sealed partial class FlashViewModel
         }
         finally { _confirming = false; }
         if (folders.Count == 0 || folders[0].TryGetLocalPath() is not { Length: > 0 } directory) return;
-        if (!await ConfirmEdlRegionWriteAsync("Flash_EdlReadLun")) return;
-        var lun = SelectedEdlLun;
         var destination = Path.Combine(directory, $"lun-{lun}.bin");
+        var detail = language.GetString("Flash_EdlReadLunConfirm", device.DisplayName, lun, destination);
+        if (!await ConfirmEdlActionAsync(device, "Flash_EdlReadLun", detail) || SelectedEdlLun != lun) return;
         await RunEdlRegionOperationAsync(async (session, _, token) =>
         {
             var result = await EdlMaintenanceOperations.ReadLunRegionToFileAsync(session, lun, destination,
@@ -5608,7 +5553,8 @@ public sealed partial class FlashViewModel
             return;
         }
 
-        if (!await ConfirmEdlRegionWriteAsync("Flash_EdlSetBootable")) return;
+        var detail = _localizer.GetString("Flash_EdlSetBootableConfirm", device.DisplayName, value);
+        if (!await ConfirmEdlActionAsync(device, "Flash_EdlSetBootable", detail, "BOOT")) return;
         await RunEdlStorageServiceCallAsync(async token =>
         {
             var result = await EdlStorageControlService.SetBootableStorageDriveAsync(
@@ -5679,7 +5625,7 @@ public sealed partial class FlashViewModel
         var plan = EdlModeSwitchPlanner.Plan(option.Target);
         if (plan.BootloaderControlImage is not null)
         {
-            await RunEdlPowerWithBootImageAsync(plan, language);
+            await RunEdlPowerWithBootImageAsync(plan, option.Label, language);
             return;
         }
 
@@ -5716,8 +5662,9 @@ public sealed partial class FlashViewModel
     /// <para>写入所选目标所需的引导控制块再复位，使 recovery 与 fastbootd 可达而不是被拒绝。</para>
     /// </summary>
     /// <param name="plan">The plan naming the control image. <para>指明控制镜像的计划。</para></param>
+    /// <param name="targetLabel">Localized reboot target. <para>本地化的重启目标。</para></param>
     /// <param name="language">The active localizer. <para>当前本地化器。</para></param>
-    private async Task RunEdlPowerWithBootImageAsync(EdlModeSwitchPlan plan, ILocalizer language)
+    private async Task RunEdlPowerWithBootImageAsync(EdlModeSwitchPlan plan, string targetLabel, ILocalizer language)
     {
         var imagePath = Field<TextBox>("EdlBootImageBox").Text?.Trim() ?? string.Empty;
         if (imagePath.Length == 0 || !File.Exists(imagePath))
@@ -5727,32 +5674,44 @@ public sealed partial class FlashViewModel
             return;
         }
 
-        var image = await File.ReadAllBytesAsync(imagePath);
-        if (!await ConfirmEdlRegionWriteAsync("Flash_EdlRebootTarget")) return;
         if (SelectedDevice is not { Protocol: DeviceProtocolKind.Edl } device) return;
         if (!TryBuildEdlInitialization(out var initialization)) return;
-
+        var lun = SelectedEdlLun;
+        var programmer = EffectiveEdlProgrammer;
+        var images = EffectiveEdlProgrammerImages;
         using var cancellation = new CancellationTokenSource();
+        var token = cancellation.Token;
         _flashCancellation = cancellation;
         SetBusy(true);
         try
         {
-            await App.DeviceMonitor.RunEdlAsync(device, async session =>
+            var image = await EdlModeSwitchPlanner.ReadControlImageAsync(imagePath, plan.Target, token);
+            if (image is null)
             {
-                await EdlMaintenanceOperations.InitializeSessionAsync(session, EffectiveEdlProgrammer, initialization,
-                    EffectiveEdlProgrammerImages, cancellation.Token).ConfigureAwait(true);
-                var written = await EdlMaintenanceOperations.WriteBootloaderControlAndResetAsync(session, image,
-                    SelectedEdlLun, cancellation.Token).ConfigureAwait(true);
-                AppendLog(string.Format(language.GetString("Flash_EdlBootImageWritten"),
-                    written.Lun, written.StartSector, written.SectorCount));
-                if (!written.ResetAcknowledged)
-                {
-                    throw new InvalidOperationException(string.Format(
-                        language.GetString("Flash_EdlPowerNotAcknowledged"), written.PowerStatus));
-                }
+                AppendLog(language.GetString("Flash_EdlMiscInvalid"));
+                return;
+            }
 
-                return true;
-            }, cancellation.Token);
+            if (!IsCurrentEdlTarget(device) || lun != SelectedEdlLun) return;
+            var written = await App.DeviceMonitor.RunEdlAsync(device, async session =>
+            {
+                await EdlMaintenanceOperations.InitializeSessionAsync(session, programmer, initialization, images, token)
+                    .ConfigureAwait(false);
+                return await ConfirmAndWriteEdlMiscAsync(device, session, lun, targetLabel, plan.Target, image, token)
+                    .ConfigureAwait(false);
+            }, token);
+            if (written is null)
+            {
+                AppendLog(language.GetString("Flash_EdlMiscUnsafe"));
+                return;
+            }
+
+            AppendLog(language.GetString("Flash_EdlBootImageWritten", written.Lun, written.StartSector, written.SectorCount));
+            if (!written.ResetAcknowledged)
+            {
+                throw new InvalidOperationException(language.GetString("Flash_EdlPowerNotAcknowledged", written.PowerStatus));
+            }
+
             AppendLog(language.GetString("Flash_EdlRebootTargetDone"));
         }
         catch (OperationCanceledException) { AppendLog(language.GetString("Flash_Canceled")); }
@@ -5774,9 +5733,12 @@ public sealed partial class FlashViewModel
     /// <param name="e">The routed click event. <para>点击路由事件。</para></param>
     internal async void OnEdlPartitionDigestClick(object? sender, RoutedEventArgs e)
     {
-        if (SelectedDevice is not { Protocol: DeviceProtocolKind.Edl } device) return;
-        var partition = Field<TextBox>("EdlDigestPartitionBox").Text?.Trim() ?? string.Empty;
-        if (partition.Length == 0 || !TryBuildEdlInitialization(out var initialization))
+        if (_busy || _confirming || SelectedDevice is not { Protocol: DeviceProtocolKind.Edl } device) return;
+        var selected = SelectedDigestRow();
+        var entry = selected is null ? null : _edlEntries.GetValueOrDefault(selected);
+        var partition = entry?.Label ?? selected?.Name;
+        var lun = entry?.PhysicalPartitionNumber ?? SelectedEdlLun;
+        if (string.IsNullOrWhiteSpace(partition) || !TryBuildEdlInitialization(out var initialization))
         {
             AppendLog(_localizer.GetString("Flash_EdlDigestPartitionMissing"));
             return;
@@ -5785,7 +5747,7 @@ public sealed partial class FlashViewModel
         await RunEdlStorageServiceCallAsync(async token =>
         {
             var digest = await EdlStorageControlService.GetPartitionSha256Async(
-                new DeviceInfo(device), partition, SelectedEdlLun, token, EffectiveEdlProgrammer,
+                new DeviceInfo(device), partition, lun, token, EffectiveEdlProgrammer,
                 initialization, EffectiveEdlProgrammerImages).ConfigureAwait(true);
             return $"{digest.Partition} [{digest.StartSector} x{digest.SectorCount}] lun {digest.Lun}: {digest.Sha256Hex}";
         });
@@ -5802,7 +5764,7 @@ public sealed partial class FlashViewModel
     private async Task RunEdlPowerRequestAsync(string titleKey, string confirmKey, string doneKey,
         Func<EdlSession, CancellationToken, Task<EdlMaintenanceOutcome>> request)
     {
-        if (_busy || _confirming || SelectedDevice is not { Protocol: DeviceProtocolKind.Edl } ||
+        if (_busy || _confirming || SelectedDevice is not { Protocol: DeviceProtocolKind.Edl } target ||
             TopLevel.GetTopLevel(Surface) is not Window owner) return;
         var language = _localizer;
         _confirming = true;
@@ -5810,10 +5772,11 @@ public sealed partial class FlashViewModel
         try
         {
             confirmed = await DialogService.ConfirmAsync(owner, language.GetString(titleKey),
-                language.GetString(confirmKey));
+                $"{language.GetString(confirmKey)}{Environment.NewLine}{target.DisplayName}");
         }
         finally { _confirming = false; }
-        if (!confirmed || SelectedDevice is not { Protocol: DeviceProtocolKind.Edl } current) return;
+        if (!confirmed || !IsCurrentEdlTarget(target)) return;
+        var current = target;
         if (!TryBuildEdlInitialization(out var initialization)) return;
 
         using var cancellation = new CancellationTokenSource();
@@ -6162,7 +6125,7 @@ public sealed partial class FlashViewModel
             .Where(row => row.IsSelected && _mtkPartitions.ContainsKey(row)).ToArray();
         if (selected.Length == 0) return;
         var language = _localizer;
-        if (!TryReadMtkSelection(out var usbDevice, out var autoMatch))
+        if (!TryReadMtkSelection(out var usbDevice, out var kind, resolution.StorageLabel))
         {
             return;
         }
@@ -6173,8 +6136,7 @@ public sealed partial class FlashViewModel
             return;
         }
 
-        var kind = SelectedMtkStorageKind;
-        if (BuildMtkFamilyPlan(erase: true, selected, verify: false) is not { } plan)
+        if (BuildMtkFamilyPlan(erase: true, selected, kind, verify: false) is not { } plan)
         {
             return;
         }
@@ -6188,7 +6150,7 @@ public sealed partial class FlashViewModel
                 $"{resolution.StorageLabel} · {string.Join(", ", selected.Select(row => row.Name))}");
         }
         finally { _confirming = false; }
-        if (!confirmed ||
+        if (!confirmed || !MtkSelectionStillCurrent(usbDevice!, plan.Family, kind) ||
             selected.Any(row => !row.IsSelected || !Partitions.Contains(row)) ||
             !string.Equals(PackagePath, _loadedPath, StringComparison.Ordinal)) return;
 
@@ -6206,7 +6168,7 @@ public sealed partial class FlashViewModel
         {
             var physicalPartition = plan.PhysicalPartition;
             var matched = await BuildMtkAutoStartupAsync(kind, cancellation.Token);
-            await App.DeviceMonitor.RunMtkAsync(usbDevice!, async session =>
+            await RunMatchedMtkAsync(usbDevice!, matched, async session =>
             {
                 preparation = plan.Family switch
                 {
@@ -6263,8 +6225,10 @@ public sealed partial class FlashViewModel
     {
         RegisterGate("MtkExpander", FlashControlGate.SectionHeader("MtkExpander"));
         RegisterGate("MtkPane", FlashControlGate.Section("MtkPane", FlashDeviceMode.Mtk, busyDisabled: true));
-        RegisterGate("ChooseMtkDaButton", FlashControlGate.Section("ChooseMtkDaButton", FlashDeviceMode.Mtk));
+        RegisterGate("MtkEmiPathBox", FlashControlGate.Section("MtkEmiPathBox", FlashDeviceMode.Mtk));
         RegisterGate("ChooseMtkEmiButton", FlashControlGate.Section("ChooseMtkEmiButton", FlashDeviceMode.Mtk));
+        RegisterGate("MtkLegacyParamsGroup", FlashControlGate.Section("MtkLegacyParamsGroup", FlashDeviceMode.Mtk));
+        RegisterGate("MtkXmlPropertyBox", FlashControlGate.Section("MtkXmlPropertyBox", FlashDeviceMode.Mtk));
         RegisterGate("ChooseMtkKeyDirButton",
             FlashControlGate.Section("ChooseMtkKeyDirButton", FlashDeviceMode.Mtk));
         RegisterGate("ChooseMtkAuthFileButton",
@@ -6282,7 +6246,7 @@ public sealed partial class FlashViewModel
             .Where(row => row.IsSelected && _mtkRows.ContainsKey(row)).ToArray();
         if (selected.Length == 0) return;
         var language = _localizer;
-        if (!TryReadMtkSelection(out var usbDevice, out var autoMatch))
+        if (!TryReadMtkSelection(out var usbDevice, out var kind, resolution.StorageLabel))
         {
             return;
         }
@@ -6293,8 +6257,7 @@ public sealed partial class FlashViewModel
             return;
         }
 
-        var kind = SelectedMtkStorageKind;
-        if (BuildMtkFamilyPlan(erase: false, selected, verify: false) is not { } plan)
+        if (BuildMtkFamilyPlan(erase: false, selected, kind, verify: VerifyAfterFlash) is not { } plan)
         {
             return;
         }
@@ -6308,7 +6271,7 @@ public sealed partial class FlashViewModel
                 $"{resolution.StorageLabel} · {target} · {string.Join(", ", selected.Select(row => row.Name))}");
         }
         finally { _confirming = false; }
-        if (!confirmed ||
+        if (!confirmed || !MtkSelectionStillCurrent(usbDevice!, plan.Family, kind) ||
             selected.Any(row => !row.IsSelected || !Partitions.Contains(row)) ||
             !string.Equals(PackagePath, _loadedPath, StringComparison.Ordinal)) return;
 
@@ -6326,7 +6289,7 @@ public sealed partial class FlashViewModel
         {
             var physicalPartition = plan.PhysicalPartition;
             var matched = await BuildMtkAutoStartupAsync(kind, cancellation.Token);
-            await App.DeviceMonitor.RunMtkAsync(usbDevice!, async session =>
+            await RunMatchedMtkAsync(usbDevice!, matched, async session =>
             {
                 preparation = plan.Family switch
                 {
@@ -6375,67 +6338,21 @@ public sealed partial class FlashViewModel
         }
     }
 
-    /// <summary>
-    /// <para>读取 MTK 面板当前选择并按顺序校验；失败时把本地化原因写入日志并返回 false。
-    /// 家族与存储类型的不可能组合排在最前，因为用户不必为一个所选代理永远无法服务的请求去找加载器；
-    /// XML 家族不使用 EMI 参数，通过校验时只写一条本地化提示，不做静默丢弃。</para>
-    /// Reads the current MTK pane selection and validates it in order; on failure the localized
-    /// reason is written to the log and <see langword="false"/> is returned. An impossible family and
-    /// storage combination is reported first, because the user should not have to hunt for a loader for a
-    /// request the chosen agent can never serve. The XML family uses no EMI parameters, so a
-    /// passing selection only writes one localized note instead of dropping them quietly.
-    /// </summary>
-    /// <param name="usbDevice">The selected USB MTK device, or null. <para>所选 USB MTK 设备，或为 null。</para></param>
-    /// <param name="autoMatch">Whether the loader entry is matched from the reported identity.
-    /// <para>是否按上报身份匹配加载器条目。</para></param>
-    /// <returns><see langword="true"/> when the selection is usable. <para>选择可用时为 true。</para></returns>
-    internal bool TryReadMtkSelection(out DetectedDevice? usbDevice, out bool autoMatch)
+    private bool TryReadMtkSelection(out DetectedDevice? usbDevice, out MtkXFlashStorageKind kind,
+        string? scatterStorage = null)
     {
-        var language = _localizer;
-        usbDevice = SelectedDevice is { Protocol: DeviceProtocolKind.Mtk, Transport: DeviceTransportKind.Usb }
-            ? SelectedDevice
-            : null;
-        autoMatch = Field<CheckBox>("MtkAutoMatchBox").IsChecked == true;
-
-        string? failure = null;
-        if (SelectedMtkProtocol == MtkDaProtocol.Legacy && SelectedMtkStorageKind != MtkXFlashStorageKind.Emmc)
+        usbDevice = SelectedDevice;
+        var selection = MtkStorageForSelection(SelectedMtkProtocol, Field<ComboBox>("MtkStorageKindBox").SelectedIndex);
+        var failure = MtkSelectionFailure(usbDevice, selection, File.Exists(_mtkLoaderPath), scatterStorage);
+        if (failure is not null || selection is null)
         {
-            failure = "Flash_MtkLegacyStorageUnsupported";
+            kind = default;
+            AppendLog(_localizer.GetString(failure ?? "Flash_MtkSelectStorage"));
+            return false;
         }
 
-        if (failure is null && usbDevice is null)
-        {
-            failure = "Flash_MtkUsbDeviceRequired";
-        }
-
-        if (failure is null && _mtkLoaderPath is not { })
-        {
-            failure = "Flash_MtkDaRequired";
-        }
-
-        if (failure is null && !autoMatch &&
-            (_mtkLoaderEntries.Count == 0 || Field<ComboBox>("MtkEntryIndexBox").SelectedIndex < 0))
-        {
-            failure = "Flash_MtkEntryRequired";
-        }
-
-        if (failure is null && !autoMatch)
-        {
-            failure = "Flash_MtkUsbAutoMatchRequired";
-        }
-
-        if (failure is null)
-        {
-            if (SelectedMtkProtocol == MtkDaProtocol.Xml && _mtkEmi is not null)
-            {
-                AppendLog(language.GetString("Flash_MtkXmlEmiIgnored"));
-            }
-
-            return true;
-        }
-
-        AppendLog(language.GetString(failure));
-        return false;
+        kind = selection.Value;
+        return true;
     }
 
     /// <summary>
@@ -6450,20 +6367,6 @@ public sealed partial class FlashViewModel
         1 => MtkDaProtocol.Legacy,
         2 => MtkDaProtocol.Xml,
         _ => MtkDaProtocol.XFlash
-    };
-
-    /// <summary>
-    /// The storage family behind the storage selection; only eMMC and UFS are offered, NOR and NAND are
-    /// outside this pane.
-    /// <para>存储类型选择框对应的存储族；只有 eMMC 与 UFS 两种，NOR/NAND 不在此面板之内。</para>
-    /// </summary>
-    /// <value>The selected storage family. <para>所选存储族。</para></value>
-    private MtkXFlashStorageKind SelectedMtkStorageKind => Field<ComboBox>("MtkStorageKindBox").SelectedIndex switch
-    {
-        1 => MtkXFlashStorageKind.Ufs,
-        2 => MtkXFlashStorageKind.Nor,
-        3 => MtkXFlashStorageKind.Nand,
-        _ => MtkXFlashStorageKind.Emmc
     };
 
     /// <summary>
@@ -6505,13 +6408,14 @@ public sealed partial class FlashViewModel
     /// </summary>
     /// <param name="erase">Whether the selection erases instead of writing. <para>选择是擦除而非写入。</para></param>
     /// <param name="selected">The rows the caller has selected. <para>调用方所选的行。</para></param>
+    /// <param name="kind">The validated storage choice. <para>已验证的存储选择。</para></param>
     /// <param name="verify">Whether written extents require readback. <para>写入范围是否要求回读。</para></param>
     /// <returns>The family selection, or <see langword="null"/> after the failure was logged.
     /// <para>家族选择；失败并已写日志时为 null。</para></returns>
-    internal MtkFamilyPlan? BuildMtkFamilyPlan(bool erase, IReadOnlyList<FlashPartitionEntry> selected, bool verify)
+    private MtkFamilyPlan? BuildMtkFamilyPlan(bool erase, IReadOnlyList<FlashPartitionEntry> selected,
+        MtkXFlashStorageKind kind, bool verify)
     {
         var family = SelectedMtkProtocol;
-        var kind = SelectedMtkStorageKind;
         if (_mtkResolution is not { } resolution)
         {
             AppendLog(_localizer.GetString("Flash_MtkLoadScatterHint"));
@@ -6633,17 +6537,7 @@ public sealed partial class FlashViewModel
     private MtkLegacyOptions BuildLegacyOptions()
     {
         var language = _localizer;
-        if (!ushort.TryParse(Field<TextBox>("MtkLegacyNorSelectBox").Text?.Trim(), System.Globalization.NumberStyles.HexNumber,
-                System.Globalization.CultureInfo.InvariantCulture, out var norSelect)
-            || !byte.TryParse(Field<TextBox>("MtkLegacyNandChipSelectBox").Text?.Trim(), System.Globalization.NumberStyles.HexNumber,
-                System.Globalization.CultureInfo.InvariantCulture, out var nandChipSelect)
-            || !uint.TryParse(Field<TextBox>("MtkLegacyNandTimingBox").Text?.Trim(), System.Globalization.NumberStyles.HexNumber,
-                System.Globalization.CultureInfo.InvariantCulture, out var nandTiming)
-            || !byte.TryParse(Field<TextBox>("MtkLegacyBmtFlagBox").Text?.Trim(), System.Globalization.NumberStyles.HexNumber,
-                System.Globalization.CultureInfo.InvariantCulture, out var bmtFlag)
-            || !uint.TryParse(Field<TextBox>("MtkLegacyBmtPoolBox").Text?.Trim(), System.Globalization.NumberStyles.Integer,
-                System.Globalization.CultureInfo.InvariantCulture, out var bmtPool)
-            || !int.TryParse(Field<TextBox>("MtkLegacyAgentPacketBox").Text?.Trim(), System.Globalization.NumberStyles.Integer,
+        if (!int.TryParse(Field<TextBox>("MtkLegacyAgentPacketBox").Text?.Trim(), System.Globalization.NumberStyles.Integer,
                 System.Globalization.CultureInfo.InvariantCulture, out var agentPacket)
             || !int.TryParse(Field<TextBox>("MtkLegacyStoragePacketBox").Text?.Trim(), System.Globalization.NumberStyles.Integer,
                 System.Globalization.CultureInfo.InvariantCulture, out var storagePacket)
@@ -6658,15 +6552,9 @@ public sealed partial class FlashViewModel
         {
             HostOs = MtkHostOs,
             StageOneResponseHex = null,
-            NorChipSelect = norSelect,
-            NandChipSelect = nandChipSelect,
-            NandAccessTiming = nandTiming,
-            NandBmtFlag = bmtFlag,
-            NandBmtPoolBytes = bmtPool,
             AgentPacketLength = agentPacket,
             StoragePacketLength = storagePacket,
             CompletionProfile = profiles[Math.Clamp(Field<ComboBox>("MtkLegacyCompletionBox").SelectedIndex, 0, profiles.Length - 1)],
-            NandSize64Bit = Field<CheckBox>("MtkLegacyNand64BitBox").IsChecked == true,
             ForceCharging = Field<CheckBox>("MtkLegacyForceChargeBox").IsChecked == true,
         };
     }
@@ -6733,12 +6621,13 @@ public sealed partial class FlashViewModel
             .Where(row => row.IsSelected && _mtkRows.ContainsKey(row))
             .ToArray();
         if (selected.Length == 0) return;
-        if (!TryReadMtkSelection(out var usbDevice, out var autoMatch))
+        if (!TryReadMtkSelection(out var usbDevice, out var kind, resolution.StorageLabel))
         {
             return;
         }
 
         var language = _localizer;
+        var family = SelectedMtkProtocol;
         var folders = await owner.StorageProvider.OpenFolderPickerAsync(new FolderPickerOpenOptions
         {
             Title = language.GetString("Flash_MtkReadback"),
@@ -6754,10 +6643,10 @@ public sealed partial class FlashViewModel
                 $"{resolution.StorageLabel} · {string.Join(", ", selected.Select(row => row.Name))}");
         }
         finally { _confirming = false; }
-        if (!confirmed || selected.Any(row => !row.IsSelected || !Partitions.Contains(row)) ||
+        if (!confirmed || !MtkSelectionStillCurrent(usbDevice!, family, kind) ||
+            selected.Any(row => !row.IsSelected || !Partitions.Contains(row)) ||
             !string.Equals(PackagePath, _loadedPath, StringComparison.Ordinal)) return;
 
-        var kind = SelectedMtkStorageKind;
         var physicalPartition = MtkScatterPackage.GetPhysicalPartition(kind);
         using var cancellation = new CancellationTokenSource();
         _flashCancellation = cancellation;
@@ -6769,7 +6658,6 @@ public sealed partial class FlashViewModel
         {
             async Task ReadBackAsync(MtkSession session, CancellationToken token)
             {
-                var family = SelectedMtkProtocol;
                 var legacySnapshot = family == MtkDaProtocol.Legacy
                     ? await session.ReadLegacyGptAsync(MtkScatterPackage.GetLegacyPhysicalPartition(kind), token)
                     : null;
@@ -6817,9 +6705,9 @@ public sealed partial class FlashViewModel
             }
 
             var matched = await BuildMtkAutoStartupAsync(kind, cancellation.Token);
-            await App.DeviceMonitor.RunMtkAsync(usbDevice!, async session =>
+            await RunMatchedMtkAsync(usbDevice!, matched, async session =>
             {
-                var ready = await MtkBootstrap.MatchAsync(session, SelectedMtkProtocol, matched,
+                var ready = await MtkBootstrap.MatchAsync(session, family, matched,
                     cancellation.Token);
                 await ReadBackAsync(ready, cancellation.Token);
                 return true;
@@ -6876,16 +6764,16 @@ public sealed partial class FlashViewModel
     private async Task RunWithReadyMtkSessionAsync(Func<MtkSession, CancellationToken, Task> operation,
         CancellationToken token)
     {
-        if (!TryReadMtkSelection(out var usbDevice, out var autoMatch))
+        if (!TryReadMtkSelection(out var usbDevice, out var kind))
         {
             return;
         }
 
-        var kind = SelectedMtkStorageKind;
+        var family = SelectedMtkProtocol;
         var matched = await BuildMtkAutoStartupAsync(kind, token).ConfigureAwait(true);
-        await App.DeviceMonitor.RunMtkAsync(usbDevice!, async session =>
+        await RunMatchedMtkAsync(usbDevice!, matched, async session =>
         {
-            var ready = await MtkBootstrap.MatchAsync(session, SelectedMtkProtocol, matched, token)
+            var ready = await MtkBootstrap.MatchAsync(session, family, matched, token)
                 .ConfigureAwait(true);
             await operation(ready, token).ConfigureAwait(true);
             return true;
@@ -7123,14 +7011,14 @@ public sealed partial class FlashViewModel
         string doneKey)
     {
         if (_busy || _confirming || TopLevel.GetTopLevel(Surface) is not Window owner ||
-            !TryReadMtkSelection(out var usbDevice, out var autoMatch))
+            !TryReadMtkSelection(out var usbDevice, out var kind))
         {
             return;
         }
 
         var language = _localizer;
-        var kind = SelectedMtkStorageKind;
-        if (MtkPowerRequestRefusalKey(SelectedMtkProtocol, mode) is { } refusal)
+        var family = SelectedMtkProtocol;
+        if (MtkPowerRequestRefusalKey(family, mode) is { } refusal)
         {
             AppendLog(language.GetString(refusal));
             return;
@@ -7144,7 +7032,7 @@ public sealed partial class FlashViewModel
                 language.GetString(titleKey), language.GetString(confirmKey));
         }
         finally { _confirming = false; }
-        if (!confirmed) return;
+        if (!confirmed || !MtkSelectionStillCurrent(usbDevice!, family, kind)) return;
 
         using var cancellation = new CancellationTokenSource();
         _flashCancellation = cancellation;
@@ -7152,11 +7040,11 @@ public sealed partial class FlashViewModel
         try
         {
             var matched = await BuildMtkAutoStartupAsync(kind, cancellation.Token);
-            await App.DeviceMonitor.RunMtkAsync(usbDevice!, async session =>
+            await RunMatchedMtkAsync(usbDevice!, matched, async session =>
             {
-                var ready = await MtkBootstrap.MatchAsync(session, SelectedMtkProtocol, matched,
+                var ready = await MtkBootstrap.MatchAsync(session, family, matched,
                     cancellation.Token);
-                await MtkMaintenanceOperations.ShutdownAsync(ready, SelectedMtkProtocol, mode,
+                await MtkMaintenanceOperations.ShutdownAsync(ready, family, mode,
                     cancellation.Token).ConfigureAwait(true);
                 return true;
             }, cancellation.Token);

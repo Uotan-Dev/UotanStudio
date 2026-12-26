@@ -113,7 +113,7 @@ public sealed partial class FlashViewModel
             _confirming = false;
         }
 
-        if (!confirmed) return;
+        if (!confirmed || SelectedDevice?.Key != device.Key) return;
         using var cancellation = new CancellationTokenSource();
         _flashCancellation = cancellation;
         SetBusy(true);

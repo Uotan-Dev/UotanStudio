@@ -488,6 +488,41 @@
                                 </StackPanel>
                             </Border>
 
+                            <Border Classes="InfoCard" IsVisible="{Binding IsDiagnostic}">
+                                <StackPanel>
+                                    <TextBlock Classes="CardCaption" Text="{DynamicResource Device_DiagInfo}" />
+                                    <TextBlock FontSize="12" Opacity="0.7" TextWrapping="Wrap"
+                                               Text="{DynamicResource Device_DiagReadOnly}" />
+                                    <TextBlock Classes="CardLabel" Margin="0,8,0,0" Text="{DynamicResource Device_DiagBasebandSection}" />
+                                    <Grid ColumnDefinitions="150,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="8" Margin="0,8,0,0">
+                                        <TextBlock Grid.Row="0" Grid.Column="0" Classes="CardLabel" Text="{DynamicResource Device_DiagChipPlatform}" />
+                                        <TextBlock Grid.Row="0" Grid.Column="1" Classes="CardValue" Text="{Binding DiagChipPlatform}" />
+                                        <TextBlock Grid.Row="1" Grid.Column="0" Classes="CardLabel" Text="{DynamicResource Device_DiagModemVersion}" />
+                                        <SelectableTextBlock Grid.Row="1" Grid.Column="1" Classes="CardValue" Text="{Binding DiagModemVersion}" TextWrapping="Wrap" />
+                                        <TextBlock Grid.Row="2" Grid.Column="0" Classes="CardLabel" Text="{DynamicResource Device_DiagBuildId}" />
+                                        <SelectableTextBlock Grid.Row="2" Grid.Column="1" Classes="CardValue" Text="{Binding DiagBuildId}" TextWrapping="Wrap" />
+                                    </Grid>
+                                    <TextBlock Classes="CardLabel" Margin="0,12,0,0" Text="{DynamicResource Device_DiagIdentitySection}" />
+                                    <Grid ColumnDefinitions="150,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="8" Margin="0,8,0,0">
+                                        <TextBlock Grid.Row="0" Grid.Column="0" Classes="CardLabel" Text="{DynamicResource Device_DiagImei}" />
+                                        <TextBlock Grid.Row="0" Grid.Column="1" Classes="CardValue" Text="{Binding DiagImei}" />
+                                        <TextBlock Grid.Row="1" Grid.Column="0" Classes="CardLabel" Text="{DynamicResource Device_DiagMeid}" />
+                                        <TextBlock Grid.Row="1" Grid.Column="1" Classes="CardValue" Text="{Binding DiagMeid}" />
+                                        <TextBlock Grid.Row="2" Grid.Column="0" Classes="CardLabel" Text="{DynamicResource Device_DiagDeviceSerial}" />
+                                        <SelectableTextBlock Grid.Row="2" Grid.Column="1" Classes="CardValue" Text="{Binding DiagDeviceSerial}" TextWrapping="Wrap" />
+                                    </Grid>
+                                    <TextBlock Classes="CardLabel" Margin="0,12,0,0" Text="{DynamicResource Device_DiagStorageSection}" />
+                                    <Grid ColumnDefinitions="150,*" RowDefinitions="Auto,Auto,Auto" RowSpacing="8" Margin="0,8,0,0">
+                                        <TextBlock Grid.Row="0" Grid.Column="0" Classes="CardLabel" Text="{DynamicResource Device_DiagNv}" />
+                                        <TextBlock Grid.Row="0" Grid.Column="1" Classes="CardValue" Text="{Binding DiagNvStatus}" />
+                                        <TextBlock Grid.Row="1" Grid.Column="0" Classes="CardLabel" Text="{DynamicResource Device_DiagEfs}" />
+                                        <TextBlock Grid.Row="1" Grid.Column="1" Classes="CardValue" Text="{Binding DiagEfs2Status}" />
+                                        <TextBlock Grid.Row="2" Grid.Column="0" Classes="CardLabel" Text="{DynamicResource Device_DiagLogs}" />
+                                        <TextBlock Grid.Row="2" Grid.Column="1" Classes="CardValue" Text="{Binding DiagLogStatus}" />
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
                             <Border Classes="InfoCard" IsVisible="{Binding IsWindowsPhone}">
                                 <StackPanel>
                                     <TextBlock Classes="CardCaption" Text="{DynamicResource Device_DeviceInfo}" />

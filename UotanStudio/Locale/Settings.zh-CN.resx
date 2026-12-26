@@ -307,10 +307,10 @@
     <value>设备通信</value>
   </data>
   <data name="Settings_AdbServer" xml:space="preserve">
-    <value>ADB Server</value>
+    <value>ADB 服务</value>
   </data>
   <data name="Settings_HdcServer" xml:space="preserve">
-    <value>HDC Server</value>
+    <value>HDC 服务</value>
   </data>
   <data name="Settings_ServerUnchecked" xml:space="preserve">
     <value>尚未检查</value>
@@ -325,19 +325,19 @@
     <value>无法确认（连接错误或超时）</value>
   </data>
   <data name="Settings_StopAdbServer" xml:space="preserve">
-    <value>停止 ADB Server</value>
+    <value>停止 ADB 服务</value>
   </data>
   <data name="Settings_StopHdcServer" xml:space="preserve">
-    <value>停止 HDC Server</value>
+    <value>停止 HDC 服务</value>
   </data>
   <data name="Settings_ServerStopping" xml:space="preserve">
-    <value>正在停止 Server…</value>
+    <value>正在停止服务…</value>
   </data>
   <data name="Settings_ServerStopped" xml:space="preserve">
-    <value>已确认 Server 停止，设备列表已请求刷新。</value>
+    <value>已确认服务停止，设备列表已请求刷新。</value>
   </data>
   <data name="Settings_ServerStopFailed" xml:space="preserve">
-    <value>停止 Server 失败：{0}</value>
+    <value>停止服务失败：{0}</value>
   </data>
   <data name="Settings_RouteMode" xml:space="preserve">
     <value>路由模式</value>
@@ -346,7 +346,7 @@
     <value>自动</value>
   </data>
   <data name="Settings_RouteModeServerOnly" xml:space="preserve">
-    <value>仅 Server</value>
+    <value>仅服务模式</value>
   </data>
   <data name="Settings_RouteModeDirectOnly" xml:space="preserve">
     <value>仅直连 USB</value>
@@ -355,7 +355,7 @@
     <value>保持首次自动识别</value>
   </data>
   <data name="Settings_RouteModeHint" xml:space="preserve">
-    <value>Server 模式与其他应用共用官方程序，直连 USB 模式将使用全原生通信，修改后重启生效。</value>
+    <value>服务模式与其他应用共用官方程序，直连 USB 模式将使用全原生通信，修改后重启生效。</value>
   </data>
   <data name="Settings_RouteModeRestartTitle" xml:space="preserve">
     <value>需要重启</value>

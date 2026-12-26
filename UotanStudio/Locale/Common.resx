@@ -871,7 +871,7 @@ Author: 暮间雾
     <value>The Legacy download agent only serves eMMC; choose XFlash or the XML agent for UFS.</value>
   </data>
   <data name="Flash_MtkLegacyGroup" xml:space="preserve">
-    <value>Legacy download-agent wire parameters</value>
+    <value>Legacy DA advanced settings</value>
   </data>
   <data name="Flash_MtkLegacyNorSelect" xml:space="preserve">
     <value>NOR chip select (hexadecimal)</value>
@@ -889,7 +889,7 @@ Author: 暮间雾
     <value>NAND BMT pool bytes</value>
   </data>
   <data name="Flash_MtkLegacyCompletion" xml:space="preserve">
-    <value>Completion profile</value>
+    <value>Transfer completion mode</value>
   </data>
   <data name="Flash_MtkLegacyAgentPacket" xml:space="preserve">
     <value>Agent packet length (bytes)</value>
@@ -934,7 +934,7 @@ Author: 暮间雾
     <value>Dumped {0}: {1} bytes, SHA-256 {2}</value>
   </data>
   <data name="Flash_EdlReadLun" xml:space="preserve">
-    <value>Dump selected LUN to file</value>
+    <value>Back up entire LUN</value>
   </data>
   <data name="Flash_EdlBootableValueHint" xml:space="preserve">
     <value>LUN (0-255)</value>
@@ -949,10 +949,10 @@ Author: 暮间雾
     <value>Partition name</value>
   </data>
   <data name="Flash_EdlPartitionDigest" xml:space="preserve">
-    <value>Read SHA-256</value>
+    <value>SHA-256 of one selected partition</value>
   </data>
   <data name="Flash_EdlDigestPartitionMissing" xml:space="preserve">
-    <value>Enter the partition whose digest should be read.</value>
+    <value>Select exactly one valid partition.</value>
   </data>
   <data name="Flash_EdlAllowStreamDload" xml:space="preserve">
     <value>Allow Streaming DLOAD for command-mode targets
@@ -991,10 +991,10 @@ Author: 暮间雾
     <value>Read back selected partitions</value>
   </data>
   <data name="Flash_EdlGenerateXml" xml:space="preserve">
-    <value>Generate rawprogram XML</value>
+    <value>Generate rawprogram.xml on backup</value>
   </data>
   <data name="Flash_EdlGeneralizedXml" xml:space="preserve">
-    <value>Generalize XML (fit different storage sizes)</value>
+    <value>Adapt XML to storage size</value>
   </data>
   <data name="Flash_EdlBootImageHint" xml:space="preserve">
     <value>Bootloader control image (8192-byte misc image)</value>
@@ -1117,7 +1117,7 @@ Author: 暮间雾
     <value>Auto</value>
   </data>
   <data name="Flash_EdlStorageType" xml:space="preserve">
-    <value>Storage target</value>
+    <value>Storage type</value>
   </data>
   <data name="Flash_EdlStorageTargetUfs" xml:space="preserve">
     <value>UFS</value>
@@ -1138,16 +1138,16 @@ Author: 暮间雾
     <value>Sector size</value>
   </data>
   <data name="Flash_EdlSlot" xml:space="preserve">
-    <value>A/B slot</value>
+    <value>Firehose programming slot</value>
   </data>
   <data name="Flash_EdlWipeFirst" xml:space="preserve">
-    <value>Leading wipe sectors</value>
+    <value>Leading sectors to zero per LUN</value>
   </data>
   <data name="Flash_EdlWipeFirstInvalid" xml:space="preserve">
     <value>Leading wipe sectors must be 0 or a positive integer.</value>
   </data>
   <data name="Flash_EdlMaxPayload" xml:space="preserve">
-    <value>Write chunk limit</value>
+    <value>Write chunk limit (bytes)</value>
   </data>
   <data name="Flash_EdlMaxPayloadInvalid" xml:space="preserve">
     <value>The write chunk limit must be a multiple of 512 between 512 and 16777216 bytes.</value>
@@ -4203,9 +4203,6 @@ They cannot be imported into a sub-project unpacked from a container. Create a n
   <data name="Flash_Amlogic" xml:space="preserve">
     <value>Amlogic</value>
   </data>
-  <data name="Flash_AmlogicHint" xml:space="preserve">
-    <value>Amlogic USB burning: load an ampack container from the package bar, tick the entries in the partition list and flash the selected partitions. The device information read appears in the device status table.</value>
-  </data>
   <data name="Flash_AmlogicStatusTimeout" xml:space="preserve">
     <value>Reading the device status timed out.</value>
   </data>
@@ -4511,9 +4508,6 @@ They cannot be imported into a sub-project unpacked from a container. Create a n
   <data name="Flash_Tegra" xml:space="preserve">
     <value>NVIDIA Tegra</value>
   </data>
-  <data name="Flash_TegraHint" xml:space="preserve">
-    <value>The three reboot targets the Tegra kernel implements. Force recovery is the software entry into RCM (APX): the boot ROM reads the forced-recovery bit as a request not to boot an image.</value>
-  </data>
   <data name="Flash_TegraInfo_Stage" xml:space="preserve">
     <value>Stage</value>
   </data>
@@ -4524,7 +4518,7 @@ They cannot be imported into a sub-project unpacked from a container. Create a n
     <value>RCM (APX)</value>
   </data>
   <data name="Flash_TegraRcmHint" xml:space="preserve">
-    <value>An RCM boot ROM answers only the download protocol; no shared storage action can run against it. Use Force recovery to enter RCM from a running Android.</value>
+    <value>RCM does not support these reboot commands or generic storage operations.</value>
   </data>
   <data name="Flash_TegraRebootNeedsAdb" xml:space="preserve">
     <value>A Tegra reboot target needs a live Android endpoint; a download port cannot be asked to reboot.</value>
@@ -4539,7 +4533,7 @@ They cannot be imported into a sub-project unpacked from a container. Create a n
     <value>Reboot targets</value>
   </data>
   <data name="Flash_TegraEnterRcm" xml:space="preserve">
-    <value>Enter RCM (APX)</value>
+    <value>Force recovery (RCM)</value>
   </data>
   <data name="Flash_TegraRebootBootloader" xml:space="preserve">
     <value>Reboot to bootloader</value>
@@ -5392,5 +5386,215 @@ They cannot be imported into a sub-project unpacked from a container. Create a n
   </data>
   <data name="Toolbar_More" xml:space="preserve">
     <value>More actions</value>
+  </data>
+  <data name="Flash_GroupStorage" xml:space="preserve">
+    <value>Storage</value>
+  </data>
+  <data name="Flash_GroupWrite" xml:space="preserve">
+    <value>Bundle write policy</value>
+  </data>
+  <data name="Flash_GroupRead" xml:space="preserve">
+    <value>Partition backup</value>
+  </data>
+  <data name="Flash_GroupPower" xml:space="preserve">
+    <value>Power and reboot</value>
+  </data>
+  <data name="Flash_GroupAuth" xml:space="preserve">
+    <value>Authentication and signatures</value>
+  </data>
+  <data name="Flash_GroupTransfer" xml:space="preserve">
+    <value>Advanced transfer settings</value>
+  </data>
+  <data name="Flash_GroupGpt" xml:space="preserve">
+    <value>GPT overrides</value>
+  </data>
+  <data name="Flash_GroupCompatibility" xml:space="preserve">
+    <value>Compatibility</value>
+  </data>
+  <data name="Flash_GroupDanger" xml:space="preserve">
+    <value>Destructive operations</value>
+  </data>
+  <data name="Flash_GroupDram" xml:space="preserve">
+    <value>DRAM initialization</value>
+  </data>
+  <data name="Flash_GroupXml" xml:space="preserve">
+    <value>XML DA tools</value>
+  </data>
+  <data name="Flash_GroupFel" xml:space="preserve">
+    <value>FEL bootstrap</value>
+  </data>
+  <data name="Flash_GroupBoard" xml:space="preserve">
+    <value>Additional boot resources</value>
+  </data>
+  <data name="Flash_GroupFes" xml:space="preserve">
+    <value>FES programming</value>
+  </data>
+  <data name="Flash_MoreWrite" xml:space="preserve">
+    <value>More writes: write by LBA</value>
+  </data>
+  <data name="Flash_MoreRead" xml:space="preserve">
+    <value>More reads: LUN backup, digest or LBA read</value>
+  </data>
+  <data name="Flash_MoreInfo" xml:space="preserve">
+    <value>More queries: storage, device test and sector map</value>
+  </data>
+  <data name="Flash_MoreErase" xml:space="preserve">
+    <value>Destructive operations: erase ranges and format</value>
+  </data>
+  <data name="Flash_FinishReboot" xml:space="preserve">
+    <value>Reboot after flash</value>
+  </data>
+  <data name="Flash_FinishOff" xml:space="preserve">
+    <value>Power off after flash</value>
+  </data>
+  <data name="Flash_StayConnected" xml:space="preserve">
+    <value>No automatic reboot</value>
+  </data>
+  <data name="Flash_VerifyAfter" xml:space="preserve">
+    <value>Verify writes</value>
+  </data>
+  <data name="Flash_VerifyAfterTip" xml:space="preserve">
+    <value>For EDL, MediaTek, Amlogic, SpacemiT and partition-based Rockchip writes. Not used for direct addressing.</value>
+  </data>
+  <data name="Flash_KeepSlot" xml:space="preserve">
+    <value>Keep device setting</value>
+  </data>
+  <data name="Flash_EdlMiscHint" xml:space="preserve">
+    <value>Recovery and Fastbootd write a matching 8192-byte control image to misc before rebooting.</value>
+  </data>
+  <data name="Flash_EdlGptHint" xml:space="preserve">
+    <value>Keep 0 to use the device GPT. Override only with a verified layout.</value>
+  </data>
+  <data name="Flash_EdlNandOnly" xml:space="preserve">
+    <value>Pages per block applies only to NAND. Use 0 for no override.</value>
+  </data>
+  <data name="Flash_EdlWipeHint" xml:space="preserve">
+    <value>Zeroing starts at sector 0 of each affected LUN and may destroy the GPT. Use 0 to disable.</value>
+  </data>
+  <data name="Flash_MtkSelectStorage" xml:space="preserve">
+    <value>Select storage type</value>
+  </data>
+  <data name="Flash_MtkAwaitMatch" xml:space="preserve">
+    <value>Waiting for device and DA match</value>
+  </data>
+  <data name="Flash_MtkLegacyStandard" xml:space="preserve">
+    <value>Standard</value>
+  </data>
+  <data name="Flash_MtkLegacyWait" xml:space="preserve">
+    <value>Wait for SDK post-processing</value>
+  </data>
+  <data name="Flash_MtkLegacyOnly" xml:space="preserve">
+    <value>Available with Legacy DA only</value>
+  </data>
+  <data name="Flash_MtkInfoXFlashOnly" xml:space="preserve">
+    <value>This device query requires XFlash</value>
+  </data>
+  <data name="Flash_MtkNoMatch" xml:space="preserve">
+    <value>No unique usable DA entry</value>
+  </data>
+  <data name="Flash_MtkStorageMismatch" xml:space="preserve">
+    <value>The selected storage type does not match the scatter layout. Check the package and target storage.</value>
+  </data>
+  <data name="Flash_MtkCommandUnavailable" xml:space="preserve">
+    <value>This device stage does not support download agent initialization.</value>
+  </data>
+  <data name="Flash_RkDangerHint" xml:space="preserve">
+    <value>Erase and format are in the erase menu. Forced addressing skips partition bounds checks.</value>
+  </data>
+  <data name="Flash_RkWriteDetail" xml:space="preserve">
+    <value>Write {0} starting at LBA {1}, overwriting {2} sectors. This cannot be undone.</value>
+  </data>
+  <data name="Flash_RkEraseDetail" xml:space="preserve">
+    <value>Erase {1} sectors starting at LBA {0}. This cannot be undone.</value>
+  </data>
+  <data name="Flash_Repartition" xml:space="preserve">
+    <value>Repartition storage</value>
+  </data>
+  <data name="Flash_RepartitionHint" xml:space="preserve">
+    <value>Select only a format confirmed for this FDL2. Repartitioning changes partition boundaries and may destroy all data.</value>
+  </data>
+  <data name="Flash_KeepLayout" xml:space="preserve">
+    <value>Keep current partition table</value>
+  </data>
+  <data name="Flash_DirectLayout" xml:space="preserve">
+    <value>Repartition: direct table (MiB)</value>
+  </data>
+  <data name="Flash_VendorLayout" xml:space="preserve">
+    <value>Repartition: vendor ExtTable</value>
+  </data>
+  <data name="Flash_RepartitionConfirm" xml:space="preserve">
+    <value>Package: {0} · Action: {1} · Rebuilding the partition table may destroy all existing data.</value>
+  </data>
+  <data name="Flash_RepartitionIncomplete" xml:space="preserve">
+    <value>Select all writable package images before repartitioning. Selection is never expanded automatically.</value>
+  </data>
+  <data name="Flash_TegraModes" xml:space="preserve">
+    <value>NVIDIA Tegra · Boot modes</value>
+  </data>
+  <data name="Flash_EdlReadLunConfirm" xml:space="preserve">
+    <value>Back up the entire LUN {1} from {0} to {2} (read-only on device). An existing file may be replaced.</value>
+  </data>
+  <data name="Flash_EdlSetBootableConfirm" xml:space="preserve">
+    <value>Set the bootable storage of {0} to {1}. A wrong selection may prevent booting.</value>
+  </data>
+  <data name="Flash_EdlMiscInvalid" xml:space="preserve">
+    <value>Select an 8192-byte boot control image for this mode, without other commands or data.</value>
+  </data>
+  <data name="Flash_EdlMiscConfirm" xml:space="preserve">
+    <value>Write misc on {0}, LUN {1}, sectors {2}–{3} ({4} bytes), then reboot to {5}.</value>
+  </data>
+  <data name="Flash_EdlMiscUnsafe" xml:space="preserve">
+    <value>Cannot preserve misc contents or verify the partition range. Write stopped.</value>
+  </data>
+  <data name="Flash_EdlHazardTitle" xml:space="preserve">
+    <value>Confirm physical storage changes</value>
+  </data>
+  <data name="Flash_EdlRangeDetail" xml:space="preserve">
+    <value>{0}: LUN {1}, sectors {2}–{3}, {4} bytes</value>
+  </data>
+  <data name="Flash_EdlHazardLeading" xml:space="preserve">
+    <value>Zero from sector 0; GPT may be lost</value>
+  </data>
+  <data name="Flash_EdlHazardErase" xml:space="preserve">
+    <value>Manifest erase</value>
+  </data>
+  <data name="Flash_EdlHazardWipe" xml:space="preserve">
+    <value>Manifest wipe</value>
+  </data>
+  <data name="Flash_EdlHazardAll" xml:space="preserve">
+    <value>The entire physical region, including the partition table, will be overwritten. All data will be lost.</value>
+  </data>
+  <data name="Flash_EdlHazardDenied" xml:space="preserve">
+    <value>Manifest wipe or full-region overwrite is not authorized. Flashing stopped.</value>
+  </data>
+  <data name="Flash_EdlHazardGpt" xml:space="preserve">
+    <value>This range may overlap the primary or backup GPT. Check the partition table.</value>
+  </data>
+  <data name="Flash_EdlHazardUfs" xml:space="preserve">
+    <value>UFS provisioning may change the LUN layout and destroy existing data.</value>
+  </data>
+  <data name="Flash_EdlHazardManifest" xml:space="preserve">
+    <value>Manifest {0}</value>
+  </data>
+  <data name="Flash_UnisocNeedPackage" xml:space="preserve">
+    <value>Load a UNISOC PAC package first.</value>
+  </data>
+  <data name="Flash_NoPartitionSelected" xml:space="preserve">
+    <value>Select a partition first.</value>
+  </data>
+  <data name="Flash_LoadRow" xml:space="preserve">
+    <value>Use loader from the list</value>
+  </data>
+  <data name="Flash_SunxiFullWarning" xml:space="preserve">
+    <value>Erase the entire storage, including unselected partitions, then write selected images. All existing data will be lost.</value>
+  </data>
+  <data name="Flash_AmbiguousLabels" xml:space="preserve">
+    <value>Select manifest partitions to write. Partial writes require non-empty labels and all entries with the same label must be selected together.</value>
+  </data>
+  <data name="Flash_EdlSparseVerifyUnsupported" xml:space="preserve">
+    <value>Verification is unavailable for a manifest-free sparse EDL image. No write started.</value>
+  </data>
+  <data name="Flash_AmlogicEraseWarning" xml:space="preserve">
+    <value>Erasing storage before flashing may also remove unselected partitions. This cannot be undone.</value>
   </data>
 </root>

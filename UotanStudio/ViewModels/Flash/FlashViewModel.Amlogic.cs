@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.ComponentModel;
 using UotanStudio.Comm.Protocols.Amlogic;
 using UotanStudio.Services.Devices;
 using UotanStudio.Services.Flash;
+using UotanStudio.Services.Ui;
 using UotanStudio.UiAbstractions;
 
 namespace UotanStudio.ViewModels.Flash;
@@ -42,16 +43,6 @@ public sealed partial class FlashViewModel
     [ObservableProperty]
     private bool _amlogicEraseBeforeFlash;
 
-    /// <summary>Whether the write verifies every written partition against its SHA-1 record.
-    /// <para>写入是否按 SHA-1 记录校验每个已写分区。</para></summary>
-    [ObservableProperty]
-    private bool _amlogicVerifyAfterFlash = true;
-
-    /// <summary>Whether the device reboots once the write finished; cleared to power it off instead.
-    /// <para>写入完成后设备是否重启；取消时改为关机。</para></summary>
-    [ObservableProperty]
-    private bool _amlogicRebootAfterFlash = true;
-
     /// <summary>Whether a container plan is loaded, which is what the shared flash action needs.
     /// <para>是否已加载容器计划，即通用烧录动作所需的条件。</para></summary>
     internal bool HasAmlogicPlan => _amlogicPackage is not null;
@@ -68,8 +59,6 @@ public sealed partial class FlashViewModel
         RegisterGate("AmlogicExpander", FlashControlGate.SectionHeader("AmlogicExpander"));
         RegisterGate("AmlogicPane", FlashControlGate.Section("AmlogicPane", FlashDeviceMode.Amlogic, busyDisabled: true));
         RegisterGate("AmlogicEraseBox", FlashControlGate.BusyOnly("AmlogicEraseBox"));
-        RegisterGate("AmlogicVerifyBox", FlashControlGate.BusyOnly("AmlogicVerifyBox"));
-        RegisterGate("AmlogicRebootBox", FlashControlGate.BusyOnly("AmlogicRebootBox"));
     }
 
     /// <summary>
@@ -271,6 +260,31 @@ public sealed partial class FlashViewModel
             language.GetString(AmlogicEraseBeforeFlash ? "Flash_AmlogicEraseOn" : "Flash_AmlogicEraseOff")));
 
         var planPath = _amlogicPackage.SourcePath;
+        var erase = AmlogicEraseBeforeFlash;
+        var verify = VerifyAfterFlash;
+        var reboot = RebootRequested;
+        if (erase)
+        {
+            if (TopLevel.GetTopLevel(Surface) is not Window owner) return;
+            _confirming = true;
+            try
+            {
+                if (!await DialogService.ConfirmDangerousAsync(owner, new DangerousConfirmRequest
+                {
+                    TabTitle = language.GetString("Flash_Amlogic"),
+                    Title = language.GetString("Flash_AmlogicErase"),
+                    Detail = language.GetString("Flash_AmlogicEraseWarning"),
+                    ConfirmWord = "WIPE",
+                    DeviceIdentifier = device.DisplayName
+                }).ConfigureAwait(true)) return;
+            }
+            finally
+            {
+                _confirming = false;
+            }
+
+            if (device.Key != SelectedDevice?.Key || _amlogicPackage?.SourcePath != planPath) return;
+        }
         using var cancellation = new CancellationTokenSource();
         _flashCancellation = cancellation;
         SetBusy(true);
@@ -284,10 +298,10 @@ public sealed partial class FlashViewModel
             {
                 FlashConfirmation = AmlogicFlashOptions.RequiredConfirmation,
                 Mode = AmlogicFlashMode.Partition,
-                EraseStorage = AmlogicEraseBeforeFlash,
+                EraseStorage = erase,
                 Partitions = partitions,
-                VerifyAfter = AmlogicVerifyAfterFlash,
-                CompletionAction = AmlogicRebootAfterFlash ? AmlogicRebootMode.Reboot : AmlogicRebootMode.PowerOff,
+                VerifyAfter = verify,
+                CompletionAction = reboot ? AmlogicRebootMode.Reboot : AmlogicRebootMode.PowerOff,
             };
             var reportedStage = string.Empty;
             var progress = new Progress<AmlogicFlashProgress>(report =>

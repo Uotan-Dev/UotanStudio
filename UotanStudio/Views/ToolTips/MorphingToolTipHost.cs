@@ -38,8 +38,6 @@ internal static class MorphingToolTipHost
             return;
         }
 
-        // WindowOpenedEvent fires before the window template is applied; wait for the template so
-        // the VisualLayerManager and its overlay layer exist.
         window.TemplateApplied += OnWindowTemplateApplied;
         void OnWindowTemplateApplied(object? sender, TemplateAppliedEventArgs args)
         {

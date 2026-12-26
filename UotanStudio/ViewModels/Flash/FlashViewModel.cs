@@ -426,10 +426,8 @@ public sealed partial class FlashViewModel : ObservableObject
     private bool _isBusy;
 
     /// <summary>
-    /// Whether the SpacemiT package flash run reads every written partition back and compares it against the source
-    /// image; bound to the SpacemiT-only option check box and passed to the flasher as its verification switch.
-    /// <para>进迭时空烧录包烧录运行是否把每个写入的分区回读并与源镜像比对；绑定到进迭时空专属选项复选框，
-    /// 并作为校验开关传给烧录器。</para>
+    /// Requests verification on supported flash paths.
+    /// <para>请求在支持校验的烧录路径中执行写入校验。</para>
     /// </summary>
     [ObservableProperty]
     private bool _verifyAfterFlash;

@@ -51,13 +51,11 @@
         </Style>
     </Window.Styles>
     <Grid Margin="20,52,20,20" ColumnDefinitions="300,*" ColumnSpacing="20">
-        <Grid RowDefinitions="Auto,Auto,Auto,*" RowSpacing="10">
-            <CheckBox Content="{DynamicResource FlowManager_AllowDeviceModification}"
-                      IsChecked="{Binding AllowDeviceModification, Mode=TwoWay}" />
-            <TextBox Grid.Row="1" x:Name="PluginSearchBox" Height="32" VerticalContentAlignment="Center"
+        <Grid RowDefinitions="Auto,Auto,*" RowSpacing="10">
+            <TextBox Grid.Row="0" x:Name="PluginSearchBox" Height="32" VerticalContentAlignment="Center"
                      Text="{Binding Search, Mode=TwoWay}"
                      PlaceholderText="{DynamicResource Plugin_Search}" />
-            <Grid Grid.Row="2" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
+            <Grid Grid.Row="1" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="8">
                 <TextBlock Text="{DynamicResource Plugin_Library}" FontWeight="SemiBold"
                            VerticalAlignment="Center" />
                 <Button Grid.Column="1" Classes="plugin-action" Click="ImportClick">
@@ -71,7 +69,7 @@
                     <icons:Refresh Width="16" Height="16" />
                 </Button>
             </Grid>
-            <Grid Grid.Row="3">
+            <Grid Grid.Row="2">
                 <StackPanel IsVisible="{Binding !HasSelection}"
                             HorizontalAlignment="Center" VerticalAlignment="Center"
                             Spacing="6">

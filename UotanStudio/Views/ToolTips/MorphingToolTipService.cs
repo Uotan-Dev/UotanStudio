@@ -201,8 +201,6 @@ internal sealed class MorphingToolTipService : IDisposable
         };
         TextBlock.SetTextWrapping(_currentPresenter, TextWrapping.Wrap);
 
-        // ContentPresenter clears its own local DataContext when presenting a Control, so wrapping each
-        // presenter in a Decorator preserves the hovered target's DataContext via normal inheritance.
         _outgoingScope = new Decorator
         {
             IsHitTestVisible = false,
@@ -230,7 +228,6 @@ internal sealed class MorphingToolTipService : IDisposable
         transformGroup.Children.Add(_cardScale);
         transformGroup.Children.Add(_cardMicroOffset);
 
-        // The card is a plain Border so its theme colors come from the existing Semi ToolTip resources.
         _cardHost = new Border
         {
             ClipToBounds = true,
@@ -572,7 +569,6 @@ internal sealed class MorphingToolTipService : IDisposable
             return;
         }
 
-        // Opening, Open, WarmGrace, or Closing -> warm switch!
         CancelDeadline();
 
         if (!ReferenceEquals(root, _currentAnchorRoot))
@@ -669,7 +665,6 @@ internal sealed class MorphingToolTipService : IDisposable
         var shouldGlide = MorphingToolTipGeometry.ShouldGlide(oldCenter, targetCenter);
         if (shouldGlide)
         {
-            // Cross-fade non-Visual outgoing content only; never re-parent an active Visual.
             if (hasContentChanged && oldContent is not null && oldContent is not Visual)
             {
                 _outgoingScope.DataContext = oldDataContext;
@@ -686,7 +681,6 @@ internal sealed class MorphingToolTipService : IDisposable
             }
             else if (hasContentChanged && oldContent is Visual)
             {
-                // Still fade the incoming presenter so Visual-backed tooltips do not pop abruptly.
                 _outgoingScope.IsVisible = false;
                 ClearPresenter(_outgoingPresenter, _outgoingScope);
                 _currentScope.Opacity = 0.0;
@@ -711,7 +705,6 @@ internal sealed class MorphingToolTipService : IDisposable
         }
         else
         {
-            // Far jump: snap position & size cleanly and resize envelope once, playing a crisp pop-in.
             _outgoingScope.IsVisible = false;
             ClearPresenter(_outgoingPresenter, _outgoingScope);
             _currentScope.Opacity = 1.0;
@@ -980,7 +973,6 @@ internal sealed class MorphingToolTipService : IDisposable
         Size targetInnerSize,
         double durationMs)
     {
-        // Grow envelope once up front if target expands in either axis so neither old nor new card clips.
         var targetEnvelope = ToEnvelopeSize(targetCardSize);
         var neededEnvelopeW = Math.Max(_envelopeSize.Width, targetEnvelope.Width);
         var neededEnvelopeH = Math.Max(_envelopeSize.Height, targetEnvelope.Height);
@@ -997,7 +989,6 @@ internal sealed class MorphingToolTipService : IDisposable
         _geometryAnimDurationMs = durationMs;
         _isAnimatingGeometry = true;
 
-        // Lock incoming scope arrange size so it never reflows per frame while morphing.
         MorphContentPanel.SetLockedArrangeSize(_currentScope, targetInnerSize);
         _hasActiveAnimation = true;
         ScheduleAnimationFrame();
@@ -1020,7 +1011,6 @@ internal sealed class MorphingToolTipService : IDisposable
         scope.DataContext = null;
         presenter.Content = null;
         presenter.ContentTemplate = null;
-        // Hidden scopes are skipped by layout, so explicitly materialize removal to detach template views immediately.
         presenter.UpdateChild();
         MorphContentPanel.SetLockedArrangeSize(scope, null);
     }
@@ -1116,7 +1106,6 @@ internal sealed class MorphingToolTipService : IDisposable
         var maxInnerW = Math.Max(16.0, clampedMaxWidth - borderH);
         var maxInnerH = Math.Max(16.0, clampedMaxHeight - borderV);
         var roundedDesired = LayoutHelper.RoundLayoutSizeUp(desiredSize, scaling);
-        // Add a 1 DIP horizontal cushion so sub-pixel TextLayout float drift cannot trigger a stray last-char wrap.
         var innerWidth = Math.Min(maxInnerW, roundedDesired.Width + 1.0);
         var innerHeight = Math.Min(maxInnerH, roundedDesired.Height);
         var cardWidth = Math.Clamp(LayoutHelper.RoundLayoutValueUp(innerWidth + borderH, scaling), MinCardWidth, clampedMaxWidth);
@@ -1556,7 +1545,6 @@ internal sealed class MorphingToolTipService : IDisposable
         }
 
         _isTrackedTargetRefreshPending = true;
-        // Coalesce non-atomic Tip/ContentTemplate/DataContext/sizing updates within one frame before rebuilding content.
         Dispatcher.UIThread.Post(ApplyTrackedTargetRefresh, DispatcherPriority.Normal);
     }
 
@@ -1668,7 +1656,6 @@ internal sealed class MorphingToolTipService : IDisposable
                     continue;
                 }
 
-                // Measure the live scope unconstrained so async content changes are detected even mid-morph.
                 var measureSize = ReferenceEquals(child, LiveChild)
                     ? (UnconstrainedMaxSize ?? availableSize)
                     : (GetLockedArrangeSize(child) ?? UnconstrainedMaxSize ?? availableSize);

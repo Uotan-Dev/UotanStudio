@@ -372,60 +372,79 @@ public partial class FlashView : UserControl
     private void OnReadInfoClick(object? sender, RoutedEventArgs e) => _model.OnReadInfoClick(sender, e);
     private void OnReadPartitionTableClick(object? sender, RoutedEventArgs e) =>
         _model.OnReadPartitionTableClick(sender, e);
+    private string? _operationDevice;
+
+    private void OnOperationMenuOpening(object? sender, EventArgs e)
+    {
+        if (sender is not MenuFlyout menu)
+        {
+            return;
+        }
+
+        _operationDevice = _model.OperationDeviceKey;
+        foreach (var item in menu.Items.OfType<MenuItem>())
+        {
+            item.IsEnabled = item.Tag is string action && _model.CanRunExtra(action, _operationDevice);
+        }
+    }
+
+    private async void OnOperationMenuClick(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not MenuItem { Tag: string action } || !_model.CanRunExtra(action, _operationDevice))
+        {
+            return;
+        }
+
+        switch (action)
+        {
+            case "LoaderRow": await _model.TryLoadBootFromLoaderRowAsync(); break;
+            case "SlotSetA": _model.OnSlotSetAClick(sender, e); break;
+            case "SlotSetB": _model.OnSlotSetBClick(sender, e); break;
+            case "SlotResetCurrent": _model.OnSlotResetCurrentClick(sender, e); break;
+            case "RkLbaWrite": _model.OnRkLbaWriteClick(sender, e); break;
+            case "RkGetStorage": _model.OnRkGetStorageClick(sender, e); break;
+            case "RkTestDevice": _model.OnRkTestDeviceClick(sender, e); break;
+            case "RkUserSectorMap": _model.OnRkUserSectorMapClick(sender, e); break;
+            case "EdlReadLun": _model.OnEdlReadLunClick(sender, e); break;
+            case "EdlPartitionDigest": _model.OnEdlPartitionDigestClick(sender, e); break;
+            case "RkLbaRead": _model.OnRkLbaReadClick(sender, e); break;
+            case "RkEraseSectors": _model.OnRkEraseSectorsClick(sender, e); break;
+            case "RkEraseUserData": _model.OnRkEraseUserDataClick(sender, e); break;
+            case "RkEraseSystem": _model.OnRkEraseSystemClick(sender, e); break;
+            case "RkEraseFlash": _model.OnRkEraseFlashClick(sender, e); break;
+            case "RkLowerFormat": _model.OnRkLowerFormatClick(sender, e); break;
+        }
+    }
+
     private void OnFlashSelectedClick(object? sender, RoutedEventArgs e) => _model.OnFlashSelectedClick(sender, e);
-    private void OnFlashEdlBundleClick(object? sender, RoutedEventArgs e) => _model.OnFlashEdlBundleClick(sender, e);
     private void OnEraseSelectedClick(object? sender, RoutedEventArgs e) => _model.OnEraseSelectedClick(sender, e);
 
-    private void OnSlotSetBClick(object? sender, RoutedEventArgs e) => _model.OnSlotSetBClick(sender, e);
     private void OnCancelFlashClick(object? sender, RoutedEventArgs e) => _model.OnCancelFlashClick(sender, e);
     private void OnRootFileSourceChanged(object? sender, SelectionChangedEventArgs e) => _model.OnRootFileSourceChanged(sender, e);
     private void OnReadbackSelectedClick(object? sender, RoutedEventArgs e) => _model.OnReadbackSelectedClick(sender, e);
     private void OnChooseRootPackageClick(object? sender, RoutedEventArgs e) => _model.OnChooseRootPackageClick(sender, e);
-    private void OnChooseMtkDaClick(object? sender, RoutedEventArgs e) => _model.OnChooseMtkDaClick(sender, e);
     private void OnChooseMtkEmiClick(object? sender, RoutedEventArgs e) => _model.OnChooseMtkEmiClick(sender, e);
     private void OnChooseMtkKeyDirClick(object? sender, RoutedEventArgs e) => _model.OnChooseMtkKeyDirClick(sender, e);
     private void OnChooseMtkAuthFileClick(object? sender, RoutedEventArgs e) => _model.OnChooseMtkAuthFileClick(sender, e);
-    private void OnMtkFlashClick(object? sender, RoutedEventArgs e) => _model.OnMtkFlashClick(sender, e);
-    private void OnMtkReadbackClick(object? sender, RoutedEventArgs e) => _model.OnMtkReadbackClick(sender, e);
-    private void OnMtkEraseClick(object? sender, RoutedEventArgs e) => _model.OnMtkEraseClick(sender, e);
-    private void OnMtkSetSpeedClick(object? sender, RoutedEventArgs e) => _model.OnMtkSetSpeedClick(sender, e);
-    private void OnMtkRebootClick(object? sender, RoutedEventArgs e) => _model.OnMtkRebootClick(sender, e);
     private void OnMtkXmlPropertyQueryClick(object? sender, RoutedEventArgs e) => _model.OnMtkXmlPropertyQueryClick(sender, e);
     private void OnEdlChooseProgrammerClick(object? sender, RoutedEventArgs e) => _model.OnEdlChooseProgrammerClick(sender, e);
     private void OnEdlChooseSignatureClick(object? sender, RoutedEventArgs e) => _model.OnEdlChooseSignatureClick(sender, e);
     private void OnEdlClearSignatureClick(object? sender, RoutedEventArgs e) => _model.OnEdlClearSignatureClick(sender, e);
     private void OnEdlProgrammerPickChanged(object? sender, SelectionChangedEventArgs e) => _model.OnEdlProgrammerPickChanged(sender, e);
-    private void OnEdlResetClick(object? sender, RoutedEventArgs e) => _model.OnEdlResetClick(sender, e);
-    private void OnEdlReadLunClick(object? sender, RoutedEventArgs e) => _model.OnEdlReadLunClick(sender, e);
     private void OnEdlSetBootableClick(object? sender, RoutedEventArgs e) => _model.OnEdlSetBootableClick(sender, e);
-    private void OnEdlPartitionDigestClick(object? sender, RoutedEventArgs e) => _model.OnEdlPartitionDigestClick(sender, e);
     private void OnEdlRebootTargetClick(object? sender, RoutedEventArgs e) => _model.OnEdlRebootTargetClick(sender, e);
     private void OnEdlBootImageClick(object? sender, RoutedEventArgs e) => _model.OnEdlBootImageClick(sender, e);
     private void OnExtractSelectedClick(object? sender, RoutedEventArgs e) => _model.OnExtractSelectedClick(sender, e);
     private void OnBuildWiredPackageClick(object? sender, RoutedEventArgs e) => _model.OnBuildWiredPackageClick(sender, e);
-    private void OnSlotResetCurrentClick(object? sender, RoutedEventArgs e) => _model.OnSlotResetCurrentClick(sender, e);
-    private void OnSlotSetAClick(object? sender, RoutedEventArgs e) => _model.OnSlotSetAClick(sender, e);
     private void OnRkEnterMaskromClick(object? sender, RoutedEventArgs e) => _model.OnRkEnterMaskromClick(sender, e);
     private void OnRkExportConfigClick(object? sender, RoutedEventArgs e) => _model.OnRkExportConfigClick(sender, e);
-    private void OnRkTestDeviceClick(object? sender, RoutedEventArgs e) => _model.OnRkTestDeviceClick(sender, e);
-    private void OnRkGetStorageClick(object? sender, RoutedEventArgs e) => _model.OnRkGetStorageClick(sender, e);
     private void OnRkSwitchStorageClick(object? sender, RoutedEventArgs e) => _model.OnRkSwitchStorageClick(sender, e);
-    private void OnRkEraseFlashClick(object? sender, RoutedEventArgs e) => _model.OnRkEraseFlashClick(sender, e);
-    private void OnRkEraseSystemClick(object? sender, RoutedEventArgs e) => _model.OnRkEraseSystemClick(sender, e);
-    private void OnRkLowerFormatClick(object? sender, RoutedEventArgs e) => _model.OnRkLowerFormatClick(sender, e);
-    private void OnRkEraseUserDataClick(object? sender, RoutedEventArgs e) => _model.OnRkEraseUserDataClick(sender, e);
-    private void OnRkUserSectorMapClick(object? sender, RoutedEventArgs e) => _model.OnRkUserSectorMapClick(sender, e);
-    private void OnRkLbaReadClick(object? sender, RoutedEventArgs e) => _model.OnRkLbaReadClick(sender, e);
-    private void OnRkLbaWriteClick(object? sender, RoutedEventArgs e) => _model.OnRkLbaWriteClick(sender, e);
-    private void OnRkEraseSectorsClick(object? sender, RoutedEventArgs e) => _model.OnRkEraseSectorsClick(sender, e);
     private void OnSunxiChooseFes1Click(object? sender, RoutedEventArgs e) => _model.OnSunxiChooseFes1Click(sender, e);
     private void OnSunxiChooseUbootClick(object? sender, RoutedEventArgs e) => _model.OnSunxiChooseUbootClick(sender, e);
-    private void OnSunxiBootFesClick(object? sender, RoutedEventArgs e) => _model.OnSunxiBootFesClick(sender, e);
     private void OnSunxiChooseDtbClick(object? sender, RoutedEventArgs e) => _model.OnSunxiChooseDtbClick(sender, e);
     private void OnSunxiChooseSysConfigClick(object? sender, RoutedEventArgs e) => _model.OnSunxiChooseSysConfigClick(sender, e);
     private void OnSunxiChooseBoardConfigClick(object? sender, RoutedEventArgs e) => _model.OnSunxiChooseBoardConfigClick(sender, e);
     private void OnNvidiaRebootBootloaderClick(object? sender, RoutedEventArgs e) => _model.OnNvidiaRebootBootloaderClick(sender, e);
     private void OnNvidiaRebootRecoveryClick(object? sender, RoutedEventArgs e) => _model.OnNvidiaRebootRecoveryClick(sender, e);
-    private void OnNvidiaRebootForcedRecoveryClick(object? sender, RoutedEventArgs e) => _model.OnNvidiaRebootForcedRecoveryClick(sender, e);
     private void OnNvidiaEnterRcmClick(object? sender, RoutedEventArgs e) => _model.OnNvidiaEnterRcmClick(sender, e);
 }

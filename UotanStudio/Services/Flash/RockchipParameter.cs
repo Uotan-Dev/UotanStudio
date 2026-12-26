@@ -1,5 +1,7 @@
+using System.Buffers.Binary;
 using System.Globalization;
 using System.Text;
+using UotanStudio.Hash.RockchipCrc32;
 
 namespace UotanStudio.Services.Flash;
 
@@ -136,7 +138,11 @@ public static class RockchipParameterParser
     /// <exception cref="InvalidDataException">The file has no <c>mtdparts</c> marker or an entry is malformed.
     /// <para>文件没有 <c>mtdparts</c> 标记或某个条目格式无效。</para></exception>
     public static IReadOnlyList<RockchipPartition> Parse(string filePath)
+        => Parse(filePath, CancellationToken.None);
+
+    internal static IReadOnlyList<RockchipPartition> Parse(string filePath, CancellationToken cancellationToken)
     {
+        cancellationToken.ThrowIfCancellationRequested();
         if (string.IsNullOrWhiteSpace(filePath))
         {
             throw new ArgumentException("Parameter file path must not be empty.", nameof(filePath));
@@ -149,20 +155,254 @@ public static class RockchipParameterParser
 
         using var stream = File.OpenRead(filePath);
         var length = (int)Math.Min(stream.Length, RockchipParmContainer.MaxParameterSectors * SectorSize);
-        var bytes = new byte[length];
-        var read = 0;
-        while (read < length)
+        Span<byte> header = stackalloc byte[RockchipParmContainer.HeaderLength];
+        var count = stream.ReadAtLeast(header, header.Length, throwOnEndOfStream: false);
+        var wrapped = RockchipParmContainer.HasMagic(header[..count]);
+        if (wrapped)
         {
-            var chunk = stream.Read(bytes, read, length - read);
-            if (chunk == 0)
+            if (count < header.Length)
             {
-                break;
+                throw new InvalidDataException("The data does not start with the Rockchip PARM magic.");
             }
 
-            read += chunk;
+            var payloadLength = BinaryPrimitives.ReadUInt32LittleEndian(header[4..]);
+            if (payloadLength == 0 || payloadLength > length - header.Length - RockchipParmContainer.TrailerLength)
+            {
+                throw new InvalidDataException(
+                    $"The PARM payload length {payloadLength} does not fit the {length} bytes read.");
+            }
+
+            length = (int)payloadLength;
         }
 
-        return ParseBytes(bytes.AsSpan(0, read));
+        var index = new ParameterIndex();
+        var bytes = new byte[4096];
+        var chars = new char[Encoding.UTF8.GetMaxCharCount(bytes.Length)];
+        var checksum = ScanPayload(index.Scan);
+        index.EndLine();
+        var (start, end) = index.GetEntryRange();
+        var partitions = new List<RockchipPartition>();
+        var entry = new StringBuilder();
+        if (ScanPayload(ReadEntries) != checksum)
+        {
+            throw new InvalidDataException("The Rockchip parameter changed while being read.");
+        }
+
+        FinishEntry();
+        return partitions;
+
+        uint ScanPayload(Action<ReadOnlySpan<char>, int> consume)
+        {
+            stream.Position = wrapped ? RockchipParmContainer.HeaderLength : 0;
+            var decoder = Encoding.UTF8.GetDecoder();
+            var position = 0;
+            var remaining = length;
+            var crc = 0u;
+            while (remaining > 0)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                var chunk = bytes.AsSpan(0, Math.Min(remaining, bytes.Length));
+                stream.ReadExactly(chunk);
+                remaining -= chunk.Length;
+                crc = RockchipCrc32.Compute(chunk, crc);
+
+                var decoded = decoder.GetChars(chunk, chars, flush: remaining == 0);
+                consume(chars.AsSpan(0, decoded), position);
+                position += decoded;
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            if (wrapped)
+            {
+                var trailer = bytes.AsSpan(0, RockchipParmContainer.TrailerLength);
+                stream.ReadExactly(trailer);
+                if (crc != BinaryPrimitives.ReadUInt32LittleEndian(trailer))
+                {
+                    throw new InvalidDataException("The PARM payload CRC-32 does not match the stored value.");
+                }
+            }
+
+            return crc;
+        }
+
+        void ReadEntries(ReadOnlySpan<char> chunk, int position)
+        {
+            var from = Math.Max(0, start - position);
+            var to = Math.Min(chunk.Length, end - position);
+            if (from >= to)
+            {
+                return;
+            }
+
+            var text = chunk[from..to];
+            int comma;
+            while ((comma = text.IndexOf(',')) >= 0)
+            {
+                entry.Append(text[..comma]);
+                FinishEntry();
+                text = text[(comma + 1)..];
+            }
+
+            entry.Append(text);
+        }
+
+        void FinishEntry()
+        {
+            var segment = entry.ToString().Trim();
+            entry.Clear();
+            if (segment.Length > 0)
+            {
+                partitions.Add(ParseEntry(segment, index.Guids));
+            }
+        }
+    }
+
+    private sealed class ParameterIndex
+    {
+        private const string Marker = "mtdparts=";
+        private readonly char[] _prefix = new char[Marker.Length];
+        private readonly StringBuilder _uuid = new();
+        private int _prefixLength;
+        private bool _ignoreLine;
+        private bool _uuidLine;
+        private bool _commandLine;
+        private bool _foundCommand;
+        private int _start = -1;
+        private int _end = -1;
+        private int _firstColon = -1;
+        private int _lastColon = -1;
+        private int _lastClose = -1;
+        private InvalidDataException? _uuidError;
+
+        public Dictionary<string, Guid> Guids { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+        public void Scan(ReadOnlySpan<char> chunk, int position)
+        {
+            foreach (var c in chunk)
+            {
+                if (c is '\r' or '\n' or '\0')
+                {
+                    EndLine();
+                }
+                else if (!_ignoreLine)
+                {
+                    ScanCharacter(c, position);
+                }
+
+                position++;
+            }
+        }
+
+        private void ScanCharacter(char c, int position)
+        {
+            if (_uuidLine)
+            {
+                _uuid.Append(c);
+                return;
+            }
+
+            if (_commandLine && _start >= 0)
+            {
+                _end = position + 1;
+                if (c == ':')
+                {
+                    if (_firstColon < 0)
+                    {
+                        _firstColon = position;
+                    }
+
+                    _lastColon = position;
+                }
+                else if (c == ')')
+                {
+                    _lastClose = position;
+                }
+
+                return;
+            }
+
+            if (_prefixLength == 0 && char.IsWhiteSpace(c))
+            {
+                return;
+            }
+
+            if (_prefixLength == 0 && c == '#')
+            {
+                _ignoreLine = true;
+                return;
+            }
+
+            if (_prefixLength == Marker.Length)
+            {
+                _prefix.AsSpan(1).CopyTo(_prefix);
+                _prefixLength--;
+            }
+
+            _prefix[_prefixLength++] = c;
+            ReadOnlySpan<char> prefix = _prefix.AsSpan(0, _prefixLength);
+            if (prefix.Equals("uuid:", StringComparison.OrdinalIgnoreCase))
+            {
+                _uuidLine = true;
+            }
+            else if (_foundCommand)
+            {
+                _ignoreLine = _prefixLength >= "uuid:".Length;
+            }
+            else if (prefix.Equals("CMDLINE:", StringComparison.OrdinalIgnoreCase))
+            {
+                _commandLine = true;
+            }
+            else if (prefix.Equals(Marker, StringComparison.OrdinalIgnoreCase))
+            {
+                _commandLine = true;
+                _start = _end = position + 1;
+            }
+        }
+
+        public void EndLine()
+        {
+            if (_uuidLine && _uuidError is null)
+            {
+                try
+                {
+                    var (name, guid) = ParseUuidRecord(_uuid.ToString().TrimEnd());
+                    Guids[name] = guid;
+                }
+                catch (InvalidDataException ex)
+                {
+                    _uuidError = ex;
+                }
+            }
+
+            _uuid.Clear();
+            _foundCommand |= _commandLine;
+            _commandLine = false;
+            _ignoreLine = false;
+            _uuidLine = false;
+            _prefixLength = 0;
+        }
+
+        public (int Start, int End) GetEntryRange()
+        {
+            if (_uuidError is not null)
+            {
+                throw _uuidError;
+            }
+
+            if (!_foundCommand)
+            {
+                throw new InvalidDataException("No 'CMDLINE:' line or mtdparts= marker found in the parameter text.");
+            }
+
+            if (_start < 0)
+            {
+                throw new InvalidDataException("No 'mtdparts=' found in CMDLINE; not a Rockchip parameter partition table.");
+            }
+
+            var start = _firstColon < 0 ? _start : _firstColon + 1;
+            var end = _lastClose >= start && _lastColon > _lastClose ? _lastColon : _end;
+            return (start, end);
+        }
     }
 
     /// <summary>
@@ -281,10 +521,7 @@ public static class RockchipParameterParser
                 continue;
             }
 
-            var entry = ParseEntry(segment);
-            partitions.Add(guids.TryGetValue(entry.BareName, out var guid)
-                ? new RockchipPartition(entry.Name, entry.SizeSectors, entry.OffsetSectors, guid)
-                : entry);
+            partitions.Add(ParseEntry(segment, guids));
         }
 
         return partitions;
@@ -321,6 +558,14 @@ public static class RockchipParameterParser
         }
 
         return (name, guid);
+    }
+
+    private static RockchipPartition ParseEntry(string entry, Dictionary<string, Guid> guids)
+    {
+        var partition = ParseEntry(entry);
+        return guids.TryGetValue(partition.BareName, out var guid)
+            ? new RockchipPartition(partition.Name, partition.SizeSectors, partition.OffsetSectors, guid)
+            : partition;
     }
 
     /// <summary>

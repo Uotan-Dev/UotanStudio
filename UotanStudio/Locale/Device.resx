@@ -417,6 +417,57 @@
   <data name="Device_DiagPort" xml:space="preserve">
     <value>Diag Port</value>
   </data>
+  <data name="Device_DiagInfo" xml:space="preserve">
+    <value>DIAG Interface</value>
+  </data>
+  <data name="Device_DiagReadOnly" xml:space="preserve">
+    <value>Read-only discovery information. NV and EFS data are not read automatically.</value>
+  </data>
+  <data name="Device_DiagTransport" xml:space="preserve">
+    <value>Transport</value>
+  </data>
+  <data name="Device_DiagEndpoint" xml:space="preserve">
+    <value>Endpoint Key</value>
+  </data>
+  <data name="Device_DiagBaseband" xml:space="preserve">
+    <value>Baseband</value>
+  </data>
+  <data name="Device_DiagBasebandUnavailable" xml:space="preserve">
+    <value>No generic baseband query has been run</value>
+  </data>
+  <data name="Device_DiagNv" xml:space="preserve">
+    <value>Numbered NV</value>
+  </data>
+  <data name="Device_DiagNvSummary" xml:space="preserve">
+    <value>Read capability available; no NV item was read automatically</value>
+  </data>
+  <data name="Device_DiagEfs" xml:space="preserve">
+    <value>EFS2</value>
+  </data>
+  <data name="Device_DiagEfsSummary" xml:space="preserve">
+    <value>Read-only directory/file capability available; no file was read automatically</value>
+  </data>
+  <data name="Device_DiagLogs" xml:space="preserve">
+    <value>Log frames</value>
+  </data>
+  <data name="Device_DiagLogSummary" xml:space="preserve">
+    <value>Not collected by the device manager</value>
+  </data>
+  <data name="Device_DiagBasebandSection" xml:space="preserve"><value>Baseband Information</value></data>
+  <data name="Device_DiagChipPlatform" xml:space="preserve"><value>Chip Platform</value></data>
+  <data name="Device_DiagModemVersion" xml:space="preserve"><value>Modem Version</value></data>
+  <data name="Device_DiagBuildId" xml:space="preserve"><value>Build ID</value></data>
+  <data name="Device_DiagIdentitySection" xml:space="preserve"><value>Device Identity</value></data>
+  <data name="Device_DiagImei" xml:space="preserve"><value>IMEI</value></data>
+  <data name="Device_DiagMeid" xml:space="preserve"><value>MEID</value></data>
+  <data name="Device_DiagDeviceSerial" xml:space="preserve"><value>Device Serial</value></data>
+  <data name="Device_DiagStorageSection" xml:space="preserve"><value>Storage and Diagnostics</value></data>
+  <data name="Device_DiagUnavailable" xml:space="preserve"><value>Temporarily unavailable</value></data>
+  <data name="Device_DiagNvReadable" xml:space="preserve"><value>Readable</value></data>
+  <data name="Device_DiagNvNotReadable" xml:space="preserve"><value>Not readable</value></data>
+  <data name="Device_DiagEfsAccessible" xml:space="preserve"><value>Accessible</value></data>
+  <data name="Device_DiagEfsNotAccessible" xml:space="preserve"><value>Not accessible</value></data>
+  <data name="Device_DiagLogInactive" xml:space="preserve"><value>Inactive</value></data>
   <data name="Device_UsbIds" xml:space="preserve">
     <value>Vendor/Product ID</value>
   </data>

@@ -138,23 +138,10 @@ public sealed partial class FlashViewModel
     {
         RegisterGate("RkExpander", FlashControlGate.SectionHeader("RkExpander"));
         RegisterGate("RkPane", FlashControlGate.Section("RkPane", FlashDeviceMode.Rkdl, busyDisabled: true));
-        RegisterGate("RkGetStorageButton", FlashControlGate.Section("RkGetStorageButton", FlashDeviceMode.Rkdl));
         RegisterGate("RkSwitchStorageButton",
             FlashControlGate.Section("RkSwitchStorageButton", FlashDeviceMode.Rkdl));
         RegisterGate("RkEnterMaskromButton",
             FlashControlGate.Section("RkEnterMaskromButton", FlashDeviceMode.Rkdl));
-        RegisterGate("RkTestDeviceButton", FlashControlGate.Section("RkTestDeviceButton", FlashDeviceMode.Rkdl));
-        RegisterGate("RkEraseFlashButton", FlashControlGate.Section("RkEraseFlashButton", FlashDeviceMode.Rkdl));
-        RegisterGate("RkEraseSystemButton", FlashControlGate.Section("RkEraseSystemButton", FlashDeviceMode.Rkdl));
-        RegisterGate("RkLowerFormatButton", FlashControlGate.Section("RkLowerFormatButton", FlashDeviceMode.Rkdl));
-        RegisterGate("RkEraseUserDataButton",
-            FlashControlGate.Section("RkEraseUserDataButton", FlashDeviceMode.Rkdl));
-        RegisterGate("RkUserSectorMapButton",
-            FlashControlGate.Section("RkUserSectorMapButton", FlashDeviceMode.Rkdl));
-        RegisterGate("RkLbaReadButton", FlashControlGate.Section("RkLbaReadButton", FlashDeviceMode.Rkdl));
-        RegisterGate("RkLbaWriteButton", FlashControlGate.Section("RkLbaWriteButton", FlashDeviceMode.Rkdl));
-        RegisterGate("RkEraseSectorsButton",
-            FlashControlGate.Section("RkEraseSectorsButton", FlashDeviceMode.Rkdl));
         RegisterGate("RkExportConfigButton",
             FlashControlGate.Section("RkExportConfigButton", FlashDeviceMode.Rkdl));
     }
@@ -847,6 +834,26 @@ public sealed partial class FlashViewModel
         }
     }
 
+    private async Task<bool> ConfirmRkRangeAsync(Window owner, string titleKey, string detail, string identity, string word)
+    {
+        _confirming = true;
+        try
+        {
+            return await DialogService.ConfirmDangerousAsync(owner, new DangerousConfirmRequest
+            {
+                TabTitle = _localizer.GetString("Flash_Rockchip"),
+                Title = _localizer.GetString(titleKey),
+                Detail = detail,
+                ConfirmWord = word,
+                DeviceIdentifier = identity
+            }).ConfigureAwait(true);
+        }
+        finally
+        {
+            _confirming = false;
+        }
+    }
+
     /// <summary>Erases the whole medium after an explicit confirmation. <para>经显式确认后擦除整个介质。</para></summary>
     internal async void OnRkEraseFlashClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e)
     {
@@ -855,20 +862,11 @@ public sealed partial class FlashViewModel
         if (TopLevel.GetTopLevel(Surface) is not Window owner) return;
 
         var language = _localizer;
-        bool confirmed;
-        _confirming = true;
-        try
+        if (!await ConfirmRkRangeAsync(owner, "Flash_RkEraseFlash", language.GetString("Flash_RkEraseFlashConfirm"),
+                device.DisplayName, RkMaintenanceConfirmWord) || SelectedDevice?.Key != device.Key)
         {
-            confirmed = await DialogService.ConfirmAsync(owner,
-                language.GetString("Flash_RkEraseFlash"),
-                language.GetString("Flash_RkEraseFlashConfirm")).ConfigureAwait(true);
+            return;
         }
-        finally
-        {
-            _confirming = false;
-        }
-
-        if (!confirmed) return;
         using var cancellation = new CancellationTokenSource();
         _flashCancellation = cancellation;
         SetBusy(true);
@@ -964,7 +962,15 @@ public sealed partial class FlashViewModel
             return;
         }
 
-        if (!RkLbaRangeAllowed(address, fileSectors)) return;
+        if (!RkLbaRangeAllowed(address, fileSectors) || topLevel is not Window owner ||
+            SelectedDevice?.Key != device.Key || _busy || _confirming) return;
+        var detail = string.Format(CultureInfo.CurrentCulture, _localizer.GetString("Flash_RkWriteDetail"),
+            path, address, fileSectors);
+        if (!await ConfirmRkRangeAsync(owner, "Flash_RkLbaWrite", detail, device.DisplayName, "WRITE") ||
+            SelectedDevice?.Key != device.Key || !File.Exists(path) || new FileInfo(path).Length != length)
+        {
+            return;
+        }
         using var cancellation = new CancellationTokenSource();
         _flashCancellation = cancellation;
         SetBusy(true);
@@ -1002,20 +1008,12 @@ public sealed partial class FlashViewModel
         if (TopLevel.GetTopLevel(Surface) is not Window owner) return;
 
         var language = _localizer;
-        bool confirmed;
-        _confirming = true;
-        try
+        var detail = string.Format(CultureInfo.CurrentCulture, language.GetString("Flash_RkEraseDetail"), address, sectors);
+        if (!await ConfirmRkRangeAsync(owner, "Flash_RkEraseSectors", detail, device.DisplayName, RkMaintenanceConfirmWord)
+            || SelectedDevice?.Key != device.Key)
         {
-            confirmed = await DialogService.ConfirmAsync(owner,
-                language.GetString("Flash_RkEraseSectors"),
-                $"LBA 0x{address:X}, {sectors} sectors").ConfigureAwait(true);
+            return;
         }
-        finally
-        {
-            _confirming = false;
-        }
-
-        if (!confirmed) return;
         using var cancellation = new CancellationTokenSource();
         _flashCancellation = cancellation;
         SetBusy(true);

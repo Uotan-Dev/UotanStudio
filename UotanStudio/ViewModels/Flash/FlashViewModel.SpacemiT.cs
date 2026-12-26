@@ -172,7 +172,7 @@ public sealed partial class FlashViewModel
                 ? string.Empty
                 : SpacemiTFlashOptions.RequiredConfirmation,
             RebootAfterFlash = scope == SpacemiTFlashScope.Storage &&
-                Field<CheckBox>("RebootAfterBox").IsChecked == true,
+                RebootRequested,
             VerifyAfterFlash = scope == SpacemiTFlashScope.Storage && this.VerifyAfterFlash
         };
         if (scope == SpacemiTFlashScope.Storage)

@@ -491,7 +491,7 @@ The selected location is estimated to have insufficient space. Unpacking may fai
     <value>Disable</value>
   </data>
   <data name="Plugin_UseTemplate" xml:space="preserve">
-    <value>Use template</value>
+    <value>Use workflow template</value>
   </data>
   <data name="Plugin_Remove" xml:space="preserve">
     <value>Remove</value>
@@ -524,7 +524,7 @@ The selected location is estimated to have insufficient space. Unpacking may fai
     <value>Automation flow removed</value>
   </data>
   <data name="Plugin_TemplateApplied" xml:space="preserve">
-    <value>Template added to the node canvas</value>
+    <value>Workflow template added to the node canvas</value>
   </data>
   <data name="Plugin_EditorUnavailable" xml:space="preserve">
     <value>The node editor is not available.</value>
@@ -874,9 +874,6 @@ The selected location is estimated to have insufficient space. Unpacking may fai
   <data name="FlowManager_Tab_Nodes" xml:space="preserve">
     <value>Node Catalog</value>
   </data>
-  <data name="FlowManager_AllowDeviceModification" xml:space="preserve">
-    <value>Allow device modification</value>
-  </data>
   <data name="FlowManager_Rename" xml:space="preserve">
     <value>Rename</value>
   </data>
@@ -900,12 +897,6 @@ The selected location is estimated to have insufficient space. Unpacking may fai
   </data>
   <data name="FlowManager_Node_Outputs" xml:space="preserve">
     <value>Expected outputs</value>
-  </data>
-  <data name="FlowManager_Node_NoDevice" xml:space="preserve">
-    <value>No device required</value>
-  </data>
-  <data name="FlowManager_Node_AnyDevice" xml:space="preserve">
-    <value>Any supported device</value>
   </data>
   <data name="FlowManager_BuiltIn" xml:space="preserve">
     <value>Built-in</value>

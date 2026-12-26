@@ -871,7 +871,7 @@
     <value>Legacy 下载代理只服务 eMMC，UFS 请选择 XFlash 或 XML 代理。</value>
   </data>
   <data name="Flash_MtkLegacyGroup" xml:space="preserve">
-    <value>Legacy 下载代理线上参数</value>
+    <value>Legacy DA 专家参数</value>
   </data>
   <data name="Flash_MtkLegacyNorSelect" xml:space="preserve">
     <value>NOR 片选（十六进制）</value>
@@ -889,7 +889,7 @@
     <value>NAND BMT 池字节数</value>
   </data>
   <data name="Flash_MtkLegacyCompletion" xml:space="preserve">
-    <value>完成度档位</value>
+    <value>传输完成方式</value>
   </data>
   <data name="Flash_MtkLegacyAgentPacket" xml:space="preserve">
     <value>代理包长度（字节）</value>
@@ -934,7 +934,7 @@
     <value>已转储 {0}：{1} 字节，SHA-256 {2}</value>
   </data>
   <data name="Flash_EdlReadLun" xml:space="preserve">
-    <value>转储选中的 LUN 到文件</value>
+    <value>备份整个 LUN</value>
   </data>
   <data name="Flash_EdlBootableValueHint" xml:space="preserve">
     <value>启动分区号（0-255）</value>
@@ -949,10 +949,10 @@
     <value>待取摘要的分区</value>
   </data>
   <data name="Flash_EdlPartitionDigest" xml:space="preserve">
-    <value>读取分区 SHA-256</value>
+    <value>读取单个选中分区的 SHA-256</value>
   </data>
   <data name="Flash_EdlDigestPartitionMissing" xml:space="preserve">
-    <value>请填写要读取摘要的分区名。</value>
+    <value>请只勾选一个有效分区。</value>
   </data>
   <data name="Flash_EdlAllowStreamDload" xml:space="preserve">
     <value>为命令模式目标启用流式 DLOAD
@@ -991,10 +991,10 @@
     <value>回读选中分区</value>
   </data>
   <data name="Flash_EdlGenerateXml" xml:space="preserve">
-    <value>生成 rawprogram XML</value>
+    <value>回读时生成 rawprogram.xml</value>
   </data>
   <data name="Flash_EdlGeneralizedXml" xml:space="preserve">
-    <value>通用化 XML（适配不同存储容量）</value>
+    <value>生成容量自适应 XML</value>
   </data>
   <data name="Flash_EdlBootImageHint" xml:space="preserve">
     <value>引导控制镜像（8192 字节 misc 镜像）</value>
@@ -1117,7 +1117,7 @@
     <value>自动</value>
   </data>
   <data name="Flash_EdlStorageType" xml:space="preserve">
-    <value>存储介质目标</value>
+    <value>存储类型</value>
   </data>
   <data name="Flash_EdlStorageTargetUfs" xml:space="preserve">
     <value>UFS</value>
@@ -1138,16 +1138,16 @@
     <value>扇区大小</value>
   </data>
   <data name="Flash_EdlSlot" xml:space="preserve">
-    <value>A/B 槽位</value>
+    <value>Firehose 编程槽位</value>
   </data>
   <data name="Flash_EdlWipeFirst" xml:space="preserve">
-    <value>前导清零扇区</value>
+    <value>每个 LUN 前导清零扇区数</value>
   </data>
   <data name="Flash_EdlWipeFirstInvalid" xml:space="preserve">
     <value>前导清零扇区必须是 0 或正整数。</value>
   </data>
   <data name="Flash_EdlMaxPayload" xml:space="preserve">
-    <value>写入块上限</value>
+    <value>写入块上限（字节）</value>
   </data>
   <data name="Flash_EdlMaxPayloadInvalid" xml:space="preserve">
     <value>写入块上限必须是 512 的倍数，且介于 512 与 16777216 字节之间。</value>
@@ -4203,9 +4203,6 @@
   <data name="Flash_Amlogic" xml:space="preserve">
     <value>晶晨 Amlogic</value>
   </data>
-  <data name="Flash_AmlogicHint" xml:space="preserve">
-    <value>晶晨 USB 烧录：从上方刷机包栏加载 ampack 烧录包，在分区列表中勾选要写入的条目，再刷入选中分区。读取的设备信息显示在设备状态表内。</value>
-  </data>
   <data name="Flash_AmlogicStatusTimeout" xml:space="preserve">
     <value>读取设备状态超时。</value>
   </data>
@@ -4511,9 +4508,6 @@
   <data name="Flash_Tegra" xml:space="preserve">
     <value>英伟达 Tegra</value>
   </data>
-  <data name="Flash_TegraHint" xml:space="preserve">
-    <value>Tegra 内核实现的三个重启目标。强制恢复就是从软件进入 RCM（APX）的入口：boot ROM 把强制恢复位读作"不启动镜像"的请求。</value>
-  </data>
   <data name="Flash_TegraInfo_Stage" xml:space="preserve">
     <value>阶段</value>
   </data>
@@ -4524,7 +4518,7 @@
     <value>RCM（APX）</value>
   </data>
   <data name="Flash_TegraRcmHint" xml:space="preserve">
-    <value>RCM boot ROM 只应答下载协议，没有任何通用存储动作能作用于它。在运行中的 Android 上使用"强制恢复"即可进入 RCM。</value>
+    <value>进入 RCM 后不再支持这些重启命令和通用存储操作。</value>
   </data>
   <data name="Flash_TegraRebootNeedsAdb" xml:space="preserve">
     <value>Tegra 重启目标需要一个活动的 Android 端点；下载端口无法被要求重启。</value>
@@ -4539,7 +4533,7 @@
     <value>重启目标</value>
   </data>
   <data name="Flash_TegraEnterRcm" xml:space="preserve">
-    <value>进入 RCM（APX）</value>
+    <value>强制恢复（RCM）</value>
   </data>
   <data name="Flash_TegraRebootBootloader" xml:space="preserve">
     <value>重启到 bootloader</value>
@@ -5392,5 +5386,215 @@
   </data>
   <data name="Toolbar_More" xml:space="preserve">
     <value>更多操作</value>
+  </data>
+  <data name="Flash_GroupStorage" xml:space="preserve">
+    <value>存储配置</value>
+  </data>
+  <data name="Flash_GroupWrite" xml:space="preserve">
+    <value>整包刷写策略</value>
+  </data>
+  <data name="Flash_GroupRead" xml:space="preserve">
+    <value>分区回读</value>
+  </data>
+  <data name="Flash_GroupPower" xml:space="preserve">
+    <value>电源与重启</value>
+  </data>
+  <data name="Flash_GroupAuth" xml:space="preserve">
+    <value>认证与签名</value>
+  </data>
+  <data name="Flash_GroupTransfer" xml:space="preserve">
+    <value>高级传输参数</value>
+  </data>
+  <data name="Flash_GroupGpt" xml:space="preserve">
+    <value>GPT 专家设置</value>
+  </data>
+  <data name="Flash_GroupCompatibility" xml:space="preserve">
+    <value>通信兼容性</value>
+  </data>
+  <data name="Flash_GroupDanger" xml:space="preserve">
+    <value>危险操作</value>
+  </data>
+  <data name="Flash_GroupDram" xml:space="preserve">
+    <value>DRAM 初始化</value>
+  </data>
+  <data name="Flash_GroupXml" xml:space="preserve">
+    <value>XML DA 工具</value>
+  </data>
+  <data name="Flash_GroupFel" xml:space="preserve">
+    <value>FEL 引导</value>
+  </data>
+  <data name="Flash_GroupBoard" xml:space="preserve">
+    <value>高级引导资源</value>
+  </data>
+  <data name="Flash_GroupFes" xml:space="preserve">
+    <value>FES 烧录</value>
+  </data>
+  <data name="Flash_MoreWrite" xml:space="preserve">
+    <value>更多写入操作：按 LBA 写入</value>
+  </data>
+  <data name="Flash_MoreRead" xml:space="preserve">
+    <value>更多回读操作：整区备份、分区摘要或 LBA 读取</value>
+  </data>
+  <data name="Flash_MoreInfo" xml:space="preserve">
+    <value>更多设备查询：存储、测试、扇区映射</value>
+  </data>
+  <data name="Flash_MoreErase" xml:space="preserve">
+    <value>危险操作：区域擦除和格式化</value>
+  </data>
+  <data name="Flash_FinishReboot" xml:space="preserve">
+    <value>完成后重启</value>
+  </data>
+  <data name="Flash_FinishOff" xml:space="preserve">
+    <value>完成后关机</value>
+  </data>
+  <data name="Flash_StayConnected" xml:space="preserve">
+    <value>不自动重启</value>
+  </data>
+  <data name="Flash_VerifyAfter" xml:space="preserve">
+    <value>写入后校验</value>
+  </data>
+  <data name="Flash_VerifyAfterTip" xml:space="preserve">
+    <value>适用于高通、联发科、晶晨、进迭时空和瑞芯微按分区表写入。按地址写入不使用此项。</value>
+  </data>
+  <data name="Flash_KeepSlot" xml:space="preserve">
+    <value>沿用设备配置</value>
+  </data>
+  <data name="Flash_EdlMiscHint" xml:space="preserve">
+    <value>仅 Recovery、Fastbootd 需要匹配的 8192 字节镜像，将写入 misc 后重启。</value>
+  </data>
+  <data name="Flash_EdlGptHint" xml:space="preserve">
+    <value>保留 0 使用设备 GPT。仅在确认分区布局后覆盖。</value>
+  </data>
+  <data name="Flash_EdlNandOnly" xml:space="preserve">
+    <value>每块页数仅用于 NAND，0 表示不覆盖。</value>
+  </data>
+  <data name="Flash_EdlWipeHint" xml:space="preserve">
+    <value>从每个涉及的 LUN 的扇区 0 开始清零，可能破坏 GPT。填 0 不执行。</value>
+  </data>
+  <data name="Flash_MtkSelectStorage" xml:space="preserve">
+    <value>请选择存储类型</value>
+  </data>
+  <data name="Flash_MtkAwaitMatch" xml:space="preserve">
+    <value>等待设备与 DA 匹配</value>
+  </data>
+  <data name="Flash_MtkLegacyStandard" xml:space="preserve">
+    <value>标准</value>
+  </data>
+  <data name="Flash_MtkLegacyWait" xml:space="preserve">
+    <value>等待 SDK 后处理</value>
+  </data>
+  <data name="Flash_MtkLegacyOnly" xml:space="preserve">
+    <value>仅适用于 Legacy DA</value>
+  </data>
+  <data name="Flash_MtkInfoXFlashOnly" xml:space="preserve">
+    <value>此设备查询仅支持 XFlash</value>
+  </data>
+  <data name="Flash_MtkNoMatch" xml:space="preserve">
+    <value>未找到唯一可用的 DA 条目</value>
+  </data>
+  <data name="Flash_MtkStorageMismatch" xml:space="preserve">
+    <value>所选存储类型与 Scatter 布局不一致，请检查刷机包和目标存储。</value>
+  </data>
+  <data name="Flash_MtkCommandUnavailable" xml:space="preserve">
+    <value>此设备阶段不支持下载代理初始化。</value>
+  </data>
+  <data name="Flash_RkDangerHint" xml:space="preserve">
+    <value>擦除和格式化位于通用擦除菜单。强制按地址写入会跳过分区边界检查。</value>
+  </data>
+  <data name="Flash_RkWriteDetail" xml:space="preserve">
+    <value>写入文件 {0}，从 LBA {1} 开始覆盖 {2} 个扇区。原数据不可恢复。</value>
+  </data>
+  <data name="Flash_RkEraseDetail" xml:space="preserve">
+    <value>从 LBA {0} 开始擦除 {1} 个扇区。原数据不可恢复。</value>
+  </data>
+  <data name="Flash_Repartition" xml:space="preserve">
+    <value>重建分区表</value>
+  </data>
+  <data name="Flash_RepartitionHint" xml:space="preserve">
+    <value>只在确认 FDL2 支持的格式后选择。重建将改写分区边界并可能丢失所有数据。</value>
+  </data>
+  <data name="Flash_KeepLayout" xml:space="preserve">
+    <value>保留当前分区表</value>
+  </data>
+  <data name="Flash_DirectLayout" xml:space="preserve">
+    <value>重分区：标准表（MiB）</value>
+  </data>
+  <data name="Flash_VendorLayout" xml:space="preserve">
+    <value>重分区：厂商 ExtTable</value>
+  </data>
+  <data name="Flash_RepartitionConfirm" xml:space="preserve">
+    <value>包：{0} · 操作：{1} · 将重建分区表，设备原有数据可能全部丢失。</value>
+  </data>
+  <data name="Flash_RepartitionIncomplete" xml:space="preserve">
+    <value>重分区前请勾选包内全部可写镜像，不会自动扩大选择范围。</value>
+  </data>
+  <data name="Flash_TegraModes" xml:space="preserve">
+    <value>英伟达 Tegra · 模式切换</value>
+  </data>
+  <data name="Flash_EdlReadLunConfirm" xml:space="preserve">
+    <value>将从设备 {0} 只读备份整个 LUN {1} 到 {2}。同名文件可能被替换。</value>
+  </data>
+  <data name="Flash_EdlSetBootableConfirm" xml:space="preserve">
+    <value>将设备 {0} 的可启动存储设置为 {1}。错误选择可能导致设备无法启动。</value>
+  </data>
+  <data name="Flash_EdlMiscInvalid" xml:space="preserve">
+    <value>仅接受与目标模式匹配的 8192 字节引导控制镜像，禁止附带其他指令或数据。</value>
+  </data>
+  <data name="Flash_EdlMiscConfirm" xml:space="preserve">
+    <value>将在设备 {0} 的 LUN {1} 上写入 misc 分区，扇区 {2}–{3}（{4} 字节），然后重启至 {5}。</value>
+  </data>
+  <data name="Flash_EdlMiscUnsafe" xml:space="preserve">
+    <value>无法安全保留 misc 内容或确认分区范围，已停止写入。</value>
+  </data>
+  <data name="Flash_EdlHazardTitle" xml:space="preserve">
+    <value>确认物理存储变更</value>
+  </data>
+  <data name="Flash_EdlRangeDetail" xml:space="preserve">
+    <value>{0}：LUN {1}，扇区 {2}–{3}，{4} 字节</value>
+  </data>
+  <data name="Flash_EdlHazardLeading" xml:space="preserve">
+    <value>从扇区 0 清零，可能损坏 GPT</value>
+  </data>
+  <data name="Flash_EdlHazardErase" xml:space="preserve">
+    <value>清单擦除</value>
+  </data>
+  <data name="Flash_EdlHazardWipe" xml:space="preserve">
+    <value>清单清零</value>
+  </data>
+  <data name="Flash_EdlHazardAll" xml:space="preserve">
+    <value>覆盖整个物理区域，包括分区表，所有数据将丢失。</value>
+  </data>
+  <data name="Flash_EdlHazardDenied" xml:space="preserve">
+    <value>清单擦除或整片覆盖未获授权，已取消烧录。</value>
+  </data>
+  <data name="Flash_EdlHazardGpt" xml:space="preserve">
+    <value>写入范围可能涉及主或备份 GPT，请核实设备分区表。</value>
+  </data>
+  <data name="Flash_EdlHazardUfs" xml:space="preserve">
+    <value>将提交 UFS 存储重新配置，可能更改 LUN 布局并破坏已有数据。</value>
+  </data>
+  <data name="Flash_EdlHazardManifest" xml:space="preserve">
+    <value>清单 {0}</value>
+  </data>
+  <data name="Flash_UnisocNeedPackage" xml:space="preserve">
+    <value>请先加载展锐 PAC 刷机包。</value>
+  </data>
+  <data name="Flash_NoPartitionSelected" xml:space="preserve">
+    <value>请先勾选分区。</value>
+  </data>
+  <data name="Flash_LoadRow" xml:space="preserve">
+    <value>采用列表中的加载器</value>
+  </data>
+  <data name="Flash_SunxiFullWarning" xml:space="preserve">
+    <value>将擦除整个存储，包括未勾选的分区，然后写入所选镜像。全部原有数据将丢失。</value>
+  </data>
+  <data name="Flash_AmbiguousLabels" xml:space="preserve">
+    <value>请勾选需要写入的清单分区。部分刷写时，目标必须有标签，且同名条目必须一起勾选。</value>
+  </data>
+  <data name="Flash_EdlSparseVerifyUnsupported" xml:space="preserve">
+    <value>无清单的高通稀疏镜像不支持回读校验，未开始写入。</value>
+  </data>
+  <data name="Flash_AmlogicEraseWarning" xml:space="preserve">
+    <value>将在烧录前擦除设备存储，可能同时清除未选择的分区。此操作不可撤销。</value>
   </data>
 </root>

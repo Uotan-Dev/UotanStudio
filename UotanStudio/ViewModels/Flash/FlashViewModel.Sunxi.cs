@@ -73,12 +73,8 @@ public sealed partial class FlashViewModel
     /// <summary>Selected erase mode index: full erase, partition erase, no erase or keep user data.
     /// <para>所选擦除模式索引：整片擦除、分区擦除、不擦除或保留用户数据。</para></summary>
     [ObservableProperty]
-    private int _sunxiFlashModeIndex;
+    private int _sunxiFlashModeIndex = 2;
 
-    /// <summary>Selected post-flash action index: reboot or power off.
-    /// <para>所选烧录后动作索引：重启或关机。</para></summary>
-    [ObservableProperty]
-    private int _sunxiPostActionIndex;
 
     private bool _sunxiIsFes;
 
@@ -93,7 +89,7 @@ public sealed partial class FlashViewModel
     {
         if (_surface is not null)
         {
-            SetControlEnabled("SunxiBootFesButton", HasSunxiServiceImages);
+            UpdateSunxiLoaderIntent();
         }
     }
 
@@ -108,7 +104,6 @@ public sealed partial class FlashViewModel
         RegisterGate("SunxiPane", FlashControlGate.Section("SunxiPane", FlashDeviceMode.Sunxi, busyDisabled: true));
         RegisterGate("SunxiChooseFes1Button", FlashControlGate.Sunxi("SunxiChooseFes1Button"));
         RegisterGate("SunxiChooseUbootButton", FlashControlGate.Sunxi("SunxiChooseUbootButton"));
-        RegisterGate("SunxiBootFesButton", FlashControlGate.Sunxi("SunxiBootFesButton"));
         RegisterGate("SunxiChooseDtbButton", FlashControlGate.Sunxi("SunxiChooseDtbButton"));
         RegisterGate("SunxiChooseSysConfigButton", FlashControlGate.Sunxi("SunxiChooseSysConfigButton"));
         RegisterGate("SunxiChooseBoardConfigButton", FlashControlGate.Sunxi("SunxiChooseBoardConfigButton"));
@@ -205,7 +200,7 @@ public sealed partial class FlashViewModel
         if (_busy || _confirming) return;
         if (SelectedDevice is not { Protocol: DeviceProtocolKind.Sunxi } device) return;
         if (TopLevel.GetTopLevel(Surface) is not Window owner) return;
-        if (!HasSunxiServiceImages) return;
+        if (!CanBootSunxi) return;
 
         var language = _localizer;
         bool confirmed;
@@ -400,6 +395,13 @@ public sealed partial class FlashViewModel
         var language = _localizer;
         var partitions = Partitions.Where(row => row.IsSelected && row.Name.Length > 0 && !row.IsScriptStep)
             .Select(row => row.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
+        if (partitions.Length == 0)
+        {
+            AppendLog(language.GetString("Flash_NoPartitionSelected"));
+            return;
+        }
+
+        var package = PackagePath;
         var options = BuildSunxiFlashOptions(partitions);
         bool confirmed;
         _confirming = true;
@@ -409,7 +411,9 @@ public sealed partial class FlashViewModel
             {
                 TabTitle = language.GetString("Flash_Sunxi"),
                 Title = language.GetString("Flash_SunxiFlash"),
-                Detail = language.GetString("Flash_SunxiFlashConfirmDetail"),
+                Detail = options.Mode == SunxiFlashMode.FullErase
+                    ? language.GetString("Flash_SunxiFullWarning")
+                    : language.GetString("Flash_SunxiFlashConfirmDetail"),
                 ConfirmWord = "FLASH",
                 DeviceIdentifier = _deviceViewModel?.SelectedDevice?.ConfirmationIdentity
             }).ConfigureAwait(true);
@@ -419,7 +423,7 @@ public sealed partial class FlashViewModel
             _confirming = false;
         }
 
-        if (!confirmed) return;
+        if (!confirmed || SelectedDevice?.Key != device.Key || PackagePath != package || _loadedPath != package) return;
 
         using var cancellation = new CancellationTokenSource();
         _flashCancellation = cancellation;
@@ -858,14 +862,15 @@ public sealed partial class FlashViewModel
             1 => SunxiFlashMode.PartitionErase,
             2 => SunxiFlashMode.Partition,
             3 => SunxiFlashMode.KeepData,
-            _ => SunxiFlashMode.FullErase
+            0 => SunxiFlashMode.FullErase,
+            _ => SunxiFlashMode.Partition
         };
         return new SunxiFlashOptions
         {
             FlashConfirmation = SunxiFlashOptions.RequiredConfirmation,
             Mode = mode,
             Partitions = partitions,
-            CompletionMode = SunxiPostActionIndex == 1 ? SunxiToolMode.PowerOff : SunxiToolMode.Reboot
+            CompletionMode = !RebootRequested ? SunxiToolMode.PowerOff : SunxiToolMode.Reboot
         };
     }
 

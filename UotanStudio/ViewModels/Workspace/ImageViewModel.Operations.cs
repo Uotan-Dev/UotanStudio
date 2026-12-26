@@ -1,5 +1,6 @@
 using Avalonia.Platform.Storage;
 using CommunityToolkit.Mvvm.Input;
+using UotanStudio.Archive;
 using UotanStudio.Core.Repacking;
 using UotanStudio.FileSystem.Erofs;
 using UotanStudio.Pipeline.Projects;
@@ -52,20 +53,28 @@ internal partial class ImageViewModel
         try
         {
             if (IsOperating) return;
-            var root = ProjectContextService.Instance.ActiveSubProject?.RootPath;
-            if (root is null || !Path.GetFullPath(path).StartsWith(
+            var context = ProjectContextService.Instance;
+            var standalone = !pack && !context.IsProjectOpen;
+            var source = Path.GetFullPath(path);
+            var root = standalone ? Path.GetDirectoryName(source) : context.ActiveSubProject?.RootPath;
+            if (root is null || !standalone && !source.StartsWith(
                     Path.TrimEndingDirectorySeparator(Path.GetFullPath(root)) + Path.DirectorySeparatorChar,
                     StringComparison.OrdinalIgnoreCase))
-                throw new IOException("Select the sub-project containing this entry before operating on it.");
-            var relative = ProjectContextService.Instance.RelativePath(path);
-            if (relative is null) throw new IOException("The selected path is outside the project.");
-            var completed = await RunImagesAsync(pack ? "img" : "extract", new ImageEntryViewModel
             {
-                RelativePath = relative,
-                DisplayName = Path.GetFileName(path),
+                throw new IOException("Select the sub-project containing this entry before operating on it.");
+            }
+
+            var entry = new ImageEntryViewModel
+            {
+                RelativePath = standalone ? Path.GetFileName(source) : context.RelativePath(source)
+                    ?? throw new IOException("The selected path is outside the project."),
+                DisplayName = Path.GetFileName(source),
                 IsDirectory = pack,
-                Format = pack ? "folder" : ImageInputService.DetectFormat(path)
-            });
+                Format = pack ? "folder" : ImageInputService.DetectFormat(source)
+            };
+            var completed = standalone
+                ? await RunImageRequestsAsync("extract", [(entry, new ImageOperationPaths(source, false, root, root))], standalone: true)
+                : await RunImagesAsync(pack ? "img" : "extract", entry);
 
             if (completed && TopLevelExtensions.GetTopLevel() is Avalonia.Controls.Window owner)
                 await DialogService.ShowAsync(owner, LanguageService.Instance.GetString("Dock_ImagesView"), StatusText,
@@ -96,6 +105,12 @@ internal partial class ImageViewModel
         if (project is null) return false;
         var requests = entries.Select(entry => (Entry: entry, Paths: new ImageOperationPaths(
             context.ResolvePath(entry.RelativePath) ?? string.Empty, entry.IsDirectory, project.RootPath, project.OutputDir))).ToArray();
+        return await RunImageRequestsAsync(operation, requests, standalone: false);
+    }
+
+    private async Task<bool> RunImageRequestsAsync(string operation,
+        (ImageEntryViewModel Entry, ImageOperationPaths Paths)[] requests, bool standalone)
+    {
         var brotliLevel = ProjectSettingViewModel.Instance?.BRComGrade ?? 3;
         IsOperating = true;
         var succeeded = 0;
@@ -119,13 +134,13 @@ internal partial class ImageViewModel
                     if (operation == "extract")
                     {
                         var hadExistingTarget = File.Exists(paths.UnpackedDirectory) || Directory.Exists(paths.UnpackedDirectory);
-                        var (success, skippedEntry, targetDirectory) = await ExtractEntryAsync(entry, paths, itemProgress);
+                        var (success, skippedEntry, targetDirectory) = await ExtractEntryAsync(entry, paths, itemProgress, standalone: standalone);
                         if (skippedEntry) skipped++;
                         else if (success)
                         {
                             succeeded++;
                             entry.IsUnpacked = true;
-                            if (!hadExistingTarget && CreateOutputOperation(HistoryOperationKind.ExtractImage,
+                            if (!standalone && !hadExistingTarget && CreateOutputOperation(HistoryOperationKind.ExtractImage,
                                     $"Extract {entry.DisplayName}", [targetDirectory]) is { } history)
                             {
                                 OperationHistoryService.Instance.Record(history.Description, history,
@@ -248,10 +263,13 @@ internal partial class ImageViewModel
     /// <param name="entry">The image entry (used for format dispatch). <para>镜像条目（用于按格式分派）。</para></param>
     /// <param name="paths">Operation paths (source file and unpacked directory). <para>操作路径（源文件与解包目录）。</para></param>
     /// <param name="itemProgress">Optional in-item progress (0-100); the caller scales it into overall progress. <para>条目内进度（0-100，可选），由调用方换算为总进度。</para></param>
+    /// <param name="cancellationToken">Cancels extraction.<para>取消解包。</para></param>
+    /// <param name="standalone">Allow archive fallback for a document outside a solution.<para>独立文档允许回退到归档解压。</para></param>
     /// <returns>解包是否成功、是否被用户跳过，以及实际使用的解包目录（重名时已加后缀）。
     /// Whether extraction succeeded, whether the user skipped it, and the directory actually used
     /// (suffixed when a duplicate name was found).</returns>
-    private async Task<(bool Success, bool Skipped, string TargetDirectory)> ExtractEntryAsync(ImageEntryViewModel entry, ImageOperationPaths paths, IProgress<double>? itemProgress = null, CancellationToken cancellationToken = default)
+    private async Task<(bool Success, bool Skipped, string TargetDirectory)> ExtractEntryAsync(ImageEntryViewModel entry, ImageOperationPaths paths, IProgress<double>? itemProgress = null,
+        CancellationToken cancellationToken = default, bool standalone = false)
     {
         paths.ValidateExtraction();
         var targetDirectory = ResolveUnpackTargetDirectory(paths);
@@ -261,7 +279,11 @@ internal partial class ImageViewModel
         var format = ImageInputService.ParseFormatLabel(entry.Format);
         var handler = ImageInputService.IsBootFamilyFormat(format)
             ? new Firmware.Formats.BootImage.BootImageFormatHandler()
-            : FormatDetector.Detect(paths.Source) ?? throw new IOException("Unsupported firmware format.");
+            : FormatDetector.Detect(paths.Source);
+        if (handler is null && (!standalone || !ArchiveBrowser.SupportsPath(paths.Source)))
+        {
+            throw new IOException("Unsupported firmware format.");
+        }
         if (Directory.Exists(targetDirectory)
             && !await RequestExtractOverwriteAsync(targetDirectory))
         {
@@ -278,7 +300,7 @@ internal partial class ImageViewModel
 
         var sourceInfo = new FileInfo(paths.Source);
         LogService.Instance.Write(LogLevel.Info, "Images",
-            $"Extracting {entry.DisplayName} | source={paths.Source} | size={ProgressMeter.FormatSize(sourceInfo.Length)} | format={handler.FormatName} | target={targetDirectory}");
+            $"Extracting {entry.DisplayName} | source={paths.Source} | size={ProgressMeter.FormatSize(sourceInfo.Length)} | format={handler?.FormatName ?? "archive"} | target={targetDirectory}");
 
         var byteProgress = CreateFileSystemProgress(entry.DisplayName);
 
@@ -290,6 +312,13 @@ internal partial class ImageViewModel
                 byteProgress: byteProgress, erofsExtraDevicePaths: erofsDevices, cancellationToken: cancellationToken),
             _ => await Task.Run(async () =>
             {
+                if (handler is null)
+                {
+                    using var archive = ArchiveBrowser.Open(paths.Source, cancellationToken);
+                    archive.Extract(".", targetDirectory, cancellationToken);
+                    return new FirmwareOperationResult { Success = true, Summary = $"Extracted {archive.FormatName} archive." };
+                }
+
                 var options = new Core.UnpackOptions { FileSystemProgress = byteProgress };
                 if (itemProgress is not null) options.Progress = new FirmwareItemProgress(itemProgress);
                 var unpacked = await handler.UnpackAsync(paths.Source, targetDirectory, options, cancellationToken);

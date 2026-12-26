@@ -437,8 +437,8 @@ public sealed partial class FlashViewModel
     }
 
     /// <summary>
-    /// Points the MTK path at the loader row's file, publishing the loader entries the user picks from.
-    /// <para>把 MTK 路径指向 loader 行的文件，并发布供用户选择的 loader 条目。</para>
+    /// Selects a usable DA file. The entry remains unknown until the USB session reports its identity.
+    /// <para>选择可用的 DA 文件；只有 USB 会话报告真实身份后才能确定匹配条目。</para>
     /// </summary>
     /// <param name="path">Accepted download agent.<para>被接受的下载代理。</para></param>
     /// <param name="cancellationToken">Cancels the entry listing.<para>取消条目列举。</para></param>
@@ -454,15 +454,8 @@ public sealed partial class FlashViewModel
         }
 
         _mtkLoaderPath = path;
-        _mtkLoaderEntries = entries;
-        var indexBox = Field<ComboBox>("MtkEntryIndexBox");
-        indexBox.ItemsSource = entries.Select(entry => string.Format(CultureInfo.InvariantCulture,
-            _localizer.GetString("Flash_MtkLoaderEntry"), entry.Index, entry.HardwareCode.ToString("X4"),
-            entry.HardwareSubCode.ToString("X4"),
-            $"{entry.HardwareVersion}{(entry.SoftwareVersion is { } software ? $".{software}" : string.Empty)}"))
-            .ToArray();
-        indexBox.SelectedIndex = 0;
-        var pathText = Field<TextBlock>("MtkDaPathText");
+        ClearMtkMatch();
+        var pathText = Field<TextBox>("MtkDaPathBox");
         pathText.Text = Path.GetFileName(path);
         ToolTip.SetTip(pathText, path);
         return true;
@@ -484,8 +477,10 @@ public sealed partial class FlashViewModel
             return false;
         }
 
+        var deviceKey = OperationDeviceKey;
+        var target = CurrentLoaderTarget;
         var row = Partitions.FirstOrDefault(entry =>
-            entry.Command == LoaderCommand && entry.FilePath.Length > 0);
+            entry.Command == LoaderCommand && File.Exists(entry.FilePath));
         if (row is not { } loaderRow)
         {
             return false;
@@ -496,8 +491,14 @@ public sealed partial class FlashViewModel
         SetBusy(true);
         try
         {
-            var verdict = await CheckLoaderFileAsync(loaderRow.FilePath, CurrentLoaderTarget, cancellation.Token)
-                .ConfigureAwait(true);
+            var path = loaderRow.FilePath;
+            var verdict = await CheckLoaderFileAsync(path, target, cancellation.Token).ConfigureAwait(true);
+            if (deviceKey != OperationDeviceKey || CurrentLoaderTarget != target || !Partitions.Contains(loaderRow) ||
+                loaderRow.FilePath != path)
+            {
+                return false;
+            }
+
             PublishLoaderStatus(loaderRow, verdict.Target, verdict.Valid);
             await ApplyLoaderFileAsync(loaderRow.FilePath, verdict).ConfigureAwait(true);
             return verdict.Valid;
@@ -505,6 +506,11 @@ public sealed partial class FlashViewModel
         catch (OperationCanceledException)
         {
             AppendLog(_localizer.GetString("Flash_Canceled"));
+            return false;
+        }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or InvalidDataException)
+        {
+            AppendError(error);
             return false;
         }
         finally

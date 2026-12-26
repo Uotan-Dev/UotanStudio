@@ -44,19 +44,15 @@ public sealed partial class FlashViewModel
     internal const string TegraRcmEntryTarget = TegraForcedRecoveryTarget;
 
     /// <summary>
-    /// NVIDIA section: the pane answers only on a Tegra endpoint, and each reboot target is an independent action
-    /// that needs a live shell. The header stays present for every endpoint because a disabled entry is how the page
-    /// says a device does not offer it.
-    /// <para>NVIDIA 分类：面板只在 Tegra 端点上应答，每个重启目标都是需要活动 shell 的独立动作。表头对任何端点都保持呈现，
-    /// 因为页面正是用置灰来表达设备不提供该动作。</para>
+    /// Mode changes require an Android shell; an APX device can only report its status.
+    /// <para>模式切换需要 Android shell；APX 设备仅提供状态信息。</para>
     /// </summary>
     private void RegisterTegraControlGates()
     {
         RegisterGate("NvidiaExpander", FlashControlGate.SectionHeader("NvidiaExpander"));
-        RegisterGate("NvidiaPane", FlashControlGate.Section("NvidiaPane", FlashDeviceMode.Tegra, busyDisabled: true));
+        RegisterGate("NvidiaPane", FlashControlGate.BusyOnly("NvidiaPane"));
         RegisterGate("NvidiaRebootBootloaderButton", FlashControlGate.Tegra("NvidiaRebootBootloaderButton"));
         RegisterGate("NvidiaRebootRecoveryButton", FlashControlGate.Tegra("NvidiaRebootRecoveryButton"));
-        RegisterGate("NvidiaRebootForcedRecoveryButton", FlashControlGate.Tegra("NvidiaRebootForcedRecoveryButton"));
         RegisterGate("NvidiaEnterRcmButton", FlashControlGate.Tegra("NvidiaEnterRcmButton"));
     }
 
@@ -122,11 +118,6 @@ public sealed partial class FlashViewModel
     internal void OnNvidiaRebootRecoveryClick(object? sender, RoutedEventArgs e) =>
         RunTegraReboot(TegraRecoveryTarget);
 
-    /// <summary>Reboots the selected Tegra device with the forced-recovery target.
-    /// <para>用 forced-recovery 目标重启所选 Tegra 设备。</para></summary>
-    internal void OnNvidiaRebootForcedRecoveryClick(object? sender, RoutedEventArgs e) =>
-        RunTegraReboot(TegraForcedRecoveryTarget);
-
     /// <summary>
     /// Steers a running Android endpoint into RCM, which is what makes the download chain reachable at all: the
     /// device leaves adb about six seconds later and enumerates as an NVIDIA APX port.
@@ -148,7 +139,7 @@ public sealed partial class FlashViewModel
             return;
         }
 
-        if (SelectedDevice is not { Protocol: DeviceProtocolKind.Tegra } and not { Protocol: DeviceProtocolKind.Adb })
+        if (SelectedDevice is not { Protocol: DeviceProtocolKind.Adb })
         {
             AppendLog(_localizer.GetString("Flash_TegraRebootNeedsAdb"));
             return;

@@ -189,7 +189,7 @@ public sealed partial class FlashViewModel
         RegisterGate("FlashSelectedButton",
             FlashControlGate.SharedFlash("FlashSelectedButton", busyDisabled: true));
         RegisterGate("EraseSelectedButton",
-            FlashControlGate.SharedStorage("EraseSelectedButton", busyDisabled: true));
+            FlashControlGate.EraseSelected("EraseSelectedButton", busyDisabled: true));
         RegisterGate("SwitchSlotButton", FlashControlGate.SlotSwitch("SwitchSlotButton", busyDisabled: true));
         RegisterGate("ReadPartitionTableButton",
             FlashControlGate.PartitionTableRead("ReadPartitionTableButton", busyDisabled: true));
@@ -197,10 +197,14 @@ public sealed partial class FlashViewModel
         RegisterGate("DisableVBMetaBox", FlashControlGate.BusyOnly("DisableVBMetaBox"));
         RegisterGate("AddRootBox", FlashControlGate.BusyOnly("AddRootBox"));
         RegisterGate("EraseDataBox", FlashControlGate.BusyOnly("EraseDataBox"));
-        RegisterGate("RebootAfterBox", FlashControlGate.BusyOnly("RebootAfterBox"));
+        RegisterGate("FinishActionBox", FlashControlGate.BusyOnly("FinishActionBox"));
         RegisterGate("ShowAllPartitionsBox", FlashControlGate.BusyOnly("ShowAllPartitionsBox"));
         RegisterGate("DeleteCowBox", FlashControlGate.BusyOnly("DeleteCowBox"));
-        RegisterGate("SpacemiTVerifyBox", FlashControlGate.BusyOnly("SpacemiTVerifyBox"));
+        RegisterGate("VerifyAfterBox", FlashControlGate.BusyOnly("VerifyAfterBox"));
+        foreach (var name in new[] { "MoreLoaderButton", "MoreWriteButton", "MoreReadButton", "MoreInfoButton", "MoreEraseButton" })
+        {
+            RegisterGate(name, FlashControlGate.BusyOnly(name));
+        }
         RegisterGate("GenerateFlashPlanBox", FlashControlGate.BusyOnly("GenerateFlashPlanBox"));
         RegisterGate("AvbOptionsPanel", FlashControlGate.BusyOnly("AvbOptionsPanel"));
         RegisterGate("RootOptionsPanel", FlashControlGate.BusyOnly("RootOptionsPanel"));
@@ -266,6 +270,7 @@ public sealed partial class FlashViewModel
         }
 
         var context = GateContext;
+        RefreshSharedAvailability(context);
         foreach (var (control, gate) in _controlGates)
         {
             var intent = _controlIntent.TryGetValue(gate.Name, out var stored) ? stored : control.IsEnabled;

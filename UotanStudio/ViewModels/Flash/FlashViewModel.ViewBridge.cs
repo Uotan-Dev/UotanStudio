@@ -1,5 +1,4 @@
 using Avalonia.Controls;
-using UotanStudio.Comm.Protocols.Mtk;
 using UotanStudio.Services.Flash;
 using UotanStudio.ViewModels.Shell.Devices;
 
@@ -69,19 +68,11 @@ public sealed partial class FlashViewModel
         Field<ComboBox>("EdlSectorSizeBox").SelectedIndex = 0;
         Field<ComboBox>("EdlSlotBox").ItemsSource = _edlSlotOptions.Options;
         Field<ComboBox>("EdlSlotBox").SelectedIndex = 0;
-        Field<ComboBox>("MtkProtocolBox").ItemsSource = _mtkProtocolOptions.Options;
-        Field<ComboBox>("MtkProtocolBox").SelectedIndex = 0;
-        Field<ComboBox>("MtkStageBox").ItemsSource = _mtkStageOptions.Options;
-        Field<ComboBox>("MtkStageBox").SelectedIndex = 0;
-        Field<ComboBox>("MtkStageBox").SelectionChanged += (_, _) => UpdateEdlButton();
-        Field<ComboBox>("MtkProtocolBox").SelectionChanged += (_, _) => UpdateEdlButton();
-        Field<ComboBox>("MtkStorageKindBox").ItemsSource = new[] { "eMMC", "UFS", "NOR", "NAND", "Auto" };
-        Field<ComboBox>("MtkStorageKindBox").SelectedIndex = 0;
-        Field<ComboBox>("MtkLegacyCompletionBox").ItemsSource = Enum.GetNames<MtkLegacyCompletionProfile>();
-        Field<ComboBox>("MtkLegacyCompletionBox").SelectedIndex = 0;
+        InitializeMtkControls();
         Field<ComboBox>("EdlLunBox").ItemsSource = Enumerable
             .Range(0, EdlGptPartitionService.ScannedLunCount).ToArray();
         Field<ComboBox>("EdlLunBox").SelectedIndex = 0;
+        InitializeSharedActions();
         SetRkStorageOptions(AllRkStorageOrdinals);
         UpdateEdlProgrammerPickOptions();
         RefreshEdlSignatureUi();
@@ -99,6 +90,11 @@ public sealed partial class FlashViewModel
         if (_deviceViewModel is not null)
         {
             _deviceViewModel.PropertyChanged += OnGlobalDeviceChanged;
+        }
+
+        if (_lastObservedDevice?.Key != SelectedDevice?.Key)
+        {
+            ResetSensitiveOptions();
         }
 
         _lastObservedDevice = SelectedDevice;
