@@ -12,7 +12,7 @@
 ## 生成器行为
 
 - `Magic5Parser` 只覆盖当前支持的 magic(5) 子集；不支持的 range、DER、indirect、transform、unknown type 与 malformed 片段必须计入跳过统计，不能静默丢弃或猜测语义。
-- `Emitter` 的输出布局（序列化 blob、顶层规则数）与生成物形态（`firmware/magic` bundle 的单帧 + 只含生成时间/规则数/长度/摘要常量的 `partial class CompiledMagicData`）是固件读取端的契约；改 blob 布局、压缩级别或生成物文件名时，要同步 `UotanStudio.Assets/Assets/manifest.tsv` 的 `firmware/magic` 行与 `CompiledMagicResourceTests`。读取端 `CompiledMagicRules` 只按 `AssetNames.Magic.Rules` 取条目，不感知存储层细节。
+- `Emitter` 的输出布局（序列化 blob、顶层规则数）与生成物形态（`firmware/magic` bundle 的单帧 + 只含生成时间/规则数/长度/摘要常量的 `partial class CompiledMagicData`）是固件读取端的契约；改 blob 布局、压缩级别或生成物文件名时，要同步 `UotanStudio.Assets/Assets/manifest.tsv` 的 `firmware/magic` 行。读取端 `CompiledMagicRules` 只按 `AssetNames.Magic.Rules` 取条目，不感知存储层细节。
 - 生成物文件名不要出现看起来像文化名的中间段（`CompiledMagicData.bin.zst` 里的 `bin` 会被 MSBuild 的 `AssignCulture` 当成文化，把资源编成 satellite assembly）；帧由 `UotanStudio.Assets.csproj` 以 `LogicalName=assets/firmware/magic/%(Filename)%(Extension)` 内嵌并声明 `WithCulture=false`，重命名生成物时两处一起改。
 - `--smoke` 用于快速验证内置样本，`--files <path...>` 用于查看单文件识别结果；普通运行会读取整个 corpus 并写生成文件。不要把真实设备或仓库外大语料作为默认生成输入。
 - 生成文件带 `DateTime.UtcNow` 时间戳，重生成必然产生该行差异；审查时只看规则数、blob 与跳过统计，不要为了消除时间戳差异手改生成文件。
@@ -23,7 +23,6 @@
 ```text
 dotnet build UotanStudio.Firmware.MagicGen/UotanStudio.Firmware.MagicGen.csproj --nologo
 dotnet run --project UotanStudio.Firmware.MagicGen/UotanStudio.Firmware.MagicGen.csproj -- --smoke
-dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build --filter-class UotanStudio.Tests.Firmware.FileMagicTests --minimum-expected-tests 1
 ```
 
 生成器自身的完整重生成与 `CompiledMagicData.g.cs` 差异属于人工审查步骤；CI 的解决方案构建只保证生成物可编译，不证明语料覆盖完整。

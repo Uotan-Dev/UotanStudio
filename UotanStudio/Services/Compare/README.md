@@ -9,12 +9,12 @@ and a warning callback. `CreateDefault` binds the desktop registry and log sink.
 Public algorithm `Instance` properties expose stateless instances; the default
 comparison backend owns its own separate instances.
 
-`CompareViewModel` owns paths, selection, cancellation, editable byte buffers and lazy hex
-rows. Its parameterless constructor uses the default document creation path; the internal
-constructor accepts an explicit backend. `ComparisonRowBuilder` belongs to the
-presentation layer and translates data into aligned display rows without file I/O.
-Folder commands and filtering are in `CompareViewModel.Folders.cs`; that partial
-file shares the document's existing state and is not a separate business module.
+`MultiColumnBrowserViewModel` (the compare document) owns paths, selection, cancellation,
+editable byte buffers and lazy hex rows through its `CompareColumnViewModel` columns.
+`ComparisonRowBuilder` belongs to the presentation layer and translates data into aligned
+display rows without file I/O. Folder commands and filtering are in
+`MultiColumnBrowserViewModel.Folders.cs`; that partial file shares the document's existing
+state and is not a separate business module.
 
 The document is laid out as a list of `CompareColumnViewModel` file columns, so the
 same page works as a plain file browser: a column browses a directory tree (lazily
@@ -107,10 +107,7 @@ file comparisons cannot export; failures are shown in the view's error banner an
   document commands keep the current cancellation policy; changing a read request
   does not cancel an already requested file mutation.
 
-`ComparisonServiceTests` exercises the backend without a UI platform, including
-format priority, input limits, BOM handling, resource release, asynchronous metadata,
-failure policy, concurrent requests and cancellation. Text, binary and
-folder comparison tests cover the underlying algorithms. These tests
-do not validate display bindings or rendered layout. `DifferenceNavigationTests`
-covers navigation commands, byte and row ranges, caret positions, boundary notices,
-editing changes, bitmap-only navigation and selection after cache eviction.
+`UotanStudio.Tests/ViewModels/ComparePatchExportTests.cs` covers the patch-export entry
+point. The comparison backend (`ComparisonService`, `FolderCompareService`,
+`BinaryDiffService`, `TextDiffService`), difference navigation and the display bindings have
+no automated tests and require manual review.

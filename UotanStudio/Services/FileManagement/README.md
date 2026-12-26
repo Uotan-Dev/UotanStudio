@@ -40,10 +40,9 @@ the same session before starting extraction.
 
 ## Verification boundary
 
-`ImageBrowserSessionTests` exercises raw and sparse EXT4/EROFS/F2FS browsing,
-selected-subtree extraction, framework-generated TAR and GZip/TAR input, source-handle
-release on successful and failed loads, cancellation before opening, and deferred
-disposal. `ArchiveBrowserTests` cover archive bounds and explicit open modes.
-These are backend tests; they do not initialize a UI platform or validate rendered
-trees, selection bindings or interactive navigation. This extraction uses the
-format readers and write policies; it is not a filesystem conformance audit.
+`ImageBrowserSession` has no in-repository test of its own. `ArchiveBrowserTests` cover
+archive bounds and explicit open modes, and the filesystem readers and write policies it
+calls are exercised by the filesystem test classes under `UotanStudio.Tests/Firmware`;
+nothing initializes a UI platform or validates rendered trees, selection bindings or
+interactive navigation. This extraction uses the format readers and write policies; it is
+not a filesystem conformance audit.

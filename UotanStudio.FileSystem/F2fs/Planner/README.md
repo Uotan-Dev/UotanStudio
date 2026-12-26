@@ -97,7 +97,7 @@ F2fsSloadResult F2fsSloadPlanner.Run(string imagePath, F2fsSloadManifest manifes
 - 压缩：`F2fsSloadCompressionOptions` 支持 `Lz4`（算法 id 1）、`Lzo`（id 0）、`Zstd`（id 2）；`LogClusterSize` 2..8（默认 2）、`MinBlocks` 1..cluster-1（默认 1）、`ReadOnly`（标记压缩块已释放：无填充块、无额外块计数）、`IncludeExtensions`/`ExcludeExtensions`（取路径最后一个点之后的文本，大小写敏感、互斥）；每个簇若压缩后不能至少节省 `MinBlocks` 块则回退为未压缩存储；内联文件不压缩。
 - Android `fs_config`：`F2fsSloadFsConfig.cs` 内置默认表按首次命中解析目录/文件属性并支持逻辑分区别名；提供 canned 表时未列路径明确报错；`capabilities=` 只解析保留，`security.capability` 仅在显式 XAttr 中写入。
 - SELinux：`FileContexts` 使用共享 `SelinuxFileContexts` 引擎（文本/编译表、正则、类型前缀、精确规则优先、后匹配覆盖、多路径后加载优先）；未列出路径在提供引擎时使运行失败；逐条目 `Xattrs["security.selinux"]` 或 `SelinuxLabel` 直接标签优先于引擎查找；根标签由 `RootXattrs["security.selinux"]`、`RootSelinuxLabel` 或引擎根查找决定。
-- SELinux 字节固定期望：`selinux-system`（只读、挂载点 `/system`、canned `fs_config`、多 `file_contexts` 规则）`35bfe8d0cfba4f6b55c80e77d0e829285543021999ada0dae01889c912992d31`；`selinux-data`（数据镜像、canned `fs_config`、单 `file_contexts`）`f1dc1bcecc795b42cddaffb8725012bcd7b08b5bd72c2139adc6e731fe07d571`；`F2fsSelinuxTests` 断言这两组哈希，覆盖正则、类型前缀与多文件后匹配优先。
+- SELinux 引擎语义（正则、类型前缀、多文件后匹配优先）由 `UotanStudio.Tests/Firmware/SelinuxFileContextsTests.cs` 覆盖；F2FS 构建侧没有 SELinux 字节固定期望的仓库内测试。
 - 后处理校验/修复：镜像含 quota inode 时统计 measured quota、对比 v2 quota 文件并按需重建（`QuotaRebuildTime/Uid/Gid` 控制确定性），随后重写 SIT、重复/修复 checkpoint。
 - 特殊文件（FIFO/设备/套接字）被跳过；`Kind=Special` 可显式表示。
 

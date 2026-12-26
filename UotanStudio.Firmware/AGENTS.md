@@ -7,11 +7,11 @@
 - 顶层只有三个目录，各自承担固定职责：`Formats/` 承载全部格式实现，`Shared/` 承载跨格式原语，`Application/` 承载组合。共享内核与跨项目契约位于独立 `UotanStudio.Core` 项目，且不得引用 Firmware、FileSystem、WindowsImage 或宿主。
 - 依赖方向固定为 `Application` → `Formats` → `Shared` → 基础能力。`Shared/` 不得反向引用 `Formats/`：被多个格式消费的原语留在 `Shared/`，只服务单一格式的类型留在该格式目录。
 - 下载与 GitHub Release 能力由叶子库 `UotanStudio.Net` 提供；本库不在 Firmware 内新增网络下载、镜像选择或 Release 元数据解析逻辑。
-- `FirmwareArchitectureGuardTests` 冻结区域依赖基线并禁止依赖环；新增跨区域依赖必须同步更新该门禁。
-- 每个源文件的命名空间必须由目录推导，`Properties/` 除外：`Formats/<FormatName>/` 为 `UotanStudio.Firmware.Formats.<FormatName>`，`Shared/<Name>/` 为 `UotanStudio.Firmware.Shared.<Name>`。`FirmwareNamespaceFolderTests.cs` 会扫描整个固件树。
+- 区域依赖（`Application` → `Formats` → `Shared` → 基础能力）与禁止依赖环没有自动化门禁，只能靠评审。
+- 每个源文件的命名空间必须由目录推导，`Properties/` 除外：`Formats/<FormatName>/` 为 `UotanStudio.Firmware.Formats.<FormatName>`，`Shared/<Name>/` 为 `UotanStudio.Firmware.Shared.<Name>`。`UotanStudio.Tests/Architecture/NamespaceOwnershipGuardTests` 检查生产源文件的命名空间以所属程序集根开头。
 - 所有压缩与解压经 `UotanStudio.Compress` 的公共入口或公开格式域原语完成，不设例外，不得直接调用 BCL `System.IO.Compression` 或第三方压缩类型；校验和与摘要经 `UotanStudio.Hash` 完成。SquashFS/EROFS/F2FS 的块级压缩簇封装、启动镜像组件、Payload 压缩操作、`.cpio.gz`/`.tar.xz` 组合的格式语义留在本项目，但编解码实现与魔数检测只调用 `UotanStudio.Compress`。
-- 格式识别以 `Firmware.Formats.FormatRegistry.RegisterAll()` 注册的处理器为准；先按扩展名候选，再用内容校验确认。不要在文件管理器、交付列表或脚本生成器里另写后缀判断。
-- 新增格式：在 `Formats/<FormatName>/` 下建立目录并从 `FormatRegistry` 根下的三层基类（`FormatHandlerBase`／`ReadonlyFormatHandlerBase`／`PackableFormatHandlerBase`）派生处理器，在 `Formats/FormatRegistry` 中登记；命名按「通用格式用格式名、厂商专有格式用厂商+格式后缀」。
+- 格式识别以 `Application/Formats/FirmwareFormatRegistry.RegisterAll()` 注册的处理器为准；先按扩展名候选，再用内容校验确认。不要在文件管理器、交付列表或脚本生成器里另写后缀判断。
+- 新增格式：在 `Formats/<FormatName>/` 下建立目录并从 `Formats/` 根下的三层基类（`FormatHandlerBase`／`ReadonlyFormatHandlerBase`／`PackableFormatHandlerBase`）派生处理器，在 `Application/Formats/FirmwareFormatRegistry` 中登记；命名按「通用格式用格式名、厂商专有格式用厂商+格式后缀」。
 
 ## 不可信输入
 
@@ -29,9 +29,9 @@
 
 ## Hap
 
-- `Formats/Hap` 实现 OpenHarmony/HarmonyOS HAP 签名方案：签名块（V2 `HAP Sig Block 42`/V3 `<hap sign block>`）、1 MiB 分块内容摘要（`0x5a`/`0xa5` 前缀、区段 [entries][空块段][CD][EOCD(cd_off=块偏移)]、可选块值按序拼入）、attached CMS 摘要消息与 Profile（`.p7b`）内嵌。全部常量由 `HapSigningTests` 的字节级断言固定，改动前先跑该测试类。
+- `Formats/Hap` 实现 OpenHarmony/HarmonyOS HAP 签名方案：签名块（V2 `HAP Sig Block 42`/V3 `<hap sign block>`）、1 MiB 分块内容摘要（`0x5a`/`0xa5` 前缀、区段 [entries][空块段][CD][EOCD(cd_off=块偏移)]、可选块值按序拼入）、attached CMS 摘要消息与 Profile（`.p7b`）内嵌。全部常量没有仓库内测试固定，改动只能靠评审与真实样本验证。
 - 摘要一律经 `UotanStudio.Hash.Digests`；签名块插入前对首条目做 4096 对齐（零填充 extra，局部与中央同步），后续 stored 条目 4 对齐，遇第一条 deflated 条目即停。ZIP64 容器直接拒绝。
-- fs-verity code-sign（property 块 0x20000003 内嵌 0x30000001）由 `HapCodeSigner` 实现，经 `HapSigningOptions.IncludeCodeSign` 启用（默认关闭；关闭时输出只含 profile 与 signature）。四处已标定的字节约定不可凭记忆改动：ECDSA 签名用 RFC 3279 DER、证书集顺序 root→sub→leaf（叶子最后）、fs-verity 段字段在偏移 4/5/6、signInfo +52 为扩展计数。改动后必须跑 `HapCodeSignerTests` 的差分用例。
+- fs-verity code-sign（property 块 0x20000003 内嵌 0x30000001）由 `HapCodeSigner` 实现，经 `HapSigningOptions.IncludeCodeSign` 启用（默认关闭；关闭时输出只含 profile 与 signature）。四处已标定的字节约定不可凭记忆改动：ECDSA 签名用 RFC 3279 DER、证书集顺序 root→sub→leaf（叶子最后）、fs-verity 段字段在偏移 4/5/6、signInfo +52 为扩展计数。fs-verity code-sign 没有仓库内差分测试，改动只能靠评审与真实样本验证。
 
 ## 文档与验证
 
@@ -41,9 +41,8 @@
 
 ```text
 dotnet build UotanStudio.Firmware/UotanStudio.Firmware.csproj --nologo
-dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build --filter-class UotanStudio.Tests.Firmware.Architecture.FirmwareArchitectureGuardTests --minimum-expected-tests 1
-dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build --filter-class UotanStudio.Tests.Firmware.Architecture.FirmwareNamespaceFolderTests --minimum-expected-tests 1
 dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build --filter-namespace UotanStudio.Tests.Firmware --minimum-expected-tests 1
+dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build --filter-namespace UotanStudio.Tests.Architecture --minimum-expected-tests 1
 ```
 
 - 真实设备、原生挂载、外部工具与厂商镜像的未验证边界见根 `VERIFICATION.md`；没有仓库外证据时不得写成已通过。

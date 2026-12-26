@@ -20,7 +20,7 @@
 
 ## 平台与原生边界
 
-- P/Invoke 优先使用 `[LibraryImport]` 源生成；多媒体管线真实库名由 `GstNative` 的 `DllImportResolver` 映射，缺失时抛带安装指引的异常，不要改回 `DllImport` 或静默返回 false。
+- P/Invoke 优先使用 `[LibraryImport]` 源生成；多媒体管线真实库名由 `GstNative` 注册的 DllImport 解析器（`NativeLibrary.SetDllImportResolver`）映射，缺失时抛带安装指引的异常，不要改回 `DllImport` 或静默返回 false。
 - Linux VA-API 桥接 `libuotan_media_va.so` 的 ABI、像素格式约束、线程绑定与导出/复制语义以 `Native/Linux/README.md` 为准；改 C ABI 或像素路径要同步 `uotan_va.h`、`CMakeLists.txt` 与 `bridge_tests.c`。
 - csproj 的 `ValidateUotanVaNativeLibrary` 在 `UotanVaNativeLibrary` 指向的文件不存在时直接报错；不要删掉这道构建期检查。
 - 硬件解码、GPU 零拷贝和平台原生行为不能只凭托管契约测试或软件参考解码写成已通过；本机缺少 `/dev/dri` 等环境时按未验证处理。

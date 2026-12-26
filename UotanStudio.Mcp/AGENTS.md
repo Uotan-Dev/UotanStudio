@@ -37,8 +37,7 @@
 
 ```text
 dotnet build UotanStudio.Mcp/UotanStudio.Mcp.csproj --nologo
-dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build --filter-class UotanStudio.Tests.Services.McpSearchIndexTests --minimum-expected-tests 1
 dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build --filter-namespace UotanStudio.Tests.Architecture --minimum-expected-tests 1
 ```
 
-- 工具目录、沙箱与 HTTP 暴露没有自动化门禁，只有 `McpSearchIndexTests` 固定检索契约；这些区域改动须人工评审。NativeAOT 下 `tools/list` 数量未按当前源码重测，不能写成已验证。
+- 工具目录、沙箱、HTTP 暴露与检索都没有自动化门禁；这些区域改动须人工评审。NativeAOT 下 `tools/list` 数量未按当前源码重测，不能写成已验证。

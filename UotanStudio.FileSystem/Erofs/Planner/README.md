@@ -106,17 +106,15 @@
 
 ## 验证结果
 
-`UotanStudio.Tests/Firmware/ErofsImageParityTests` 把基准镜像的 SHA-256 钉成常量、纯托管复跑，28 条用例覆盖无压缩、各编解码器与等级、索引形态、48-bit、fragments/all-fragments/dedupe、packed pcluster、目录压缩、xattr 前缀、压缩提示、时间策略、硬链接/符号链接、xattr、块大小与确定性复跑，全部通过。
-
-新增构建测试：`ErofsBuildTarTests`（tar 源元数据/长路径/硬链接/设备/往返/非可寻址流/确定性/Aufs whiteout/拒绝）、`ErofsBuildIncrementalTests`（增量合并/替换/删除/opaque/元数据保留/确定性/whiteout 发布/输入拒绝）、`ErofsBuildOptionsTests`（硬链接解引用、内联数据开关、数据单元与设备对齐、包含白名单、fragment 去重模式、overlay 属性保留与剥离、第二算法索引与配置、多 blob 设备、packed inode > 4 GiB 的完整 fragmentoff 索引形态、48-bit 阈值）。
+仓库内覆盖为 `UotanStudio.Tests/Firmware/ErofsTests.cs`（压缩/未压缩往返、多块大文件、多块目录、metabox 扩展槽、pcluster、空目录、格式处理器往返、路径工厂与流构造器、损坏/截断/不支持布局拒绝、内核 csum 校验）与 `ErofsMaintenanceCheckTests.cs`（只读检查的几何、负载校验与预算/畸形拒绝）；tar 源构建、增量重建与逐项构建选项没有仓库内测试，基准镜像字节对照不在仓库内。
 
 ## 边界
 
 1. **压缩后端帧字节**：Zstandard 默认窗口在高可压缩输入上帧可能更大（fragments 下会改变 `packed_nid`）；MicroLZMA 帧字节可不同。结构、块数、索引与解码内容一致。
-2. **48-bit 自动升级**：仅当源常规文件字节总量单独达到 32 位块地址空间上限时在分配前自动提升；其余情况需显式 `Use48BitLayout` 或由布局需求触发。该阈值路径用单元测试验证算术边界，未构造 16 TiB 源镜像做端到端构建。
+2. **48-bit 自动升级**：仅当源常规文件字节总量单独达到 32 位块地址空间上限时在分配前自动提升；其余情况需显式 `Use48BitLayout` 或由布局需求触发。该阈值算术边界没有仓库内单元测试，也未构造 16 TiB 源镜像做端到端构建。
 3. **逐文件 mtime 保留**：不同宿主对符号链接自身的 mtime 语义不同，跨宿主对照需要夹具把该时间对齐。
 4. **未初始化填充（48-bit 压缩）**：extent 形态映射头与首行之间的间隙一律清零。
-5. **fragments / dedupe / 压缩目录**：均已实现；`FragmentDedupeMode` 的 `Inode` 明确拒绝。packed inode > 4 GiB 的完整 `fragmentoff` 索引形态由单元测试钉住（索引行高 32 位、映射头低 32 位与完整行形态）。
+5. **fragments / dedupe / 压缩目录**：均已实现；`FragmentDedupeMode` 的 `Inode` 明确拒绝。packed inode > 4 GiB 的完整 `fragmentoff` 索引形态没有仓库内测试钉住。
 6. **显式拒绝的未实现选项**（权威清单在 `ErofsPlannerImageBuilder.Build` 开头的守卫块）：裸 `IshareXattrs`、`FeatureDedupeMode.Inode`、`SecondaryAlgorithm` 等于主算法/无压缩/搭配 `Dedup` 或 `DedupeMode=Pcluster`、`TailPacking = false` 且非 metabox、`MetaboxAlgorithm` 与 `Algorithm` 不同、多 blob 缺路径或重复路径；以及非法组合（`DirectoryDataInMetazone` 而无 `Metazone`、`MetaboxPclusterSize` 非块对齐/超上限/有 `Compress` 时大于 `MaxPclusterSize`、chunk 非 2 的幂或小于块、blob 设备无 `ChunkSize` 或下标越界）。
 7. **16 MiB 分段**：以 16 MiB 切片压缩，并覆盖 packed inode 自身的分段。
 8. **已知不可读组合**：同时启用 metabox 与 `Metazone`/`DirectoryDataInMetazone` 且存在需要自有数据块的目录（>4 KiB）时产出会被截断，规划器在同一条件下返回 `FileSystemUnsupportedFeatureException`；小目录照常处理。

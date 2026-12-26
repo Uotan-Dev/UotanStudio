@@ -28,7 +28,6 @@
 ## 3. 保真能力
 
 - **SELinux/file_contexts**：`FileContextsPath` 为最多 8 个逗号分隔路径，按顺序加载（后者优先，支持文本或编译后的二进制文件及首个路径旁的 `.homedirs`/`.local`）。查找使用挂载点路径与改写前模式，写入 `security.selinux`（标签加结尾 NUL）；未命中、`<<none>>` 排除或非法键使构建失败；`lost+found` 仅写标签。未提供时不写任何标签；提供该值会启用配置阶段。
-  启用 `FileContextsPath` 的三组夹具整镜像 SHA-256 固定：显式 `fs_config` 与 `file_contexts`（挂载点 `/system`）→ `6924d750eb343642d73db5b37084aac3a20729df072f21a8dccaa72c67a8910b`；仅 `file_contexts`（内置默认 fs_config 表）→ `dbe3c7606070280cb46fa57952abe12a19dafa383593946c43dbf97018e78fe2`；挂载点 `/` 配显式 `fs_config` 与 `file_contexts` → `4612804d3d30f3813a31a5ef156f478524ee1b5dce1c4fb93c5e62ea4599d4b8`（`Ext4SelinuxTests` 钉住）。
 - **fs_config**：`FsConfigPath` 按 `path uid gid mode [capabilities=...]` 解析，空白切分、后项覆盖、缺项失败；根查找键为空、`lost+found` 为 `lost+found`、其余为去掉挂载点前缀的镜像路径。`capabilities` 写入 `security.capability` v2。`FileContextsPath` 非空且未提供 `FsConfigPath` 时使用内置默认表；两者都为空时不运行配置阶段。
 - **宿主 xattr/ACL**：`CopyHostExtendedAttributes`（默认开启）在支持扩展属性的宿主上复制可读的 `user.*`、`trusted.*`、`security.*`、`system.posix_acl_access`、`system.posix_acl_default` 等标签；显式 `FileContextsPath`/`FsConfigPath` 写入的同名属性覆盖复制值；关闭 `ext_attr` 时复制属性或写入属性会失败。
 - **硬链接与特殊文件**：同一设备号/inode 且 `nlink > 1` 的非目录条目合并为硬链接并递增链接计数；FIFO、字符设备、块设备与 socket 按 `rdev` 创建特殊 inode。类 Unix 宿主通过 `statx` 读取真实 `uid/gid/mode/nlink/dev/ino/rdev` 与纳秒时间；Windows 宿主通过句柄身份合并文件硬链接并使用固定模式/属主。

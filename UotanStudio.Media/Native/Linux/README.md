@@ -58,23 +58,22 @@ CPU-only CTest 测试实际桥接代码的 ABI（2）、禁止软件格式、10-
 复制、奇数可见尺寸、持有帧描述、缓冲区边界与错误返回；`black-64x64.h264` 夹具缺失时该
 用例以退出码 77 跳过。它不证明 VA 硬件解码或零拷贝导出。
 
-无需构建 UI 框架应用的托管侧契约测试位于 `UotanStudio.Tests`，按命名空间定向运行：
+托管侧 Media 测试位于 `UotanStudio.Tests/Media/Nv12ConversionTests.cs`，按命名空间定向运行：
 
 ```sh
 dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj \
-  --filter "FullyQualifiedName~UotanStudio.Tests.Media.VaApiDecoderTests" \
-  --minimum-expected-tests 1
+  --filter-namespace UotanStudio.Tests.Media --minimum-expected-tests 1
 ```
 
-这些测试用 fake session 覆盖托管侧调用序列、句柄释放顺序与错误返回，不驱动 `/dev/dri`
-渲染节点，因此不证明 VA 硬件解码。
+`VaApiVideoDecoder` 的托管侧调用序列、句柄释放顺序与错误返回没有仓库内测试，也没有用例驱动
+`/dev/dri` 渲染节点，因此测试通过不证明 VA 硬件解码。
 
 硬件验收需在具备 H.264/HEVC 硬件、已安装 `libuotan_media_va.so` 的主机上实测，并把渲染
 节点显式指向目标卡。缺少硬件、桥接或驱动时按失败处理，不能用跳过凑通过；硬件输出需与软件
 解码结果逐帧比较，而不是只看是否出帧。未在该类主机上实测前，任何「硬件解码通过」的结论
 都不成立。
 
-本仓库当前的自动化测试只覆盖托管侧契约与 CPU-only 原生桥接口；真实 VA 硬件解码路径没有
+仓库内的 `dotnet test` 套件只覆盖 NV12 转换；CPU-only 原生桥接口由上述 CTest 覆盖，需单独构建运行；真实 VA 硬件解码路径没有
 可执行的自动化验收用例，需在具备渲染节点的主机上按上述边界单独实测。
 
 Windows 厂商异步 MFT 的 Poll 路径没有异步硬件运行证据；本机 GPU 测试使用可用的
