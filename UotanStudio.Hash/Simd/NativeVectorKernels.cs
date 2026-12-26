@@ -1,3 +1,5 @@
+using System.Runtime.InteropServices;
+
 namespace UotanStudio.Hash.Simd;
 
 /// <summary>
@@ -258,8 +260,15 @@ internal static unsafe class NativeVectorKernels
     private static bool _riscVZbcAttempted;
     private static bool _loongArchReady;
     private static bool _loongArchWide;
+    private static readonly byte[] LoongArchCopyMachineCode = Convert.FromBase64String(
+        "FIDAAtQcAGigAIAsgADALISAwAKlgMACxoD/Av/n/1MgAABMFEDAAtQcAGigAAAsgABALIRAwAKlQMACxsD/Av/n/1MgAABM");
+
     private static bool _loongArchExtraReady;
     private static string? _loongArchExtraFailure;
+    private static bool _loongArchCopyAttempted;
+    private static bool _loongArchCopyReady;
+    private static bool _loongArchCopyWide;
+    private static delegate* unmanaged[Cdecl]<byte*, byte*, nuint, void> _loongArchCopy;
     private static bool _riscVReady;
     private static bool _riscVZbcReady;
     private static int _riscVBlockBytes = 16;
@@ -310,6 +319,14 @@ internal static unsafe class NativeVectorKernels
     /// <summary>Gets why the additional LoongArch kernels are inactive, or <see langword="null"/>.
     /// <para>获取附加 LoongArch 内核未激活的原因；已激活时为 <see langword="null"/>。</para></summary>
     internal static string? LoongArchExtraFailure => _loongArchExtraFailure;
+
+    /// <summary>Gets whether the LoongArch non-overlapping copy kernel was emitted and self-tested.
+    /// <para>获取 LoongArch 非重叠复制内核是否已发射并通过自测。</para></summary>
+    internal static bool LoongArchCopyReady => _loongArchCopyReady;
+
+    /// <summary>Gets whether the active LoongArch copy kernel uses LASX instead of LSX.
+    /// <para>获取当前 LoongArch 复制内核是否使用 LASX 而非 LSX。</para></summary>
+    internal static bool LoongArchCopyWide => _loongArchCopyWide;
 
     /// <summary>Gets whether the RISC-V kernels are emitted and self-tested.
     /// <para>获取 RISC-V 内核是否已发射并通过自测。</para></summary>
@@ -1038,6 +1055,104 @@ internal static unsafe class NativeVectorKernels
         }
 
         return Matches(gfDestination, gfExpected, gfExpected.Length) ? null : "gf-multiply";
+    }
+
+    /// <summary>
+    /// Emits and self-tests the LoongArch non-overlapping byte-copy kernel once.
+    /// <para>一次性发射并自测 LoongArch 非重叠字节复制内核。</para>
+    /// </summary>
+    /// <returns><see langword="true"/> when the copy kernel is ready. <para>复制内核可用时为 <see langword="true"/>。</para></returns>
+    internal static bool TryActivateLoongArchCopy()
+    {
+        if (_loongArchCopyAttempted)
+        {
+            return _loongArchCopyReady;
+        }
+
+        _loongArchCopyAttempted = true;
+        if (RuntimeInformation.ProcessArchitecture != Architecture.LoongArch64
+            || !NativeCpuFeatures.TryGetLoongArchFeatures(out var lsx, out var lasx)
+            || (!lsx && !lasx)
+            || !ExecutableCodePage.TryAllocate(LoongArchCopyMachineCode, out var page))
+        {
+            return false;
+        }
+
+        _loongArchCopyWide = lasx;
+        var basePointer = (byte*)page;
+        var width = _loongArchCopyWide ? 32 : 16;
+        var copy = _loongArchCopyWide
+            ? (delegate* unmanaged[Cdecl]<byte*, byte*, nuint, void>)(void*)basePointer
+            : (delegate* unmanaged[Cdecl]<byte*, byte*, nuint, void>)(void*)(basePointer + 36);
+        _loongArchCopy = copy;
+
+        Span<byte> source = stackalloc byte[width * 4 + width];
+        Span<byte> destination = stackalloc byte[width * 4 + width];
+        Fill(source, 41);
+        destination.Fill(0xA5);
+        fixed (byte* sourceBase = source)
+        fixed (byte* destinationBase = destination)
+        {
+            var sourceOffset = (int)(((nuint)0 - (nuint)sourceBase) & (nuint)(width - 1));
+            var destinationOffset = (int)(((nuint)0 - (nuint)destinationBase) & (nuint)(width - 1));
+            var sourceAligned = source[sourceOffset..];
+            var destinationAligned = destination[destinationOffset..];
+            fixed (byte* sourcePointer = sourceAligned)
+            fixed (byte* destinationPointer = destinationAligned)
+            {
+                copy(destinationPointer, sourcePointer, (nuint)(width * 4));
+            }
+
+            if (!sourceAligned[..(width * 4)].SequenceEqual(destinationAligned[..(width * 4)]))
+            {
+                return false;
+            }
+        }
+
+        _loongArchCopyReady = true;
+        return true;
+    }
+
+    /// <summary>
+    /// Copies non-overlapping bytes with the active LoongArch kernel when alignment permits, otherwise using the scalar copy.
+    /// <para>在对齐条件允许时使用当前 LoongArch 内核复制非重叠字节，否则使用标量复制。</para>
+    /// </summary>
+    /// <param name="destination">Destination span. <para>目标区间。</para></param>
+    /// <param name="source">Non-overlapping source span of equal length. <para>等长且不重叠的源区间。</para></param>
+    internal static unsafe void CopyLoongArch(Span<byte> destination, ReadOnlySpan<byte> source)
+    {
+        if (destination.Length != source.Length || destination.IsEmpty)
+        {
+            source.CopyTo(destination);
+            return;
+        }
+
+        var width = _loongArchCopyWide ? 32 : 16;
+        fixed (byte* destinationBase = destination)
+        fixed (byte* sourceBase = source)
+        {
+            var mask = (nuint)(width - 1);
+            if ((((nuint)destinationBase ^ (nuint)sourceBase) & mask) != 0)
+            {
+                source.CopyTo(destination);
+                return;
+            }
+
+            var head = (int)(((nuint)0 - (nuint)destinationBase) & mask);
+            if (head > destination.Length)
+            {
+                source.CopyTo(destination);
+                return;
+            }
+
+            source[..head].CopyTo(destination);
+            var middle = (destination.Length - head) / width * width;
+            if (middle > 0)
+            {
+                _loongArchCopy(destinationBase + head, sourceBase + head, (nuint)middle);
+            }
+            source[(head + middle)..].CopyTo(destination[(head + middle)..]);
+        }
     }
 
     private static byte GfMultiply(byte left, byte right)

@@ -1,4 +1,5 @@
 using System.Numerics;
+using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Runtime.Intrinsics;
 using System.Runtime.Intrinsics.X86;
@@ -320,6 +321,55 @@ public static class SimdOps
         }
 
         XorKernel(destination, source, CurrentKernel());
+    }
+
+    /// <summary>
+    /// Copies equal-length, non-overlapping byte spans through the widest available SIMD kernel.
+    /// <para>使用最宽的可用 SIMD 内核复制等长且不重叠的字节区间。</para>
+    /// </summary>
+    /// <param name="destination">Destination span. <para>目标区间。</para></param>
+    /// <param name="source">Non-overlapping source span. <para>不与目标重叠的源区间。</para></param>
+    /// <exception cref="ArgumentException">The spans have different lengths. <para>两个区间长度不同。</para></exception>
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    public static void CopyNonOverlapping(Span<byte> destination, ReadOnlySpan<byte> source)
+    {
+        if (destination.Length != source.Length)
+        {
+            throw new ArgumentException("The source and destination must have equal lengths.", nameof(source));
+        }
+
+        if (destination.IsEmpty || (RuntimeInformation.ProcessArchitecture is not (Architecture.Arm64 or Architecture.LoongArch64)))
+        {
+            source.CopyTo(destination);
+            return;
+        }
+
+        CopyNonOverlappingTarget(destination, source);
+    }
+
+    [MethodImpl(MethodImplOptions.NoInlining)]
+    private static void CopyNonOverlappingTarget(Span<byte> destination, ReadOnlySpan<byte> source)
+    {
+        if (RuntimeInformation.ProcessArchitecture == Architecture.LoongArch64
+            && NativeVectorKernels.TryActivateLoongArchCopy())
+        {
+            NativeVectorKernels.CopyLoongArch(destination, source);
+            return;
+        }
+
+        switch (CurrentKernel())
+        {
+            case SimdKernel.Vector128:
+                CopyVector128(destination, source);
+                break;
+            case SimdKernel.PortableVectors:
+            case SimdKernel.Sve:
+                CopyPortableVectors(destination, source);
+                break;
+            default:
+                CopySoftware(destination, source);
+                break;
+        }
     }
 
     /// <summary>
@@ -987,6 +1037,45 @@ public static class SimdOps
         {
             destination[index] ^= source[index];
         }
+    }
+
+    private static void CopySoftware(Span<byte> destination, ReadOnlySpan<byte> source)
+        => source.CopyTo(destination);
+
+    private static void CopyVector128(Span<byte> destination, ReadOnlySpan<byte> source)
+    {
+        if (!Vector128.IsHardwareAccelerated)
+        {
+            CopySoftware(destination, source);
+            return;
+        }
+
+        var width = Vector128<byte>.Count;
+        var offset = 0;
+        for (; offset + width <= destination.Length; offset += width)
+        {
+            Vector128.Create(source.Slice(offset, width)).CopyTo(destination.Slice(offset, width));
+        }
+
+        CopySoftware(destination[offset..], source[offset..]);
+    }
+
+    private static void CopyPortableVectors(Span<byte> destination, ReadOnlySpan<byte> source)
+    {
+        if (!Vector.IsHardwareAccelerated)
+        {
+            CopySoftware(destination, source);
+            return;
+        }
+
+        var width = Vector<byte>.Count;
+        var offset = 0;
+        for (; offset + width <= destination.Length; offset += width)
+        {
+            new Vector<byte>(source.Slice(offset, width)).CopyTo(destination.Slice(offset, width));
+        }
+
+        CopySoftware(destination[offset..], source[offset..]);
     }
 
     /// <summary>XORs one repeated byte into every position with a platform-independent loop.

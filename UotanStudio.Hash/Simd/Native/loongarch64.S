@@ -548,6 +548,30 @@ la128_gf_mul_xor:
     b 1b
 9:  jr $ra
 
+    .globl la256_copy
+la256_copy:
+1:  addi.d $t8, $zero, 32
+    bltu $a2, $t8, 2f
+    xvld $xr0, $a1, 0
+    xvst $xr0, $a0, 0
+    addi.d $a0, $a0, 32
+    addi.d $a1, $a1, 32
+    addi.d $a2, $a2, -32
+    b 1b
+2:  jr $ra
+
+    .globl la128_copy
+la128_copy:
+1:  addi.d $t8, $zero, 16
+    bltu $a2, $t8, 2f
+    vld $vr0, $a1, 0
+    vst $vr0, $a0, 0
+    addi.d $a0, $a0, 16
+    addi.d $a1, $a1, 16
+    addi.d $a2, $a2, -16
+    b 1b
+2:  jr $ra
+
     .globl la_probe_add7
 la_probe_add7:
     addi.d $a0, $a0, 7
