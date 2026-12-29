@@ -245,33 +245,6 @@
     </UserControl.Styles>
     <DockPanel>
         <Border DockPanel.Dock="Top" Padding="8,4"
-                IsVisible="{Binding HasOpenNodeProjects}"
-                BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
-            <ItemsControl ItemsSource="{Binding OpenDocuments}">
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <WrapPanel Orientation="Horizontal" ItemSpacing="4" LineSpacing="4" />
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate DataType="{x:Type vm:NodeProjectDocument}">
-                        <Border CornerRadius="4" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1">
-                            <StackPanel Orientation="Horizontal" Spacing="2">
-                                <Button Padding="8,3" Background="Transparent" Classes="flat"
-                                        Tag="{Binding Name}" Click="OnNodeTabSelected" Content="{Binding Name}" />
-                                <Button Width="22" Background="Transparent" Classes="flat"
-                                        Tag="{Binding Name}" Click="OnNodeTabClosed"
-                                        ToolTip.Tip="{DynamicResource Node_CloseTab}">
-                                    <avalonia:Close Width="12" Height="12" />
-                                </Button>
-                            </StackPanel>
-                        </Border>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-        </Border>
-
-        <Border DockPanel.Dock="Top" Padding="8,4"
                 BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,0,0,1">
             <Grid x:Name="EditorToolbar" ColumnDefinitions="*,Auto,*">
                 <WrapPanel x:Name="ToolbarEditGroup" Grid.Column="0" Orientation="Horizontal"
@@ -293,7 +266,7 @@
                         </Button>
                         <Button Width="28" Height="28" Padding="0" Click="OnRedoClick" IsEnabled="{Binding CanRedo}"
                                 ToolTip.Tip="{DynamicResource Node_Redo}">
-                            <avalonia:Forward Width="16" Height="16" />
+                            <avalonia:Rollfront Width="16" Height="16" />
                         </Button>
                     </StackPanel>
                     <Border Classes="toolbar-separator" />
@@ -334,17 +307,12 @@
                            ItemSpacing="8" LineSpacing="6"
                            HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,2">
                     <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                        <Button x:Name="ValidateGraphButton" Width="28" Height="28" Padding="0"
-                                Command="{Binding ValidateGraphCommand}" ToolTip.Tip="{DynamicResource Node_ValidateGraph}">
-                            <avalonia:CheckDouble Width="16" Height="16" />
-                        </Button>
-                        <Button x:Name="PreviewPatchButton" Height="28" Padding="8,0"
+                        <Button x:Name="PreviewPatchButton" Width="28" Height="28" Padding="0"
                                 Command="{Binding PreviewCommand}"
-                                Content="{DynamicResource Node_Patch_Preview}"
-                                ToolTip.Tip="{DynamicResource Node_Patch_PreviewHint}" />
-                    </StackPanel>
-                    <Border Classes="toolbar-separator" />
-                    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
+                                AutomationProperties.Name="{DynamicResource Node_Patch_Preview}"
+                                ToolTip.Tip="{DynamicResource Node_Patch_PreviewHint}">
+                            <avalonia:Browse Width="16" Height="16" />
+                        </Button>
                         <Button Classes="node-run-action" Width="28" Height="28" Padding="0"
                                 Command="{Binding RunCommand}"
                                 ToolTip.Tip="{DynamicResource Node_Run}">
@@ -434,12 +402,15 @@
 
         <Border DockPanel.Dock="Bottom" Padding="8,4"
                 BorderBrush="{DynamicResource BorderBrush}" BorderThickness="0,1,0,0">
-            <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto" ColumnSpacing="10">
-                <TextBlock x:Name="CanvasHintText" FontSize="11" VerticalAlignment="Center"
+            <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
+                <TextBlock Text="{Binding ExecutionStatus}" ToolTip.Tip="{Binding ExecutionStatus}"
+                           FontSize="12" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                <TextBlock x:Name="CanvasHintText" Grid.Column="1" MaxWidth="460" FontSize="11" VerticalAlignment="Center"
+                           ToolTip.Tip="{DynamicResource Node_CanvasHint}"
                            Foreground="{DynamicResource SecondaryTextBrush}" TextTrimming="CharacterEllipsis"
                            Text="{DynamicResource Node_CanvasHint}"
                            IsVisible="{Binding $parent[views:NodeEditorView].CanvasHintVisible}" />
-                <TextBlock Grid.Column="1" FontSize="11" VerticalAlignment="Center"
+                <TextBlock Grid.Column="2" FontSize="11" VerticalAlignment="Center"
                            Foreground="{DynamicResource SecondaryTextBrush}">
                     <Run Text="{Binding Zoom, StringFormat='{}{0:P0}'}" />
                     <Run Text=" | " />
@@ -449,7 +420,7 @@
                     <Run Text="{Binding Connections.Count, Mode=OneWay}" />
                     <Run Text="{DynamicResource Node_ConnectionsLabel}" />
                 </TextBlock>
-                <ProgressBar x:Name="WorkflowProgress" Grid.Row="1" Grid.ColumnSpan="2" Height="3" Margin="0,4,0,0"
+                <ProgressBar x:Name="WorkflowProgress" Grid.Row="1" Grid.ColumnSpan="3" Height="3" Margin="0,4,0,0"
                              Minimum="0" Maximum="1" Value="{Binding ExecutionProgress}" IsVisible="{Binding IsExecuting}" />
             </Grid>
         </Border>
@@ -483,7 +454,7 @@
                                 <TextBlock Text="{Binding StagedBy}" TextWrapping="Wrap" />
                                 <TextBlock Text="{Binding Path}" TextWrapping="Wrap" />
                                 <TextBlock Text="{DynamicResource Node_Patch_BinaryPreviewHint}" IsVisible="{Binding HasBinaryPreview}" TextWrapping="Wrap" />
-                                <ScrollViewer MaxHeight="160" IsVisible="{Binding HasBinaryPreview}">
+                                <ScrollViewer Classes="smooth-scroll" MaxHeight="160" IsVisible="{Binding HasBinaryPreview}">
                                     <TextBlock Text="{Binding BinaryPreview}" TextWrapping="Wrap" FontSize="11" />
                                 </ScrollViewer>
                                 <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
@@ -523,7 +494,7 @@
                            Margin="8,8,8,4" />
                 <Expander DockPanel.Dock="Top" Header="{DynamicResource Node_DefaultTemplateName}"
                           IsExpanded="False" Margin="4,0,4,4" Padding="4,2">
-                    <ScrollViewer MaxHeight="180" HorizontalScrollBarVisibility="Disabled"
+                    <ScrollViewer Classes="smooth-scroll" MaxHeight="180" HorizontalScrollBarVisibility="Disabled"
                                   VerticalScrollBarVisibility="Hidden">
                         <ItemsControl ItemsSource="{Binding WorkflowTemplates}" IsEnabled="{Binding CanEditGraph}"
                                       Margin="0,2,0,0">
@@ -541,7 +512,7 @@
                         </ItemsControl>
                     </ScrollViewer>
                 </Expander>
-                <ScrollViewer>
+                <ScrollViewer Classes="smooth-scroll">
                     <ItemsControl ItemsSource="{Binding ToolboxGroups}" Margin="4,2" IsEnabled="{Binding CanEditGraph}">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate DataType="{x:Type vm:NodeToolboxGroupViewModel}">
@@ -570,7 +541,7 @@
                 <TextBlock DockPanel.Dock="Top" Text="{DynamicResource Node_Properties}"
                            FontWeight="SemiBold" FontSize="15"
                            Margin="12,12,12,4" />
-                <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" AllowAutoHide="True">
+                <ScrollViewer Classes="smooth-scroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" AllowAutoHide="True">
                     <Grid IsEnabled="{Binding CanEditGraph}">
                         <TextBlock Text="{DynamicResource Node_NoSelection}"
                                    FontSize="13"
@@ -1045,7 +1016,7 @@
                 </Border>
                 <Grid Grid.Row="1" RowDefinitions="Auto,*"
                       IsVisible="{Binding IsExecutionLogExpanded}">
-                    <ScrollViewer Grid.Row="0" MaxHeight="90" Margin="8,0,8,4"
+                    <ScrollViewer Classes="smooth-scroll" Grid.Row="0" MaxHeight="90" Margin="8,0,8,4"
                                   HorizontalScrollBarVisibility="Disabled"
                                   VerticalScrollBarVisibility="Auto"
                                   IsVisible="{Binding HasFailures}">

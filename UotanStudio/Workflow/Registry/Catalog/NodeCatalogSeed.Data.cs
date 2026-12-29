@@ -17,6 +17,7 @@ internal static partial class NodeCatalogSeed
 
     private static NodeDescriptor[] Data() =>
     [
+        Node("Script.JavaScript", "Data", JavaScriptNodeViewModel.Create, PatchSafe),
         Node("Data.Value.Encode", "Data", DataNodeViewModel.CreateEncodeNode, PatchSafe),
         Node("Data.Value.Convert", "Data", DataNodeViewModel.CreateConvertNode, PatchSafe),
         Node("Data.Value.Compare", "Data", DataNodeViewModel.CreateCompareNode, PatchSafe),

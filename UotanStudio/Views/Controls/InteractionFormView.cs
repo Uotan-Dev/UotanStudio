@@ -37,7 +37,7 @@ public sealed class InteractionFormView : UserControl
         actions.Children.Add(cancel);
         actions.Children.Add(_submit);
         var layout = new Grid { RowDefinitions = new RowDefinitions("*,Auto"), Margin = new Thickness(16), RowSpacing = 12 };
-        layout.Children.Add(new ScrollViewer { Content = body, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled });
+        layout.Children.Add(new ScrollViewer { Classes = { "smooth-scroll" }, Content = body, HorizontalScrollBarVisibility = Avalonia.Controls.Primitives.ScrollBarVisibility.Disabled });
         Grid.SetRow(actions, 1);
         layout.Children.Add(actions);
         Content = layout;

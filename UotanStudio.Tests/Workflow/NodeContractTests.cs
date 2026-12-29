@@ -175,15 +175,49 @@ public sealed class NodeContractTests : IDisposable
     }
 
     [Fact]
-    public void CreatePackage_BuiltInNodes_UsesCompactHorizontalSpacing()
+    public void NodeChoices_LocalizeKnownValuesAndPreserveDynamicLabels()
+    {
+        var language = LanguageService.Instance;
+        var previous = language.CurrentLanguage;
+        try
+        {
+            var operation = new NodePortChoice("Open");
+            var format = new NodePortChoice("Example-Format (v2)");
+            var resource = new NodePortChoice("asset-id", displayLabel: "image.bin");
+            language.ApplyLanguage("zh-CN");
+            Assert.Equal("打开", operation.DisplayName);
+            Assert.Equal("Open", operation.Value);
+            Assert.Equal("Example-Format (v2)", format.DisplayName);
+            Assert.Equal("image.bin", resource.DisplayName);
+            Assert.Equal("失败", new NodeConnectorViewModel { Title = "Failed" }.LocalizedTitle);
+            Assert.Equal("镜像扩展属性", Create("Image.Xattr").DisplayHeader);
+
+            language.ApplyLanguage("en-US");
+            Assert.Equal("Open", operation.DisplayName);
+            Assert.Equal("Example-Format (v2)", format.DisplayName);
+        }
+        finally
+        {
+            language.ApplyLanguage(previous);
+        }
+    }
+
+    [Fact]
+    public void CreatePackage_ImageRepack_AlignsMainFlowWithImageBelowStart()
     {
         var graph = WorkflowTemplateCatalog.CreatePackage("image-repack").Graph;
-        var nodes = graph.Nodes.OrderBy(node => node.X).ToArray();
+        var nodes = graph.Nodes.ToDictionary(node => node.TypeKey);
+        var start = nodes[StartNodeViewModel.StartTypeKey];
+        var image = nodes["Resource.Project.Image"];
+        var open = nodes["Container.Open"];
+        var close = nodes["Container.Close"];
+        var end = nodes[EndNodeViewModel.EndTypeKey];
 
-        Assert.Equal(5, nodes.Length);
-        Assert.Equal([0d, 240d, 480d, 720d, 960d], nodes.Select(node => node.X).ToArray());
-        Assert.All(nodes.Zip(nodes.Skip(1)), pair =>
-            Assert.InRange(pair.Second.X - pair.First.X, 0d, 240d));
+        Assert.Equal(5, nodes.Count);
+        Assert.Equal(start.X, image.X);
+        Assert.InRange(image.Y - start.Y, 120d, 180d);
+        Assert.All(new[] { open, close, end }, node => Assert.Equal(start.Y, node.Y));
+        Assert.Equal([240d, 320d, 240d], new[] { open.X - start.X, close.X - open.X, end.X - close.X });
     }
 
     [Fact]

@@ -5,13 +5,6 @@ using UotanStudio.ViewModels;
 
 namespace UotanStudio.Services.Ui.Launch;
 
-/// <summary>
-/// Applies one desktop launch to the workspace: solutions open as projects, standalone project files open
-/// the solution that owns them, and every other file opens through the document registry instead of the
-/// image list, so a launch works even when no project is open.
-/// <para>把一个桌面启动请求应用到工作区：解决方案按工程打开，独立工程文件打开其所属解决方案，其余文件经文档
-/// 注册表打开而不是导入镜像清单，因此即使没有打开工程也能生效。</para>
-/// </summary>
 internal static class LaunchRequestApplier
 {
     /// <summary>
@@ -55,7 +48,10 @@ internal static class LaunchRequestApplier
                     break;
                 case LaunchFileKind.NodeProject when target.OwningSolution is { } nodeSolution
                     && opened.Contains(nodeSolution):
-                    await main.MenuVM.OpenNodeProjectAsync(target.ProjectName ?? string.Empty).ConfigureAwait(true);
+                    if (await main.MenuVM.OpenNodeProjectAsync(target.ProjectName ?? string.Empty).ConfigureAwait(true))
+                    {
+                        navigate = false;
+                    }
                     break;
                 default:
                     await main.WorkspaceVM.OpenDocumentAsync(target.Path).ConfigureAwait(true);
@@ -90,7 +86,10 @@ internal static class LaunchRequestApplier
         HashSet<string> opened = new(StringComparer.OrdinalIgnoreCase);
         foreach (var solution in solutions)
         {
-            if (await main.MenuVM.OpenProjectFromPathAsync(solution).ConfigureAwait(true))
+            var reuseForNode = requested is null && targets.Any(target => target.Kind == LaunchFileKind.NodeProject
+                && target.OwningSolution == solution) && string.Equals(ProjectOperationsService.Instance.CurrentProjectPath,
+                    solution, OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
+            if (reuseForNode || await main.MenuVM.OpenProjectFromPathAsync(solution).ConfigureAwait(true))
             {
                 opened.Add(solution);
             }

@@ -340,7 +340,7 @@ public sealed partial class ProjectSession
         }
         var firmware = target.FirmwareProjectPath is { } firmwarePath
             ? await SolutionPersistenceService.LoadFirmwareProjectAsync(firmwarePath, cancellationToken) : null;
-        List<(string Name, NodeProjectSnapshot Snapshot)> openedNodeProjects = new(target.NodeProjects.Count);
+        List<Func<Task>> openedNodeProjects = new(target.NodeProjects.Count);
         foreach (var descriptor in target.NodeProjects.Where(project => project.IsOpen))
         {
             if (target.ResolveNodeProjectPath(descriptor) is not { } nodePath) continue;
@@ -358,7 +358,17 @@ public sealed partial class ProjectSession
                 ProjectDiagnostics.Write(ProjectLogLevel.Warn, "Menu", $"Node project file is missing: {nodePath}");
                 continue;
             }
-            openedNodeProjects.Add((descriptor.Name, node));
+            try
+            {
+                openedNodeProjects.Add(_workspace.PrepareWorkflowRestore(descriptor.Name, node));
+            }
+            catch (InvalidDataException ex)
+            {
+                OpenFailure = ProjectOpenFailure.InvalidNodeProject;
+                OpenFailurePath = nodePath;
+                ProjectDiagnostics.Write(ProjectLogLevel.Error, "Menu", $"Cannot restore node project {nodePath}: {ex.Message}");
+                return false;
+            }
         }
         var history = new ProjectHistory();
         if (target.StateDirectory is { } stateDirectory)
@@ -399,8 +409,10 @@ public sealed partial class ProjectSession
 
         _workspace.ClearNodes();
 
-        foreach (var (name, snapshot) in openedNodeProjects)
-            await _workspace.RestoreWorkflowAsync(name, snapshot);
+        foreach (var publish in openedNodeProjects)
+        {
+            await publish();
+        }
         if (Context.ActiveNodeProject is { } activeNodeProject)
             _workspace.ActivateWorkflow(activeNodeProject.Name);
 
@@ -593,7 +605,7 @@ public sealed partial class ProjectSession
         await RegisterSubProjectAsync(fwPath, subName, transaction, cancellationToken);
     }
 
-    /// <summary>Persists new references before reloading, while already holding the operation gate.</summary>
+    /// <summary>Persists new references before reloading, while already holding the operation gate. <para>持有操作门时先持久化新引用，再重新加载。</para></summary>
     private async Task RegisterSubProjectAsync(string firmwarePath, string name, ProjectFileTransaction transaction, CancellationToken cancellationToken)
     {
         var path = CurrentProjectPath ?? throw new InvalidOperationException("No solution is open.");

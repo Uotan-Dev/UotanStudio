@@ -118,6 +118,13 @@ public interface IProjectDataHost
     /// <returns>A task that completes when the host has rebuilt its document state.
     /// <para>宿主完成文档状态重建后返回的任务。</para></returns>
     Task RestoreWorkflowAsync(string name, NodeProjectSnapshot snapshot);
+    /// <summary>Prepares a restore before the session replaces its current solution.
+    /// <para>在会话替换当前解决方案前准备文档还原。</para></summary>
+    /// <param name="name">Registered name.<para>登记名称。</para></param>
+    /// <param name="snapshot">Stored document.<para>已存储的文档。</para></param>
+    /// <returns>Deferred publication of the prepared document.<para>延后发布已准备文档的操作。</para></returns>
+    Func<Task> PrepareWorkflowRestore(string name, NodeProjectSnapshot snapshot)
+        => () => RestoreWorkflowAsync(name, snapshot);
     /// <summary>
     /// Captures the host document for one node project without exposing editor objects.
     /// <para>捕获宿主中某个节点项目的文档，且不暴露编辑器对象。</para>

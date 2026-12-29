@@ -1,4 +1,5 @@
 using UotanStudio.Pipeline.Projects;
+using UotanStudio.Scripting;
 using UotanStudio.Services;
 using UotanStudio.Services.Interactions;
 using UotanStudio.Services.Patching;
@@ -13,6 +14,12 @@ namespace UotanStudio.Workflow.Execution;
 public interface INodeExecutionContext
 {
     IWorkflowDocuments? Documents => null;
+
+    /// <summary>Gets optional host operations exposed to sandboxed JavaScript nodes.
+    /// <para>获取暴露给沙箱 JavaScript 节点的可选宿主操作。</para></summary>
+    /// <value>The explicit operation host, or <see langword="null"/> when only built-in log operations are available.
+    /// <para>显式操作宿主；为 <see langword="null"/> 时只有内建日志操作可用。</para></value>
+    IScriptHost? ScriptHost => null;
     /// <summary>
     /// Unified log service; all node execution logs are pushed through this.
     /// <para>统一日志服务，所有节点执行日志通过此推送。</para>

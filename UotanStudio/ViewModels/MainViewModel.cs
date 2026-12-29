@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Avalonia.Controls;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Messaging;
@@ -15,6 +16,8 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 {
     private readonly ShellComponents _components;
     private bool _disposed;
+    private bool _flashActive;
+    private FlashTargetChangedMessage? _flashTarget;
     private readonly Services.Ui.Workspace.WorkspaceAutoSaveService _autoSave;
     private readonly Services.Workspace.WorkspaceModificationTracker _modifications;
     internal Task InitializeAutoSaveAsync() => _autoSave.InitializeAsync();
@@ -64,8 +67,20 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         _modifications = components.Modifications;
         _modifications.Changed += OnModificationsChanged;
         WorkspaceVM.PropertyChanged += OnWorkspacePropertyChanged;
+        NodeEditorVM.PropertyChanged += OnNodeEditorPropertyChanged;
+        MenuVM.PropertyChanged += OnMenuPropertyChanged;
         WeakReferenceMessenger.Default.Register<ProjectContextChangedMessage>(this, OnProjectContextChanged);
         WeakReferenceMessenger.Default.Register<LanguageStateChangedMessage>(this, OnLanguageStateChanged);
+        WeakReferenceMessenger.Default.Register<ActiveTabChangedMessage>(this, (_, message) =>
+        {
+            _flashActive = message.Tab == ActiveTab.Flash;
+            UpdateWindowTitle();
+        });
+        WeakReferenceMessenger.Default.Register<FlashTargetChangedMessage>(this, (_, message) =>
+        {
+            _flashTarget = message;
+            UpdateWindowTitle();
+        });
         UpdateWindowTitle();
     }
 
@@ -75,7 +90,17 @@ public partial class MainViewModel : ViewModelBase, IDisposable
 
     private void OnModificationsChanged(object? sender, EventArgs e) => UpdateWindowTitle();
 
-    private void OnWorkspacePropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+    private void OnNodeEditorPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(NodeEditorViewModel.ActiveDocumentTitle)) UpdateWindowTitle();
+    }
+
+    private void OnMenuPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(MenuViewModel.IsNodeEditorActive)) UpdateWindowTitle();
+    }
+
+    private void OnWorkspacePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(WorkspaceVM.Layout)) _modifications.Refresh();
     }
@@ -87,6 +112,18 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         var title = context.IsProjectOpen && context.SolutionName is { Length: > 0 } name
             ? $"{name} - {applicationTitle}"
             : applicationTitle;
+        if (MenuVM.IsNodeEditorActive && NodeEditorVM.ActiveDocumentTitle is { Length: > 0 } nodeTitle)
+        {
+            title = $"{title} - {nodeTitle}";
+        }
+        else if (_flashActive && _flashTarget is { } target)
+        {
+            var suffix = target.Conflict ? LanguageService.Instance.GetString("Flash_TargetConflict") : target.Vendor;
+            if (!string.IsNullOrEmpty(suffix))
+            {
+                title = $"{title} - {suffix}";
+            }
+        }
         WindowTitle = _modifications.HasUnsavedChanges ? "\u25cf " + title : title;
     }
 
@@ -96,6 +133,8 @@ public partial class MainViewModel : ViewModelBase, IDisposable
         if (_disposed) return;
         _disposed = true;
         WorkspaceVM.PropertyChanged -= OnWorkspacePropertyChanged;
+        NodeEditorVM.PropertyChanged -= OnNodeEditorPropertyChanged;
+        MenuVM.PropertyChanged -= OnMenuPropertyChanged;
         _modifications.Changed -= OnModificationsChanged;
         _components.Dispose();
         WorkspaceVM.Dispose();

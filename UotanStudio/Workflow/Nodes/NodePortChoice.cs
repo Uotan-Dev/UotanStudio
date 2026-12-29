@@ -15,9 +15,20 @@ public sealed class NodePortChoice(string value, string resourcePrefix = "Node_C
 
     /// <summary>Option label, preferring the explicit display label over the localized resource.<para>选项标签：优先使用显式显示标签，其次使用本地化资源。</para></summary>
     /// <value>The explicit label when one was supplied; otherwise the display label resolved from the current language resources.<para>提供显式标签时为该标签；否则为按当前语言资源解析出的显示标签。</para></value>
-    public string DisplayName => string.IsNullOrWhiteSpace(displayLabel)
-        ? LanguageService.Instance.GetString(resourcePrefix + Value.Replace('-', '_'))
-        : displayLabel;
+    public string DisplayName
+    {
+        get
+        {
+            if (!string.IsNullOrWhiteSpace(displayLabel))
+            {
+                return displayLabel;
+            }
+
+            var key = resourcePrefix + Value.Replace('-', '_');
+            var language = LanguageService.Instance;
+            return language.ContainsKey(key) ? language.GetString(key) : Value;
+        }
+    }
 
     internal void RefreshLocalization() => OnPropertyChanged(nameof(DisplayName));
 }

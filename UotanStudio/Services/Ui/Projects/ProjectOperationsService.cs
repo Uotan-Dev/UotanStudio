@@ -51,12 +51,6 @@ public sealed class ProjectOperationsService
         }
     }
 
-    /// <summary>
-    /// Gets the lazy default instance without resolving the container, so a registration factory can
-    /// return it without re-entering <c>Instance</c> or the service provider.
-    /// <para>获取不解析容器的惰性默认实例，使注册工厂返回它时不会重新进入 <c>Instance</c> 或服务提供程序。</para>
-    /// </summary>
-    /// <value>The shared default instance. <para>共享的默认实例。</para></value>
     internal static ProjectOperationsService Default => LazyInstance.Value;
 
     private readonly ProjectSession _session;
@@ -112,13 +106,7 @@ public sealed class ProjectOperationsService
 
     private const string PanelStateKey = "panels";
     private const string ExplorerStateKey = "explorer";
-    /// <summary>Delegate slot that captures the delivery plan element before solution saves.
-    /// <para>在解决方案保存前捕获交付计划元素的委托槽位。</para></summary>
-    /// <value>The capture delegate, or <see langword="null"/> when unset.<para>捕获委托；未设置时为 <see langword="null"/>。</para></value>
     internal Func<JsonElement?>? CaptureDeliveryState { get; set; }
-    /// <summary>Delivery plan element carried by the most recently opened/saved solution; null when absent.
-    /// <para>最近打开或保存的解决方案所携带的交付计划元素；缺失时为 <see langword="null"/>。</para></summary>
-    /// <value>The pending delivery plan element, or <see langword="null"/> when absent.<para>待处理的交付计划元素；缺失时为 <see langword="null"/>。</para></value>
     internal JsonElement? PendingDeliveryState => _session.SolutionState is { } state
         && state.TryGetValue(DeliveryPlanStore.StateKey, out var delivery) ? delivery : null;
     /// <summary>Persists the delivery plan and panel visibility by rewriting only the solution file.
@@ -227,8 +215,12 @@ public sealed class ProjectOperationsService
         {
             return;
         }
+        var revisions = AttachedNodeEditor?.CaptureRevisions();
         await _session.AutoSaveAsync(persistProject, persistPageState);
-        AttachedNodeEditor?.MarkAllSaved();
+        if (persistProject && CurrentProjectPath is { Length: > 0 } && revisions is not null)
+        {
+            AttachedNodeEditor?.MarkSaved(revisions);
+        }
     }
     public Task CreateNewSolutionAsync(string path, CancellationToken cancellationToken = default)
         => _session.CreateNewSolutionAsync(path, cancellationToken);
@@ -238,10 +230,11 @@ public sealed class ProjectOperationsService
     internal string? OpenFailurePath => _session.OpenFailurePath;
     public async Task<bool> SaveAsync(bool saveActiveDocument = true)
     {
+        var revisions = AttachedNodeEditor?.CaptureRevisions();
         var saved = await _session.SaveAsync(saveActiveDocument);
-        if (saved)
+        if (saved && revisions is not null)
         {
-            AttachedNodeEditor?.MarkAllSaved();
+            AttachedNodeEditor?.MarkSaved(revisions);
         }
         return saved;
     }
@@ -256,8 +249,12 @@ public sealed class ProjectOperationsService
     /// <para>副本发布并切换会话根目录后完成的任务。</para></returns>
     public async Task SaveAsAsync(string path)
     {
+        var revisions = AttachedNodeEditor?.CaptureRevisions();
         await _session.SaveAsAsync(path);
-        AttachedNodeEditor?.MarkAllSaved();
+        if (revisions is not null && string.Equals(CurrentProjectPath, Path.GetFullPath(path), StringComparison.Ordinal))
+        {
+            AttachedNodeEditor?.MarkSaved(revisions);
+        }
     }
     public Task ImportFilesAsync(string[] paths) => _session.ImportFilesAsync(paths);
     public Task AddSubProjectAsync(string fwPath) => _session.AddSubProjectAsync(fwPath);
@@ -275,6 +272,8 @@ public sealed class ProjectOperationsService
         => _session.RemoveSubProjectAsync(name, cancellationToken);
     public Task<bool> CreateNodeProjectAsync(string name, CancellationToken cancellationToken = default)
         => _session.CreateNodeProjectAsync(name, cancellationToken);
+    internal Task<bool> CreateNodeProjectFromSnapshotAsync(NodeProjectSnapshot snapshot)
+        => _session.CreateNodeProjectFromSnapshotAsync(snapshot);
     public Task<bool> OpenNodeProjectAsync(string name, CancellationToken cancellationToken = default)
         => _session.OpenNodeProjectAsync(name, cancellationToken);
     public Task<bool> CloseNodeProjectAsync(string name, CancellationToken cancellationToken = default)
@@ -293,12 +292,5 @@ public sealed class ProjectOperationsService
     internal bool CanRedo => _session.History.CanRedo;
     public Task ExportAsync(string output, CancellationToken cancellationToken = default) => _session.ExportAsync(output, cancellationToken);
 
-    /// <summary>
-    /// Gets the live session this facade wraps, so an in-process adapter (such as the embedded MCP
-    /// server) can borrow it under the same operation gate instead of re-parsing the solution file.
-    /// <para>获取本门面包裹的活动会话，使进程内的适配层（例如内嵌 MCP 服务器）能在同一操作门下借用它，
-    /// 而不必重新解析解决方案文件。</para>
-    /// </summary>
-    /// <value>The single session bound to this facade. <para>绑定到本门面的唯一会话。</para></value>
     internal ProjectSession Session => _session;
 }

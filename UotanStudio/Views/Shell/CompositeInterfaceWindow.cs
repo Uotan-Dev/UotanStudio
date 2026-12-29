@@ -7,10 +7,6 @@ using UotanStudio.Services.VisualPlugins;
 
 namespace UotanStudio.Views.Shell;
 
-/// <summary>
-/// Reviews automatically discovered interfaces before changing the graph.
-/// <para>在修改图之前审查自动发现的接口。</para>
-/// </summary>
 internal sealed class CompositeInterfaceWindow : Window
 {
     private readonly TextBox _name;
@@ -41,7 +37,7 @@ internal sealed class CompositeInterfaceWindow : Window
             Close(true);
         };
         content.Children.Add(apply);
-        Content = new ScrollViewer { Content = content };
+        Content = new ScrollViewer { Classes = { "smooth-scroll" }, Content = content };
     }
 
     public string CompositeName => _name.Text!.Trim();

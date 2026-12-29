@@ -42,11 +42,6 @@ internal sealed class WorkspaceAutoSaveService : IDisposable
         _projects.BeforeProjectChangeAsync = FlushAsync;
     }
 
-    /// <summary>
-    /// Lightweight signature of the last session snapshot; the whole DTO build/serialize
-    /// pass is skipped when nothing changed.
-    /// <para>上次会话快照的轻量签名；无变化时跳过整轮 DTO 构建与序列化。</para>
-    /// </summary>
     private string? _lastSessionSignature;
     private Task? _deferredRestore;
 
@@ -86,6 +81,7 @@ internal sealed class WorkspaceAutoSaveService : IDisposable
             foreach (var document in nodes.OpenDocuments)
                 sb.Append(':').Append(document.Name).Append('=').Append(document.Nodes.Count)
                     .Append(',').Append(document.Connections.Count);
+            sb.Append(':').Append(nodes.DraftDocument.Revision);
             sb.Append(':').Append(nodes.Nodes.Count).Append(',').Append(nodes.Connections.Count)
                 .Append(':').Append(nodes.Zoom.ToString("R", System.Globalization.CultureInfo.InvariantCulture))
                 .Append(':').Append(nodes.ShowMinimap ? '1' : '0');
@@ -197,7 +193,13 @@ internal sealed class WorkspaceAutoSaveService : IDisposable
                         if (double.IsFinite(snapshot.NodeZoom)) nodes.Zoom = Math.Clamp(snapshot.NodeZoom, 0.2, 3);
                         nodes.ShowMinimap = snapshot.NodeMinimap;
                         if (_projects.CurrentProjectPath is null && snapshot.ProjectPath is null && nodes.Nodes.Count == 0 && snapshot.DraftWorkflow is { } draft)
+                        {
                             await nodes.LoadFromAsync(draft);
+                            if (nodes.Nodes.Count > 0)
+                            {
+                                nodes.MarkDirty();
+                            }
+                        }
                     }
                     if (_projects.CurrentProjectPath is null && snapshot.ProjectPath is null && snapshot.DraftPackingSettings is { } packing)
                         ProjectSettingViewModel.EnsureInstance().ApplyFromDto(packing);
@@ -454,6 +456,26 @@ internal sealed class WorkspaceAutoSaveService : IDisposable
 
         try
         {
+            if (_projects.CurrentProjectPath is not null && _projects.NodeEditorVM is { DraftDocument.IsDirty: true } editor)
+            {
+                var owner = DialogService.GetOwnerWindow();
+                if (owner is null)
+                {
+                    return CloseSaveResult.Failed(LanguageService.Instance.GetString("Dialog_CloseConfirmUnavailable"));
+                }
+                var choice = await DialogService.SaveChangesAsync(owner, LanguageService.Instance.GetString("Node_Draft"));
+                if (choice == MessageBoxResult.Yes && editor.SaveCommand.CanExecute(null))
+                {
+                    editor.ActivateDraftCommand.Execute(null);
+                    await editor.SaveCommand.ExecuteAsync(null);
+                    _timer.Stop();
+                }
+                if (choice != MessageBoxResult.No && editor.DraftDocument.IsDirty)
+                {
+                    Resume();
+                    return CloseSaveResult.Cancelled;
+                }
+            }
             SaveWindowPlacement();
             if (_initialized)
             {
@@ -461,6 +483,10 @@ internal sealed class WorkspaceAutoSaveService : IDisposable
                     await _projects.PersistToAsync(path);
                 if (!await SaveSessionAsync())
                 {
+                    if (_projects.CurrentProjectPath is null && _projects.NodeEditorVM?.DraftDocument.IsDirty == true)
+                    {
+                        return CloseSaveResult.Failed(LanguageService.Instance.GetString("Node_SaveIncomplete"));
+                    }
                     LogService.Instance.Write(LogLevel.Error, "AutoSave",
                         "Close save: the workspace session could not be written; the next launch may not restore the workspace.");
                     LogService.Instance.FlushFileLog();

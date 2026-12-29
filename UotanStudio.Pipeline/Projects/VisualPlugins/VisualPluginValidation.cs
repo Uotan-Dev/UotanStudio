@@ -114,19 +114,14 @@ public static partial class VisualPluginValidation
         {
             errors.Add("Unknown visual-plugin package kind.");
         }
-        if (package.FormatVersion is < VisualPluginPackage.MinimumReadableFormatVersion
-            or > VisualPluginPackage.CurrentFormatVersion)
+        if (package.FormatVersion != VisualPluginPackage.CurrentFormatVersion)
         {
-            errors.Add($"Unsupported visual-plugin format version {package.FormatVersion}.");
+            errors.Add($"Unsupported visual-plugin format version {package.FormatVersion}; expected {VisualPluginPackage.CurrentFormatVersion}.");
         }
 
         if (package.Assets is null || package.Assets.Count > VisualPluginBundle.MaximumAssetCount)
         {
             return ["Patch resource collection is null or exceeds the resource count limit."];
-        }
-        if (package.Assets.Count > 0 && (package.FormatVersion < 2 || package.Kind != VisualPluginKind.CompositeNode))
-        {
-            errors.Add("Resources require a version 2 composite-node package.");
         }
         var assetIds = new HashSet<string>(StringComparer.Ordinal);
         long assetBytes = 0;
@@ -152,11 +147,6 @@ public static partial class VisualPluginValidation
             || manifest.Dependencies.Count > 256 || manifest.Conflicts.Count > 256)
         {
             return ["Package dependency/conflict lists must not be null or exceed 256 entries."];
-        }
-        if ((manifest.Dependencies.Count > 0 || manifest.Conflicts.Count > 0)
-            && (package.FormatVersion < 2 || package.Kind != VisualPluginKind.CompositeNode))
-        {
-            errors.Add("Package dependency/conflict declarations require a version 2 composite package.");
         }
         var dependencyIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var dependency in manifest.Dependencies)

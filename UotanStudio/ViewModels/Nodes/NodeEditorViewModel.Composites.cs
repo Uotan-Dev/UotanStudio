@@ -53,6 +53,7 @@ public partial class NodeEditorViewModel
 
         _expandedCompositeCommand = ApplyCompositePlan(CompositeGraphService.CreateExpansion([.. Nodes], [.. Connections], composite));
         OnPropertyChanged(nameof(CanCollapseExpandedComposite));
+        CollapseCompositeCommand.NotifyCanExecuteChanged();
     }
 
     /// <summary>Restores the composite most recently expanded by this editor.<para>恢复最近一次展开的那个组合节点。</para></summary>

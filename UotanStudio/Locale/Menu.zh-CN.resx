@@ -331,6 +331,9 @@
   <data name="Menu_StopWorkflow" xml:space="preserve">
     <value>停止工作流</value>
   </data>
+  <data name="Menu_Node" xml:space="preserve">
+    <value>节点</value>
+  </data>
   <data name="Menu_Window" xml:space="preserve">
     <value>窗口</value>
   </data>

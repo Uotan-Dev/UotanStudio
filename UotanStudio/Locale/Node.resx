@@ -87,9 +87,6 @@
   <data name="Node_ResetZoom" xml:space="preserve">
     <value>Reset Zoom</value>
   </data>
-  <data name="Node_CloseTab" xml:space="preserve">
-    <value>Close this node project in the editor</value>
-  </data>
   <data name="Node_Undo" xml:space="preserve">
     <value>Undo</value>
   </data>
@@ -101,9 +98,6 @@
   </data>
   <data name="Node_FocusSelection" xml:space="preserve">
     <value>Focus selection</value>
-  </data>
-  <data name="Node_ValidateGraph" xml:space="preserve">
-    <value>Validate workflow</value>
   </data>
   <data name="Node_BrowsePath" xml:space="preserve">
     <value>Browse path</value>
@@ -174,9 +168,6 @@
   <data name="Node_Graph_Running" xml:space="preserve">
     <value>The workflow cannot be edited while running.</value>
   </data>
-  <data name="Node_Graph_Valid" xml:space="preserve">
-    <value>Workflow validation passed.</value>
-  </data>
   <data name="Node_ToggleMinimap" xml:space="preserve">
     <value>Toggle Minimap</value>
   </data>
@@ -246,6 +237,24 @@
   <data name="Node_NoSelection" xml:space="preserve">
     <value>Select a node to view properties</value>
   </data>
+  <data name="Node_Draft" xml:space="preserve">
+    <value>Draft</value>
+  </data>
+  <data name="Node_DraftNoSolution" xml:space="preserve">
+    <value>To save this draft as a node project, create or open a solution first. You can also export it as a template now.</value>
+  </data>
+  <data name="Node_DraftName" xml:space="preserve">
+    <value>Save draft as a node project — enter a name</value>
+  </data>
+  <data name="Node_DraftInvalidName" xml:space="preserve">
+    <value>This name is invalid or already in use. Choose a different name.</value>
+  </data>
+  <data name="Node_ProjectSaved" xml:space="preserve">
+    <value>Node project saved</value>
+  </data>
+  <data name="Node_SaveIncomplete" xml:space="preserve">
+    <value>The node project has unsaved changes. Please try saving again.</value>
+  </data>
   <data name="Node_StatusReady" xml:space="preserve">
     <value>Ready</value>
   </data>
@@ -275,6 +284,21 @@
   </data>
   <data name="Node_Desc_Data_Value_Encode" xml:space="preserve">
     <value>Encode text as UTF-8 or decode hex or Base64 into bytes. File paths are treated as text.</value>
+  </data>
+  <data name="Node_Script_JavaScript" xml:space="preserve">
+    <value>JavaScript</value>
+  </data>
+  <data name="Node_Desc_Script_JavaScript" xml:space="preserve">
+    <value>Transform JSON data with a bounded, sandboxed JavaScript function.</value>
+  </data>
+  <data name="Node_Conn_ScriptAsset" xml:space="preserve">
+    <value>Script asset</value>
+  </data>
+  <data name="Node_Conn_InputJson" xml:space="preserve">
+    <value>JSON input</value>
+  </data>
+  <data name="Node_Conn_OutputJson" xml:space="preserve">
+    <value>JSON output</value>
   </data>
   <data name="Node_Data_Value_Convert" xml:space="preserve">
     <value>Format Convert</value>
@@ -1000,10 +1024,10 @@
     <value>Add or replace</value>
   </data>
   <data name="Node_Patch_Preview" xml:space="preserve">
-    <value>Preview patch</value>
+    <value>Preview</value>
   </data>
   <data name="Node_Patch_PreviewHint" xml:space="preserve">
-    <value>Preview local computation, file reads and staged changes without publishing files.</value>
+    <value>Run the workflow in preview mode to review changes without modifying the original files.</value>
   </data>
   <data name="Node_Patch_PreviewFinished" xml:space="preserve">
     <value>Patch preview completed; original files were not changed.</value>
@@ -2144,6 +2168,312 @@
   </data>
   <data name="Node_Graph_NoEndPath" xml:space="preserve">
     <value>This node cannot reach any End node.</value>
+  </data>
+  <data name="Node_Image_Xattr" xml:space="preserve">
+    <value>Image Extended Attributes</value>
+  </data>
+  <data name="Node_Conn_Failed" xml:space="preserve">
+    <value>Failed</value>
+  </data>
+  <data name="Node_Conn_Entries" xml:space="preserve">
+    <value>Entries</value>
+  </data>
+  <data name="Node_Conn_Record" xml:space="preserve">
+    <value>Record</value>
+  </data>
+  <data name="Node_Conn_FileList" xml:space="preserve">
+    <value>File List</value>
+  </data>
+  <data name="Node_Conn_Super" xml:space="preserve">
+    <value>Super image</value>
+  </data>
+  <data name="Node_Conn_DeviceSize" xml:space="preserve">
+    <value>Device Size</value>
+  </data>
+  <data name="Node_Conn_MetadataSize" xml:space="preserve">
+    <value>Metadata Size</value>
+  </data>
+  <data name="Node_Conn_Slots" xml:space="preserve">
+    <value>Slots</value>
+  </data>
+  <data name="Node_Conn_BlockSize" xml:space="preserve">
+    <value>Block Size</value>
+  </data>
+  <data name="Node_Conn_Sparse" xml:space="preserve">
+    <value>Sparse</value>
+  </data>
+  <data name="Node_Conn_VirtualAB" xml:space="preserve">
+    <value>Virtual A/B</value>
+  </data>
+  <data name="Node_Conn_Third" xml:space="preserve">
+    <value>Third</value>
+  </data>
+  <data name="Node_Conn_Separator" xml:space="preserve">
+    <value>Separator</value>
+  </data>
+  <data name="Node_Conn_Trim" xml:space="preserve">
+    <value>Trim whitespace</value>
+  </data>
+  <data name="Node_Conn_Directory" xml:space="preserve">
+    <value>Directory</value>
+  </data>
+  <data name="Node_Conn_Recursive" xml:space="preserve">
+    <value>Recursive</value>
+  </data>
+  <data name="Node_Conn_ValueSeparator" xml:space="preserve">
+    <value>Value Separator</value>
+  </data>
+  <data name="Node_Conn_Swapped" xml:space="preserve">
+    <value>Swapped data</value>
+  </data>
+  <data name="Node_Conn_Direction" xml:space="preserve">
+    <value>Direction</value>
+  </data>
+  <data name="Node_Conn_PublicKey" xml:space="preserve">
+    <value>Public Key</value>
+  </data>
+  <data name="Node_Conn_VBMeta" xml:space="preserve">
+    <value>VBMeta</value>
+  </data>
+  <data name="Node_Conn_PrivateKey" xml:space="preserve">
+    <value>Private Key</value>
+  </data>
+  <data name="Node_Conn_Milliseconds" xml:space="preserve">
+    <value>Milliseconds</value>
+  </data>
+  <data name="Node_Conn_BranchA" xml:space="preserve">
+    <value>Branch A</value>
+  </data>
+  <data name="Node_Conn_BranchB" xml:space="preserve">
+    <value>Branch B</value>
+  </data>
+  <data name="Node_Conn_DelayMs" xml:space="preserve">
+    <value>Delay (ms)</value>
+  </data>
+  <data name="Node_Conn_Template" xml:space="preserve">
+    <value>Template</value>
+  </data>
+  <data name="Node_Conn_Duplicate" xml:space="preserve">
+    <value>Repeat count</value>
+  </data>
+  <data name="Node_Conn_SourceField" xml:space="preserve">
+    <value>Source Field</value>
+  </data>
+  <data name="Node_Conn_Number" xml:space="preserve">
+    <value>Number</value>
+  </data>
+  <data name="Node_Conn_Boolean" xml:space="preserve">
+    <value>Boolean</value>
+  </data>
+  <data name="Node_Choice_Open" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="Node_Choice_Exists" xml:space="preserve">
+    <value>Exists</value>
+  </data>
+  <data name="Node_Choice_Find" xml:space="preserve">
+    <value>Find</value>
+  </data>
+  <data name="Node_Choice_auto" xml:space="preserve">
+    <value>Auto-detect</value>
+  </data>
+  <data name="Node_Choice_Repack" xml:space="preserve">
+    <value>Repack</value>
+  </data>
+  <data name="Node_Choice_Synthesize" xml:space="preserve">
+    <value>Synthesize</value>
+  </data>
+  <data name="Node_Choice_Search" xml:space="preserve">
+    <value>Search</value>
+  </data>
+  <data name="Node_Choice_zlib" xml:space="preserve">
+    <value>zlib</value>
+  </data>
+  <data name="Node_Choice_brotli" xml:space="preserve">
+    <value>Brotli</value>
+  </data>
+  <data name="Node_Choice_lz4" xml:space="preserve">
+    <value>LZ4</value>
+  </data>
+  <data name="Node_Choice_lz4legacy" xml:space="preserve">
+    <value>LZ4 Legacy</value>
+  </data>
+  <data name="Node_Choice_lzma" xml:space="preserve">
+    <value>LZMA</value>
+  </data>
+  <data name="Node_Choice_xz" xml:space="preserve">
+    <value>XZ</value>
+  </data>
+  <data name="Node_Choice_bzip2" xml:space="preserve">
+    <value>BZip2</value>
+  </data>
+  <data name="Node_Choice_zstd" xml:space="preserve">
+    <value>Zstandard</value>
+  </data>
+  <data name="Node_Choice_lzop" xml:space="preserve">
+    <value>LZOP</value>
+  </data>
+  <data name="Node_Choice_FromText" xml:space="preserve">
+    <value>From Text</value>
+  </data>
+  <data name="Node_Choice_ElementAt" xml:space="preserve">
+    <value>Get by index</value>
+  </data>
+  <data name="Node_Choice_Count" xml:space="preserve">
+    <value>Count</value>
+  </data>
+  <data name="Node_Choice_Map" xml:space="preserve">
+    <value>Map</value>
+  </data>
+  <data name="Node_Choice_FromDirectory" xml:space="preserve">
+    <value>From Directory</value>
+  </data>
+  <data name="Node_Choice_Concat" xml:space="preserve">
+    <value>Concat</value>
+  </data>
+  <data name="Node_Choice_Slice" xml:space="preserve">
+    <value>Slice</value>
+  </data>
+  <data name="Node_Choice_Swap" xml:space="preserve">
+    <value>Swap</value>
+  </data>
+  <data name="Node_Choice_Encrypt" xml:space="preserve">
+    <value>Encrypt</value>
+  </data>
+  <data name="Node_Choice_Decrypt" xml:space="preserve">
+    <value>Decrypt</value>
+  </data>
+  <data name="Node_Choice_Compress" xml:space="preserve">
+    <value>Compress</value>
+  </data>
+  <data name="Node_Choice_Decompress" xml:space="preserve">
+    <value>Decompress</value>
+  </data>
+  <data name="Node_Choice_lz4_legacy" xml:space="preserve">
+    <value>LZ4 Legacy</value>
+  </data>
+  <data name="Node_Choice_zopfli" xml:space="preserve">
+    <value>Zopfli</value>
+  </data>
+  <data name="Node_Choice_utf16le" xml:space="preserve">
+    <value>UTF-16 LE</value>
+  </data>
+  <data name="Node_Choice_ascii" xml:space="preserve">
+    <value>ASCII</value>
+  </data>
+  <data name="Node_Choice_md5" xml:space="preserve">
+    <value>MD5</value>
+  </data>
+  <data name="Node_Choice_sha1" xml:space="preserve">
+    <value>SHA-1</value>
+  </data>
+  <data name="Node_Choice_sha256" xml:space="preserve">
+    <value>SHA-256</value>
+  </data>
+  <data name="Node_Choice_sha384" xml:space="preserve">
+    <value>SHA-384</value>
+  </data>
+  <data name="Node_Choice_sha512" xml:space="preserve">
+    <value>SHA-512</value>
+  </data>
+  <data name="Node_Choice_Delay" xml:space="preserve">
+    <value>Delay</value>
+  </data>
+  <data name="Node_Choice_Terminate" xml:space="preserve">
+    <value>Terminate</value>
+  </data>
+  <data name="Node_Choice_Divider" xml:space="preserve">
+    <value>Divider</value>
+  </data>
+  <data name="Node_Choice_Image" xml:space="preserve">
+    <value>Image</value>
+  </data>
+  <data name="Node_Choice_TextField" xml:space="preserve">
+    <value>Text Field</value>
+  </data>
+  <data name="Node_Choice_NumberField" xml:space="preserve">
+    <value>Number Field</value>
+  </data>
+  <data name="Node_Choice_BooleanField" xml:space="preserve">
+    <value>Boolean Field</value>
+  </data>
+  <data name="Node_Choice_ChoiceField" xml:space="preserve">
+    <value>Choice Field</value>
+  </data>
+  <data name="Node_Choice_MultiChoiceField" xml:space="preserve">
+    <value>Multi Choice Field</value>
+  </data>
+  <data name="Node_Choice_FileField" xml:space="preserve">
+    <value>File Field</value>
+  </data>
+  <data name="Node_Choice_DirectoryField" xml:space="preserve">
+    <value>Directory Field</value>
+  </data>
+  <data name="Node_Choice_SavePathField" xml:space="preserve">
+    <value>Save Path Field</value>
+  </data>
+  <data name="Node_Choice_Row" xml:space="preserve">
+    <value>Row</value>
+  </data>
+  <data name="Node_Choice_Column" xml:space="preserve">
+    <value>Column</value>
+  </data>
+  <data name="Node_Choice_Group" xml:space="preserve">
+    <value>Group</value>
+  </data>
+  <data name="Node_Choice_Pages" xml:space="preserve">
+    <value>Pages</value>
+  </data>
+  <data name="Node_Choice_Number" xml:space="preserve">
+    <value>Number</value>
+  </data>
+  <data name="Node_Choice_Boolean" xml:space="preserve">
+    <value>Boolean</value>
+  </data>
+  <data name="Node_Choice_Show" xml:space="preserve">
+    <value>Show</value>
+  </data>
+  <data name="Node_Choice_Confirm" xml:space="preserve">
+    <value>Confirm</value>
+  </data>
+  <data name="Node_Choice_List" xml:space="preserve">
+    <value>List</value>
+  </data>
+  <data name="Node_Choice_Update" xml:space="preserve">
+    <value>Update</value>
+  </data>
+  <data name="Node_Choice_Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="Node_Family_Open" xml:space="preserve">
+    <value>Open</value>
+  </data>
+  <data name="Node_Family_Inspect" xml:space="preserve">
+    <value>Inspect</value>
+  </data>
+  <data name="Node_Family_Close" xml:space="preserve">
+    <value>Close</value>
+  </data>
+  <data name="Node_Family_JavaScript" xml:space="preserve">
+    <value>JavaScript</value>
+  </data>
+  <data name="Node_Family_Record" xml:space="preserve">
+    <value>Record</value>
+  </data>
+  <data name="Node_Family_Codec" xml:space="preserve">
+    <value>Codec</value>
+  </data>
+  <data name="Node_Family_Start" xml:space="preserve">
+    <value>Start</value>
+  </data>
+  <data name="Node_Family_Loop" xml:space="preserve">
+    <value>Loop</value>
+  </data>
+  <data name="Node_Family_End" xml:space="preserve">
+    <value>End</value>
+  </data>
+  <data name="Node_Family_Items" xml:space="preserve">
+    <value>Items</value>
   </data>
   <data name="Node_Desc_Firmware_Container_Unpack" xml:space="preserve">
     <value>Unpacks a firmware container into its component images.</value>

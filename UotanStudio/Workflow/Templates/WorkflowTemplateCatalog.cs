@@ -72,10 +72,10 @@ public static class WorkflowTemplateCatalog
         internal List<FlowNodeViewModel> Nodes { get; } = [];
         internal List<NodeConnectionViewModel> Connections { get; } = [];
 
-        private FlowNodeViewModel Add(string typeKey)
+        private FlowNodeViewModel Add(string typeKey, Point? location = null)
         {
             var node = _descriptors[typeKey].Factory();
-            node.Location = new Point(Nodes.Count * HorizontalSpacing, 0);
+            node.Location = location ?? new Point(Nodes.Count == 0 ? 0 : Nodes[^1].Location.X + HorizontalSpacing, 0);
             Nodes.Add(node);
             return node;
         }
@@ -112,11 +112,11 @@ public static class WorkflowTemplateCatalog
         internal void BuildImageWorkflow(string key)
         {
             var start = Add(StartNodeViewModel.StartTypeKey);
-            var image = Add("Resource.Project.Image");
+            var image = Add("Resource.Project.Image", new Point(start.Location.X, 140));
             var open = Add("Container.Open");
             Connect(image, "Path", open, "Source");
             Then(start, open);
-            var close = Add("Container.Close");
+            var close = Add("Container.Close", new Point(open.Location.X + 320, open.Location.Y));
             Connect(open, "Output Dir", close, "Input Dir");
             Then(open, close);
             Finish(close);

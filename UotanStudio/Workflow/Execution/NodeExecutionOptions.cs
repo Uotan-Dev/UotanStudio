@@ -1,4 +1,5 @@
 using UotanStudio.Pipeline.Projects;
+using UotanStudio.Scripting;
 using UotanStudio.Services.Interactions;
 using UotanStudio.Services.Patching;
 using UotanStudio.Services.Ui.Workspace;
@@ -22,8 +23,10 @@ public enum ExecutionFailurePolicy
 public sealed record NodeExecutionOptions
 {
     public IWorkflowDocuments? Documents { get; init; }
-    /// <summary>Composite entry node activation; inactive-only descendants are skipped before execution.<para>复合入口节点激活状态；仅未激活的后代在执行前被跳过。</para></summary>
-    /// <value>Activation map keyed by node identifier.<para>按节点标识索引的激活映射。</para></value>
+
+    /// <summary>Optional host operations exposed to sandboxed JavaScript nodes.
+    /// <para>暴露给沙箱 JavaScript 节点的可选宿主操作。</para></summary>
+    public IScriptHost? ScriptHost { get; init; }
     internal IReadOnlyDictionary<string, bool>? EntryActivation { get; init; }
     /// <summary>Declarative interaction service available to this execution.<para>本次执行可用的声明式交互服务。</para></summary>
     /// <value>The interaction service instance.<para>交互服务实例。</para></value>
@@ -45,7 +48,5 @@ public sealed record NodeExecutionOptions
     /// <value>Delegate returning the validated dependency names.<para>返回已校验依赖名称的委托。</para></value>
     public Func<IReadOnlyList<string>>? ValidatePackage { get; init; }
 
-    /// <summary>Internal composite executions share their parent's staging and never publish independently.<para>内部复合执行共享父级暂存，从不独立发布。</para></summary>
-    /// <value>The shared patch run, or null for an independent execution.<para>共享补丁运行，独立执行为空。</para></value>
     internal PatchRun? SharedPatches { get; init; }
 }

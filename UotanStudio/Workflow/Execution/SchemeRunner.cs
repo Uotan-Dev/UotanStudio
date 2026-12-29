@@ -235,6 +235,10 @@ public sealed record SchemeRunOptions
     /// <para>文档宿主；阶段节点无法打开文档时为 <see langword="null"/>。</para></value>
     public IWorkflowDocuments? Documents { get; init; }
 
+    /// <summary>Optional host operations exposed to sandboxed JavaScript nodes.
+    /// <para>暴露给沙箱 JavaScript 节点的可选宿主操作。</para></summary>
+    public UotanStudio.Scripting.IScriptHost? ScriptHost { get; init; }
+
     /// <summary>
     /// Absolute asset paths keyed by declared asset id, already materialized by the caller.
     /// <para>按声明资产 ID 索引的绝对资产路径，已由调用方物化。</para>
@@ -539,6 +543,7 @@ public sealed class SchemeRunner
                 Preview = options.Preview,
                 Interactions = options.Interactions,
                 Documents = options.Documents,
+                ScriptHost = options.ScriptHost,
                 FailurePolicy = ExecutionFailurePolicy.SkipDependents
             }).ConfigureAwait(false);
 

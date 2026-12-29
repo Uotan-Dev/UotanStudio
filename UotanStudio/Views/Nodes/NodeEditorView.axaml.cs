@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -7,8 +6,6 @@ using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using UotanStudio.Pipeline.Projects;
-using UotanStudio.Services.Ui;
-using UotanStudio.Services.Ui.Projects;
 using UotanStudio.Services.VisualPlugins;
 using UotanStudio.ViewModels.Nodes;
 using UotanStudio.Workflow.Nodes;
@@ -18,20 +15,13 @@ namespace UotanStudio.Views.Nodes;
 
 public partial class NodeEditorView : UserControl
 {
-    /// <summary>Pane minimums in pixels at normal widths. <para>三栏在正常宽度下的最小宽度（像素）。</para></summary>
     private const double LeftPaneMinimum = 200;
     private const double CenterPaneMinimum = 200;
     private const double RightPaneMinimum = 280;
     private const double ConnectionHitTestThickness = 10;
 
-    /// <summary>
-    /// Width below which the gesture hint leaves the status bar so the zoom, node and connection counts keep the
-    /// whole line on a narrow editor.
-    /// <para>低于该宽度时状态栏不显示手势提示，窄窗口下缩放与节点、连线计数仍能占满整行。</para>
-    /// </summary>
     internal const double CanvasHintMinimumWidth = 860;
 
-    /// <summary>Whether the status bar still has room for the canvas gesture hint. <para>状态栏是否仍有空间显示画布手势提示。</para></summary>
     internal static readonly DirectProperty<NodeEditorView, bool> CanvasHintVisibleProperty =
         AvaloniaProperty.RegisterDirect<NodeEditorView, bool>(nameof(CanvasHintVisible), view => view.CanvasHintVisible);
 
@@ -56,7 +46,6 @@ public partial class NodeEditorView : UserControl
     private string? _dropPreviewTypeKey;
     private FlowNodeViewModel? _dropPreviewNode;
 
-    /// <summary>Gets or sets whether the canvas gesture hint is shown in the status bar. <para>获取或设置状态栏是否显示画布手势提示。</para></summary>
     internal bool CanvasHintVisible
     {
         get => _canvasHintVisible;
@@ -209,8 +198,7 @@ public partial class NodeEditorView : UserControl
         columns[4].Width = new GridLength(Math.Max(0, right), GridUnitType.Star);
     }
 
-    /// <summary>
-    /// <para>三栏可用宽度（扣除两条 1px 分隔线）。</para>Width available to the three panes (minus the two 1px dividers).</summary>
+    /// <summary>Width available to the three panes (minus the two 1px dividers). <para>三栏可用宽度（扣除两条 1px 分隔线）。</para></summary>
     private double AvailablePaneWidth()
     {
         var columns = PaneLayout.ColumnDefinitions;
@@ -302,7 +290,7 @@ public partial class NodeEditorView : UserControl
     /// whether the gesture hint fits next to the zoom and count labels.
     /// <para>编辑器尺寸确定后应用栏宽下限与状态栏提示的可见性。</para>
     /// </summary>
-    /// <param name="e">The size changed arguments.</param>
+    /// <param name="e">The size changed arguments. <para>尺寸变化事件参数。</para></param>
     protected override void OnSizeChanged(SizeChangedEventArgs e)
     {
         base.OnSizeChanged(e);
@@ -413,8 +401,8 @@ public partial class NodeEditorView : UserControl
     /// Shows the box selection rectangle while the left drag is in progress.
     /// <para>Shows the box selection rectangle while the left drag is in progress.</para>
     /// </summary>
-    /// <param name="first">Where the press started, in surface coordinates.</param>
-    /// <param name="second">The current pointer position, in surface coordinates.</param>
+    /// <param name="first">Where the press started, in surface coordinates. <para>按下时的表面坐标。</para></param>
+    /// <param name="second">The current pointer position, in surface coordinates. <para>当前指针的表面坐标。</para></param>
     private void UpdateSelectionBox(Point first, Point second)
     {
         var rectangle = CreateSelectionRectangle(first, second);
@@ -429,7 +417,7 @@ public partial class NodeEditorView : UserControl
     /// Ends the box selection: hides the rectangle, drops the pointer capture and stops reporting an active box drag.
     /// <para>Ends the box selection: hides the rectangle, drops the pointer capture and stops reporting an active box drag.</para>
     /// </summary>
-    /// <param name="pointer">The pointer that owned the box drag.</param>
+    /// <param name="pointer">The pointer that owned the box drag. <para>负责框选拖动的指针。</para></param>
     private void EndSelectionBox(IPointer pointer)
     {
         _selectionBoxDragging = false;
@@ -471,8 +459,8 @@ public partial class NodeEditorView : UserControl
     /// possible drag, so the release can record one undoable move.
     /// <para>被画布手势状态机接受的左键按下会记录选中节点的拖动前位置，以便松开时记录一次可撤销的移动。</para>
     /// </summary>
-    /// <param name="sender">The editor that routed the event.</param>
-    /// <param name="e">The press arguments.</param>
+    /// <param name="sender">The editor that routed the event. <para>路由该事件的编辑器。</para></param>
+    /// <param name="e">The press arguments. <para>按下事件参数。</para></param>
     private void OnEditorPointerPressed(object? sender, PointerPressedEventArgs e)
     {
         if (!e.GetCurrentPoint(Editor).Properties.IsLeftButtonPressed
@@ -492,8 +480,8 @@ public partial class NodeEditorView : UserControl
     /// The pre-drag locations are consumed here, after which a further release has nothing left to record.
     /// <para>Left release: records one undoable move for the nodes that ended somewhere other than where the drag started.</para>
     /// </summary>
-    /// <param name="sender">The editor that routed the event.</param>
-    /// <param name="e">The release arguments.</param>
+    /// <param name="sender">The editor that routed the event. <para>路由该事件的编辑器。</para></param>
+    /// <param name="e">The release arguments. <para>释放事件参数。</para></param>
     private void OnEditorPointerReleased(object? sender, PointerReleasedEventArgs e)
     {
         if (_nodeDragStartLocations is not { Count: > 0 } startLocations
@@ -794,8 +782,8 @@ public partial class NodeEditorView : UserControl
     /// Path-port browse button: opens a storage-provider file picker and writes the chosen path into the port's initial value.
     /// <para>路径端口「浏览」按钮：通过存储提供程序弹出文件选择器，把所选路径写入该端口的初始值。</para>
     /// </summary>
-    /// <param name="sender">The browse button whose Tag carries the target connector.</param>
-    /// <param name="e">Routed event args.</param>
+    /// <param name="sender">The browse button whose Tag carries the target connector. <para>通过 Tag 携带目标连接器的浏览按钮。</para></param>
+    /// <param name="e">Routed event args. <para>路由事件参数。</para></param>
     private async void OnBrowsePathClick(object? sender, RoutedEventArgs e)
     {
         if (sender is not Button { Tag: NodeConnectorViewModel connector }
@@ -876,24 +864,52 @@ public partial class NodeEditorView : UserControl
         }
     }
 
-    private async void OnImportTemplateClick(object? sender, RoutedEventArgs e)
+    private void OnImportTemplateClick(object? sender, RoutedEventArgs e) => _ = ImportTemplateAsync();
+
+    private async Task ImportTemplateAsync()
     {
-        if (DataContext is not NodeEditorViewModel vm || TopLevel.GetTopLevel(this) is not { } topLevel) return;
-        var files = await topLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+        if (DataContext is not NodeEditorViewModel vm)
         {
-            Title = Services.LanguageService.Instance.GetString("Node_ImportTemplate"),
-            AllowMultiple = false,
-            FileTypeFilter = [VisualPluginFileType()]
-        });
-        if (files.FirstOrDefault()?.TryGetLocalPath() is not { } path) return;
+            return;
+        }
+        var document = vm.ActiveDocument;
+        bool IsCurrent() => DataContext == vm && vm.ActiveDocument == document && vm.CanEditGraph;
         try
         {
+            if (TopLevel.GetTopLevel(this) is not { } topLevel || !topLevel.StorageProvider.CanOpen)
+            {
+                SetPathPickerUnavailableStatus();
+                return;
+            }
+            var files = await topLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
+            {
+                Title = Services.LanguageService.Instance.GetString("Node_ImportTemplate"),
+                AllowMultiple = false,
+                FileTypeFilter = [VisualPluginFileType()]
+            });
+            if (files.FirstOrDefault() is not { } file || !IsCurrent())
+            {
+                return;
+            }
+            if (file.TryGetLocalPath() is not { } path)
+            {
+                SetPathPickerUnavailableStatus();
+                return;
+            }
             var package = await VisualPluginFile.LoadAsync(path);
+            if (!IsCurrent())
+            {
+                return;
+            }
             if (package.Kind == VisualPluginKind.CompositeNode)
             {
                 if (VisualPluginBundle.EnumerateScopes(package).Any(scope => scope.Assets.Count > 0))
                 {
                     package = (await VisualPluginManager.Instance.InstallAsync(path)).Package;
+                    if (!IsCurrent())
+                    {
+                        return;
+                    }
                 }
                 var node = new CompositeNodeViewModel(package);
                 vm.AddNode(node);
@@ -905,35 +921,61 @@ public partial class NodeEditorView : UserControl
             }
             vm.ExecutionStatus = Services.LanguageService.Instance.GetString("Node_ImportSucceeded");
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException or InvalidDataException or InvalidOperationException)
+        catch (OperationCanceledException)
         {
-            vm.ExecutionStatus = Services.UserError.DescribeInner(ex);
+            return;
+        }
+        catch (Exception ex)
+        {
+            var message = Services.UserError.DescribeAndLog(ex, "NodeEditor");
+            if (IsCurrent())
+            {
+                vm.ExecutionStatus = message;
+            }
         }
     }
 
-    private async void OnExportTemplateClick(object? sender, RoutedEventArgs e)
-        => await ExportPackageAsync(VisualPluginKind.WorkflowTemplate);
+    private void OnExportTemplateClick(object? sender, RoutedEventArgs e) => _ = ExportDraftAsync();
 
-    private async void OnExportCompositeClick(object? sender, RoutedEventArgs e)
-        => await ExportPackageAsync(VisualPluginKind.CompositeNode);
+    private Task ExportDraftAsync() => ExportPackageAsync(VisualPluginKind.WorkflowTemplate);
+
+    private void OnExportCompositeClick(object? sender, RoutedEventArgs e)
+        => _ = ExportPackageAsync(VisualPluginKind.CompositeNode);
 
     private async Task ExportPackageAsync(VisualPluginKind kind)
     {
-        if (DataContext is not NodeEditorViewModel vm || TopLevel.GetTopLevel(this) is not { } topLevel) return;
-        var composite = kind == VisualPluginKind.CompositeNode;
-        var fallbackName = Services.LanguageService.Instance.GetString(
-            composite ? "Node_DefaultCompositeName" : "Node_DefaultTemplateName");
-        var file = await topLevel.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+        if (DataContext is not NodeEditorViewModel vm)
         {
-            Title = Services.LanguageService.Instance.GetString(
-                composite ? "Node_ExportComposite" : "Node_ExportTemplate"),
-            SuggestedFileName = VisualPluginPackageBuilder.NormalizeId(fallbackName) + ".uotanplugin.json",
-            DefaultExtension = "json",
-            FileTypeChoices = [VisualPluginFileType()]
-        });
-        if (file?.TryGetLocalPath() is not { } path) return;
+            return;
+        }
         try
         {
+            if (TopLevel.GetTopLevel(this) is not { } topLevel || !topLevel.StorageProvider.CanSave)
+            {
+                SetPathPickerUnavailableStatus();
+                return;
+            }
+            var document = vm.ActiveDocument;
+            var composite = kind == VisualPluginKind.CompositeNode;
+            var fallbackName = Services.LanguageService.Instance.GetString(
+                composite ? "Node_DefaultCompositeName" : "Node_DefaultTemplateName");
+            var file = await topLevel.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
+            {
+                Title = Services.LanguageService.Instance.GetString(
+                    composite ? "Node_ExportComposite" : "Node_ExportTemplate"),
+                SuggestedFileName = VisualPluginPackageBuilder.NormalizeId(fallbackName) + ".uotanplugin.json",
+                DefaultExtension = "json",
+                FileTypeChoices = [VisualPluginFileType()]
+            });
+            if (file is null || DataContext != vm || vm.ActiveDocument != document)
+            {
+                return;
+            }
+            if (file.TryGetLocalPath() is not { } path)
+            {
+                SetPathPickerUnavailableStatus();
+                return;
+            }
             var rawName = Path.GetFileName(path);
             var suffix = ".uotanplugin.json";
             var name = rawName.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)
@@ -942,13 +984,19 @@ public partial class NodeEditorView : UserControl
             var package = vm.CreateVisualPluginPackage(name,
                 VisualPluginPackageBuilder.NormalizeId(name), kind);
             await VisualPluginFile.SaveAsync(path, package);
-            if (composite) await VisualPluginManager.Instance.InstallAsync(path);
+            if (composite)
+            {
+                await VisualPluginManager.Instance.InstallAsync(path);
+            }
             vm.ExecutionStatus = Services.LanguageService.Instance.GetString(
                 composite ? "Node_CompositeExported" : "Node_TemplateExported");
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidDataException or InvalidOperationException)
+        catch (OperationCanceledException)
         {
-            vm.ExecutionStatus = Services.UserError.DescribeInner(ex);
+        }
+        catch (Exception ex)
+        {
+            vm.ExecutionStatus = Services.UserError.DescribeAndLog(ex, "NodeEditor", "UserError_SaveFailed");
         }
     }
 
@@ -956,42 +1004,4 @@ public partial class NodeEditorView : UserControl
     {
         Patterns = ["*.uotanplugin", "*.uotanplugin.json", "*.json"]
     };
-
-    /// <summary>
-    /// Node project tab strip: clicking a tab makes that node project the active canvas.
-    /// <para>节点项目标签条：点击标签把同名节点项目设为活动画布。</para>
-    /// </summary>
-    private async void OnNodeTabSelected(object? sender, RoutedEventArgs e)
-    {
-        if (sender is not Button { Tag: string name }) return;
-        await ProjectOperationsService.Instance.SetActiveNodeProjectAsync(name);
-    }
-
-    /// <summary>
-    /// Node project tab strip: the close button discards the canvas document while the solution keeps the
-    /// registration and the file on disk.
-    /// <para>节点项目标签条：关闭按钮丢弃该画布文档，解决方案仍保留登记与磁盘文件。</para>
-    /// </summary>
-    private async void OnNodeTabClosed(object? sender, RoutedEventArgs e)
-    {
-        if (sender is not Button { Tag: string name }) return;
-        if (DataContext is not NodeEditorViewModel vm) return;
-        if (vm.FindDocument(name) is { IsDirty: true })
-        {
-            if (TopLevel.GetTopLevel(this) is not Window owner)
-            {
-                return;
-            }
-            var language = Services.LanguageService.Instance;
-            var confirmed = await DialogService.ConfirmAsync(owner,
-                language.GetString("Dialog_UnsavedTitle"),
-                string.Format(language.GetString("Dialog_UnsavedMessage"), name),
-                language.GetString("Dialog_DiscardChanges"));
-            if (!confirmed)
-            {
-                return;
-            }
-        }
-        await ProjectOperationsService.Instance.CloseNodeProjectAsync(name);
-    }
 }

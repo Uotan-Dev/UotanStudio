@@ -118,6 +118,7 @@ public sealed class CompositeNodeViewModel : FlowNodeViewModel
             {
                 SharedPatches = context.Patches,
                 Documents = context.Documents,
+                ScriptHost = context.ScriptHost,
                 Package = _package,
                 Interactions = context.Interactions,
                 EntryActivation = entries
@@ -179,7 +180,6 @@ public sealed class CompositeNodeViewModel : FlowNodeViewModel
         return entries;
     }
 
-    /// <summary>One parent wait spans all concurrently waiting children in this invocation.<para>单次父级等待覆盖本次调用中所有并发等待的子节点。</para></summary>
     private sealed class ChildInteractionWait : IDisposable
     {
         private readonly NodeExecutionEngine _engine;

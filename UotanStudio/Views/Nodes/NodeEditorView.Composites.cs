@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using Avalonia.Interactivity;
+using UotanStudio.Pipeline.Projects;
 using UotanStudio.Services;
 using UotanStudio.Services.Ui;
 using UotanStudio.ViewModels.Nodes;
@@ -9,7 +10,9 @@ namespace UotanStudio.Views.Nodes;
 
 public partial class NodeEditorView
 {
-    private async void OnEncapsulateClick(object? sender, RoutedEventArgs e)
+    private void OnEncapsulateClick(object? sender, RoutedEventArgs e) => _ = EncapsulateAsync();
+
+    private async Task EncapsulateAsync()
     {
         if (DataContext is not NodeEditorViewModel vm || vm.IsExecuting || vm.SelectedNodes.Count == 0
             || TopLevel.GetTopLevel(this) is not Window owner)
@@ -30,6 +33,8 @@ public partial class NodeEditorView
             vm.ExecutionStatus = LanguageService.Instance.GetString("Node_OperationFailed", ex.Message);
         }
     }
+
+    private Task ExportCompositeAsync() => ExportPackageAsync(VisualPluginKind.CompositeNode);
 
     private void OnExpandCompositeClick(object? sender, RoutedEventArgs e)
     {

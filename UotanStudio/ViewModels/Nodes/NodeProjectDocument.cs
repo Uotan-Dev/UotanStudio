@@ -1,4 +1,5 @@
 using System.Collections.ObjectModel;
+using CommunityToolkit.Mvvm.ComponentModel;
 using UotanStudio.Workflow.Nodes;
 using UotanStudio.Workflow.Nodes.EditorCommands;
 
@@ -10,7 +11,7 @@ namespace UotanStudio.ViewModels.Nodes;
 /// <para>一个节点项目的画布文档：节点集合、连接集合与它们各自的撤销/重做栈。缩放与小地图属于编辑器
 /// 整体状态，不随文档切换。</para>
 /// </summary>
-public sealed class NodeProjectDocument
+public sealed class NodeProjectDocument : ObservableObject
 {
     /// <summary>Creates a node project canvas document.<para>创建一个节点项目画布文档。</para></summary>
     /// <param name="name">The node project name; an unregistered draft canvas uses an empty name.
@@ -32,7 +33,18 @@ public sealed class NodeProjectDocument
     /// The node project name, paired with the solution's node project registration.
     /// <para>节点项目名称，用于与解决方案中的节点项目登记项配对。</para>
     /// </summary>
-    public string Name { get; }
+    public string Name
+    {
+        get => field;
+        internal set => SetProperty(ref field, value);
+    } = string.Empty;
+
+    /// <summary>Whether the editor currently presents this document.<para>编辑器当前是否显示此文档。</para></summary>
+    public bool IsActive
+    {
+        get => field;
+        internal set => SetProperty(ref field, value);
+    }
 
     /// <summary>
     /// The node collection owned by this document.
@@ -52,7 +64,13 @@ public sealed class NodeProjectDocument
     /// </summary>
     /// <value><see langword="true"/> while the canvas differs from the last save.
     /// <para>画布与最近一次保存不一致时为 <see langword="true"/>。</para></value>
-    public bool IsDirty { get; internal set; }
+    public bool IsDirty
+    {
+        get => field;
+        internal set => SetProperty(ref field, value);
+    }
+
+    internal long Revision { get; set; }
 
     /// <summary>
     /// This document's undo stack.

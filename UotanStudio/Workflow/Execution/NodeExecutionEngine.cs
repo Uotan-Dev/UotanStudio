@@ -1,4 +1,5 @@
 using UotanStudio.Pipeline.Projects;
+using UotanStudio.Scripting;
 using UotanStudio.Services;
 using UotanStudio.Services.Interactions;
 using UotanStudio.Services.Logging;
@@ -28,6 +29,7 @@ public sealed partial class NodeExecutionEngine
     private VisualPluginPackage? _package;
     private IWorkflowInteractionService _interactions = UnsupportedWorkflowInteractionService.Instance;
     private IWorkflowDocuments? _documents;
+    private IScriptHost? _scriptHost;
     private readonly System.Collections.Concurrent.ConcurrentStack<IAsyncDisposable> _resources = new();
 
     /// <summary>
@@ -101,6 +103,7 @@ public sealed partial class NodeExecutionEngine
         _package = options.Package;
         _interactions = options.Interactions;
         _documents = options.Documents;
+        _scriptHost = options.ScriptHost;
 
         _cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         var token = _cts.Token;
@@ -136,6 +139,8 @@ public sealed partial class NodeExecutionEngine
             }
             _patches = null;
             _package = null;
+            _documents = null;
+            _scriptHost = null;
             _isRunning = false;
             _cts?.Dispose();
             _cts = null;
@@ -466,7 +471,7 @@ public sealed partial class NodeExecutionEngine
                 {
                     node.ExecutionStatus = waiting ? NodeExecutionStatus.WaitingForInput : NodeExecutionStatus.Running;
                     NodeStatusChanged?.Invoke(this, new NodeStatusChangedEventArgs(node));
-                }, _resources.Push, _documents);
+                }, _resources.Push, _documents, _scriptHost);
             _log.Write(LogLevel.Info, "Engine", $"Executing node '{node.Title}' (id={node.InstanceId})");
             await node.ExecuteAsync(context).ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
@@ -915,10 +920,6 @@ public sealed class ExecutionCompletedEventArgs : EventArgs
     public ExecutionCompletedEventArgs(ExecutionResult result) => Result = result;
 }
 
-/// <summary>
-/// Execution context implementation.
-/// <para>执行上下文实现。</para>
-/// </summary>
 internal sealed class ExecutionContextImpl : INodeExecutionContext
 {
     private readonly Action<IAsyncDisposable>? _registerResource;
@@ -930,7 +931,8 @@ internal sealed class ExecutionContextImpl : INodeExecutionContext
     public ExecutionContextImpl(IUnifiedLog log, CancellationToken token, Action<double> progress, PatchRun? patches = null,
         VisualPluginPackage? package = null, IWorkflowInteractionService? interactions = null, Action<bool>? userWait = null,
         Action<IAsyncDisposable>? registerResource = null,
-        IWorkflowDocuments? documents = null)
+        IWorkflowDocuments? documents = null,
+        IScriptHost? scriptHost = null)
     {
         _log = log;
         _token = token;
@@ -941,10 +943,12 @@ internal sealed class ExecutionContextImpl : INodeExecutionContext
         _userWait = userWait;
         _registerResource = registerResource;
         Documents = documents;
+        ScriptHost = scriptHost;
     }
 
     public IUnifiedLog Log => _log;
     public IWorkflowDocuments? Documents { get; }
+    public IScriptHost? ScriptHost { get; }
     public CancellationToken CancellationToken => _token;
     public PatchRun? Patches { get; }
     public VisualPluginPackage? Package { get; }

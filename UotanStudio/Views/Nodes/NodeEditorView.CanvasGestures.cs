@@ -10,26 +10,10 @@ namespace UotanStudio.Views.Nodes;
 
 partial class NodeEditorView
 {
-    /// <summary>
-    /// Pointer travel in screen pixels before a left press becomes a node drag or a box selection, so a plain click
-    /// still selects without nudging a node.
-    /// <para>Pointer travel in screen pixels before a left press becomes a node drag or a box selection, so a plain click
-    /// still selects without nudging a node.</para>
-    /// </summary>
     private const double CanvasGestureThreshold = 4;
 
-    /// <summary>
-    /// Screen-space distance in pixels scrolled per notch of the mouse wheel.
-    /// <para>鼠标滚轮每格在屏幕空间中滚动的像素距离。</para>
-    /// </summary>
     private const double CanvasWheelScrollDistance = 60;
 
-    /// <summary>
-    /// Height of the grip strip along the bottom edge of the editor where a press is left for the alignment guide's
-    /// split drag instead of the canvas.
-    /// <para>Height of the grip strip along the bottom edge of the editor where a press is left for the alignment guide's
-    /// split drag instead of the canvas.</para>
-    /// </summary>
     private const double AlignmentGuideGripThickness = 8;
 
     private CanvasGesture _canvasGesture;
@@ -48,18 +32,16 @@ partial class NodeEditorView
     {
         None,
         Pending,
+        PendingPan,
         Panning,
         Selecting,
         DraggingNode
     }
 
     /// <summary>
-    /// Routes every canvas press: the right button pans, a left press on a connector is left to the node canvas engine so connector
-    /// dragging still starts, and any other left press is taken over by the canvas gesture before the node canvas engine sees it.
-    /// The press, move, release and capture-loss handlers sit in the tunnel phase with handled events included, so
-    /// the gesture state machine sees the whole gesture regardless of what the controls inside mark as handled.
-    /// <para>Routes every canvas press: the right button pans, a left press on a connector is left to the node canvas engine so connector
-    /// dragging still starts, and any other left press is taken over by the canvas gesture before the node canvas engine sees it.</para>
+    /// Right-drag pans the canvas. Left presses on connectors stay with the editor.
+    /// Tunnel handlers include handled events so the surface tracks the entire gesture.
+    /// <para>右键拖动平移画布。连接器左键操作交给编辑器，画布通过隧道路由跟踪完整手势。</para>
     /// </summary>
     /// <remarks>
     /// The handlers attach to the surface rather than the node editor itself. The editor visual bounds are scaled and
@@ -96,8 +78,8 @@ partial class NodeEditorView
     /// <para>手势起点保存在与选择框覆盖层相同的 surface 坐标空间中。GetPosition(Editor) 得到的是节点画布引擎
     /// 缩放画布坐标，把它用于屏幕空间的阈值判定再与 EditorSurface 坐标混用，会在 Zoom 不为 1 时使选择框偏移。</para>
     /// </remarks>
-    /// <param name="sender">The editor that routed the event.</param>
-    /// <param name="e">The press arguments.</param>
+    /// <param name="sender">The editor that routed the event. <para>路由该事件的编辑器。</para></param>
+    /// <param name="e">The press arguments. <para>按下事件参数。</para></param>
     private void OnCanvasGesturePressed(object? sender, PointerPressedEventArgs e)
     {
         if (_canvasGesture != CanvasGesture.None || !IsPointerOnSurface(e))
@@ -155,7 +137,7 @@ partial class NodeEditorView
 
     private void BeginPan(PointerPressedEventArgs e)
     {
-        _canvasGesture = CanvasGesture.Panning;
+        _canvasGesture = CanvasGesture.PendingPan;
         _canvasGesturePointer = e.Pointer;
         _canvasGestureOrigin = e.GetPosition(EditorSurface);
         _panStartPointerX = _canvasGestureOrigin.X;
@@ -173,7 +155,7 @@ partial class NodeEditorView
     /// <para>Pans from screen-space travel: the viewport offset and the view translate transform move by the pointer delta
     /// divided by the zoom, so the content follows the pointer at any zoom level. Node selection is never touched.</para>
     /// </summary>
-    /// <param name="position">Pointer position in surface coordinates.</param>
+    /// <param name="position">Pointer position in surface coordinates. <para>指针的表面坐标。</para></param>
     internal void PanCanvas(Point position)
     {
         var zoom = _panStartZoom > 0 ? _panStartZoom : 1;
@@ -311,6 +293,7 @@ partial class NodeEditorView
 
         switch (_canvasGesture)
         {
+            case CanvasGesture.PendingPan:
             case CanvasGesture.Panning:
                 if (!e.GetCurrentPoint(EditorSurface).Properties.IsRightButtonPressed)
                 {
@@ -318,7 +301,12 @@ partial class NodeEditorView
                     return;
                 }
 
-                PanCanvas(e.GetPosition(EditorSurface));
+                var position = e.GetPosition(EditorSurface);
+                if (_canvasGesture == CanvasGesture.Panning || HasReachedGestureThreshold(position))
+                {
+                    _canvasGesture = CanvasGesture.Panning;
+                    PanCanvas(position);
+                }
                 e.Handled = true;
                 return;
             case CanvasGesture.Pending:
@@ -338,10 +326,15 @@ partial class NodeEditorView
         }
     }
 
+    private bool HasReachedGestureThreshold(Point position)
+    {
+        var delta = position - _canvasGestureOrigin;
+        return Math.Sqrt((delta.X * delta.X) + (delta.Y * delta.Y)) >= CanvasGestureThreshold;
+    }
+
     private void PromotePendingGesture(PointerEventArgs e)
     {
-        var delta = e.GetPosition(EditorSurface) - _canvasGestureOrigin;
-        if (Math.Sqrt((delta.X * delta.X) + (delta.Y * delta.Y)) < CanvasGestureThreshold)
+        if (!HasReachedGestureThreshold(e.GetPosition(EditorSurface)))
         {
             return;
         }
@@ -454,7 +447,7 @@ partial class NodeEditorView
     /// Clears the gesture state and the selection rectangle.
     /// <para>清除手势状态与框选矩形。</para>
     /// </summary>
-    /// <param name="pointer">The pointer that owned the gesture.</param>
+    /// <param name="pointer">The pointer that owned the gesture. <para>负责此手势的指针。</para></param>
     private void EndCanvasGesture(IPointer pointer)
     {
         var wasDraggingNode = _canvasGesture == CanvasGesture.DraggingNode;
@@ -485,7 +478,7 @@ partial class NodeEditorView
     /// overlay is still consumed here instead of reaching the node canvas engine and clearing the selection.
     /// <para>Tells whether the pointer landed inside the editor surface.</para>
     /// </summary>
-    /// <param name="e">The press arguments.</param>
+    /// <param name="e">The press arguments. <para>按下事件参数。</para></param>
     private bool IsPointerOnSurface(PointerEventArgs e)
     {
         if (!EditorSurface.IsVisible)
@@ -503,7 +496,7 @@ partial class NodeEditorView
     /// Tells whether the pointer landed inside the zoomable canvas rather than on an overlay drawn over it.
     /// <para>Tells whether the pointer landed inside the zoomable canvas.</para>
     /// </summary>
-    /// <param name="e">The press arguments.</param>
+    /// <param name="e">The press arguments. <para>按下事件参数。</para></param>
     /// <remarks>
     /// The minimap is a separate interactive overlay on the same surface and must keep receiving its own gestures.
     /// <para>小地图是同一 surface 上独立的交互覆盖层，必须继续接收它自己的手势。</para>
@@ -526,7 +519,7 @@ partial class NodeEditorView
     /// <para>The alignment guide draws a grab handle across the bottom edge of the editor; that strip keeps the node canvas engine's own
     /// split drag so the guide can still be resized.</para>
     /// </summary>
-    /// <param name="e">The press arguments.</param>
+    /// <param name="e">The press arguments. <para>按下事件参数。</para></param>
     private bool IsAlignmentGuideGrip(PointerPressedEventArgs e)
     {
         var position = e.GetPosition(EditorSurface);
@@ -539,7 +532,7 @@ partial class NodeEditorView
     /// rather than the pending-connection preview or other editor decorations.
     /// <para>Finds the node under the pointer whose content is a flow node, so only real graph nodes start a node drag.</para>
     /// </summary>
-    /// <param name="source">The element the routed event was sent to.</param>
+    /// <param name="source">The element the routed event was sent to. <para>接收路由事件的元素。</para></param>
     private static NodifyM.Avalonia.Controls.BaseNode? FindNodeAt(object? source) =>
         source is Visual visual
             ? visual.GetSelfAndVisualAncestors()
@@ -552,7 +545,7 @@ partial class NodeEditorView
     /// what makes a press a connector drag rather than a node drag, so it must reach the node canvas engine untouched.
     /// <para>Finds the connector under the pointer. Its press must reach the node canvas engine untouched.</para>
     /// </summary>
-    /// <param name="source">The element the routed event was sent to.</param>
+    /// <param name="source">The element the routed event was sent to. <para>接收路由事件的元素。</para></param>
     internal static NodifyM.Avalonia.Controls.Connector? FindConnectorAt(object? source) =>
         source is Visual visual
             ? visual.GetSelfAndVisualAncestors().OfType<NodifyM.Avalonia.Controls.Connector>().FirstOrDefault()

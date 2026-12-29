@@ -6,8 +6,6 @@ using UotanStudio.Workflow.Registry;
 
 namespace UotanStudio.Workflow.Nodes;
 
-/// <summary>Resolves installed read-only operations for list maps and loop predicates.
-/// <para>为列表映射和循环条件解析已安装的只读复合操作。</para></summary>
 internal static class CompositeOperation
 {
     private static readonly ConditionalWeakTable<NodeConnectorViewModel, Selector> Selectors = new();
@@ -158,7 +156,7 @@ internal static class CompositeOperation
 
     internal static bool IsReadOnlyNode(string key) => key is
         "Data.Value.Encode" or "Data.Value.Convert" or "Data.List.FromText" or "Data.List.ElementAt" or "Data.List.Count"
-        or "Validation.Data.Hash" or "Flow.Condition.Compare" or "Flow.Condition.Boolean"
+        or "Script.JavaScript" or "Validation.Data.Hash" or "Flow.Condition.Compare" or "Flow.Condition.Boolean"
         or "Flow.Condition.Branch" or "Flow.Condition.Switch" or "Flow.Start" or "Flow.End";
 
     internal sealed class Operation(VisualPluginPackage package, bool condition)

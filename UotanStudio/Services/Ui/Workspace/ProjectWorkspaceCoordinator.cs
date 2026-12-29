@@ -8,10 +8,6 @@ using UotanStudio.ViewModels.Workspace;
 
 namespace UotanStudio.Services.Ui.Workspace;
 
-/// <summary>
-/// Adapts the current desktop workspace to project data and document operations.
-/// <para>把当前桌面工作区适配到工程数据与文档操作。</para>
-/// </summary>
 internal sealed class ProjectWorkspaceCoordinator : IProjectWorkspace
 {
     internal NodeEditorViewModel? NodeEditor { get; set; }
@@ -113,7 +109,7 @@ internal sealed class ProjectWorkspaceCoordinator : IProjectWorkspace
     /// </summary>
     /// <param name="rootDirectory">Absolute solution data root; ignored when no explorer is bound.
     /// <para>解决方案数据根的绝对路径；未绑定资源管理器时忽略。</para></param>
-    /// <returns>A task that completes once the explorer tree has been primed.</returns>
+    /// <returns>A task that completes once the explorer tree has been primed. <para>资源管理器树准备就绪时完成的任务。</para></returns>
     public async Task InitializeExplorerAsync(string? rootDirectory)
     {
         if (Workspace?.ProjectExplorer is not { } explorer || rootDirectory is null) return;
@@ -126,14 +122,27 @@ internal sealed class ProjectWorkspaceCoordinator : IProjectWorkspace
 
     public Task RestoreWorkflowAsync(string name, NodeProjectSnapshot snapshot)
     {
+        if (NodeEditor?.TryPromoteDraft(name, snapshot) == true)
+        {
+            return Task.CompletedTask;
+        }
+        return PrepareWorkflowRestore(name, snapshot)();
+    }
+
+    public Func<Task> PrepareWorkflowRestore(string name, NodeProjectSnapshot snapshot)
+    {
         var editor = NodeEditor ?? throw new InvalidOperationException("No node editor is bound.");
-        editor.OpenDocument(new NodeProjectDocument(name));
-        return editor.LoadFromAsync(new WorkflowSnapshot
+        var document = editor.PrepareDocument(name, new WorkflowSnapshot
         {
             FormatVersion = snapshot.FormatVersion,
             Nodes = snapshot.Nodes,
             Connections = snapshot.Connections
         });
+        return () =>
+        {
+            editor.RestoreDocument(document);
+            return Task.CompletedTask;
+        };
     }
 
     public bool TryCaptureWorkflow(string name, [NotNullWhen(true)] out NodeProjectSnapshot? snapshot)

@@ -16,24 +16,37 @@ public sealed partial class ProjectSession
     /// <para><paramref name="name"/> 未通过 <see cref="ProjectValidation.ValidateName"/>。</para></exception>
     /// <exception cref="IOException">The staged node project or solution file could not be committed.
     /// <para>暂存的节点项目或解决方案文件无法提交。</para></exception>
-    public async Task<bool> CreateNodeProjectAsync(string name, CancellationToken cancellationToken = default)
+    public Task<bool> CreateNodeProjectAsync(string name, CancellationToken cancellationToken = default)
+        => CreateNodeProjectFromSnapshotAsync(new NodeProjectSnapshot { ProjectName = name }, cancellationToken);
+
+    /// <summary>Commits a named draft and its solution registration together, then opens the committed graph.
+    /// <para>同时提交具名草稿与解决方案登记项，成功后打开该图。</para></summary>
+    /// <param name="snapshot">Draft with its chosen project name.<para>包含指定工程名称的草稿。</para></param>
+    /// <param name="cancellationToken">Cancels before publication.<para>发布前可取消。</para></param>
+    /// <returns>Whether the draft was committed and opened.<para>草稿是否已提交并打开。</para></returns>
+    public async Task<bool> CreateNodeProjectFromSnapshotAsync(NodeProjectSnapshot snapshot, CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(snapshot);
+        snapshot.EnsureSupportedVersion();
+        var name = snapshot.ProjectName;
         ProjectValidation.ValidateName(name);
+        var solutionPath = CurrentProjectPath;
         var created = false;
         await RunOperationAsync(async () =>
         {
             var path = CurrentProjectPath ?? throw new InvalidOperationException("No solution is open.");
+            if (path != solutionPath)
+            {
+                throw new InvalidOperationException("The active solution changed while saving the node project.");
+            }
             if (Context.NodeProjects.Any(node => string.Equals(node.Name, name, StringComparison.OrdinalIgnoreCase)))
                 throw new InvalidOperationException("The node project name already exists.");
             var relativePath = $"nodes/{name}.uotannode";
             var filePath = Path.Combine(Context.NodeProjectsDirectory!, name + ".uotannode");
-            var snapshot = new NodeProjectSnapshot
+            if (File.Exists(filePath))
             {
-                FormatVersion = NodeProjectSnapshot.CurrentFormatVersion,
-                ProjectName = name,
-                Nodes = [],
-                Connections = []
-            };
+                throw new IOException("The node project file already exists.");
+            }
 
             var references = NodeProjectReferences();
             references.Add(new NodeProjectDto
@@ -66,8 +79,8 @@ public sealed partial class ProjectSession
         return created;
     }
 
-    /// <summary>Loads a registered node project into the editor as an open document and makes it the active canvas.
-    /// <para>把已登记的节点项目载入编辑器成为打开的文档，并设为活动画布。</para></summary>
+    /// <summary>Activates a registered node project, loading it from disk only if the editor does not already hold it.
+    /// <para>激活已登记的节点项目，仅在编辑器尚未打开它时从磁盘载入。</para></summary>
     /// <param name="name">Registered node project name.<para>已登记的节点项目名。</para></param>
     /// <param name="cancellationToken">Cancels the gate wait and the reads.
     /// <para>取消门等待与各项读取。</para></param>
@@ -84,10 +97,13 @@ public sealed partial class ProjectSession
                     string.Equals(node.Name, name, StringComparison.OrdinalIgnoreCase)) is not { } descriptor)
                 return;
             var path = CurrentProjectPath ?? throw new InvalidOperationException("No solution is open.");
-            var snapshot = await SolutionPersistenceService.LoadNodeProjectAsync(
-                Context.ResolveNodeProjectPath(descriptor)!, cancellationToken)
-                ?? throw new InvalidDataException("Cannot read the node project.");
-            await _workspace.RestoreWorkflowAsync(descriptor.Name, snapshot);
+            if (!IsWorkflowOpen(_workspace.OpenWorkflowNames, descriptor.Name))
+            {
+                var snapshot = await SolutionPersistenceService.LoadNodeProjectAsync(
+                    Context.ResolveNodeProjectPath(descriptor)!, cancellationToken)
+                    ?? throw new InvalidDataException("Cannot read the node project.");
+                await _workspace.RestoreWorkflowAsync(descriptor.Name, snapshot);
+            }
             _workspace.ActivateWorkflow(descriptor.Name);
             Context.UpdateNodeProject(descriptor.Name, isOpen: true, isActive: true);
             await PersistNodeProjectReferencesAsync(path, cancellationToken);
@@ -118,10 +134,13 @@ public sealed partial class ProjectSession
                     string.Equals(node.Name, name, StringComparison.OrdinalIgnoreCase)) is not { } descriptor)
                 return;
             var path = CurrentProjectPath ?? throw new InvalidOperationException("No solution is open.");
+            var solution = await ReadSolutionForEditAsync(path, cancellationToken);
+            solution.NodeProjects = NodeProjectReferences(descriptor.Name);
+            ProjectValidation.ValidateSolution(solution);
+            RequireSaved(await SolutionPersistenceService.SaveSolutionAsync(path, solution, cancellationToken), path);
             _workspace.CloseWorkflow(descriptor.Name);
             Context.UpdateNodeProject(descriptor.Name, isOpen: false, isActive: false);
             if (_workspace.ActiveWorkflowName is { } next) Context.SetActiveNodeProject(next);
-            await PersistNodeProjectReferencesAsync(path, cancellationToken);
             closed = true;
             Changed?.Invoke();
         }, cancellationToken: cancellationToken);
@@ -225,12 +244,21 @@ public sealed partial class ProjectSession
     /// <para>由解决方案登记的节点项目和编辑器实际打开的文档推导出要写出的节点项目清单：只有编辑器打开的
     /// 文档才是打开项，活动项必须是打开项之一。</para>
     /// </summary>
+    /// <param name="closing">Document to exclude before closing.<para>即将关闭的文档名。</para></param>
     /// <returns>One reference per registered node project, empty when the solution registers none.
     /// <para>每个已登记节点项目一条引用；解决方案未登记时为空。</para></returns>
-    private List<NodeProjectDto> NodeProjectReferences()
+    private List<NodeProjectDto> NodeProjectReferences(string? closing = null)
     {
         var openNames = _workspace.OpenWorkflowNames;
         var activeName = _workspace.ActiveWorkflowName;
+        if (closing is not null)
+        {
+            openNames = openNames.Where(name => !string.Equals(name, closing, StringComparison.OrdinalIgnoreCase)).ToArray();
+            if (string.Equals(activeName, closing, StringComparison.OrdinalIgnoreCase))
+            {
+                activeName = openNames.FirstOrDefault();
+            }
+        }
         var references = Context.NodeProjects.Select(node => new NodeProjectDto
         {
             Name = node.Name,

@@ -87,9 +87,6 @@
   <data name="Node_ResetZoom" xml:space="preserve">
     <value>重置缩放</value>
   </data>
-  <data name="Node_CloseTab" xml:space="preserve">
-    <value>在编辑器中关闭该节点项目</value>
-  </data>
   <data name="Node_Undo" xml:space="preserve">
     <value>撤销</value>
   </data>
@@ -101,9 +98,6 @@
   </data>
   <data name="Node_FocusSelection" xml:space="preserve">
     <value>聚焦选中节点</value>
-  </data>
-  <data name="Node_ValidateGraph" xml:space="preserve">
-    <value>校验工作流</value>
   </data>
   <data name="Node_BrowsePath" xml:space="preserve">
     <value>浏览路径</value>
@@ -174,9 +168,6 @@
   <data name="Node_Graph_Running" xml:space="preserve">
     <value>运行期间无法编辑工作流。</value>
   </data>
-  <data name="Node_Graph_Valid" xml:space="preserve">
-    <value>工作流校验通过。</value>
-  </data>
   <data name="Node_ToggleMinimap" xml:space="preserve">
     <value>切换小地图</value>
   </data>
@@ -246,6 +237,24 @@
   <data name="Node_NoSelection" xml:space="preserve">
     <value>选择节点以查看属性</value>
   </data>
+  <data name="Node_Draft" xml:space="preserve">
+    <value>草稿</value>
+  </data>
+  <data name="Node_DraftNoSolution" xml:space="preserve">
+    <value>请先新建或打开解决方案，再将草稿保存为节点工程。也可以现在导出为模板。</value>
+  </data>
+  <data name="Node_DraftName" xml:space="preserve">
+    <value>将草稿保存为节点工程，请输入名称</value>
+  </data>
+  <data name="Node_DraftInvalidName" xml:space="preserve">
+    <value>名称无效或已被使用，请换一个名称。</value>
+  </data>
+  <data name="Node_ProjectSaved" xml:space="preserve">
+    <value>节点工程已保存</value>
+  </data>
+  <data name="Node_SaveIncomplete" xml:space="preserve">
+    <value>节点工程尚未完整保存，请重试。</value>
+  </data>
   <data name="Node_StatusReady" xml:space="preserve">
     <value>就绪</value>
   </data>
@@ -275,6 +284,21 @@
   </data>
   <data name="Node_Desc_Data_Value_Encode" xml:space="preserve">
     <value>将文本编码为 UTF-8 字节，或将十六进制、Base64 文本解码为字节。文件路径按普通文本处理。</value>
+  </data>
+  <data name="Node_Script_JavaScript" xml:space="preserve">
+    <value>JavaScript</value>
+  </data>
+  <data name="Node_Desc_Script_JavaScript" xml:space="preserve">
+    <value>使用有界、沙箱化的 JavaScript 函数转换 JSON 数据。</value>
+  </data>
+  <data name="Node_Conn_ScriptAsset" xml:space="preserve">
+    <value>脚本资源</value>
+  </data>
+  <data name="Node_Conn_InputJson" xml:space="preserve">
+    <value>JSON 输入</value>
+  </data>
+  <data name="Node_Conn_OutputJson" xml:space="preserve">
+    <value>JSON 输出</value>
   </data>
   <data name="Node_Data_Value_Convert" xml:space="preserve">
     <value>格式转换</value>
@@ -1000,10 +1024,10 @@
     <value>新增或替换</value>
   </data>
   <data name="Node_Patch_Preview" xml:space="preserve">
-    <value>预览补丁</value>
+    <value>预览</value>
   </data>
   <data name="Node_Patch_PreviewHint" xml:space="preserve">
-    <value>预览本地计算、文件读取和暂存变更，不发布文件。</value>
+    <value>试运行工作流，查看变更，不修改原文件。</value>
   </data>
   <data name="Node_Patch_PreviewFinished" xml:space="preserve">
     <value>补丁预览完成，未修改原文件。</value>
@@ -2144,6 +2168,312 @@
   </data>
   <data name="Node_Graph_NoEndPath" xml:space="preserve">
     <value>该节点无法到达任何结束节点。</value>
+  </data>
+  <data name="Node_Image_Xattr" xml:space="preserve">
+    <value>镜像扩展属性</value>
+  </data>
+  <data name="Node_Conn_Failed" xml:space="preserve">
+    <value>失败</value>
+  </data>
+  <data name="Node_Conn_Entries" xml:space="preserve">
+    <value>条目</value>
+  </data>
+  <data name="Node_Conn_Record" xml:space="preserve">
+    <value>记录</value>
+  </data>
+  <data name="Node_Conn_FileList" xml:space="preserve">
+    <value>文件列表</value>
+  </data>
+  <data name="Node_Conn_Super" xml:space="preserve">
+    <value>Super 镜像</value>
+  </data>
+  <data name="Node_Conn_DeviceSize" xml:space="preserve">
+    <value>设备大小</value>
+  </data>
+  <data name="Node_Conn_MetadataSize" xml:space="preserve">
+    <value>元数据大小</value>
+  </data>
+  <data name="Node_Conn_Slots" xml:space="preserve">
+    <value>槽位数</value>
+  </data>
+  <data name="Node_Conn_BlockSize" xml:space="preserve">
+    <value>块大小</value>
+  </data>
+  <data name="Node_Conn_Sparse" xml:space="preserve">
+    <value>稀疏镜像</value>
+  </data>
+  <data name="Node_Conn_VirtualAB" xml:space="preserve">
+    <value>虚拟 A/B</value>
+  </data>
+  <data name="Node_Conn_Third" xml:space="preserve">
+    <value>第三项</value>
+  </data>
+  <data name="Node_Conn_Separator" xml:space="preserve">
+    <value>分隔符</value>
+  </data>
+  <data name="Node_Conn_Trim" xml:space="preserve">
+    <value>去除首尾空白</value>
+  </data>
+  <data name="Node_Conn_Directory" xml:space="preserve">
+    <value>目录</value>
+  </data>
+  <data name="Node_Conn_Recursive" xml:space="preserve">
+    <value>递归</value>
+  </data>
+  <data name="Node_Conn_ValueSeparator" xml:space="preserve">
+    <value>值分隔符</value>
+  </data>
+  <data name="Node_Conn_Swapped" xml:space="preserve">
+    <value>交换后的数据</value>
+  </data>
+  <data name="Node_Conn_Direction" xml:space="preserve">
+    <value>方向</value>
+  </data>
+  <data name="Node_Conn_PublicKey" xml:space="preserve">
+    <value>公钥</value>
+  </data>
+  <data name="Node_Conn_VBMeta" xml:space="preserve">
+    <value>VBMeta</value>
+  </data>
+  <data name="Node_Conn_PrivateKey" xml:space="preserve">
+    <value>私钥</value>
+  </data>
+  <data name="Node_Conn_Milliseconds" xml:space="preserve">
+    <value>毫秒</value>
+  </data>
+  <data name="Node_Conn_BranchA" xml:space="preserve">
+    <value>分支 A</value>
+  </data>
+  <data name="Node_Conn_BranchB" xml:space="preserve">
+    <value>分支 B</value>
+  </data>
+  <data name="Node_Conn_DelayMs" xml:space="preserve">
+    <value>延迟（毫秒）</value>
+  </data>
+  <data name="Node_Conn_Template" xml:space="preserve">
+    <value>模板</value>
+  </data>
+  <data name="Node_Conn_Duplicate" xml:space="preserve">
+    <value>重复次数</value>
+  </data>
+  <data name="Node_Conn_SourceField" xml:space="preserve">
+    <value>源字段</value>
+  </data>
+  <data name="Node_Conn_Number" xml:space="preserve">
+    <value>数值</value>
+  </data>
+  <data name="Node_Conn_Boolean" xml:space="preserve">
+    <value>布尔值</value>
+  </data>
+  <data name="Node_Choice_Open" xml:space="preserve">
+    <value>打开</value>
+  </data>
+  <data name="Node_Choice_Exists" xml:space="preserve">
+    <value>是否存在</value>
+  </data>
+  <data name="Node_Choice_Find" xml:space="preserve">
+    <value>查找</value>
+  </data>
+  <data name="Node_Choice_auto" xml:space="preserve">
+    <value>自动识别</value>
+  </data>
+  <data name="Node_Choice_Repack" xml:space="preserve">
+    <value>重打包</value>
+  </data>
+  <data name="Node_Choice_Synthesize" xml:space="preserve">
+    <value>合成</value>
+  </data>
+  <data name="Node_Choice_Search" xml:space="preserve">
+    <value>搜索</value>
+  </data>
+  <data name="Node_Choice_zlib" xml:space="preserve">
+    <value>zlib</value>
+  </data>
+  <data name="Node_Choice_brotli" xml:space="preserve">
+    <value>Brotli</value>
+  </data>
+  <data name="Node_Choice_lz4" xml:space="preserve">
+    <value>LZ4</value>
+  </data>
+  <data name="Node_Choice_lz4legacy" xml:space="preserve">
+    <value>LZ4 旧版</value>
+  </data>
+  <data name="Node_Choice_lzma" xml:space="preserve">
+    <value>LZMA</value>
+  </data>
+  <data name="Node_Choice_xz" xml:space="preserve">
+    <value>XZ</value>
+  </data>
+  <data name="Node_Choice_bzip2" xml:space="preserve">
+    <value>BZip2</value>
+  </data>
+  <data name="Node_Choice_zstd" xml:space="preserve">
+    <value>Zstandard</value>
+  </data>
+  <data name="Node_Choice_lzop" xml:space="preserve">
+    <value>LZOP</value>
+  </data>
+  <data name="Node_Choice_FromText" xml:space="preserve">
+    <value>从文本创建</value>
+  </data>
+  <data name="Node_Choice_ElementAt" xml:space="preserve">
+    <value>按索引取值</value>
+  </data>
+  <data name="Node_Choice_Count" xml:space="preserve">
+    <value>计数</value>
+  </data>
+  <data name="Node_Choice_Map" xml:space="preserve">
+    <value>映射</value>
+  </data>
+  <data name="Node_Choice_FromDirectory" xml:space="preserve">
+    <value>从目录创建</value>
+  </data>
+  <data name="Node_Choice_Concat" xml:space="preserve">
+    <value>拼接</value>
+  </data>
+  <data name="Node_Choice_Slice" xml:space="preserve">
+    <value>切片</value>
+  </data>
+  <data name="Node_Choice_Swap" xml:space="preserve">
+    <value>交换</value>
+  </data>
+  <data name="Node_Choice_Encrypt" xml:space="preserve">
+    <value>加密</value>
+  </data>
+  <data name="Node_Choice_Decrypt" xml:space="preserve">
+    <value>解密</value>
+  </data>
+  <data name="Node_Choice_Compress" xml:space="preserve">
+    <value>压缩</value>
+  </data>
+  <data name="Node_Choice_Decompress" xml:space="preserve">
+    <value>解压</value>
+  </data>
+  <data name="Node_Choice_lz4_legacy" xml:space="preserve">
+    <value>LZ4 旧版</value>
+  </data>
+  <data name="Node_Choice_zopfli" xml:space="preserve">
+    <value>Zopfli</value>
+  </data>
+  <data name="Node_Choice_utf16le" xml:space="preserve">
+    <value>UTF-16 LE</value>
+  </data>
+  <data name="Node_Choice_ascii" xml:space="preserve">
+    <value>ASCII</value>
+  </data>
+  <data name="Node_Choice_md5" xml:space="preserve">
+    <value>MD5</value>
+  </data>
+  <data name="Node_Choice_sha1" xml:space="preserve">
+    <value>SHA-1</value>
+  </data>
+  <data name="Node_Choice_sha256" xml:space="preserve">
+    <value>SHA-256</value>
+  </data>
+  <data name="Node_Choice_sha384" xml:space="preserve">
+    <value>SHA-384</value>
+  </data>
+  <data name="Node_Choice_sha512" xml:space="preserve">
+    <value>SHA-512</value>
+  </data>
+  <data name="Node_Choice_Delay" xml:space="preserve">
+    <value>延时</value>
+  </data>
+  <data name="Node_Choice_Terminate" xml:space="preserve">
+    <value>终止</value>
+  </data>
+  <data name="Node_Choice_Divider" xml:space="preserve">
+    <value>分隔线</value>
+  </data>
+  <data name="Node_Choice_Image" xml:space="preserve">
+    <value>图片</value>
+  </data>
+  <data name="Node_Choice_TextField" xml:space="preserve">
+    <value>文本框</value>
+  </data>
+  <data name="Node_Choice_NumberField" xml:space="preserve">
+    <value>数字框</value>
+  </data>
+  <data name="Node_Choice_BooleanField" xml:space="preserve">
+    <value>布尔开关</value>
+  </data>
+  <data name="Node_Choice_ChoiceField" xml:space="preserve">
+    <value>单选框</value>
+  </data>
+  <data name="Node_Choice_MultiChoiceField" xml:space="preserve">
+    <value>多选框</value>
+  </data>
+  <data name="Node_Choice_FileField" xml:space="preserve">
+    <value>文件选择框</value>
+  </data>
+  <data name="Node_Choice_DirectoryField" xml:space="preserve">
+    <value>目录选择框</value>
+  </data>
+  <data name="Node_Choice_SavePathField" xml:space="preserve">
+    <value>保存路径选择框</value>
+  </data>
+  <data name="Node_Choice_Row" xml:space="preserve">
+    <value>行</value>
+  </data>
+  <data name="Node_Choice_Column" xml:space="preserve">
+    <value>列</value>
+  </data>
+  <data name="Node_Choice_Group" xml:space="preserve">
+    <value>分组</value>
+  </data>
+  <data name="Node_Choice_Pages" xml:space="preserve">
+    <value>分页</value>
+  </data>
+  <data name="Node_Choice_Number" xml:space="preserve">
+    <value>数值</value>
+  </data>
+  <data name="Node_Choice_Boolean" xml:space="preserve">
+    <value>布尔值</value>
+  </data>
+  <data name="Node_Choice_Show" xml:space="preserve">
+    <value>显示</value>
+  </data>
+  <data name="Node_Choice_Confirm" xml:space="preserve">
+    <value>确认</value>
+  </data>
+  <data name="Node_Choice_List" xml:space="preserve">
+    <value>列表</value>
+  </data>
+  <data name="Node_Choice_Update" xml:space="preserve">
+    <value>更新</value>
+  </data>
+  <data name="Node_Choice_Close" xml:space="preserve">
+    <value>关闭</value>
+  </data>
+  <data name="Node_Family_Open" xml:space="preserve">
+    <value>打开</value>
+  </data>
+  <data name="Node_Family_Inspect" xml:space="preserve">
+    <value>检查</value>
+  </data>
+  <data name="Node_Family_Close" xml:space="preserve">
+    <value>封装</value>
+  </data>
+  <data name="Node_Family_JavaScript" xml:space="preserve">
+    <value>JavaScript</value>
+  </data>
+  <data name="Node_Family_Record" xml:space="preserve">
+    <value>记录</value>
+  </data>
+  <data name="Node_Family_Codec" xml:space="preserve">
+    <value>编解码</value>
+  </data>
+  <data name="Node_Family_Start" xml:space="preserve">
+    <value>开始</value>
+  </data>
+  <data name="Node_Family_Loop" xml:space="preserve">
+    <value>循环</value>
+  </data>
+  <data name="Node_Family_End" xml:space="preserve">
+    <value>结束</value>
+  </data>
+  <data name="Node_Family_Items" xml:space="preserve">
+    <value>列表项</value>
   </data>
   <data name="Node_Desc_Firmware_Container_Unpack" xml:space="preserve">
     <value>将固件容器解包为组成镜像。</value>

@@ -120,8 +120,9 @@ public sealed class DynamicSwitchTests : IDisposable
         Assert.False(_editor.IsDirty);
         if (invalid)
         {
-            _editor.ValidateGraphCommand.Execute(null);
-            Assert.Contains(restored, _editor.FailedNodes);
+            var issues = WorkflowGraphValidation.Validate(_editor.Nodes, _editor.Connections,
+                forExecution: true, deferConditionalRequirements: true);
+            Assert.Contains(issues, issue => ReferenceEquals(issue.Node, restored));
         }
 
         Cases(restored).InitialValue = "Other";

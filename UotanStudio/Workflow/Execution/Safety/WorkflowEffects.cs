@@ -74,7 +74,7 @@ internal static class WorkflowEffects
                 or "Resource.Project.Image" or "Resource.Asset" or "Data.List.FromDirectory" or "Workspace.Directory.Open"
                 or "Workspace.Partition.Resolve" or "Workspace.Document.Resolve" or "Workspace.Document.ReadText"
                 or "Validation.Data.Hash" or "Data.Value.Compare" or "Data.List.Map" => WorkflowEffect.ReadsFile,
-            "Image.Edit.CollectText" or "Validation.Signature.Verify" or "Data.Record.Collect" or "Feedback.Progress.Report" => WorkflowEffect.Pure,
+            "Image.Edit.CollectText" or "Validation.Signature.Verify" or "Data.Record.Collect" or "Feedback.Progress.Report" or "Script.JavaScript" => WorkflowEffect.Pure,
             "Data.List.Op" or "Data.Bytes.Transform" or "Data.Codec" or "Data.Cipher" or "Data.Bytes.Concat"
                 or "Data.Bytes.Slice" or "Data.Bytes.Swap" or "Data.Cipher.Encrypt" or "Data.Cipher.Decrypt"
                 or "Data.Compression.Compress" or "Data.Compression.Decompress" => WorkflowEffect.ReadsFile,

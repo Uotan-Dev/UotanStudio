@@ -42,6 +42,22 @@ public partial class NodeEditorView
         {
             _interactionEditor.ViewportRequested -= OnViewportRequested;
             _interactionEditor.InsertionLocationProvider = null;
+            if (_interactionEditor.ExportDraftAsync == ExportDraftAsync)
+            {
+                _interactionEditor.ExportDraftAsync = null;
+            }
+            if (_interactionEditor.ImportTemplateHandler == ImportTemplateAsync)
+            {
+                _interactionEditor.ImportTemplateHandler = null;
+            }
+            if (_interactionEditor.ExportCompositeHandler == ExportCompositeAsync)
+            {
+                _interactionEditor.ExportCompositeHandler = null;
+            }
+            if (_interactionEditor.EncapsulateHandler == EncapsulateAsync)
+            {
+                _interactionEditor.EncapsulateHandler = null;
+            }
         }
         if (_interactionEditor is not null && ReferenceEquals(_interactionEditor.Interactions, WorkflowInteractionHost.Desktop))
         {
@@ -52,6 +68,10 @@ public partial class NodeEditorView
         {
             _interactionEditor.ViewportRequested += OnViewportRequested;
             _interactionEditor.InsertionLocationProvider = GetInsertionLocation;
+            _interactionEditor.ExportDraftAsync = ExportDraftAsync;
+            _interactionEditor.ImportTemplateHandler = ImportTemplateAsync;
+            _interactionEditor.ExportCompositeHandler = ExportCompositeAsync;
+            _interactionEditor.EncapsulateHandler = EncapsulateAsync;
         }
         if (_interactionEditor is not null && ReferenceEquals(_interactionEditor.Interactions, UnsupportedWorkflowInteractionService.Instance))
         {

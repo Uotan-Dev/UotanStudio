@@ -37,14 +37,6 @@ public partial class MenuViewModel : ViewModelBase, IDisposable
 {
     private static TopLevel? TopLevel => TopLevelExtensions.GetTopLevel();
 
-    /// <summary>
-    /// Currently active bottom main panel; gates availability of node-editor-related View menu commands (minimap/zoom).
-    /// <para>当前激活的底栏主面板；影响视图菜单中节点编辑器相关命令（小地图/缩放）的可用性。</para>
-    /// </summary>
-    /// <remarks>
-    /// Updated by <c>MainView</c> via <see cref="ActiveTabChangedMessage"/> on tab switch; defaults to <see cref="ActiveTab.Workspace"/> (matching the workspace page MainView selects on startup).
-    /// <para>由 <c>MainView</c> 通过 <see cref="ActiveTabChangedMessage"/> 在面板切换时更新；初始为 <see cref="ActiveTab.Workspace"/>（与 MainView 启动时选中的工作区页对应）。</para>
-    /// </remarks>
     private ActiveTab _currentTab = ActiveTab.Workspace;
 
     private readonly ProjectOperationsService _projectOps;
@@ -52,10 +44,6 @@ public partial class MenuViewModel : ViewModelBase, IDisposable
     private readonly ILocalizer _localizer;
     private readonly IUnifiedLog _log;
 
-    /// <summary>
-    /// Cached collection-changed handler so it can be unsubscribed in <see cref="Dispose"/>.
-    /// <para>缓存的集合变更事件处理器，用于在 <see cref="Dispose"/> 中取消订阅。</para>
-    /// </summary>
     private readonly NotifyCollectionChangedEventHandler _recentProjectsChangedHandler;
 
     /// <summary>
@@ -90,10 +78,6 @@ public partial class MenuViewModel : ViewModelBase, IDisposable
     /// </summary>
     public bool HasRecentProjects => RecentProjects.Count > 0;
 
-    /// <summary>
-    /// Maximum number of recent projects kept.
-    /// <para>最多保留的最近打开项目数。</para>
-    /// </summary>
     private const int MaxRecentProjects = 10;
 
     /// <summary>
@@ -189,6 +173,8 @@ public partial class MenuViewModel : ViewModelBase, IDisposable
         if (_currentTab == message.Tab) return;
         _currentTab = message.Tab;
 
+        OnPropertyChanged(nameof(IsWorkspaceActive));
+        OnPropertyChanged(nameof(IsNodeEditorActive));
         ToggleMinimapCommand.NotifyCanExecuteChanged();
         ZoomInCommand.NotifyCanExecuteChanged();
         ZoomOutCommand.NotifyCanExecuteChanged();
@@ -196,10 +182,16 @@ public partial class MenuViewModel : ViewModelBase, IDisposable
     }
 
     /// <summary>
-    /// Whether the Node Editor panel is currently active; used solely by <c>CanExecute</c> helpers.
-    /// <para>当前是否在节点编辑器面板；仅供 <c>CanExecute</c> 私有方法使用。</para>
+    /// Whether the Workspace panel is currently active; gates the top "Window" menu.
+    /// <para>当前是否在工作区面板；用于限制顶部「窗口」菜单的显示。</para>
     /// </summary>
-    private bool IsNodeEditorActive => _currentTab == ActiveTab.NodeEditor;
+    public bool IsWorkspaceActive => _currentTab == ActiveTab.Workspace;
+
+    /// <summary>
+    /// Whether the Node Editor panel is currently active; gates the top "Node" menu and its commands.
+    /// <para>当前是否在节点编辑器面板；用于限制顶部「节点」菜单及其命令。</para>
+    /// </summary>
+    public bool IsNodeEditorActive => _currentTab == ActiveTab.NodeEditor;
 
     /// <summary>
     /// Opens the new-project form (new-solution semantics); on create, builds the solution from the
@@ -780,7 +772,7 @@ public partial class MenuViewModel : ViewModelBase, IDisposable
         }
     }
 
-    private static string NextNodeProjectName(ProjectContextService context)
+    internal static string NextNodeProjectName(ProjectContextService context)
     {
         var index = 1;
         while (context.NodeProjects.Any(node => string.Equals(node.Name, $"Node{index}", StringComparison.OrdinalIgnoreCase)))
@@ -891,10 +883,6 @@ public partial class MenuViewModel : ViewModelBase, IDisposable
             throw new IOException("A project folder must not be nested inside an existing project.");
     }
 
-    /// <summary>
-    /// Current project file path, populated by save/open operations.
-    /// <para>当前工程文件路径，由保存/打开操作填充。</para>
-    /// </summary>
     private string? _currentProjectPath
     {
         get => _projectOps.CurrentProjectPath;
@@ -929,6 +917,14 @@ public partial class MenuViewModel : ViewModelBase, IDisposable
     [RelayCommand]
     private async Task SaveAsync()
     {
+        if (IsNodeEditorActive && NodeEditorVM is { } editor)
+        {
+            if (editor.SaveCommand.CanExecute(null))
+            {
+                await editor.SaveCommand.ExecuteAsync(null);
+            }
+            return;
+        }
         if (_currentTab == ActiveTab.Workspace && WorkspaceVM?.FindDocumentsPanePublic()?.ActiveDockable is { } document
             && DocumentSaveService.CanSave(document))
         {
@@ -1327,7 +1323,7 @@ public partial class MenuViewModel : ViewModelBase, IDisposable
     [RelayCommand]
     private void ToggleProjectSetting() => WorkspacePanelService.Instance.Toggle(WorkspacePanelService.ProjectSetting);
 
-    /// <summary>Show or hide the workspace plugins panel.</summary>
+    /// <summary>Show or hide the workspace plugins panel. <para>显示或隐藏工作区插件面板。</para></summary>
     [RelayCommand]
     private void TogglePluginTool() => WorkspacePanelService.Instance.Toggle(WorkspacePanelService.PluginTool);
 
@@ -1335,7 +1331,7 @@ public partial class MenuViewModel : ViewModelBase, IDisposable
     [RelayCommand]
     private void ToggleImagesView() => WorkspacePanelService.Instance.Toggle(WorkspacePanelService.ImagesView);
 
-    /// <summary>显示或隐藏 AI 助手。 Show or hide the AI assistant.</summary>
+    /// <summary>Show or hide the AI assistant. <para>显示或隐藏 AI 助手。</para></summary>
     [RelayCommand]
     private void ToggleAiAssistant() => WorkspacePanelService.Instance.Toggle(WorkspacePanelService.AiAssistant);
 
@@ -1358,7 +1354,7 @@ public partial class MenuViewModel : ViewModelBase, IDisposable
     [RelayCommand]
     private void ToggleAdbLog() => WorkspacePanelService.Instance.Toggle(WorkspacePanelService.AdbLog);
 
-    /// <summary>显示或隐藏终端面板。 Show or hide the terminal panel.</summary>
+    /// <summary>Show or hide the terminal panel. <para>显示或隐藏终端面板。</para></summary>
     [RelayCommand]
     private void ToggleTerminal() => WorkspacePanelService.Instance.Toggle(WorkspacePanelService.Terminal);
 
@@ -1410,18 +1406,18 @@ public partial class MenuViewModel : ViewModelBase, IDisposable
         _windows.ShowHostWindow(HostWindowKind.UsbTree);
     }
 
-    /// <summary>Opens or activates the independent key library.</summary>
+    /// <summary>Opens or activates the independent key library. <para>打开或激活独立密钥库。</para></summary>
     [RelayCommand]
     private void OpenKeyManager() => _windows.ShowHostWindow(HostWindowKind.KeyManager);
 
-    /// <summary>Opens or activates the independent visual-plugin manager.</summary>
+    /// <summary>Opens or activates the independent visual-plugin manager. <para>打开或激活独立可视化插件管理器。</para></summary>
     [RelayCommand]
     private void OpenVisualPluginManager() => _windows.ShowHostWindow(HostWindowKind.VisualPluginManager);
 
     [RelayCommand]
     private void OpenAPPSigner() => _windows.ShowHostWindow(HostWindowKind.APPSigning);
 
-    /// <summary>打开 Boot 修补窗口；窗口已打开时前置聚焦。</summary>
+    /// <summary>Opens or focuses the boot patch window. <para>打开 Boot 修补窗口；窗口已打开时前置聚焦。</para></summary>
     [RelayCommand]
     private void OpenBootPatch() => _windows.ShowHostWindow(HostWindowKind.BootPatch);
 
@@ -1440,7 +1436,7 @@ public partial class MenuViewModel : ViewModelBase, IDisposable
     [RelayCommand]
     private void OpenDiskFlash() => _windows.ShowHostWindow(HostWindowKind.DiskFlash);
 
-    /// <summary>打开文件校验器窗口；窗口已打开时前置聚焦。</summary>
+    /// <summary>Opens or focuses the checksum window. <para>打开文件校验器窗口；窗口已打开时前置聚焦。</para></summary>
     [RelayCommand]
     private void OpenFileChecksum() => _windows.ShowChecksumWindow();
 

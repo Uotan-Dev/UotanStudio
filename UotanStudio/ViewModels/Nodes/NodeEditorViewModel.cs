@@ -78,36 +78,20 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
     /// </summary>
     public bool CompositeReportTruncated => PatchReview.CompositeReportTruncated;
 
-    private Stack<IEditorCommand> _undoStack = [];
-    private Stack<IEditorCommand> _redoStack = [];
+    private Stack<IEditorCommand> _undoStack;
+    private Stack<IEditorCommand> _redoStack;
     private const int MaxUndoDepth = 100;
     private readonly Dictionary<(object Target, string Property), object?> _trackedPropertyValues = [];
     private readonly Dictionary<object, PropertyChangedEventHandler> _propertyHandlers = [];
     private bool _suppressPropertyTracking;
     private bool _suppressDirtyTracking;
 
-    /// <summary>
-    /// Unified log service instance, shared between the node editor and the execution engine.
-    /// <para>统一日志服务实例，节点编辑器与执行引擎共享。</para>
-    /// </summary>
     private readonly LogService _log = LogService.Instance;
 
-    /// <summary>
-    /// Node workflow execution engine instance, lazily constructed on demand.
-    /// <para>节点工作流执行引擎实例，按需懒构造。</para>
-    /// </summary>
     private NodeExecutionEngine? _engine;
 
-    /// <summary>
-    /// Cancellation token source for execution.
-    /// <para>执行取消令牌源。</para>
-    /// </summary>
     private CancellationTokenSource? _runCts;
 
-    /// <summary>
-    /// Cancellation token source for toolbox search debounce.
-    /// <para>工具箱搜索防抖取消令牌源。</para>
-    /// </summary>
     private CancellationTokenSource? _searchDebounceCts;
 
     /// <summary>
@@ -342,19 +326,29 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
             OnPropertyChanged(nameof(CanEditGraph));
             OnPropertyChanged(nameof(CanRun));
             OnPropertyChanged(nameof(CanDeleteSelection));
+            OnPropertyChanged(nameof(CanEncapsulateSelection));
             OnPropertyChanged(nameof(CanUndo));
             OnPropertyChanged(nameof(CanRedo));
             OnPropertyChanged(nameof(CanCollapseExpandedComposite));
             RunCommand.NotifyCanExecuteChanged();
             PreviewCommand.NotifyCanExecuteChanged();
-            ValidateGraphCommand.NotifyCanExecuteChanged();
+            SaveCommand.NotifyCanExecuteChanged();
             StopCommand.NotifyCanExecuteChanged();
             DeleteSelectedCommand.NotifyCanExecuteChanged();
+            ImportTemplateFromFileCommand.NotifyCanExecuteChanged();
+            ExportTemplateToFileCommand.NotifyCanExecuteChanged();
+            ExportCompositeToFileCommand.NotifyCanExecuteChanged();
+            EncapsulateSelectionDialogCommand.NotifyCanExecuteChanged();
+            ExpandCompositeCommand.NotifyCanExecuteChanged();
+            CollapseCompositeCommand.NotifyCanExecuteChanged();
+            UndoEditCommand.NotifyCanExecuteChanged();
+            RedoEditCommand.NotifyCanExecuteChanged();
+            ActivateDraftCommand.NotifyCanExecuteChanged();
         }
     }
 
     public bool CanEditGraph => !IsExecuting;
-    public bool CanRun => !IsExecuting && Nodes.Count > 0;
+    public bool CanRun => !IsExecuting && _pendingDraft is null && Nodes.Count > 0;
     public bool CanDeleteSelection => !IsExecuting && HasSelection;
     /// <summary>Workflow and node log entries shown in the execution panel.
     /// <para>在执行面板中显示的工作流与节点日志条目。</para>
@@ -395,24 +389,15 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
     /// </summary>
     public string CodeRuntimeDisabledText => PluginWorkspace.CodeRuntimeDisabledText;
 
-    /// <summary>
-    /// Unsubscribe delegate for the LogService subscription during execution.
-    /// <para>执行期间订阅 LogService 的退订委托。</para>
-    /// </summary>
 
     private Action? _executionLogUnsubscribe;
-    private volatile HashSet<string> _executionLogSources = new(StringComparer.Ordinal);
+    private volatile int _resultVersion;
     private bool _executionPreview;
 
-    /// <summary>
-    /// <para>执行日志允许的日志来源集合（Engine、NodeEditor 或任一节点 Title）。</para>
-    /// Allowed log sources for the execution log (Engine, NodeEditor, or any node Title).
-    /// </summary>
+    /// <summary>Allowed log sources for the execution log (Engine, NodeEditor, or any node Title).
+    /// <para>执行日志允许的日志来源集合（Engine、NodeEditor 或任一节点 Title）。</para></summary>
 
-    /// <summary>
-    /// <para>获取是否能执行撤销操作。</para>
-    /// Gets whether an undo operation is available.
-    /// </summary>
+    /// <summary>Gets whether an undo operation is available. <para>获取是否能执行撤销操作。</para></summary>
     public bool CanUndo => !IsExecuting && _undoStack.Count > 0;
 
     /// <summary>
@@ -438,6 +423,9 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
         SelectedNodes = new ReadOnlyObservableCollection<FlowNodeViewModel>(_selectedNodes);
         _draftDocument = new NodeProjectDocument(string.Empty, Nodes, Connections);
         _activeDocument = _draftDocument;
+        _undoStack = _draftDocument.UndoStack;
+        _redoStack = _draftDocument.RedoStack;
+        _draftDocument.IsActive = true;
         Connections.CollectionChanged += OnConnectionsChanged;
         Nodes.CollectionChanged += OnNodesChanged;
         BatchInputs = new ReadOnlyObservableCollection<BatchNodeInputViewModel>(_batchInputs);
@@ -474,6 +462,7 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
         OnPropertyChanged(nameof(DeleteSelectionText));
         OnPropertyChanged(nameof(SelectedCategoryDisplay));
         OnPropertyChanged(nameof(SelectedTypeDisplay));
+        OnPropertyChanged(nameof(ActiveDocumentTitle));
         RefreshBatchInputs();
     }
 
@@ -579,6 +568,9 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
         OnPropertyChanged(nameof(CanUndo));
         OnPropertyChanged(nameof(CanRedo));
         OnPropertyChanged(nameof(CanCollapseExpandedComposite));
+        UndoEditCommand.NotifyCanExecuteChanged();
+        RedoEditCommand.NotifyCanExecuteChanged();
+        CollapseCompositeCommand.NotifyCanExecuteChanged();
     }
 
     /// <summary>
@@ -613,6 +605,9 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
         OnPropertyChanged(nameof(CanUndo));
         OnPropertyChanged(nameof(CanRedo));
         OnPropertyChanged(nameof(CanCollapseExpandedComposite));
+        UndoEditCommand.NotifyCanExecuteChanged();
+        RedoEditCommand.NotifyCanExecuteChanged();
+        CollapseCompositeCommand.NotifyCanExecuteChanged();
         _log.Write(LogLevel.Info, "NodeEditor", $"Undo: {command.DisplayName}");
     }
 
@@ -647,6 +642,9 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
         OnPropertyChanged(nameof(CanUndo));
         OnPropertyChanged(nameof(CanRedo));
         OnPropertyChanged(nameof(CanCollapseExpandedComposite));
+        UndoEditCommand.NotifyCanExecuteChanged();
+        RedoEditCommand.NotifyCanExecuteChanged();
+        CollapseCompositeCommand.NotifyCanExecuteChanged();
         _log.Write(LogLevel.Info, "NodeEditor", $"Redo: {command.DisplayName}");
     }
 
@@ -864,6 +862,9 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
         OnPropertyChanged(nameof(HasSelectedNodes));
         OnPropertyChanged(nameof(HasSelection));
         OnPropertyChanged(nameof(CanDeleteSelection));
+        OnPropertyChanged(nameof(CanEncapsulateSelection));
+        EncapsulateSelectionDialogCommand.NotifyCanExecuteChanged();
+        FocusSelectionCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(IsSingleSelection));
         OnPropertyChanged(nameof(IsMultipleSelection));
         OnPropertyChanged(nameof(DeleteSelectionText));
@@ -993,7 +994,22 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
         var current = ReadTrackedValue(target, propertyName);
         var original = _trackedPropertyValues.GetValueOrDefault(key);
         _trackedPropertyValues[key] = current;
-        if (_suppressPropertyTracking || Equals(original, current)) return;
+        if (Equals(original, current))
+        {
+            return;
+        }
+        if (target is FlowNodeViewModel editedNode)
+        {
+            ClearNodeValidation(editedNode);
+        }
+        else if (target is NodeConnectorViewModel editedConnector)
+        {
+            ClearConnectorValidation(editedConnector);
+        }
+        if (_suppressPropertyTracking)
+        {
+            return;
+        }
         if (target is NodeConnectorViewModel input && original is SwitchState)
         {
             Record(CreateInputEdit(input, original, input.InitialValue));
@@ -1013,14 +1029,6 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
             }
         };
         Record(new PropertyChangeCommand($"Edit {propertyName}", setter, original, current));
-        if (target is FlowNodeViewModel editedNode)
-        {
-            ClearNodeValidation(editedNode);
-        }
-        else if (target is NodeConnectorViewModel editedConnector)
-        {
-            ClearConnectorValidation(editedConnector);
-        }
     }
 
     /// <summary>
@@ -1091,7 +1099,8 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
         ExecuteCommand(new AddConnectionCommand(Connections, edge));
     }
 
-    /// <summary>Reports a rejected connection attempt to the execution log so the user sees why nothing happened.</summary>
+    /// <summary>Reports a rejected connection attempt to the execution log so the user sees why nothing happened.
+    /// <para>把连接被拒绝的原因写入执行日志。</para></summary>
     private void RejectConnection(string reasonKey, string detail)
     {
         _log.Write(LogLevel.Warn, "NodeEditor", detail);
@@ -1173,15 +1182,15 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
     [RelayCommand(CanExecute = nameof(CanRun))]
     private Task RunAsync() => ExecuteGraphAsync(false);
 
-    /// <summary>Evaluates supported patch graphs without publishing staged files.</summary>
+    /// <summary>Evaluates supported patch graphs without publishing staged files. <para>评估受支持的补丁图，不发布暂存文件。</para></summary>
     [RelayCommand(CanExecute = nameof(CanRun))]
     private Task PreviewAsync() => ExecuteGraphAsync(true);
 
     private async Task ExecuteGraphAsync(bool preview)
     {
-        if (IsExecuting)
+        if (IsExecuting || _pendingDraft is not null)
         {
-            _log.Write(LogLevel.Warn, "NodeEditor", "Run requested while already executing — ignored");
+            _log.Write(LogLevel.Warn, "NodeEditor", "Run requested while executing or saving a draft — ignored");
             return;
         }
 
@@ -1191,27 +1200,25 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
             return;
         }
 
+        ResetDocumentResults();
         IsExecutionLogExpanded = true;
         IsExecuting = true;
-        FailedNodes = [];
-        foreach (var node in Nodes)
-        {
-            node.ExecutionError = string.Empty;
-            node.ValidationMessage = string.Empty;
-            node.ExecutionStatus = NodeExecutionStatus.Idle;
-        }
-        PatchReview.Reset();
         NodeArtifactRegistry.Reset();
         ExecutionStatus = LanguageService.Instance.GetString("Node_Run");
-        ExecutionProgress = 0.0;
         _runCts = new CancellationTokenSource();
         _executionPreview = preview;
 
-        ExecutionLog.Clear();
         AppendExecutionLog(LanguageService.Instance.GetString(preview ? "Node_Patch_Preview" : "Node_Run"));
-        PrepareExecutionLogSources();
+        var sources = GetExecutionLogSources();
+        var version = _resultVersion;
         _executionLogUnsubscribe?.Invoke();
-        _executionLogUnsubscribe = LogService.Instance.Subscribe(OnExecutionLogEnqueued);
+        _executionLogUnsubscribe = LogService.Instance.Subscribe((_, entry) =>
+        {
+            if (sources.Contains(entry.Source))
+            {
+                DispatchResult(version, () => AppendExecutionLog(entry));
+            }
+        });
 
         try
         {
@@ -1334,12 +1341,10 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
         _redoStack.Clear();
         OnPropertyChanged(nameof(CanUndo));
         OnPropertyChanged(nameof(CanRedo));
-        ExecutionProgress = 0.0;
-        ExecutionStatus = LanguageService.Instance.GetString("Node_StatusReady");
-        PatchReview.Clear();
-        FailedNodes = [];
-        IsExecutionLogExpanded = false;
-        ExecutionLog.Clear();
+        UndoEditCommand.NotifyCanExecuteChanged();
+        RedoEditCommand.NotifyCanExecuteChanged();
+        CollapseCompositeCommand.NotifyCanExecuteChanged();
+        ResetDocumentResults();
         _nextNodeLocation = DefaultNodeLocation;
         MarkDirty();
     }
@@ -1368,24 +1373,38 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
 
     private void OnExecutionProgress(object? sender, double progress)
     {
+        DispatchResult(_resultVersion, () =>
+        {
+            if (IsExecuting)
+            {
+                ExecutionProgress = progress;
+            }
+        });
+    }
+
+    private void DispatchResult(int version, Action update)
+    {
+        void Apply()
+        {
+            if (version == _resultVersion)
+            {
+                update();
+            }
+        }
+
         if (Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
         {
-            ExecutionProgress = progress;
+            Apply();
         }
         else
         {
-            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-            {
-                if (IsExecuting)
-                {
-                    ExecutionProgress = progress;
-                }
-            });
+            Avalonia.Threading.Dispatcher.UIThread.Post(Apply);
         }
     }
 
-    /// <summary>Rebuilds the filter sources for the current run so only the engine, the editor and node output reach the in-editor log.</summary>
-    private void PrepareExecutionLogSources()
+    /// <summary>Rebuilds the filter sources for the current run so only the engine, the editor and node output reach the in-editor log.
+    /// <para>重建本次运行的日志来源筛选器，只在编辑器中显示引擎、编辑器及节点输出。</para></summary>
+    private HashSet<string> GetExecutionLogSources()
     {
         HashSet<string> sources = [with(StringComparer.Ordinal), "Engine", "NodeEditor"];
         foreach (var node in Nodes)
@@ -1395,10 +1414,10 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
                 sources.Add(node.Title);
             }
         }
-        _executionLogSources = sources;
+        return sources;
     }
 
-    /// <summary>Appends one workflow summary, dropping an immediately repeated summary.</summary>
+    /// <summary>Appends one workflow summary, dropping an immediately repeated summary. <para>追加工作流摘要，跳过连续重复项。</para></summary>
     private void AppendExecutionLog(string line, LogLevel level = LogLevel.Info)
     {
         if (ExecutionLog.Count > 0
@@ -1421,46 +1440,10 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
 
     private void OnNodeStatusChanged(object? sender, NodeStatusChangedEventArgs e)
     {
-
         var node = e.Node;
-        void Append()
-        {
-            AppendExecutionLog($"{node.Title} -> {node.StatusDisplay}");
-        }
-
-        if (Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
-        {
-            Append();
-        }
-        else
-        {
-            Avalonia.Threading.Dispatcher.UIThread.Post(Append);
-        }
+        DispatchResult(_resultVersion, () => AppendExecutionLog($"{node.Title} -> {node.StatusDisplay}"));
 
         _log.Write(LogLevel.Debug, "NodeEditor", $"Node '{node.Title}' status changed to {node.ExecutionStatus}  节点状态变更。");
-    }
-
-    /// <summary>
-    /// Execution log entry callback: filters by source (Engine, NodeEditor, or any node Title) and appends on the UI thread.
-    /// <para>执行日志条目回调：按来源过滤（Engine、NodeEditor 或任一节点 Title），并调度到 UI 线程追加。</para>
-    /// </summary>
-    private void OnExecutionLogEnqueued(object? sender, LogEntry entry)
-    {
-        if (!_executionLogSources.Contains(entry.Source)) return;
-
-        void Append()
-        {
-            AppendExecutionLog(entry);
-        }
-
-        if (Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
-        {
-            Append();
-        }
-        else
-        {
-            Avalonia.Threading.Dispatcher.UIThread.Post(Append);
-        }
     }
 
     /// <summary>
@@ -1481,16 +1464,7 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
             _ => UserError.WithDetails(result.ErrorMessage, "Node_Patch_RunFailed")
         };
 
-        void Append() => AppendExecutionLog(summary);
-
-        if (Avalonia.Threading.Dispatcher.UIThread.CheckAccess())
-        {
-            Append();
-        }
-        else
-        {
-            Avalonia.Threading.Dispatcher.UIThread.Post(Append);
-        }
+        DispatchResult(_resultVersion, () => AppendExecutionLog(summary));
     }
 
     /// <summary>
@@ -1509,14 +1483,9 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
         return null;
     }
 
-    /// <summary>
-    /// <para>断开连接器上的所有连接，由节点编辑器的 DisconnectConnectorCommand 触发。</para>
-    /// Disconnects all connections on a connector, triggered by the node editor's DisconnectConnectorCommand.
-    /// </summary>
-    /// <param name="connector">
-    /// <para>要断开连接的连接器。</para>
-    /// The connector to disconnect.
-    /// </param>
+    /// <summary>Disconnects all connections on a connector, triggered by the node editor's DisconnectConnectorCommand.
+    /// <para>断开连接器上的所有连接，由节点编辑器的 DisconnectConnectorCommand 触发。</para></summary>
+    /// <param name="connector">The connector to disconnect. <para>要断开连接的连接器。</para></param>
     [RelayCommand]
     private void DisconnectConnector(NodeConnectorViewModel? connector)
     {
@@ -1532,7 +1501,7 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
         ExecuteCommand(new CompoundCommand(commands));
     }
 
-    /// <summary>Removes one canvas connection through the undoable editor command stack.</summary>
+    /// <summary>Removes one canvas connection through the undoable editor command stack. <para>通过可撤销的编辑器命令移除一条画布连线。</para></summary>
     [RelayCommand]
     private void RemoveConnection(NodeConnectionViewModel? connection)
     {

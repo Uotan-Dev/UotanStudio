@@ -331,6 +331,9 @@ The selected location is estimated to have insufficient space. Unpacking may fai
   <data name="Menu_StopWorkflow" xml:space="preserve">
     <value>Stop Workflow</value>
   </data>
+  <data name="Menu_Node" xml:space="preserve">
+    <value>Node</value>
+  </data>
   <data name="Menu_Window" xml:space="preserve">
     <value>Window</value>
   </data>

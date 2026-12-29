@@ -2,7 +2,6 @@ using System.Collections.Specialized;
 using Avalonia;
 using CommunityToolkit.Mvvm.Input;
 using UotanStudio.Services;
-using UotanStudio.Services.Projects;
 using UotanStudio.Workflow.Nodes;
 
 namespace UotanStudio.ViewModels.Nodes;
@@ -21,7 +20,7 @@ public partial class NodeEditorViewModel
     public IReadOnlyList<FlowNodeViewModel> FailedNodes
     {
         get;
-        private set
+        internal set
         {
             if (SetProperty(ref field, value))
             {
@@ -32,47 +31,37 @@ public partial class NodeEditorViewModel
 
     public bool HasFailures => FailedNodes.Count > 0;
 
+    private void ResetDocumentResults()
+    {
+        _resultVersion++;
+        FailedNodes = [];
+        foreach (var node in Nodes)
+        {
+            node.ExecutionError = string.Empty;
+            node.ValidationMessage = string.Empty;
+            node.ExecutionStatus = NodeExecutionStatus.Idle;
+        }
+        ExecutionProgress = 0.0;
+        ExecutionStatus = LanguageService.Instance.GetString("Node_StatusReady");
+        PatchReview.Reset();
+        IsExecutionLogExpanded = false;
+        ExecutionLog.Clear();
+    }
+
     [RelayCommand]
     private void FitAll() => ViewportRequested?.Invoke(NodeViewportAction.FitAll);
 
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(HasSelectedNodes))]
     private void FocusSelection() => ViewportRequested?.Invoke(NodeViewportAction.FocusSelection);
 
     [RelayCommand]
     private void FocusFailure(FlowNodeViewModel? node)
     {
         node ??= FailedNodes.FirstOrDefault();
-        if (node is not null && Nodes.Contains(node))
+        if (node is not null && FailedNodes.Contains(node) && Nodes.Contains(node))
         {
             SetSelection([node]);
             FocusSelection();
-        }
-    }
-
-    [RelayCommand(CanExecute = nameof(CanRun))]
-    private void ValidateGraph()
-    {
-        var issues = WorkflowGraphValidation.Validate(Nodes, Connections, forExecution: true,
-            deferConditionalRequirements: true, requireEntryExit: ResourcePackage is null).ToList();
-        foreach (var node in Nodes)
-        {
-            var messages = issues.Where(issue => ReferenceEquals(issue.Node, node)).Select(issue => issue.Message);
-            var message = string.Join(Environment.NewLine, messages);
-            node.ExecutionError = message;
-            node.ValidationMessage = message;
-        }
-        FailedNodes = [.. issues.Where(issue => issue.Node is not null).Select(issue => issue.Node!).Distinct()];
-        var errors = issues.Select(issue => issue.DisplayText)
-            .Distinct(StringComparer.Ordinal).ToList();
-        if (errors.Count == 0)
-        {
-            ExecutionStatus = LanguageService.Instance.GetString("Node_Graph_Valid");
-        }
-        else
-        {
-            ExecutionStatus = string.Join(Environment.NewLine, errors);
-            IsExecutionLogExpanded = true;
-            AppendExecutionLog(ExecutionStatus);
         }
     }
 
@@ -85,11 +74,13 @@ public partial class NodeEditorViewModel
         if (e.Action == NotifyCollectionChangedAction.Reset)
         {
             DetachAllPropertyTracking();
+            FailedNodes = [];
         }
         else if (e.OldItems is not null)
         {
             foreach (FlowNodeViewModel node in e.OldItems)
             {
+                ClearNodeValidation(node);
                 DetachPropertyTracking(node);
                 foreach (var port in node.Input.Concat(node.Output))
                 {
@@ -101,10 +92,7 @@ public partial class NodeEditorViewModel
             ? Nodes : e.NewItems?.Cast<FlowNodeViewModel>() ?? [];
         foreach (var node in added)
         {
-            if (e.Action != NotifyCollectionChangedAction.Reset)
-            {
-                ClearNodeValidation(node);
-            }
+            ClearNodeValidation(node);
             node.IsEditingLocked = IsExecuting;
             foreach (var port in node.Input.Concat(node.Output))
             {
@@ -112,7 +100,7 @@ public partial class NodeEditorViewModel
             }
             AttachNodePropertyTracking(node);
         }
-        if (e.Action == NotifyCollectionChangedAction.Remove)
+        if (e.Action is NotifyCollectionChangedAction.Remove or NotifyCollectionChangedAction.Replace)
         {
             foreach (var node in Nodes)
             {
@@ -122,15 +110,14 @@ public partial class NodeEditorViewModel
         OnPropertyChanged(nameof(CanRun));
         RunCommand.NotifyCanExecuteChanged();
         PreviewCommand.NotifyCanExecuteChanged();
-        ValidateGraphCommand.NotifyCanExecuteChanged();
     }
 
-    /// <summary>Clears stale validation and execution errors on a node after a graph edit.</summary>
+    /// <summary>Clears stale validation and execution errors on a node after a graph edit. <para>编辑图后清除节点上失效的校验与执行错误。</para></summary>
     private void ClearNodeValidation(FlowNodeViewModel node)
     {
-        if (!node.HasValidationError && node.ExecutionError.Length == 0)
+        if (node.ExecutionStatus == NodeExecutionStatus.Failed)
         {
-            return;
+            node.ExecutionStatus = NodeExecutionStatus.Idle;
         }
         node.ValidationMessage = string.Empty;
         node.ExecutionError = string.Empty;
@@ -140,11 +127,15 @@ public partial class NodeEditorViewModel
         }
     }
 
-    /// <summary>Clears stale validation on both endpoints of the added or removed connections.</summary>
+    /// <summary>Clears stale validation on both endpoints of the added or removed connections. <para>清除新增或移除连接两端的过期校验信息。</para></summary>
     private void ClearConnectionValidation(NotifyCollectionChangedEventArgs e)
     {
         if (e.Action == NotifyCollectionChangedAction.Reset)
         {
+            foreach (var node in Nodes)
+            {
+                ClearNodeValidation(node);
+            }
             return;
         }
         if (e.OldItems is not null)
