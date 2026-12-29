@@ -185,15 +185,6 @@ internal abstract partial class UsbDevice
     /// <returns>A task that represents the asynchronous reset operation. <para>表示异步重置操作的任务。</para></returns>
     public virtual Task ResetAsync(CancellationToken cancellationToken = default) => UsbAsyncExecution.Run(Reset, cancellationToken);
 
-    /// <summary>
-    /// Gets whether the native device handle is currently acquired (the device is open).
-    /// <para>获取是否已获取原生设备句柄（设备处于打开状态）。</para>
-    /// Most backends only create devices after a successful open, so the default is
-    /// <c>true</c>; the mobile USB Manager backend overrides it because its finder reports busy
-    /// devices (occupied by another session/process) with metadata only.
-    /// <para>大多数后端仅在成功打开后创建设备，因此默认值为 <c>true</c>；移动 USB Manager 后端重写
-    /// 该方法，因为其 finder 会以仅元数据的形式报告被占用设备（被其他会话/进程占用）。</para>
-    /// </summary>
     internal virtual bool IsHandleOpen => true;
 
     /// <summary>

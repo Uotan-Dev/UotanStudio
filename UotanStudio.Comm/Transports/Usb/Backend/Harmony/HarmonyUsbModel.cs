@@ -1,23 +1,5 @@
 namespace UotanStudio.Comm.Transports.Usb.Backend.Harmony;
 
-/// <summary>
-/// One USB endpoint as the HarmonyOS surfaces describe it, in the field names both surfaces publish.
-/// <para>鸿蒙各接口层所描述的一个 USB 端点，字段名取自两层共同公布的命名。</para>
-/// </summary>
-/// <remarks>
-/// Both HarmonyOS surfaces expose the same endpoint shape: the ArkTS API calls it <c>USBEndpoint</c> and the C
-/// API calls it <c>OH_UsbManager_UsbEndpoint</c>, but the fields and their meanings are identical. One model
-/// therefore serves both forms.
-/// <para>鸿蒙两层暴露的端点形状相同：ArkTS 称其为 <c>USBEndpoint</c>，C API 称其为 <c>OH_UsbManager_UsbEndpoint</c>，
-/// 字段与含义一致。因此一个模型同时服务两种形态。</para>
-/// </remarks>
-/// <param name="Address">The endpoint address, including the direction bit.
-/// <para>端点地址，含方向位。</para></param>
-/// <param name="Attributes">The transfer type attributes. <para>传输类型属性。</para></param>
-/// <param name="Interval">The polling interval. <para>轮询间隔。</para></param>
-/// <param name="MaxPacketSize">The maximum packet size in bytes. <para>最大包长度（字节）。</para></param>
-/// <param name="InterfaceId">The unique id of the interface that owns the endpoint.
-/// <para>拥有该端点的接口的唯一 ID。</para></param>
 internal readonly record struct HarmonyUsbEndpointRecord(
     byte Address,
     byte Attributes,
@@ -29,16 +11,6 @@ internal readonly record struct HarmonyUsbEndpointRecord(
     public bool IsIn => (Address & 0x80) != 0;
 }
 
-/// <summary>
-/// One USB interface as the HarmonyOS surfaces describe it.
-/// <para>鸿蒙各接口层所描述的一个 USB 接口。</para>
-/// </summary>
-/// <param name="Id">The unique interface id. <para>接口唯一 ID。</para></param>
-/// <param name="Class">The interface class. <para>接口类代码。</para></param>
-/// <param name="SubClass">The interface subclass. <para>接口子类代码。</para></param>
-/// <param name="Protocol">The interface protocol. <para>接口协议代码。</para></param>
-/// <param name="AlternateSetting">The alternate setting. <para>备用设置。</para></param>
-/// <param name="Endpoints">The endpoints of this interface. <para>本接口的端点。</para></param>
 internal readonly record struct HarmonyUsbInterfaceRecord(
     byte Id,
     byte Class,
@@ -47,27 +19,6 @@ internal readonly record struct HarmonyUsbInterfaceRecord(
     byte AlternateSetting,
     IReadOnlyList<HarmonyUsbEndpointRecord> Endpoints);
 
-/// <summary>
-/// One USB device as the HarmonyOS surfaces describe it.
-/// <para>鸿蒙各接口层所描述的一台 USB 设备。</para>
-/// </summary>
-/// <param name="BusNum">The bus the device sits on. <para>设备所在总线号。</para></param>
-/// <param name="DevAddress">The device address on that bus. <para>该总线上的设备地址。</para></param>
-/// <param name="Name">The device name, formatted as <c>bus-devAddress</c>.
-/// <para>设备名，格式为 <c>总线号-设备地址</c>。</para></param>
-/// <param name="VendorId">The vendor id. <para>厂商 ID。</para></param>
-/// <param name="ProductId">The product id. <para>产品 ID。</para></param>
-/// <param name="DeviceClass">The device-level class. <para>设备级类代码。</para></param>
-/// <param name="DeviceSubClass">The device-level subclass. <para>设备级子类代码。</para></param>
-/// <param name="DeviceProtocol">The device-level protocol. <para>设备级协议代码。</para></param>
-/// <param name="ManufacturerName">The manufacturer string, when published.
-/// <para>厂商字符串（若公布）。</para></param>
-/// <param name="ProductName">The product string, when published.
-/// <para>产品字符串（若公布）。</para></param>
-/// <param name="Version">The device version string, when published.
-/// <para>设备版本字符串（若公布）。</para></param>
-/// <param name="Interfaces">Every interface of the device's configurations.
-/// <para>设备各配置中的全部接口。</para></param>
 internal sealed record HarmonyUsbDeviceRecord(
     byte BusNum,
     byte DevAddress,
@@ -90,17 +41,6 @@ internal sealed record HarmonyUsbDeviceRecord(
     public HarmonyUsbInterfaceRecord? PrimaryInterface => Interfaces.Count > 0 ? Interfaces[0] : null;
 }
 
-/// <summary>
-/// The surface a HarmonyOS form implements to enumerate devices, obtain permission and move bytes.
-/// <para>鸿蒙某形态为实现设备枚举、权限获取与字节传输而实现的接口。</para>
-/// </summary>
-/// <remarks>
-/// The mobile form obtains a file descriptor from the USB Manager service
-/// from the USB Manager service and drives it. Both expose the same operations here so the device adapter does
-/// not branch on the form.
-/// <para>移动形态从 USB Manager 服务取得文件描述符后驱动它。两者在此暴露相同的操作，
-/// 使设备适配器无需按形态分支。</para>
-/// </remarks>
 internal interface IHarmonyUsbSurface
 {
     /// <summary>Gets the interface form this surface presents.
@@ -141,15 +81,6 @@ internal interface IHarmonyUsbSurface
     IHarmonyUsbSession? Open(HarmonyUsbDeviceRecord record);
 }
 
-/// <summary>
-/// An opened device session on one HarmonyOS surface.
-/// <para>鸿蒙某接口层上已打开的设备会话。</para>
-/// </summary>
-/// <remarks>
-/// The session owns the native handle the surface opened. Transfers report a negative value for a platform
-/// failure, matching the convention the ArkTS and C surfaces both use.
-/// <para>会话持有接口层打开的原生句柄。传输以负数报告平台失败，与 ArkTS 和 C 两层共同的约定一致。</para>
-/// </remarks>
 internal interface IHarmonyUsbSession : IDisposable
 {
     /// <summary>Claims an interface so its endpoints can be used.

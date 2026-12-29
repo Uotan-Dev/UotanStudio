@@ -2,13 +2,6 @@ using UotanStudio.Comm.Transports.Usb.Abstractions;
 
 namespace UotanStudio.Comm.Protocols.Ftdi;
 
-/// <summary>
-/// The WinUSB-backed transport: it sends the same vendor requests FTDI's own tools send, so a chip that
-/// this application took over with its WinUSB package is configured through exactly the channel the
-/// vendor driver would have used.
-/// <para>由 WinUSB 承载的传输：发送与 FTDI 自家工具相同的厂商请求，因此被本应用 WinUSB 包接管的芯片，
-/// 正是经厂商驱动本会使用的同一通道完成配置。</para>
-/// </summary>
 internal sealed class FtdiWinUsbTransport : IFtdiEepromTransport
 {
     private readonly IUsbDeviceSession _session;

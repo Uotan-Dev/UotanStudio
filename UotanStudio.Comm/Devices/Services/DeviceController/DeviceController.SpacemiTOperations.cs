@@ -13,32 +13,12 @@ namespace UotanStudio.Comm.Devices.Services;
 /// </summary>
 public sealed partial class DeviceController
 {
-    /// <summary>
-    /// Cooperative deadline for waiting on the re-enumerated SpacemiT gadget after it left fastboot; the
-    /// BootROM-to-U-Boot transition recreates the USB node, which can take several seconds on slow hosts.
-    /// <para>进迭时空 gadget 离开 fastboot 后等待重枚举的协作式时限；BootROM 到 U-Boot 的切换会重建 USB 节点，
-    /// 慢速主机上可能耗时数秒。</para>
-    /// </summary>
     private const int SpacemiTReopenTimeoutMs = 60_000;
 
-    /// <summary>
-    /// Number of re-open attempts made when <c>continue</c> left the gadget on the same USB node: ten attempts
-    /// at two-second intervals within the cooperative deadline.
-    /// <para><c>continue</c> 之后 gadget 仍停留在同一 USB 节点时的重开尝试次数：在协作式时限内尝试十次、间隔两秒。</para>
-    /// </summary>
     private const int SpacemiTReopenAttempts = 10;
 
-    /// <summary>
-    /// Pause between two re-open attempts: two seconds.
-    /// <para>两次重开尝试之间的暂停：两秒。</para>
-    /// </summary>
     private const int SpacemiTReopenDelayMs = 2_000;
 
-    /// <summary>
-    /// Bound for borrowing a gadget Comm already holds; a settled device normally answers at once, and only a
-    /// release that is still draining makes the borrow wait.
-    /// <para>借用 Comm 已持有 gadget 的上限；已稳定设备通常立即应答，只有仍在排空的释放会让借用等待。</para>
-    /// </summary>
     private static readonly TimeSpan SpacemiTSettledBorrowWait = TimeSpan.FromSeconds(30);
 
     /// <summary>

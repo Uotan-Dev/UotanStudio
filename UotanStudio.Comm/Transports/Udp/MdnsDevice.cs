@@ -1,23 +1,5 @@
 namespace UotanStudio.Comm.Transports.Udp;
 
-/// <summary>
-/// A device discovered on the local network via mDNS.
-/// <para>通过 mDNS 在本地网络发现的设备。</para>
-/// </summary>
-/// <remarks>
-/// Initializes a new discovered device.
-/// <para>初始化一个新的发现设备。</para>
-/// </remarks>
-/// <param name="instance">The full service instance name. <para>完整服务实例名。</para></param>
-/// <param name="hostName">The SRV target host name. <para>SRV 目标主机名。</para></param>
-/// <param name="port">The service TCP port. <para>服务 TCP 端口。</para></param>
-/// <param name="addresses">The resolved IP addresses. <para>解析出的 IP 地址。</para></param>
-/// <param name="properties">The TXT-record properties. <para>TXT 记录属性。</para></param>
-/// <param name="serviceType">The service type the instance was advertised under, when known.
-/// <para>广播该实例的服务类型（已知时）。</para></param>
-/// <param name="lastSeenUtc">When the instance's SRV record was last received, so a re-advertised service
-/// outranks a stale one the responder still lists.
-/// <para>该实例的 SRV 记录最后被收到的时刻，使重新广播的服务优先于应答方仍列出的旧服务。</para></param>
 internal sealed class MdnsDevice(
     string instance,
     string? hostName,

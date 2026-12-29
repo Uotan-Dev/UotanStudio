@@ -18,7 +18,7 @@ public enum FtdiChipFamily
     /// <summary>FT232AM, the original 8-bit configuration layout. <para>FT232AM，最早的 8 位配置布局。</para></summary>
     Ft232Am,
 
-    /// <summary>FT232BM / FT245BM. <para>FT232BM / FT245BM。</para></summary>
+    /// <summary>FT232BM / FT245BM. <para>FT232BM / FT245BM 芯片。</para></summary>
     Ft232Bm,
 
     /// <summary>FT2232C / FT2232D, the first dual-channel layout. <para>FT2232C / FT2232D，首个双通道布局。</para></summary>

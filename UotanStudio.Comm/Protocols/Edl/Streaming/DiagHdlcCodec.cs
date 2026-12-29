@@ -2,17 +2,6 @@ using UotanStudio.Hash.Crc16CcittReversed;
 
 namespace UotanStudio.Comm.Protocols.Edl.Streaming;
 
-/// <summary>
-/// Pure HDLC framing for DIAG streaming packets: the 0x7E flag, the 0x7D escape with 0x5E and
-/// 0x5D un-escape pairs, and the reflected CRC16-CCITT checksum.
-/// <para>流式 DIAG 报文的纯 HDLC 帧封装：0x7E 标志字节、0x7D 转义与 0x5E/0x5D 反转义对，以及
-/// 反射 CRC16-CCITT 校验。</para>
-/// </summary>
-/// <remarks>
-/// This is the only place in the streaming stack that touches raw HDLC bytes; every buffer is
-/// bounds-checked before it is read or written.
-/// <para>流式协议栈中唯一触碰原始 HDLC 字节的地方；每个缓冲区在读写前都完成边界检查。</para>
-/// </remarks>
 internal static class DiagHdlcCodec
 {
     internal const byte FrameFlag = 0x7E;
@@ -22,10 +11,10 @@ internal static class DiagHdlcCodec
 
     /// <summary>
     /// Computes the reflected CRC16-CCITT the DIAG HDLC frames carry. The polynomial, the
-    /// <c>0xFFFF</c> seed and the final inversion are the ones the <c>UotanStudio.Hash</c>
+    /// <c>0xFFFF</c> seed and the final inversion are the ones the checksum library’s
     /// <c>Crc16CcittReversed.Compute</c> helper applies, so this codec keeps no table of its own.
     /// <para>计算 DIAG HDLC 帧携带的反射 CRC16-CCITT。多项式、<c>0xFFFF</c> 初值与最终取反沿用
-    /// <c>UotanStudio.Hash</c> 的 <c>Crc16CcittReversed.Compute</c>，因此本编码器不自持查找表。</para>
+    /// 校验库的 <c>Crc16CcittReversed.Compute</c>，因此本编码器不自持查找表。</para>
     /// </summary>
     /// <param name="data">The bytes to checksum. <para>待校验的字节。</para></param>
     /// <returns>The CRC16 value. <para>CRC16 校验值。</para></returns>

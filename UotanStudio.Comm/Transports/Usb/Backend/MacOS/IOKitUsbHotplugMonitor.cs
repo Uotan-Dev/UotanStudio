@@ -8,20 +8,6 @@ using UotanStudio.Comm.Transports.Usb.Abstractions;
 
 namespace UotanStudio.Comm.Transports.Usb.Backend.MacOS;
 
-/// <summary>
-/// Event-driven USB hotplug monitoring on macOS through IOKit service notifications.
-/// <para>通过 IOKit 服务通知在 macOS 上实现事件驱动 USB 热插拔监视。</para>
-/// </summary>
-/// <remarks>
-/// The monitor registers matched and terminated notifications for the modern <c>IOUSBHostDevice</c>,
-/// classic <c>IOUSBDevice</c> and <c>AppleUSBHostPort</c> port classes. Device-class callbacks drain their
-/// iterator into per-device hints; port-class callbacks enqueue one non-specific hint because a port object
-/// cannot name a device. The shared incremental enumerator answers non-specific hints with a full port-walk
-/// pass, which makes devices without a matched kernel personality observable.
-/// <para>监视器为现代 <c>IOUSBHostDevice</c>、经典 <c>IOUSBDevice</c> 与 <c>AppleUSBHostPort</c> 端口类同时注册匹配与终止通知。
-/// 设备类回调把迭代器排空为单设备提示；端口类回调只入队一个非具体提示，因为端口对象无法点名具体设备。
-/// 共享增量枚举器用完整端口遍历响应非具体提示，从而使没有匹配内核 personality 的设备也可被观察。</para>
-/// </remarks>
 internal sealed class IOKitUsbHotplugMonitor : IDisposable
 {
     private const string MatchedNotification = "IOServiceMatched";
@@ -32,13 +18,6 @@ internal sealed class IOKitUsbHotplugMonitor : IDisposable
     private static readonly IOServiceMatchingCallback TerminatedCallback = OnTerminated;
     private static readonly IOServiceMatchingCallback PortChangedCallback = OnPortChanged;
 
-    /// <summary>Creates a run-loop mode string equal to <c>kCFRunLoopDefaultMode</c> by content.
-    /// <para>按内容创建与 <c>kCFRunLoopDefaultMode</c> 相等的运行循环模式字符串。</para></summary>
-    /// <remarks><para>
-    /// kCFRunLoopDefaultMode is an exported CFString variable, not a stable P/Invoke value; creating an equal
-    /// CFString by content avoids dereferencing a dyld-shared-cache data symbol.
-    /// kCFRunLoopDefaultMode 是导出的 CFString 变量而非稳定的 P/Invoke 值；按内容创建等值 CFString 可避免
-    /// 解引用 dyld 共享缓存中的数据符号。</para></remarks>
     private static readonly IntPtr DefaultRunLoopMode = CreateDefaultRunLoopMode();
 
     private readonly Func<IReadOnlyList<UsbDeviceProbeHint>, IReadOnlyList<UsbDeviceChange>> _pass;

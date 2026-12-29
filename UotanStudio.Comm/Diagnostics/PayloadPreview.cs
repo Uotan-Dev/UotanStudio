@@ -19,8 +19,6 @@ public static class PayloadPreview
     /// <summary>Default preview bound in bytes. <para>默认预览上限（字节）。</para></summary>
     public const int DefaultMaxBytes = 64;
 
-    /// <summary>Largest line rendered on the stack; larger bounds rent one pooled character buffer.
-    /// <para>栈上渲染的最大行宽；更大的上限租用一次池化字符缓冲。</para></summary>
     private const int StackCharBudget = 512;
 
     private const string HexDigits = "0123456789ABCDEF";

@@ -2,19 +2,8 @@ using System.Net.Sockets;
 
 namespace UotanStudio.Mirroring;
 
-/// <summary>
-/// Classifies one HDC mirror startup failure into the three groups the mirror UI reports: the target is not ready
-/// yet and may be retried, the device does not meet the UI Test/ABI requirements, or the session started but the
-/// video stream failed. Callers prefix their own bilingual detail with the group text so a cold-start race and a
-/// capability gap never read the same in the log.
-/// <para>把一次 HDC 投屏启动失败分成投屏界面报告的三种：目标尚未就绪（可重试）、设备不满足 UI Test/ABI 要求、
-/// 会话已启动但视频流失败。调用方在自己的中英双语细节前拼接分组文案，使冷启动竞态与能力缺口在日志中不再显示为
-/// 同一句话。</para>
-/// </summary>
 internal static class OhscrcpyFailure
 {
-    /// <summary>Markers in a capture-extension log that prove the device could not load the pushed library.
-    /// <para>采集扩展日志中能够证明设备无法加载推送库的标记。</para></summary>
     private static readonly string[] AbiMarkers =
     [
         "dlopen",
@@ -27,8 +16,6 @@ internal static class OhscrcpyFailure
         "cannot find library",
     ];
 
-    /// <summary>Upper bound of device log text quoted in a failure message.
-    /// <para>失败消息中引用的设备日志文本上限。</para></summary>
     private const int MaximumSnippetLength = 600;
 
     /// <summary>

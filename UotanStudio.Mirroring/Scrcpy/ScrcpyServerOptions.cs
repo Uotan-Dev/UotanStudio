@@ -5,8 +5,8 @@ using System.Text;
 namespace UotanStudio.Mirroring;
 
 /// <summary>
-/// Parameters passed to the scrcpy server process.
-/// <para>传递给 scrcpy 服务端进程的参数。</para>
+/// Parameters passed to the mirroring server process.
+/// <para>传递给 投屏 服务端进程的参数。</para>
 /// </summary>
 public sealed class ScrcpyServerOptions
 {
@@ -118,9 +118,9 @@ public sealed class ScrcpyServerOptions
     /// <summary>Whether the device automatically pushes clipboard copies to the client.
     /// <para>是否把设备复制操作自动同步到客户端剪贴板。</para></summary>
     /// <value>
-    /// Defaults to <see langword="true"/>, matching the scrcpy server default; the option is only sent when
+    /// Defaults to <see langword="true"/>, matching the mirroring server default; the option is only sent when
     /// disabled so the default argument list stays unchanged.
-    /// <para>默认 <see langword="true"/>，与 scrcpy 服务端默认一致；仅在关闭时下发该参数，默认参数列表保持不变。</para>
+    /// <para>默认 <see langword="true"/>，与 投屏 服务端默认一致；仅在关闭时下发该参数，默认参数列表保持不变。</para>
     /// </value>
     public bool ClipboardAutoSync { get; init; } = true;
 
@@ -168,8 +168,8 @@ public sealed class ScrcpyServerOptions
 
     /// <summary>Validates the options and builds the ordered server argument list (args[0] is the version).
     /// <para>校验选项并构建有序的服务端参数列表（args[0] 为版本号）。</para></summary>
-    /// <returns>The argument strings, in the order the scrcpy server parses them.
-    /// <para>按 scrcpy 服务端解析顺序排列的参数字符串数组。</para></returns>
+    /// <returns>The argument strings, in the order the mirroring server parses them.
+    /// <para>按 投屏 服务端解析顺序排列的参数字符串数组。</para></returns>
     /// <exception cref="ArgumentOutOfRangeException"><see cref="Scid"/> exceeds <see cref="int.MaxValue"/>, or a capture limit (<see cref="VideoBitRate"/>, <see cref="AudioBitRate"/>, <see cref="MaxFps"/> or <see cref="MaxSize"/>) is out of range.
     /// <para><see cref="Scid"/> 超过 <see cref="int.MaxValue"/>，或采集上限（<see cref="VideoBitRate"/>、 <see cref="AudioBitRate"/>、<see cref="MaxFps"/>、<see cref="MaxSize"/>）超出允许范围。</para></exception>
     /// <exception cref="ArgumentException">The codec, encoder name or log level is not one of the supported values.

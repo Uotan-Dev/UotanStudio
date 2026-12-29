@@ -51,7 +51,7 @@ public static class DeviceControllerFactory
             CommKit.Default);
     }
 
-    /// <summary>Creates the default controller over the supplied communication kit and the standard localhost debug-bridge endpoints.</summary>
+    /// <summary>Creates the default controller over the supplied communication kit and the standard localhost debug-bridge endpoints. <para>使用指定的通信组件和本机默认调试桥端点创建控制器。</para></summary>
     internal static DeviceController CreateDefault(ICommKit kit)
     {
         ArgumentNullException.ThrowIfNull(kit);

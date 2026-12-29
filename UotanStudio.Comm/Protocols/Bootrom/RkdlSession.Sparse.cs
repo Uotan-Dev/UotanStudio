@@ -157,12 +157,6 @@ public sealed partial class RkdlSession
     private static long SectorsToBytes(long sectors) => sectors * RkdlConstants.SectorSize;
 }
 
-/// <summary>
-/// Sequential read-only byte source for one sparse chunk, either the chunk's raw payload or its repeated fill
-/// pattern. The read cursor only moves forward, so the replay writes each chunk in a single bounded pass.
-/// <para>单个稀疏数据块的顺序只读字节源：要么是该块的原始载荷，要么是其重复的填充模式。读取游标只前进，因此回放以
-/// 一次有界遍历写出每个数据块。</para>
-/// </summary>
 internal sealed class SparseWriteSource : Stream
 {
     private readonly ISparseDataProvider? _provider;
@@ -307,13 +301,6 @@ internal sealed class SparseWriteSource : Stream
     }
 }
 
-/// <summary>
-/// Adds a fixed base to every reported value, so a per-chunk byte count is reported as a cumulative total of the
-/// whole sparse replay.
-/// <para>给每次上报的数值加上固定基数，使按数据块计数的字节数按整次稀疏回放的累计总量上报。</para>
-/// </summary>
-/// <param name="inner">The receiver that gets the shifted value. <para>接收换算后数值的接收器。</para></param>
-/// <param name="offset">The base added to every report. <para>加到每次上报上的基数。</para></param>
 internal sealed class OffsetProgress(IProgress<long> inner, long offset) : IProgress<long>
 {
     /// <summary>

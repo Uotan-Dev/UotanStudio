@@ -3,12 +3,6 @@ using UotanStudio.Comm.Transports.Abstractions;
 
 namespace UotanStudio.Comm.Transports.Tcp;
 
-/// <summary>
-/// ADB transport over a TCP connection (adb connect host:port), wrapping a direct
-/// <see cref="TcpClient"/> connection to adbd with bounded reads that return the bytes already arrived and full writes.
-/// <para>基于 TCP 连接的 ADB 传输（adb connect host:port），封装与 adbd 的直接
-/// <see cref="TcpClient"/> 连接：读取返回已到达的字节，写入为全量写入。</para>
-/// </summary>
 internal sealed class AdbTcpTransport : ICommTransport
 {
     private const int DefaultReadTimeoutMs = 60_000;

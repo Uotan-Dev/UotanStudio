@@ -23,12 +23,8 @@ public sealed class AdbServerDiscoverySource(string host = "127.0.0.1", int? por
 {
     private readonly int _port = port ?? DebugBridgeEndpoints.AdbServerPort;
 
-    /// <summary>Service type adb keys a transport with after it auto-connects a discovered secure
-    /// daemon. <para>adb 自动连接其发现的安全 adbd 服务后用作传输键的服务类型。</para></summary>
     private const string TlsConnectService = "_adb-tls-connect._tcp";
 
-    /// <summary>Service type of a legacy plaintext adb service.
-    /// <para>较早明文 adb 服务的类型。</para></summary>
     private const string LegacyAdbService = "_adb._tcp";
 
     private static readonly string[] ConnectServiceTypes = [TlsConnectService, LegacyAdbService];

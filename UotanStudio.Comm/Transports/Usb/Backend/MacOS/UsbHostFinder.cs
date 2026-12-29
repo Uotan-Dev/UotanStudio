@@ -6,57 +6,12 @@ using UotanStudio.Comm.Diagnostics;
 
 namespace UotanStudio.Comm.Transports.Usb.Backend.MacOS;
 
-/// <summary>
-/// Enumerates macOS USB devices for the IOUSBHost backend. Discovery runs through the
-/// IORegistry against IOUSBDevice services with DEVICE-LEVEL scalar property reads
-/// only (IdVendor/IdProduct/serial/service path) plus child-service enumeration —
-/// it deliberately does NOT build a global IOUSBInterface table: iterating all
-/// interface services and reading their properties has been observed to block
-/// indefinitely inside the IORegistry MIG call when a device is wedged (verified by
-/// stash-controlled A/B testing on this machine; the IOKit classic finder still uses
-/// that table and can hang in the same situation). A device whose enumeration never
-/// completes stays unpublished, and class matching — IOUSBDevice and IOUSBHostDevice
-/// alike — only returns published services, so such a device is invisible here until
-/// its port is power-cycled.
-/// <para>IOUSBHost 后端的 macOS USB 设备枚举器。发现经 IORegistry 针对 IOUSBDevice
-/// 服务进行，仅做设备级标量属性读取（IdVendor/IdProduct/序列号/服务路径）加子服务
-/// 枚举——刻意不构建全局 IOUSBInterface 表：迭代全部接口服务并读取其属性时，若某
-/// 设备处于异常状态，IORegistry MIG 调用会无限阻塞（已在本机经 stash 对照 A/B 实验
-/// 证实；IOKit 经典查找器仍使用该表，同样情形下会挂起）。枚举始终未完成而停在未发布
-/// 状态的设备对类匹配不可见——IOUSBDevice 与 IOUSBHostDevice 皆只返回已发布服务——
-/// 其端口断电前本查找器看不到它。</para>
-/// </summary>
-/// <remarks>
-/// Enumeration is metadata-only and never opens device user clients; sessions open
-/// lazily via <see cref="UsbDevice.CreateHandle"/>, which discovers bulk pipes from
-/// descriptors at open time. Interface class/subclass/protocol metadata is therefore
-/// not available at enumeration time (<c>InterfaceMetadataObserved=false</c>);
-/// interface-code filters are enforced leniently (kept when metadata is absent).
-/// <para>枚举仅读取元数据，绝不打开设备用户客户端；会话经
-/// <see cref="UsbDevice.CreateHandle"/> 惰性打开，打开时再从描述符发现批量管道。
-/// 因此枚举期没有接口类/子类/协议元数据（<c>InterfaceMetadataObserved=false</c>）；
-/// 接口码过滤器宽松执行（元数据缺失时保留设备）。</para>
-/// </remarks>
 internal static partial class UsbHostFinder
 {
-    /// <summary>
-    /// Whether the last enumeration saw the IOUSBHost ObjC classes. Surfaced for
-    /// diagnostics; not cached negatively — availability is re-checked on demand.
-    /// <para>上次枚举时 IOUSBHost ObjC 类是否可用。用于诊断；不缓存负结果——
-    /// 可用性按需重新检查。</para>
-    /// </summary>
     internal static bool LastUsbHostAvailable { get; private set; } = true;
 
-    /// <summary>
-    /// Number of IOUSBDevice services observed on the last scan, before filtering.
-    /// <para>上次扫描观测到的 IOUSBDevice 服务数（过滤前）。</para>
-    /// </summary>
     internal static int LastScannedDeviceCount { get; private set; }
 
-    /// <summary>
-    /// Number of devices that matched the filter on the last scan.
-    /// <para>上次扫描匹配过滤器的设备数。</para>
-    /// </summary>
     internal static int LastMatchedDeviceCount { get; private set; }
 
     /// <summary>

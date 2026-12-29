@@ -1,7 +1,5 @@
 namespace UotanStudio.Comm.Protocols.Hdc;
 
-/// <summary>Groups TLS handshake flights in AUTH_SSL_TLS_PSK envelopes, then carries raw TLS records.
-/// <para>以 AUTH_SSL_TLS_PSK 包络承载每轮握手，完成后改传原始 TLS 记录。</para></summary>
 internal sealed class HdcTlsHandshakeStream(Stream wire, uint sessionId) : Stream
 {
     internal const byte AuthState = 6;

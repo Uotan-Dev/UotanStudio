@@ -567,38 +567,22 @@ public static class RockchipOperations
     /// </summary>
     public const int DefaultMaintenanceTimeoutMs = 120_000;
 
-    /// <summary>The flash LBA the wrapped parameter block is persisted at. <para>封装 parameter 块持久化的闪存 LBA。</para></summary>
     private const int ParameterBlockLba = 0x2000;
 
-    /// <summary>The sector count read back from the parameter LBA, the window the loader allocates.
-    /// <para>从 parameter LBA 回读的扇区数，即 loader 分配的窗口。</para></summary>
     private const int ParameterBlockSectors = 512;
 
-    /// <summary>The little-endian <c>PARM</c> container magic. <para>小端 <c>PARM</c> 容器魔数。</para></summary>
     private const uint ParameterContainerMagic = 0x4D524150;
 
-    /// <summary>The container header length: the magic plus the payload-length field.
-    /// <para>容器头部长度：魔数加负载长度字段。</para></summary>
     private const int ParameterContainerHeaderLength = 8;
 
-    /// <summary>The largest parameter payload the parser accepts, so a crafted block cannot pin the parse.
-    /// <para>解析器接受的负载上限，使伪造的数据块无法拖住解析。</para></summary>
     private const int MaxParameterTextBytes = 64 * 1024;
 
-    /// <summary>The largest number of partition rows one parameter block may yield.
-    /// <para>一个 parameter 块最多能给出的分区行数。</para></summary>
     private const int MaxParameterPartitions = 256;
 
-    /// <summary>The largest length one <c>size@offset(name)</c> segment may have.
-    /// <para>一个 <c>size@offset(name)</c> 片段的最大长度。</para></summary>
     private const int MaxParameterEntryLength = 1024;
 
-    /// <summary>The vendor grow sentinel a trailing <c>-</c> size is stored as.
-    /// <para>尾随 <c>-</c> 大小存储的厂商 grow 哨兵值。</para></summary>
     private const long GrowSectorCount = 0xFFFFFFFF;
 
-    /// <summary>The highest storage wire bit a switch may name; higher values would shift the mask out of its width.
-    /// <para>切换可指名的最高存储线上位；更高的取值会让掩码位移超出其位宽。</para></summary>
     private const int MaxWireBit = 31;
 
     /// <summary>
@@ -1933,12 +1917,6 @@ public static class RockchipOperations
     private static bool IsRecoverable(Exception error)
         => error is RkdlException or IOException or TimeoutException or InvalidOperationException;
 
-    /// <summary>
-    /// Bridges the session's erased-unit counter into <see cref="RockchipProgress"/>.
-    /// <para>把会话的已擦除单位计数桥接为 <see cref="RockchipProgress"/>。</para>
-    /// </summary>
-    /// <param name="phase">The phase label. <para>阶段标签。</para></param>
-    /// <param name="progress">Optional progress sink. <para>可选的进度接收器。</para></param>
     private sealed class ErasedUnitProgress(string phase, IProgress<RockchipProgress>? progress) : IProgress<long>
     {
         /// <summary>Forwards one erased-unit count. <para>转发一次已擦除单位计数。</para></summary>
@@ -1947,13 +1925,6 @@ public static class RockchipOperations
             => progress?.Report(new RockchipProgress(phase, value, 0, $"Erased {value} unit(s) of the medium."));
     }
 
-    /// <summary>
-    /// Bridges the session's byte counter into <see cref="RockchipProgress"/>.
-    /// <para>把会话的字节计数桥接为 <see cref="RockchipProgress"/>。</para>
-    /// </summary>
-    /// <param name="phase">The phase label. <para>阶段标签。</para></param>
-    /// <param name="total">The total byte count. <para>总字节数。</para></param>
-    /// <param name="progress">Optional progress sink. <para>可选的进度接收器。</para></param>
     private sealed class ByteProgress(string phase, long total, IProgress<RockchipProgress>? progress)
         : IProgress<long>
     {
@@ -1963,12 +1934,6 @@ public static class RockchipOperations
             => progress?.Report(new RockchipProgress(phase, value, total, $"{phase} {value} of {total} bytes."));
     }
 
-    /// <summary>
-    /// Bridges the firmware-reported <c>current/total</c> pair into <see cref="RockchipProgress"/>.
-    /// <para>把固件上报的 <c>当前/总量</c> 对桥接为 <see cref="RockchipProgress"/>。</para>
-    /// </summary>
-    /// <param name="phase">The phase label. <para>阶段标签。</para></param>
-    /// <param name="progress">Optional progress sink. <para>可选的进度接收器。</para></param>
     private sealed class SubCodeProgress(string phase, IProgress<RockchipProgress>? progress)
         : IProgress<(ushort Current, ushort Total)>
     {

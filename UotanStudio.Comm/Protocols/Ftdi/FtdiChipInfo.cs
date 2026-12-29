@@ -67,7 +67,6 @@ public sealed record FtdiChipInfo
     /// <para>字节布局是否已知到可以按字段编辑；未知的系列只提供原始字节编辑。</para>
     /// </summary>
     public bool SupportsFieldEditing => Family is not FtdiChipFamily.Unknown and not FtdiChipFamily.Ft260;
-    /// <summary>The description of a family keyed by its enum value. <para>按枚举值索引的系列描述表。</para></summary>
     private static readonly FrozenDictionary<FtdiChipFamily, FtdiChipInfo> _byFamily =
         new FtdiChipInfo[]
         {

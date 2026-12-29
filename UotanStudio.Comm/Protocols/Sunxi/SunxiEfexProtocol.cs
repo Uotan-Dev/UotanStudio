@@ -1,9 +1,5 @@
 namespace UotanStudio.Comm.Protocols.Sunxi;
 
-/// <summary>
-/// Vendor and wire constants of the Allwinner FEL/FES (eFEX) protocol.
-/// <para>全志 FEL/FES（eFEX）协议的厂商与线上常量。</para>
-/// </summary>
 internal static class SunxiEfexConstants
 {
     /// <summary>Allwinner USB vendor id. <para>全志 USB 厂商 id。</para></summary>
@@ -326,15 +322,6 @@ public sealed class SunxiEfexException : Exception
     public byte Status { get; }
 }
 
-/// <summary>
-/// Chip table of the SoC ids the USB boot ROM reports. Two ids are reported by more than one family; the
-/// first family wins. The D1 id covers both the C906 RISC-V (D1/D1s/F133) and the dual-core Cortex-A7
-/// (R528/T113) dies — the two dies are distinguished by the first word at address zero, which the identity
-/// handshake alone cannot see.
-/// <para>USB boot ROM 上报的 SoC id 芯片表。有两个 id 被多个家族上报；先登记的家族胜出。D1 的 id 同时覆盖 C906
-/// RISC-V（D1/D1s/F133）与双核 Cortex-A7（R528/T113）两颗 Die——两颗 Die 靠地址 0 处的首字区分，
-/// 仅凭身份握手无法看到。</para>
-/// </summary>
 internal static class SunxiChipTable
 {
     private static readonly Dictionary<uint, string> Chips = new()

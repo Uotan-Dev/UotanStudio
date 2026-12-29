@@ -2,7 +2,6 @@ using System.Globalization;
 
 namespace UotanStudio.Comm.Protocols.Edl;
 
-/// <summary>A bounded sector address grammar; disk-relative addresses are evaluated by the target.</summary>
 internal readonly record struct FirehoseSectorAddress(long Value, bool RelativeToEnd)
 {
     internal static FirehoseSectorAddress Parse(string text)

@@ -9,20 +9,8 @@ namespace UotanStudio.Comm.Protocols.Edl;
 /// </summary>
 public sealed partial class FirehoseProtocol
 {
-    /// <summary>
-    /// Maximum region handed to one <c>&lt;getsha256digest&gt;</c> round trip. Hashing a
-    /// multi-gigabyte partition in a single query can
-    /// exceed the target's digest timeout, so the region is compared chunk by chunk.
-    /// <para>单次 <c>&lt;getsha256digest&gt;</c> 往返的最大区域。
-    /// 对多 GB 分区做单次摘要查询可能超过目标的摘要计算超时，因此按块逐一比对。</para>
-    /// </summary>
     private const long SkipblockChunkBytes = 512L * 1024 * 1024;
 
-    /// <summary>
-    /// Hash staging buffer size; rented from the shared pool once per chunk instead of
-    /// allocating a fresh 64 KiB array on every chunk of a multi-gigabyte partition.
-    /// <para>哈希暂存缓冲大小；从共享池按分块租借，而不是在多 GB 分区的每个分块上都新分配 64 KiB 数组。</para>
-    /// </summary>
     private const int SkipblockDigestBufferSize = 65536;
 
     /// <summary>
@@ -174,17 +162,6 @@ public sealed partial class FirehoseProtocol
         }
     }
 
-    /// <summary>
-    /// A bounded read-only view of one chunk that substitutes zero bytes past the source's end,
-    /// mirroring the program path's zero-pad semantics so a chunk reaching beyond the image is
-    /// still programmed as its exact declared range.
-    /// <para>单个分块的有界只读视图，在源数据结束后以零字节代替，镜像编程路径的零填充语义，
-    /// 使越过镜像末尾的分块仍能按声明的完整范围编程。</para>
-    /// </summary>
-    /// <param name="source">The underlying source stream. <para>底层源流。</para></param>
-    /// <param name="sourceOffset">The chunk's byte offset within the source.
-    /// <para>分块在源内的字节偏移。</para></param>
-    /// <param name="length">The declared chunk length in bytes. <para>声明的分块字节数。</para></param>
     private sealed class ZeroPaddedSourceStream(Stream source, long sourceOffset, long length) : Stream
     {
         private readonly long _sourceAvailable = Math.Max(0, source.Length - sourceOffset);
@@ -215,7 +192,7 @@ public sealed partial class FirehoseProtocol
         public override long Length => length;
 
         /// <summary>Gets or sets the position within the declared chunk.
-        /// 分块内的位置。</summary>
+        /// <para>分块内的位置。</para></summary>
         public override long Position { get => _position; set => _position = value; }
 
         /// <summary>
@@ -225,7 +202,7 @@ public sealed partial class FirehoseProtocol
         public override void Flush() { }
 
         /// <summary>Reads source bytes followed by zero padding.
-        /// 读取源字节，其后以零填充。</summary>
+        /// <para>读取源字节，其后以零填充。</para></summary>
         public override int Read(byte[] buffer, int offset, int count)
         {
             var fromSource = (int)Math.Min(count, Math.Max(0, _sourceAvailable - _position));
@@ -246,7 +223,7 @@ public sealed partial class FirehoseProtocol
         }
 
         /// <summary>Reads source bytes followed by zero padding.
-        /// 读取源字节，其后以零填充。</summary>
+        /// <para>读取源字节，其后以零填充。</para></summary>
         public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
         {
             cancellationToken.ThrowIfCancellationRequested();

@@ -1,9 +1,5 @@
 namespace UotanStudio.Comm.Diagnostics;
 
-/// <summary>
-/// Writes Comm diagnostics to the error stream when the host installs no sink.
-/// <para>宿主未安装汇时，把 Comm 诊断写入错误输出流。</para>
-/// </summary>
 internal sealed class ConsoleCommLogger : ICommLogger
 {
     /// <summary>Writes one diagnostic line. <para>写入一行诊断。</para></summary>

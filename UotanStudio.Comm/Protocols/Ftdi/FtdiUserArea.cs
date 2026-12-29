@@ -63,8 +63,6 @@ public static class FtdiUserArea
         return length > 0 ? (end, length) : (0, 0);
     }
 
-    /// <summary>The offset and length fields of the three string descriptors, in table order.
-    /// <para>三个字符串描述符的偏移与长度字段，按表内顺序排列。</para></summary>
     private static readonly (int OffsetField, int LengthField)[] StringFields =
     [
         (FtdiEepromCodec.ManufacturerOffsetField, FtdiEepromCodec.ManufacturerLengthField),

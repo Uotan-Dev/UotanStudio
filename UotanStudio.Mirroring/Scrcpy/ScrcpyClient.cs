@@ -255,42 +255,12 @@ public sealed record ScrcpyAudioFrame(long Pts, byte[] Data) : IDisposable
     }
 }
 
-/// <summary>
-/// scrcpy client: connects the video / audio / control sockets over adbd
-/// localabstract forwarding, demuxes framed video and exchanges control
-/// messages.
-/// <para>scrcpy 客户端：经 adbd localabstract 转发连接视频 / 音频 / 控制 socket，
-/// 解出分帧视频并交换控制消息。</para>
-/// </summary>
-/// <remarks>
-/// Enabled sockets open in video, audio, control order. The first carries the optional dummy byte
-/// and 64-byte device name. Each media socket carries its own codec id when stream metadata is
-/// enabled; only video has an initial 12-byte session packet.
-/// Every subsequent session packet on the video socket is consumed by
-/// <see cref="ReadFrame"/> before the next media packet, so
-/// <see cref="VideoMetadata"/> always describes the size the encoder is
-/// actually producing; <see cref="SessionEpoch"/> counts those replacements
-/// for consumers that must reconfigure a decoder.
-/// All lengths read from the device are bounded: frame payloads are capped
-/// at <see cref="MaxFrameLength"/>, clipboard text at 1 MiB; violations throw
-/// rather than allocate unbounded buffers.
-/// <para>仅按视频、音频、控制顺序打开已启用的 socket。首条连接承载可选的哑字节与 64 字节设备名。
-/// 启用流元数据时，各媒体连接分别携带编码标识，仅视频连接有首个 12 字节会话包。
-/// 视频 socket 上后续到达的会话包都由 <see cref="ReadFrame"/> 在下一个媒体包之前消费掉，
-/// 因此 <see cref="VideoMetadata"/> 始终描述编码器实际产出的尺寸；<see cref="SessionEpoch"/>
-/// 记录这些替换的次数，供需要重建解码器的使用方判断。
-/// 从设备读取的所有长度均有界：帧负载上限 <see cref="MaxFrameLength"/>、剪贴板
-/// 文本上限 1 MiB；越界即抛出异常，不进行无界分配。</para>
-/// </remarks>
 internal sealed class ScrcpyClient : IDisposable
 {
-    /// <summary>Upper bound for a single compressed video access unit, 32 MiB. <para>单个压缩视频访问单元的上限，32 MiB。</para></summary>
     internal const int MaxFrameLength = 32 * 1024 * 1024;
 
-    /// <summary>Upper bound for a single compressed audio packet, 4 MiB. <para>单个压缩音频包的上限，4 MiB。</para></summary>
     internal const int MaxAudioFrameLength = 4 * 1024 * 1024;
 
-    /// <summary>Upper bound for device clipboard text, 1 MiB. <para>设备剪贴板文本上限，1 MiB。</para></summary>
     internal const int MaxClipboardLength = 1024 * 1024;
 
     private readonly Func<string, Stream> _open;
@@ -302,8 +272,6 @@ internal sealed class ScrcpyClient : IDisposable
     private Stream? _audioStream;
     private Stream? _controlStream;
 
-    /// <summary>Delay between first socket attempts while the server boots.
-    /// <para>服务端启动期间，首个 socket 的重试间隔。</para></summary>
     private const int SocketRetryDelayMs = 50;
 
     /// <summary>Initializes the client over an established device session; call <see cref="Connect"/> once the server is running. The session owns the streams returned by <c>OpenServiceStream</c>.

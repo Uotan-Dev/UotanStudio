@@ -1,14 +1,5 @@
 namespace UotanStudio.Comm.Devices.Streams;
 
-/// <summary>
-/// Per-channel flow-control window. Reservations are bounded by the channel's declared ceiling so a producer
-/// cannot queue more in-flight bytes than the channel advertises. Instances are not thread-safe; the owning channel
-/// serializes access.
-/// <para>每通道流控窗口。预留受通道声明的上限约束，使生产者不能在途排队超过通道宣告的字节数。实例不保证线程安全，
-/// 由所属通道串行访问。</para>
-/// </summary>
-/// <param name="ceilingBytes">Maximum in-flight bytes; must be positive.
-/// <para>在途字节上限；必须为正数。</para></param>
 internal sealed class DeviceChannelFlowWindow(int ceilingBytes)
 {
     /// <summary>Gets the declared ceiling for in-flight bytes.

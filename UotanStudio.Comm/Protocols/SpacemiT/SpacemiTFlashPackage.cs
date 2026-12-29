@@ -21,13 +21,10 @@ public sealed class SpacemiTFlashPackage : IOfflineFlashPlan
     /// </summary>
     public const string ScriptFileName = "fastboot.yaml";
 
-    /// <summary>Upper bound on the file count a regex image match enumerates, so a huge or cyclic package cannot stall resolution. <para>正则镜像匹配枚举的文件数上限，避免过大或循环的包拖垮解析。</para></summary>
     private const int MaxPackageFiles = 4096;
 
-    /// <summary>Upper bound on the length of a regex image reference, so an untrusted package cannot feed an oversized pattern to the regex engine. <para>正则镜像引用的长度上限，避免不可信包把超长模式送入正则引擎。</para></summary>
     private const int MaxRegexReferenceLength = 256;
 
-    /// <summary>Wall-clock budget for one regex image match against a package-relative path. <para>对单个包根相对路径执行正则镜像匹配的墙上时间预算。</para></summary>
     private static readonly TimeSpan MatchTimeout = TimeSpan.FromSeconds(1);
 
     /// <summary>Gets the package root directory. <para>获取烧录包根目录。</para></summary>

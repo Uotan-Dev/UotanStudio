@@ -10,11 +10,6 @@ public sealed partial class FirehoseProtocol
 {
     private const int MaximumResponseBytes = 64 * 1024;
 
-    /// <summary>
-    /// The only response terminator; matching is gated on its final byte so the scan runs once per
-    /// candidate byte instead of once per appended byte.
-    /// <para>唯一的响应终止符；匹配由其末字节触发，扫描只发生在候选字节上而不是每个追加字节上。</para>
-    /// </summary>
     private static ReadOnlySpan<byte> ResponseTerminator => "</data>"u8;
 
     private async Task<FirehoseResponse> ReceiveResponseAsync(CancellationToken cancellationToken, int? timeoutMs = null,
@@ -173,10 +168,6 @@ public sealed partial class FirehoseProtocol
         Log($"Target reported an unrecoverable response ({response.Error}); a new device session is required.");
     }
 
-    /// <summary>
-    /// The outcome of a raw payload phase that was interrupted by cancellation.
-    /// <para>被取消打断的原始负载阶段的收尾结果。</para>
-    /// </summary>
     private enum RawPayloadOutcome
     {
         /// <summary>The declared payload finished normally.<para>声明的负载已正常完成。</para></summary>
@@ -191,53 +182,14 @@ public sealed partial class FirehoseProtocol
         Unrecoverable
     }
 
-    /// <summary>
-    /// The final XML acknowledgement after a drained payload gets its own short budget: the payload itself is bounded
-    /// by the length the target declared, while an acknowledgement that never arrives must not keep the caller waiting.
-    /// <para>排空后的最后一条 XML 确认使用独立的短预算：负载本身由目标声明的长度设界，而永不到达的确认不应继续
-    /// 拖住调用方。</para>
-    /// </summary>
     private const int CancelledCompletionTimeoutMs = 15_000;
 
-    /// <summary>
-    /// Default silence window for a raw payload phase: how long a link that delivers nothing is tolerated before the
-    /// target is treated as stopped rather than slow. This is not a cap on a transfer — a target that keeps
-    /// delivering its declared payload is read to the end, however long that takes, because the bytes it still owes
-    /// are the only way back to command mode. It is the initializer for <see cref="RawSilenceTimeoutMs"/>, so the
-    /// payload read and the cancelled unwind share one definition of "stopped".
-    /// <para>原始负载阶段的默认静默窗口：链路在多长时间内不供数就认为目标已停而不是慢。这不是传输的上界——
-    /// 只要目标还在发送声明的负载就一路读到结束，无论多久，因为它欠的字节是回到命令模式的唯一途径。它是
-    /// <see cref="RawSilenceTimeoutMs"/> 的初始值，使负载读取与取消收尾共用同一个“已停”的定义。</para>
-    /// </summary>
     private const int QuiesceSilenceTimeoutMs = 60_000;
 
-    /// <summary>
-    /// Progress cadence for the caller's stopping indicator: one report per this many drained bytes, so a gigabyte of
-    /// unwind does not flood the UI thread while the operator still sees the number move.
-    /// <para>调用方“正在停止”指示的上报节奏：每排空这么多字节上报一次，使数 GB 的收尾不会淹没界面线程，操作者
-    /// 又能看到数字在动。</para>
-    /// </summary>
     private const long QuiesceProgressStepBytes = 1 * 1024 * 1024;
 
-    /// <summary>
-    /// How long a raw payload phase tolerates a link that delivers nothing before it treats the target as stopped
-    /// rather than slow. This is not a cap on the transfer: a target that keeps delivering its declared payload is
-    /// read to the end, however long that takes, because the bytes it still owes are the only way back to command
-    /// mode. Only silence ends a read now that no wall clock does.
-    /// <para>原始负载阶段在多长时间内收不到任何字节就认为目标已停而不是慢。这不是传输的上界：只要目标还在发送声明的
-    /// 负载就一路读到结束，无论多久，因为它欠的字节是回到命令模式的唯一途径。既然不再有墙钟，只有静默能结束一次读取。</para>
-    /// </summary>
-    /// <remarks>
-    /// Kept settable so a test can compress a minute of silence into milliseconds instead of waiting it out.
-    /// <para>保持可写，使测试能把一分钟的静默压缩成毫秒，而不必真的等。</para>
-    /// </remarks>
     internal int RawSilenceTimeoutMs { get; set; } = QuiesceSilenceTimeoutMs;
 
-    /// <summary>
-    /// Keeps the endpoint reset idempotent when the quiesce, a stall and the outer command handler all observe the
-    /// same abandoned raw transfer.
-    /// <para>当收尾、停摆与外层命令处理都观测到同一次被放弃的原始传输时，保证端点只复位一次。</para>
-    /// </summary>
     private bool _transferInvalidated;
 
     /// <summary>

@@ -7,56 +7,18 @@ using UotanStudio.Comm.Transports.Serial;
 
 namespace UotanStudio.Comm.Protocols.Edl;
 
-/// <summary>
-/// Retains inspected bytes for the subsequent protocol handshake.
-/// <para>保留检测读取的字节，供后续协议握手继续消费。</para>
-/// </summary>
-/// <remarks>
-/// The probe never writes a Sahara HELLO_RESPONSE, because the handshake that owns Sahara negotiation is the only
-/// component that can consume the target state an unsolicited HELLO response would create. When the buffered
-/// prefix holds no evidence it writes at most one Sahara RESET_STATE_MACHINE packet per session, which makes a
-/// silent bootrom target re-announce HELLO and only produces a parser log on a target that already runs Firehose;
-/// repeating the wake would only hand a target that is mid-transfer another command its state rejects. It also
-/// writes at most one Firehose NOP: unconditionally on a transport that cannot silently lose the bootrom HELLO, and
-/// on a serial transport only after the target has already produced a complete Firehose XML document, so a live
-/// Sahara target is never handed XML it would parse as an unknown command. Emitting Firehose XML at all proves the
-/// target is not a bootrom waiting for HELLO, because such a bootrom only sends binary HELLO or nothing.
-/// <para>探测从不写入 Sahara HELLO_RESPONSE，因为只有负责 Sahara 协商的握手层才能消费主动 HELLO 应答造成的目标状态。
-/// 当缓冲前缀不含任何证据时，它每个会话最多写入一条 Sahara RESET_STATE_MACHINE，使静默的 bootrom 目标重新宣告
-/// HELLO，而在已运行 Firehose 的目标上只会留下一条解析日志；重复唤醒只会给正在传输的目标再送一条它当前状态会
-/// 拒绝的命令。它还会写入至多一条 Firehose NOP：在不会静默丢掉 bootrom HELLO 的传输上无条件写入，在串口上则
-/// 只在目标已经吐出一份完整的 Firehose XML 文档之后写入，因此处于 Sahara 的目标绝不会收到会被解析为未知命令的
-/// XML。只要输出 Firehose XML 就证明目标不是等待 HELLO 的 bootrom（这种 bootrom 只会发二进制 HELLO 或什么都不发）。</para>
-/// </remarks>
 internal sealed class EdlProbeTransport(ICommTransport inner) : ICommTransport, ICommTransportPushBack
 {
     private const int MaximumProbeBytes = 64 * 1024;
     private const int MaximumProbeMilliseconds = EdlConstants.ProbeReadBudgetMs;
     private const int ProbeReadSliceMilliseconds = 500;
 
-    /// <summary>
-    /// Width of one probe read. It is deliberately wider than the 48-byte HELLO it usually receives: a bootrom can
-    /// queue a second announcement of the same handshake state, and a request narrower than the queued burst makes the
-    /// host controller abort the transfer as a babble, which the host reports as a transfer overflow and the
-    /// transport raises as a failed transfer. The probe buffer keeps every byte read, so a wider read only ever adds
-    /// bytes to classify rather than losing them.
-    /// <para>单次探测读取的宽度。它刻意宽于通常收到的 48 字节 HELLO：bootrom 可能排下第二份同一握手状态的宣告，而比这一批
-    /// 更窄的请求会让主机以 babble 中止传输，主机将其报告为传输溢出，传输层再把它抛成传输失败。
-    /// 探测缓冲区保留读到的每个字节，因此更宽的读取只会增加待分类的字节，而不会丢失字节。</para>
-    /// </summary>
     private const int ProbeReadChunkBytes = 1024;
 
     private const int MaximumIdleReads = 64;
     private const int FirehoseSilenceGraceMilliseconds = 1000;
     private const int SaharaResetStatePacketBytes = 8;
 
-    /// <summary>
-    /// How long a buffered probe HELLO stays worth replaying. A bootrom answers the host once and then waits for the
-    /// reply, so an answer this old belongs to a target that has long stopped waiting for it; replaying it makes the
-    /// host answer something the target no longer holds a slot for.
-    /// <para>缓冲的探测 HELLO 保持可用于回放的时长。bootrom 只应答主机一次然后等待回复，因此这么旧的应答属于
-    /// 早已不再等待它的目标；回放它会让主机去应答目标已不再预留位置的东西。</para>
-    /// </summary>
     private const int DefaultBufferedEvidenceMaxAgeMs = 3000;
 
     private byte[]? _buffer;
@@ -64,18 +26,8 @@ internal sealed class EdlProbeTransport(ICommTransport inner) : ICommTransport, 
     private int _position;
     private bool _wakeAttempted;
 
-    /// <summary>
-    /// Timestamp of the last byte appended to the probe buffer, so buffered protocol evidence can be aged out.
-    /// <para>探测缓冲区最后一次追加字节的时间戳，使缓冲的协议证据可以被判定为过期。</para>
-    /// </summary>
     private long _bufferedAtMilliseconds;
 
-    /// <summary>
-    /// Gets or sets how long buffered protocol evidence stays replayable; defaults to
-    /// <see cref="DefaultBufferedEvidenceMaxAgeMs"/> and exists so tests can shrink the window.
-    /// <para>获取或设置缓冲的协议证据保持可回放的时长；默认为
-    /// <see cref="DefaultBufferedEvidenceMaxAgeMs"/>，存在是为了让测试能缩短该窗口。</para>
-    /// </summary>
     internal int BufferedEvidenceMaxAgeMs { get; set; } = DefaultBufferedEvidenceMaxAgeMs;
 
     /// <summary>
@@ -649,12 +601,6 @@ internal sealed class EdlProbeTransport(ICommTransport inner) : ICommTransport, 
         }
     }
 
-    /// <summary>
-    /// Budget one non-consuming observation may spend before it leaves classification to the handshake. It is shorter
-    /// than the full probe because silence here is not a failure: the handshake's own reads are what decide.
-    /// <para>一次非消费式观测在把分类交给握手之前可用的预算。它短于完整探测，因为此处的静默并非失败：决定权在握手自身
-    /// 的读取上。</para>
-    /// </summary>
     private const int MaximumPeekMilliseconds = 1000;
 
     internal ICommTransport Inner => inner;

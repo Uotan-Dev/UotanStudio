@@ -2,10 +2,6 @@ using System.Xml.Linq;
 
 namespace UotanStudio.Comm.Protocols.Edl.FlashBundle;
 
-/// <summary>
-/// Parses UFS provisioning XML files containing common, body, and epilogue entries.
-/// <para>解析包含 common、body 和 epilogue 条目的 UFS 配置 XML 文件。</para>
-/// </summary>
 internal static class UfsProvisionParser
 {
     /// <summary>

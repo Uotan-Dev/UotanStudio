@@ -3,18 +3,18 @@ using UotanStudio.Comm.Contracts;
 namespace UotanStudio.Mirroring;
 
 /// <summary>
-/// Owns one ohscrcpy mirror session: the client, the pushed video daemon, the UI Test control daemon, the HDC
+/// Owns one HDC mirroring session: the client, the pushed video daemon, the UI Test control daemon, the HDC
 /// session behind the forwards and the device lease, in that release order.
-/// <para>持有一条 ohscrcpy 投屏会话：客户端、推送的视频守护进程、UI Test 控制守护进程、承载转发的 HDC 会话
+/// <para>持有一条 HDC 投屏会话：客户端、推送的视频守护进程、UI Test 控制守护进程、承载转发的 HDC 会话
 /// 以及设备租约，并按该顺序释放。</para>
 /// </summary>
 /// <remarks>
 /// The device side is a pushed UI Test extension rather than an installed package: the video daemon serves H.264
 /// over gRPC and the control daemon owns the UI Test JSON socket. Frames are delivered as
-/// <see cref="ScrcpyVideoFrame"/> with the same flag bits the scrcpy client uses, which lets the host decode both
+/// <see cref="ScrcpyVideoFrame"/> with the same flag bits the mirroring client uses, which lets the host decode both
 /// device families with one GPU pipeline. Disposal stops only the processes this session started.
 /// <para>设备端是推送的 UI Test 扩展而不是已安装包：视频守护进程经 gRPC 提供 H.264，控制守护进程持有 UI Test JSON
-/// socket。帧以 <see cref="ScrcpyVideoFrame"/> 交付，标志位与 scrcpy 客户端一致，使宿主用同一套 GPU 管线解码
+/// socket。帧以 <see cref="ScrcpyVideoFrame"/> 交付，标志位与 投屏 客户端一致，使宿主用同一套 GPU 管线解码
 /// 两类设备。释放时只停止本会话启动的进程。</para>
 /// </remarks>
 public sealed class ManagedOhscrcpySession : IDisposable
@@ -30,8 +30,8 @@ public sealed class ManagedOhscrcpySession : IDisposable
     /// <summary>Creates a session over an already-connected client and every resource behind it.
     /// <para>基于已连接的客户端及其背后的全部资源创建会话。</para>
     /// </summary>
-    /// <param name="client">Ohscrcpy client owning the video transport and control channel.
-    /// <para>持有视频传输与控制通道的 ohscrcpy 客户端。</para></param>
+    /// <param name="client">HDC mirroring client owning the video transport and control channel.
+    /// <para>持有视频传输与控制通道的 HDC 投屏 客户端。</para></param>
     /// <param name="hdcSession">HDC session that carries the loopback forwards, direct or server-backed,
     /// disposed with the session. <para>承载回环转发的 HDC 会话，可以是直连或 server 会话，随会话一同释放。</para></param>
     /// <param name="videoDaemon">Pushed capture extension started by this session.
@@ -98,8 +98,8 @@ public sealed class ManagedOhscrcpySession : IDisposable
     /// <para>由调用方释放的帧；超时时为 <see langword="null"/>。</para></returns>
     public ScrcpyVideoFrame? ReadFrame(int timeoutMs) => _client.ReadFrame(timeoutMs);
 
-    /// <summary>Translates and sends a scrcpy control message through the UI Test channel.
-    /// <para>经 UI Test 通道翻译并发送一条 scrcpy 控制消息。</para>
+    /// <summary>Translates and sends a mirroring control message through the UI Test channel.
+    /// <para>经 UI Test 通道翻译并发送一条 投屏 控制消息。</para>
     /// </summary>
     /// <param name="message">Message from <see cref="ScrcpyControlMessageWriter"/>.
     /// <para>由 <see cref="ScrcpyControlMessageWriter"/> 生成的消息。</para></param>
@@ -129,8 +129,8 @@ public sealed class ManagedOhscrcpySession : IDisposable
     /// <para>通过发送电源键切换设备屏幕。</para></summary>
     public void ToggleDisplayPower() => _client.ToggleDisplayPower();
 
-    /// <summary>Writes text to the device clipboard through the ohscrcpy control channel.
-    /// <para>经 ohscrcpy 控制通道把文本写入设备剪贴板。</para></summary>
+    /// <summary>Writes text to the device clipboard through the HDC mirroring control channel.
+    /// <para>经 HDC 投屏 控制通道把文本写入设备剪贴板。</para></summary>
     /// <param name="text">Clipboard text. <para>剪贴板文本。</para></param>
     /// <param name="paste">Whether the device also pastes. <para>设备是否同时粘贴。</para></param>
     /// <param name="sequence">Request sequence echoed by an acknowledgement when Hypium handled the write.
@@ -138,10 +138,10 @@ public sealed class ManagedOhscrcpySession : IDisposable
     public void SendClipboard(string text, bool paste, ulong sequence = 0)
         => _client.SendScrcpyControl(ScrcpyControlMessageWriter.SetClipboard(text, paste, sequence));
 
-    /// <summary>Requests the device clipboard through the ohscrcpy control channel; the answer arrives on
+    /// <summary>Requests the device clipboard through the HDC mirroring control channel; the answer arrives on
     /// <see cref="ReadDeviceMessage"/>.
-    /// <para>经 ohscrcpy 控制通道请求设备剪贴板；结果出现在 <see cref="ReadDeviceMessage"/> 上。</para></summary>
-    /// <param name="copyKey">Copy or cut key; ignored by the ohscrcpy path. <para>复制或剪切键；ohscrcpy 路径忽略。</para></param>
+    /// <para>经 HDC 投屏 控制通道请求设备剪贴板；结果出现在 <see cref="ReadDeviceMessage"/> 上。</para></summary>
+    /// <param name="copyKey">Copy or cut key; ignored by the HDC 投屏 path. <para>复制或剪切键；HDC 投屏 路径忽略。</para></param>
     public void RequestClipboard(byte copyKey = ScrcpyConstants.CopyKeyCopy)
         => _client.SendScrcpyControl(ScrcpyControlMessageWriter.GetClipboard(copyKey));
 

@@ -4,10 +4,6 @@ using UotanStudio.Comm.Diagnostics;
 
 namespace UotanStudio.Comm.Protocols.Adb;
 
-/// <summary>
-/// Supplies a byte stream for one service on an already transported adb server connection.
-/// <para>在已建立传输的 adb server 连接上为单个 service 提供字节流。</para>
-/// </summary>
 internal interface IAdbServerServiceSource
 {
     /// <summary>
@@ -33,12 +29,8 @@ internal interface IAdbServerServiceSource
 /// </summary>
 public sealed class AdbServerShellChannel : IAsyncDisposable, IAdbServerServiceSource
 {
-    /// <summary>Default per-read and gate-wait budget, matching <c>AdbSession.ExecuteCommand</c>.
-    /// <para>默认的单次读取与闸门等待预算，与 <c>AdbSession.ExecuteCommand</c> 一致。</para></summary>
     private const int DefaultTimeoutMs = 30000;
 
-    /// <summary>Upper bound on bytes drained after a completed service before the next request is written.
-    /// <para>service 完成后、下一条请求写出之前允许排空的字节上限。</para></summary>
     private const int DrainLimitBytes = 64 * 1024;
 
     private readonly Stream _transport;
@@ -356,12 +348,6 @@ public sealed class AdbServerShellChannel : IAsyncDisposable, IAdbServerServiceS
         GC.SuppressFinalize(this);
     }
 
-    /// <summary>
-    /// A non-owning byte view over one service on the shared transport. Disposing it ends only this service;
-    /// the transport and the channel gate stay alive for the next command.
-    /// <para>共享传输上单个 service 的非拥有字节视图。释放它只结束该 service；传输与通道闸门为下一条命令保留。</para>
-    /// </summary>
-    /// <param name="owner">The owning channel.<para>所属通道。</para></param>
     private sealed class ChannelServiceStream(AdbServerShellChannel owner) : Stream
     {
         private bool _disposed;

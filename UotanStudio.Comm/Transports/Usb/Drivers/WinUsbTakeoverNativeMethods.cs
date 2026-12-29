@@ -3,16 +3,6 @@ using System.Text;
 
 namespace UotanStudio.Comm.Transports.Usb.Drivers;
 
-/// <summary>
-/// The native boundary used to build a self-signed WinUSB driver package: CryptoAPI certificate
-/// creation and store management, catalog assembly through <c>wintrust</c>, Authenticode signing
-/// through <c>mssign32</c>, and the setupapi driver-store calls that stage and remove the package.
-/// Every shape mirrors the corresponding <c>wincrypt.h</c>, <c>mssign32.h</c>, <c>wintrust.h</c> and
-/// <c>softpub.h</c> layouts byte for byte.
-/// <para>构建自签名 WinUSB 驱动包所用的原生边界：CryptoAPI 证书创建与存储管理、经 <c>wintrust</c>
-/// 组装编录文件、经 <c>mssign32</c> 做 Authenticode 签名，以及暂存与移除驱动包的 setupapi 调用。
-/// 所有结构都与 <c>wincrypt.h</c>、<c>mssign32.h</c>、<c>wintrust.h</c> 与 <c>softpub.h</c> 逐字节对齐。</para>
-/// </summary>
 internal static unsafe partial class WinUsbTakeoverNativeMethods
 {
     internal const uint CertStoreProvSystem = 10;
@@ -21,12 +11,6 @@ internal static unsafe partial class WinUsbTakeoverNativeMethods
     internal const uint X509AsnEncoding = 0x00010001;
     internal const uint CertX500NameStr = 0x00040000;
     internal const uint CertStoreAddReplaceExisting = 3;
-    /// <summary>
-    /// <c>CERT_FIND_SUBJECT_NAME</c>: an exact match of the whole subject name, composed as
-    /// <c>(CERT_COMPARE_NAME &lt;&lt; CERT_COMPARE_SHIFT) | CERT_INFO_SUBJECT_FLAG</c>.
-    /// <para><c>CERT_FIND_SUBJECT_NAME</c>：整个主体名的精确匹配，取值由
-    /// <c>(CERT_COMPARE_NAME &lt;&lt; CERT_COMPARE_SHIFT) | CERT_INFO_SUBJECT_FLAG</c> 组成。</para>
-    /// </summary>
     internal const uint CertFindSubjectName = 0x00020007;
     internal const uint CertFriendlyNamePropId = 9;
 
@@ -62,8 +46,6 @@ internal static unsafe partial class WinUsbTakeoverNativeMethods
     internal const string Sha256WithRsaObjId = "1.2.840.113549.1.1.11";
     internal const string CatOperatingSystemAttribute = "7_X86,7_X64,8_X86,8_X64,8_ARM,10_X86,10_X64,10_ARM";
 
-    /// <summary>The <c>SPC_INDIRECT_DATA</c> member payload a catalog entry carries.
-    /// <para>编录条目携带的 <c>SPC_INDIRECT_DATA</c> 负载。</para></summary>
     [StructLayout(LayoutKind.Sequential)]
     internal struct SpcIndirectData
     {
@@ -72,8 +54,6 @@ internal static unsafe partial class WinUsbTakeoverNativeMethods
         internal CryptDataBlob Digest;
     }
 
-    /// <summary>The <c>CRYPT_ATTRIBUTE_TYPE_VALUE</c> header: an object id plus an encoded value.
-    /// <para><c>CRYPT_ATTRIBUTE_TYPE_VALUE</c> 头部：对象标识加编码后的值。</para></summary>
     [StructLayout(LayoutKind.Sequential)]
     internal struct CryptAttributeTypeValue
     {
@@ -81,8 +61,6 @@ internal static unsafe partial class WinUsbTakeoverNativeMethods
         internal CryptDataBlob Value;
     }
 
-    /// <summary>The <c>CRYPT_ALGORITHM_IDENTIFIER</c> shape used by signing and catalog structures.
-    /// <para>签名与编录结构使用的 <c>CRYPT_ALGORITHM_IDENTIFIER</c> 形状。</para></summary>
     [StructLayout(LayoutKind.Sequential)]
     internal struct CryptAlgorithmIdentifier
     {
@@ -90,8 +68,6 @@ internal static unsafe partial class WinUsbTakeoverNativeMethods
         internal CryptDataBlob Parameters;
     }
 
-    /// <summary>A length plus unmanaged pointer pair, matching <c>CRYPT_DATA_BLOB</c> and every blob alias.
-    /// <para>长度加非托管指针的组合，与 <c>CRYPT_DATA_BLOB</c> 及其全部别名一致。</para></summary>
     [StructLayout(LayoutKind.Sequential)]
     internal struct CryptDataBlob
     {
@@ -99,8 +75,6 @@ internal static unsafe partial class WinUsbTakeoverNativeMethods
         internal IntPtr Data;
     }
 
-    /// <summary>The <c>CRYPT_KEY_PROV_INFO</c> that binds a self-signed certificate to its key container.
-    /// <para>把自签证书绑定到密钥容器的 <c>CRYPT_KEY_PROV_INFO</c>。</para></summary>
     [StructLayout(LayoutKind.Sequential)]
     internal struct CryptKeyProvInfo
     {
@@ -113,8 +87,6 @@ internal static unsafe partial class WinUsbTakeoverNativeMethods
         internal uint KeySpec;
     }
 
-    /// <summary>One encoded certificate extension, matching <c>CERT_EXTENSION</c>.
-    /// <para>一个编码后的证书扩展，与 <c>CERT_EXTENSION</c> 一致。</para></summary>
     [StructLayout(LayoutKind.Sequential)]
     internal struct CertExtension
     {
@@ -123,8 +95,6 @@ internal static unsafe partial class WinUsbTakeoverNativeMethods
         internal CryptDataBlob Value;
     }
 
-    /// <summary>The extension array handed to <c>CertCreateSelfSignCertificate</c>.
-    /// <para>传给 <c>CertCreateSelfSignCertificate</c> 的扩展数组。</para></summary>
     [StructLayout(LayoutKind.Sequential)]
     internal struct CertExtensions
     {
@@ -132,8 +102,6 @@ internal static unsafe partial class WinUsbTakeoverNativeMethods
         internal IntPtr Extensions;
     }
 
-    /// <summary>The <c>CERT_ENHKEY_USAGE</c> payload encoded into the key usage extension.
-    /// <para>编码进密钥用法扩展的 <c>CERT_ENHKEY_USAGE</c> 负载。</para></summary>
     [StructLayout(LayoutKind.Sequential)]
     internal struct CertEnhKeyUsage
     {
@@ -141,8 +109,6 @@ internal static unsafe partial class WinUsbTakeoverNativeMethods
         internal IntPtr Usages;
     }
 
-    /// <summary>The <c>SPC_LINK</c> structure that every catalog member carries as an obsolete link.
-    /// <para>每个编录条目都要携带的过时链接结构 <c>SPC_LINK</c>。</para></summary>
     [StructLayout(LayoutKind.Sequential)]
     internal struct SpcLink
     {
@@ -150,8 +116,6 @@ internal static unsafe partial class WinUsbTakeoverNativeMethods
         internal IntPtr Url;
     }
 
-    /// <summary>The <c>SIGNER_FILE_INFO</c> describing the file being signed.
-    /// <para>描述被签名文件的 <c>SIGNER_FILE_INFO</c>。</para></summary>
     [StructLayout(LayoutKind.Sequential)]
     internal struct SignerFileInfo
     {
@@ -160,8 +124,6 @@ internal static unsafe partial class WinUsbTakeoverNativeMethods
         internal IntPtr File;
     }
 
-    /// <summary>The <c>SIGNER_SUBJECT_INFO</c> selecting the file subject.
-    /// <para>选择文件主体的 <c>SIGNER_SUBJECT_INFO</c>。</para></summary>
     [StructLayout(LayoutKind.Sequential)]
     internal struct SignerSubjectInfo
     {
@@ -171,8 +133,6 @@ internal static unsafe partial class WinUsbTakeoverNativeMethods
         internal IntPtr Subject;
     }
 
-    /// <summary>The <c>SIGNER_CERT_STORE_INFO</c> describing the signing certificate.
-    /// <para>描述签名证书的 <c>SIGNER_CERT_STORE_INFO</c>。</para></summary>
     [StructLayout(LayoutKind.Sequential)]
     internal struct SignerCertStoreInfo
     {
@@ -182,8 +142,6 @@ internal static unsafe partial class WinUsbTakeoverNativeMethods
         internal IntPtr CertStore;
     }
 
-    /// <summary>The <c>SIGNER_CERT</c> wrapper selecting the store-backed certificate.
-    /// <para>选择存储证书的 <c>SIGNER_CERT</c> 包装。</para></summary>
     [StructLayout(LayoutKind.Sequential)]
     internal struct SignerCert
     {
@@ -193,8 +151,6 @@ internal static unsafe partial class WinUsbTakeoverNativeMethods
         internal IntPtr Window;
     }
 
-    /// <summary>The <c>SIGNER_SIGNATURE_INFO</c> selecting the digest algorithm and attributes.
-    /// <para>选择摘要算法与属性的 <c>SIGNER_SIGNATURE_INFO</c>。</para></summary>
     [StructLayout(LayoutKind.Sequential)]
     internal struct SignerSignatureInfo
     {

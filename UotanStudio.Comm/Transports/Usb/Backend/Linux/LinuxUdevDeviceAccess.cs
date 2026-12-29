@@ -62,12 +62,8 @@ public static class LinuxUdevDeviceAccess
     /// <para>已安装规则文件的绝对路径。</para></summary>
     public const string RulePath = "/etc/udev/rules.d/51-uotan.rules";
 
-    /// <summary>The manifest resource name of the canonical rule shipped in this assembly.
-    /// <para>程序集中随包的规范规则所对应的清单资源名。</para></summary>
     private const string RuleResourceName = "UotanStudio.Comm.Transports.Usb.Backend.Linux.51-uotan.rules";
 
-    /// <summary>The absolute paths checked before falling back to <c>PATH</c> for <c>pkexec</c>.
-    /// <para>在回退到 <c>PATH</c> 之前依次检查的 <c>pkexec</c> 绝对路径。</para></summary>
     private static readonly string[] PkExecCandidates =
     [
         "/usr/bin/pkexec",
@@ -75,7 +71,6 @@ public static class LinuxUdevDeviceAccess
         "/usr/local/bin/pkexec"
     ];
 
-    /// <summary>The cached canonical rule text. <para>缓存的规范规则文本。</para></summary>
     private static string? _ruleContent;
 
     /// <summary>

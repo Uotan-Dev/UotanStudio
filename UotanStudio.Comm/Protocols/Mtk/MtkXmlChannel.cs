@@ -4,7 +4,6 @@ using UotanStudio.Comm.Transports.Abstractions;
 
 namespace UotanStudio.Comm.Protocols.Mtk;
 
-/// <summary>Bounded XML DA text/log messages over the shared MTK frame envelope.</summary>
 internal sealed class MtkXmlChannel(ICommTransport transport, int timeoutMs)
 {
     internal const int MaximumPayload = 256 * 1024;

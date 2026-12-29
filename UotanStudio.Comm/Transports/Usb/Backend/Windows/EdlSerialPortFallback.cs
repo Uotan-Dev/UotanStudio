@@ -5,30 +5,6 @@ using UotanStudio.Comm.Transports.Serial;
 
 namespace UotanStudio.Comm.Transports.Usb.Backend.Windows;
 
-/// <summary>
-/// When the WinUSB direct open of an EDL endpoint fails because the target is bound by a
-/// QDLoader-style serial driver as a COM port, this resolves the owning serial port from the
-/// endpoint's exact device path and opens it. Resolution is fail-closed: only a node exactly
-/// associated with the endpoint device node (the node itself or one of its direct children) whose
-/// class GUID is Ports (<c>{4d36e978-e325-11ce-bfc1-08002be10318}</c>) and whose <c>COMn</c> port
-/// name can be resolved is accepted; the driver service name is deliberately not restricted — on
-/// real machines the QDLoader binding may land on Microsoft's <c>usbser</c> or on Qualcomm's own
-/// <c>qcwdfserial</c> serial service, and identity is guaranteed by the exact parent match rather
-/// than by a driver name. A node bound to the WinUSB driver never qualifies: a WinUSB binding
-/// exposes no serial port, so a leftover COM-port name or interface from a former serial driver
-/// must not be opened. Any failed step returns <see langword="null"/> and the caller keeps the
-/// original exception semantics. Every call re-resolves the current PnP state and never caches the
-/// port name, since the QDLoader port number may change across re-enumerations.
-/// <para>当 EDL 端点的 WinUSB 直开失败、且目标被 QDLoader 类串口驱动绑定为 COM 口时，从端点的
-/// 精确设备路径解析所属串口并打开。解析始终 fail-closed：只有与端点设备节点精确关联（节点自身或
-/// 其直接子节点）、类 GUID 为 Ports（<c>{4d36e978-e325-11ce-bfc1-08002be10318}</c>）且能解析出
-/// <c>COMn</c> 端口名的节点才会被采纳；驱动服务名不作限定——真机上的 QDLoader 既可能落到
-/// Microsoft <c>usbser</c>，也可能落到高通自己的 <c>qcwdfserial</c> 等串口服务，而身份保证来自
-/// 父节点精确匹配而非驱动名。已绑定 WinUSB 驱动的节点一律不采纳：WinUSB 绑定不暴露串口，
-/// 旧串口驱动残留的端口名或接口也不得被打开。任何一步失败都返回 <see langword="null"/>，
-/// 由调用方维持原异常语义。每次调用都按当前 PnP 状态重新解析，不缓存端口名（QDLoader
-/// 重枚举后端口号可能变化）。</para>
-/// </summary>
 internal static partial class EdlSerialPortFallback
 {
     private const int FallbackBaudRate = 115200;

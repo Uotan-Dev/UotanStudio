@@ -27,15 +27,15 @@ public enum MtkXFlashNandStorageType : uint
 {
     /// <summary>Generic NAND. <para>通用 NAND。</para></summary>
     Generic = 0x10,
-    /// <summary>SLC NAND. <para>SLC NAND。</para></summary>
+    /// <summary>SLC NAND. <para>SLC NAND 存储介质。</para></summary>
     Slc = 0x11,
-    /// <summary>MLC NAND. <para>MLC NAND。</para></summary>
+    /// <summary>MLC NAND. <para>MLC NAND 存储介质。</para></summary>
     Mlc = 0x12,
-    /// <summary>TLC NAND. <para>TLC NAND。</para></summary>
+    /// <summary>TLC NAND. <para>TLC NAND 存储介质。</para></summary>
     Tlc = 0x13,
-    /// <summary>AMLC NAND. <para>AMLC NAND。</para></summary>
+    /// <summary>AMLC NAND. <para>AMLC NAND 存储介质。</para></summary>
     Amlc = 0x14,
-    /// <summary>SPI NAND. <para>SPI NAND。</para></summary>
+    /// <summary>SPI NAND. <para>SPI NAND 存储介质。</para></summary>
     Spi = 0x15
 }
 

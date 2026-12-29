@@ -296,10 +296,6 @@ public static class RkdlConstants
     }
 }
 
-/// <summary>
-/// TEST_UNIT_READY sub codes carried in the CBWCB.ucReserved field.
-/// <para>存于 CBWCB.ucReserved 字段的 TEST_UNIT_READY 子码。</para>
-/// </summary>
 internal static class RkdlTestUnitSubCode
 {
     /// <summary>Erase the system disk. <para>擦除系统盘。</para></summary>
@@ -315,10 +311,6 @@ internal static class RkdlTestUnitSubCode
     public const byte GetUserSector = 0xF9;
 }
 
-/// <summary>
-/// READ_LBA and WRITE_LBA access method sub codes (RWMETHOD).
-/// <para>READ_LBA 与 WRITE_LBA 的访问方式子码（RWMETHOD）。</para>
-/// </summary>
 internal static class RkdlRwMethod
 {
     /// <summary>Address by partition image offset. <para>按分区镜像偏移寻址。</para></summary>
@@ -328,10 +320,6 @@ internal static class RkdlRwMethod
     public const byte Lba = 1;
 }
 
-/// <summary>
-/// Rockchip rockusb operation codes (USB_OPERATION_CODE).
-/// <para>Rockchip rockusb 的操作码（USB_OPERATION_CODE）。</para>
-/// </summary>
 internal enum RkdlCommand : byte
 {
     /// <summary>
@@ -804,13 +792,6 @@ public sealed class RkCapability
 {
     private RkCapability(byte[] raw) => Raw = raw;
 
-    /// <summary>
-    /// Gets the all-zero capability that stands in for a failed READ_CAPABILITY query: no direct-LBA and no
-    /// first-4M access.
-    /// <para>获取在 READ_CAPABILITY 查询失败时代入的全零能力：不支持直接 LBA，也不支持前 4M 访问。</para>
-    /// </summary>
-    /// <value>A capability whose <see cref="Raw"/> is eight zero bytes.
-    /// <para><see cref="Raw"/> 为 8 个零字节的能力字。</para></value>
     internal static RkCapability None { get; } = new(new byte[8]);
 
     /// <summary>

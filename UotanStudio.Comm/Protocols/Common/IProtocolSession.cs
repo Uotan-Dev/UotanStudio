@@ -2,14 +2,6 @@ using UotanStudio.Comm.Transports.Abstractions;
 
 namespace UotanStudio.Comm.Protocols.Common;
 
-/// <summary>
-/// Represents a logical protocol session over a device transport.
-/// <para>表示基于设备传输的逻辑协议会话。</para>
-/// A protocol session wraps an <see cref="ICommTransport"/> (USB, serial, TCP/UDP, ...)
-/// and implements a specific device protocol (fastboot, EDL, bootrom, etc.).
-/// <para>协议会话包装 <see cref="ICommTransport"/>（USB、串口、TCP/UDP 等），
-/// 实现特定设备协议（fastboot、EDL、bootrom 等）。</para>
-/// </summary>
 internal interface IProtocolSession : IDisposable
 {
     /// <summary>

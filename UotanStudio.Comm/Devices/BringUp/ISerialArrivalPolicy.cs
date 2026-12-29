@@ -2,18 +2,6 @@ using UotanStudio.Comm.Transports.Serial;
 
 namespace UotanStudio.Comm.Devices.BringUp;
 
-/// <summary>
-/// Optional half of <see cref="IDeviceBringUpPolicy"/> for protocols whose first-contact handshake must begin at a
-/// precise instant on a freshly opened serial port, before any session object exists.
-/// <para><see cref="IDeviceBringUpPolicy"/> 的可选另一半，供首次接触握手必须在刚打开的串口上、于任何会话对象
-/// 出现之前某个精确时刻开始的协议使用。</para>
-/// </summary>
-/// <remarks>
-/// This interface is internal on purpose: preparing a transport is device I/O, and hosts must never reach it. The
-/// wire bytes it writes still belong to the protocol that owns them, not to the discovery lifecycle.
-/// <para>本接口有意设为 internal：准备传输属于设备 I/O，宿主绝不可触及。它写出的线路字节仍属于拥有它们的协议，
-/// 而不是发现生命周期。</para>
-/// </remarks>
 internal interface ISerialArrivalPolicy
 {
     /// <summary>

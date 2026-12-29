@@ -3,32 +3,10 @@ using UotanStudio.Hash.Crc32Ieee;
 
 namespace UotanStudio.Comm.Protocols.WindowsPhone;
 
-/// <summary>
-/// One IpOverUsb command: command number, tag (stream id, sequence or handshake tag) and payload.
-/// <para>一条 IpOverUsb 命令：命令号、标签（流 ID、序号或握手标签）与负载。</para>
-/// </summary>
-/// <param name="Command">The command number defined in <see cref="IpOverUsbConstants"/>. <para><see cref="IpOverUsbConstants"/> 定义的命令号。</para></param>
-/// <param name="Tag">The stream id, transfer sequence or handshake tag. <para>流 ID、传输序号或握手标签。</para></param>
-/// <param name="Payload">The command payload; must not be <see langword="null"/> when packing. <para>命令负载；打包时不得为 <see langword="null"/>。</para></param>
 internal readonly record struct IpOverUsbCommand(byte Command, uint Tag, byte[] Payload);
 
-/// <summary>
-/// One decoded IpOverUsb transfer: the sequence byte and the commands in wire order.
-/// <para>一条解码后的 IpOverUsb 传输：序号字节与按线上顺序排列的命令。</para>
-/// </summary>
-/// <param name="Sequence">0 for an unreliable transfer, 1 to 255 for a reliable one. <para>0 表示不可靠传输，1 到 255 表示可靠传输。</para></param>
-/// <param name="Commands">The commands carried by the transfer. <para>该传输承载的命令。</para></param>
 internal readonly record struct IpOverUsbTransferFrame(byte Sequence, IpOverUsbCommand[] Commands);
 
-/// <summary>
-/// Packs and unpacks the IpOverUsb transfer framing: a 9-byte header with length, CRC-32 and sequence,
-/// back-to-back commands with 9-byte headers, and the one-byte zero pad after transfers whose length is a
-/// multiple of 512. The CRC-32 is the standard zlib form (initial register all ones, final complement) over
-/// the declared length with the CRC field zeroed, computed through <see cref="Crc32Ieee"/>.
-/// <para>打包与解包 IpOverUsb 传输帧：9 字节头（长度、CRC-32、序号）、带 9 字节头的连续命令，以及传输长度是
-/// 512 倍数时追加的一个零填充字节。CRC-32 为 zlib 标准形式（寄存器初值全 1、最终取反），对声明长度内、
-/// CRC 字段置零的数据经 <see cref="Crc32Ieee"/> 计算。</para>
-/// </summary>
 internal static class IpOverUsbTransfer
 {
     /// <summary>
@@ -152,11 +130,10 @@ internal static class IpOverUsbTransfer
 
     /// <summary>
     /// Unpacks one transfer received from the phone. The declared length drives the CRC and command walk; any bytes
-    /// after the declared length are the phone's pad byte or bulk-read padding and are ignored, matching the reference
-    /// receiver's <c>raw[:length]</c>. A declared length that is a multiple of 512 is accepted with or without the
+    /// after the declared length are the phone's pad byte or bulk-read padding and are ignored. A declared length that is a multiple of 512 is accepted with or without the
     /// trailing pad byte.
     /// <para>解包从手机收到的一条传输。声明长度决定 CRC 与命令遍历；声明长度之后的字节视为手机的填充字节或批量读取
-    /// 填充并忽略，与参考接收方的 <c>raw[:length]</c> 一致。声明长度为 512 的倍数时，无论是否带有尾随填充字节都能接受。</para>
+    /// 填充并忽略。声明长度为 512 的倍数时，无论是否带有尾随填充字节都能接受。</para>
     /// </summary>
     /// <param name="raw">Wire bytes of one received transfer, possibly followed by padding. <para>一条收到的传输线上字节，后面可能带有填充。</para></param>
     /// <returns>The sequence and commands of the transfer. <para>该传输的序号与命令。</para></returns>

@@ -2,15 +2,6 @@ using UotanStudio.Comm.Transports.Usb.Backend.Windows;
 
 namespace UotanStudio.Comm.Devices.Discovery;
 
-/// <summary>
-/// Derives the RKDevTool-style physical hub chain, such as <c>1-3-1</c>, of an enumerated USB device
-/// on Windows from the PnP <c>DEVPKEY_Device_LocationPaths</c> property: the segment numbers after
-/// <c>USBROOT</c> name the root-hub port and every downstream hub port on the way to the device.
-/// Other platforms keep their backend-reported port path, so this helper is Windows-only.
-/// <para>在 Windows 上从 PnP <c>DEVPKEY_Device_LocationPaths</c> 属性推导 RKDevTool 风格的物理集线器
-/// 链（如 <c>1-3-1</c>）：<c>USBROOT</c> 之后的各段编号依次是根集线器端口与通往设备的各级下游集线器
-/// 端口。其他平台保留后端上报的端口路径，因此该辅助仅用于 Windows。</para>
-/// </summary>
 internal static class UsbLocationChain
 {
     /// <summary>

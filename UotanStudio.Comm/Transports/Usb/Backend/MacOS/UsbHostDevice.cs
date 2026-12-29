@@ -8,27 +8,6 @@ using UotanStudio.Comm.Transports.Usb.Abstractions;
 
 namespace UotanStudio.Comm.Transports.Usb.Backend.MacOS;
 
-/// <summary>
-/// macOS USB device backed by Apple's official IOUSBHost user-space framework,
-/// driven from C# through the ObjC runtime (no native bridge library). Claims the target
-/// interface through an <c>IOUSBHostInterface</c> user client and performs bulk I/O through
-/// <c>IOUSBHostPipe.sendIORequestWithData:</c>; the optional device user client supplies
-/// device-level control requests and reset.
-/// <para>基于苹果官方 IOUSBHost 用户空间框架的 macOS USB 设备，经 ObjC 运行时从 C#
-/// 直接驱动（无原生桥接库）。经 <c>IOUSBHostInterface</c> 用户客户端声明目标接口，
-/// 并通过 <c>IOUSBHostPipe.sendIORequestWithData:</c> 执行批量 I/O；可选的设备级用户客户端
-/// 提供设备级控制请求与复位。</para>
-/// </summary>
-/// <remarks>
-/// Error codes are IOReturn values reported through NSError.code. Interface access does not require a device user
-/// client, so a device whose interfaces are partly owned by system drivers still yields a working bulk session; only
-/// device-level calls (serial string, configuration, reset) depend on the device client. The device-level
-/// <c>resetWithError:</c> re-enumerates the device (the session must be re-opened afterwards) — this matches IOKit's
-/// darwin backend semantics.
-/// <para>错误码为经 NSError.code 上报的 IOReturn 值。接口访问不要求设备级用户客户端，因此即使设备的某些接口被系统驱动
-/// 占用，仍能得到可用的批量会话；只有设备级调用（序列号、配置、复位）依赖设备客户端。设备级
-/// <c>resetWithError:</c> 会使设备重新枚举（之后必须重开会话）——与 IOKit 语义一致。</para>
-/// </remarks>
 internal class UsbHostDevice : UsbDevice
 {
     /// <summary>
@@ -49,7 +28,6 @@ internal class UsbHostDevice : UsbDevice
     private byte _bulkOut;
     private byte _interfaceNumber;
 
-    /// <inheritdoc/>
     internal override bool IsHandleOpen => _device != IntPtr.Zero || _interface != IntPtr.Zero;
 
     /// <inheritdoc/>
@@ -448,6 +426,7 @@ internal class UsbHostDevice : UsbDevice
         return false;
     }
 
+    /// <summary>Attempts to open a matching USB interface. <para>尝试打开匹配的 USB 接口。</para></summary>
     /// <remarks>
     /// Publish the claimed interface's own class triple and endpoints; the finder could not read them
     /// before the interface was opened, and post-open filter matching depends on them.

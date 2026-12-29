@@ -210,6 +210,7 @@ public static class SaharaProgrammerManifest
         return images;
     }
 
+    /// <summary>Reads an XML document within the configured bounds. <para>在指定限制内读取 XML 文档。</para></summary>
     /// <remarks>
     /// A parent stack rebuilds the nesting instead of appending every element to the root, because the manifest is
     /// root / images / image and only the second level carries the payload the reader consumes.
@@ -324,6 +325,7 @@ public static class SaharaProgrammerManifest
         return id;
     }
 
+    /// <summary>Resolves an image path relative to its manifest. <para>按清单所在目录解析镜像路径。</para></summary>
     /// <remarks>
     /// This reader resolves a relative path against the manifest directory and, when that file is absent, tries the
     /// path as given; both steps are kept so an unchanged manifest folder still works.

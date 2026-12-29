@@ -1,9 +1,5 @@
 namespace UotanStudio.Comm.Transports.Usb.Abstractions;
 
-/// <summary>
-/// Provides helper methods to execute synchronous delegates on the thread pool with cancellation support.
-/// <para>提供在线程池上执行同步委托并支持取消的辅助方法。</para>
-/// </summary>
 internal static class UsbAsyncExecution
 {
     /// <summary>

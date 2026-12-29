@@ -2,19 +2,6 @@ using System.Runtime.InteropServices;
 
 namespace UotanStudio.Comm.Transports.Usb.Backend.Android;
 
-/// <summary>
-/// One attached device as the platform's USB Host API reports it, with the references needed to open it.
-/// <para>平台 USB Host API 报告的一台接入设备，以及打开它所需的引用。</para>
-/// </summary>
-/// <param name="DeviceName">The platform device name, unique per attached device.
-/// <para>平台设备名，对每台接入设备唯一。</para></param>
-/// <param name="VendorId">The vendor id. <para>厂商 ID。</para></param>
-/// <param name="ProductId">The product id. <para>产品 ID。</para></param>
-/// <param name="DeviceClass">The device-level class. <para>设备级类代码。</para></param>
-/// <param name="Interfaces">The interface triples plus their endpoint addresses.
-/// <para>接口三元组及其端点地址。</para></param>
-/// <param name="Handle">The local reference to the platform device object.
-/// <para>平台设备对象的局部引用。</para></param>
 internal sealed record AndroidUsbDeviceRecord(
     string DeviceName,
     ushort VendorId,
@@ -23,15 +10,6 @@ internal sealed record AndroidUsbDeviceRecord(
     IReadOnlyList<AndroidUsbInterfaceRecord> Interfaces,
     IntPtr Handle);
 
-/// <summary>
-/// One interface of an attached device. <para>接入设备的一个接口。</para>
-/// </summary>
-/// <param name="InterfaceNumber">The interface number. <para>接口编号。</para></param>
-/// <param name="Class">The interface class. <para>接口类代码。</para></param>
-/// <param name="SubClass">The interface subclass. <para>接口子类代码。</para></param>
-/// <param name="Protocol">The interface protocol. <para>接口协议代码。</para></param>
-/// <param name="Endpoints">The endpoints declared by the interface, each with its address and maximum packet size.
-/// <para>该接口声明的端点，每个端点含地址与最大包长。</para></param>
 internal sealed record AndroidUsbInterfaceRecord(
     byte InterfaceNumber,
     byte Class,
@@ -39,31 +17,8 @@ internal sealed record AndroidUsbInterfaceRecord(
     byte Protocol,
     IReadOnlyList<AndroidUsbEndpointRecord> Endpoints);
 
-/// <summary>
-/// One endpoint of an interface as the platform reports it.
-/// <para>平台报告的一个接口端点。</para>
-/// </summary>
-/// <param name="Address">The endpoint address including the direction bit. <para>含方向位的端点地址。</para></param>
-/// <param name="MaxPacketSize">The endpoint <c>wMaxPacketSize</c> reported by <c>UsbEndpoint.getMaxPacketSize()</c>.
-/// <para><c>UsbEndpoint.getMaxPacketSize()</c> 报告的端点 <c>wMaxPacketSize</c>。</para></param>
 internal sealed record AndroidUsbEndpointRecord(byte Address, ushort MaxPacketSize);
 
-/// <summary>
-/// Drives the platform's <c>android.hardware.usb</c> object graph through JNI.
-/// <para>通过 JNI 驱动平台的 <c>android.hardware.usb</c> 对象图。</para>
-/// </summary>
-/// <remarks>
-/// Class and method ids are resolved once and cached as global references for the process lifetime: a
-/// <c>jmethodID</c> stays valid while its class is loaded, and the platform keeps these classes loaded.
-/// Object references returned by calls are local references released by this type before it returns, except
-/// the device handles it hands back, which the caller releases.
-/// <para>类与方法 ID 只解析一次，并作为全局引用缓存至进程结束：只要类仍被加载，<c>jmethodID</c> 就始终有效，
-/// 而平台会保持这些类处于加载状态。调用返回的对象引用会由本类型在返回前释放，只有它交回的设备句柄由调用方释放。</para>
-/// <para>Every call site passes a context object (an <c>android.content.Context</c>) obtained from the host
-/// through <see cref="AndroidUsbHost.ContextHandle"/>; this backend never creates an activity of its own.
-/// 每个调用点都传入宿主经 <see cref="AndroidUsbHost.ContextHandle"/> 提供的上下文对象（<c>android.content.Context</c>）；
-/// 本后端从不自行创建 Activity。</para>
-/// </remarks>
 internal static class AndroidUsbBridge
 {
     private const string ManagerClassName = "android/hardware/usb/UsbManager";
@@ -76,18 +31,11 @@ internal static class AndroidUsbBridge
     private const string CollectionClassName = "java/util/Collection";
     private const string SetClassName = "java/util/Set";
     private const string IteratorClassName = "java/util/Iterator";
-    /// <summary>The service name <c>Context.getSystemService</c> expects for the USB manager.
-    /// <para><c>Context.getSystemService</c> 期望的 USB 管理器服务名。</para>
-    /// </summary>
     private const string ContextUsbService = "usb";
 
     private static readonly Lock Sync = new();
     private static Tables? _tables;
 
-    /// <summary>
-    /// Every id the bridge needs, resolved against the VM once.
-    /// <para>桥接所需的全部 ID，针对 VM 解析一次。</para>
-    /// </summary>
     private sealed class Tables
     {
         public IntPtr ManagerClass;

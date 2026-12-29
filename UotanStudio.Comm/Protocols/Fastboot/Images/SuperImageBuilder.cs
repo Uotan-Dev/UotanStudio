@@ -6,14 +6,6 @@ using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Comm.Protocols.Fastboot.Images;
 
-/// <summary>
-/// Parsed <c>LpMetadataGeometry</c> from a super partition image (magic "gDla").
-/// <para>从 super 分区镜像解析的 <c>LpMetadataGeometry</c>（魔数 "gDla"）。</para>
-/// </summary>
-/// <remarks>
-/// 本类型为 <see cref="LpMetadataGeometry"/> 的兼容性包装，提供 <c>TryParse</c> 语义。
-/// <para>This type is a compatibility wrapper over <see cref="LpMetadataGeometry"/> providing <c>TryParse</c> semantics.</para>
-/// </remarks>
 internal sealed class LpGeometry
 {
     /// <summary>
@@ -115,10 +107,6 @@ internal sealed class LpGeometry
         => new(g.StructSize, [.. g.Checksum], g.MetadataMaxSize, g.MetadataSlotCount, g.LogicalBlockSize, true);
 }
 
-/// <summary>
-/// A logical partition read from a super partition's LP metadata.
-/// <para>从 super 分区的 LP 元数据读取的逻辑分区。</para>
-/// </summary>
 internal sealed class SuperLogicalPartition(
     string name, uint groupIndex, string? groupName, uint attributes,
     uint firstExtentIndex, uint numExtents, long sizeInBytes)
@@ -153,7 +141,7 @@ internal sealed class SuperLogicalPartition(
     /// </summary>
     public uint FirstExtentIndex { get; } = firstExtentIndex;
 
-    /// <summary>Gets the number of extents. extent 数量。</summary>
+    /// <summary>Gets the number of extents. <para>extent 数量。</para></summary>
     public uint NumExtents { get; } = numExtents;
 
     /// <summary>
@@ -167,10 +155,6 @@ internal sealed class SuperLogicalPartition(
         $"SuperLogicalPartition[Name={Name}, Group={GroupName ?? GroupIndex.ToString()}, Size={SizeInBytes} bytes]";
 }
 
-/// <summary>
-/// A single extent of a logical partition, describing a contiguous run of 512-byte sectors.
-/// <para>逻辑分区的单个 extent，描述一段连续的 512 字节扇区。</para>
-/// </summary>
 internal sealed class SuperImageExtent(
     ulong numSectors, uint targetType, ulong targetData, uint targetSource)
 {
@@ -187,7 +171,7 @@ internal sealed class SuperImageExtent(
     public uint TargetType { get; } = targetType;
 
     /// <summary>Gets the absolute starting sector within the source block device.
-    /// 获取源块设备内的绝对起始扇区。</summary>
+    /// <para>获取源块设备内的绝对起始扇区。</para></summary>
     public ulong TargetData { get; } = targetData;
 
     /// <summary>
@@ -197,10 +181,6 @@ internal sealed class SuperImageExtent(
     public uint TargetSource { get; } = targetSource;
 }
 
-/// <summary>
-/// A block device described by LP metadata, locating the logical partition data area.
-/// <para>LP 元数据描述的块设备，定位逻辑分区数据区。</para>
-/// </summary>
 internal sealed class SuperImageBlockDevice(
     ulong firstLogicalSector, uint alignment, uint alignmentOffset, ulong size,
     string partitionName, uint flags)
@@ -242,10 +222,6 @@ internal sealed class SuperImageBlockDevice(
     public uint Flags { get; } = flags;
 }
 
-/// <summary>
-/// A partition specification used to build a super image with <see cref="SuperImageBuilder"/>.
-/// <para>用于通过 <see cref="SuperImageBuilder"/> 构建 super 镜像的分区规格。</para>
-/// </summary>
 internal sealed class SuperBuildPartition(string name, string groupName, long sizeInBytes, uint attributes = 0)
 {
     /// <summary>
@@ -273,10 +249,6 @@ internal sealed class SuperBuildPartition(string name, string groupName, long si
     public uint Attributes { get; } = attributes;
 }
 
-/// <summary>
-/// Parsed LP metadata (header + tables + partitions + extents) for one metadata slot of a super image.
-/// <para>super 镜像某个元数据槽位的解析结果（头 + 表 + 分区）。</para>
-/// </summary>
 internal sealed class SuperImageMetadata(
     LpGeometry geometry, int slot, uint majorVersion, uint minorVersion,
     uint headerSize, uint metadataSize, uint metadataMaxSize, uint metadataSlotCount,
@@ -297,10 +269,10 @@ internal sealed class SuperImageMetadata(
     /// </summary>
     public int Slot { get; } = slot;
 
-    /// <summary>Gets the LP metadata major version. LP 元数据主版本号。</summary>
+    /// <summary>Gets the LP metadata major version. <para>LP 元数据主版本号。</para></summary>
     public uint MajorVersion { get; } = majorVersion;
 
-    /// <summary>Gets the LP metadata minor version. LP 元数据次版本号。</summary>
+    /// <summary>Gets the LP metadata minor version. <para>LP 元数据次版本号。</para></summary>
     public uint MinorVersion { get; } = minorVersion;
 
     /// <summary>
@@ -334,7 +306,7 @@ internal sealed class SuperImageMetadata(
     public IReadOnlyList<SuperLogicalPartition> Partitions { get; } = partitions;
 
     /// <summary>Gets all extents referenced by the partitions, indexed by extent index.
-    /// 分区引用的全部 extent（按 extent 索引排列）。</summary>
+    /// <para>分区引用的全部 extent（按 extent 索引排列）。</para></summary>
     public IReadOnlyList<SuperImageExtent> Extents { get; } = extents;
 
     /// <summary>
@@ -386,16 +358,9 @@ internal sealed class SuperImageMetadata(
     }
 }
 
-/// <summary>
-/// Reads and builds super partition images. Parsing and construction delegate to
-/// <see cref="MetadataReader"/> and <see cref="MetadataBuilder"/> in <c>UotanStudio.Firmware.Formats.Lp</c>,
-/// keeping the LP binary layout implementation in a single place.
-/// <para>读取与构建 super 分区镜像。解析与构建委托给 <c>UotanStudio.Firmware.Formats.Lp</c> 的
-/// <see cref="MetadataReader"/> 与 <see cref="MetadataBuilder"/>，LP 二进制布局实现保持单一来源。</para>
-/// </summary>
 internal sealed class SuperImageBuilder
 {
-    /// <summary>LP geometry magic ("gDla"). LP geometry 魔数。</summary>
+    /// <summary>LP geometry magic ("gDla"). <para>LP geometry 魔数。</para></summary>
     public const uint GeometryMagic = MetadataFormat.LP_METADATA_GEOMETRY_MAGIC;
 
     /// <summary>
@@ -416,7 +381,7 @@ internal sealed class SuperImageBuilder
     /// </summary>
     public const int GeometryBlockSize = MetadataFormat.LP_METADATA_GEOMETRY_SIZE;
 
-    /// <summary>LP sector size in bytes. LP 扇区大小（字节）。</summary>
+    /// <summary>LP sector size in bytes. <para>LP 扇区大小（字节）。</para></summary>
     public const int LpSectorSize = MetadataFormat.LP_SECTOR_SIZE;
 
     /// <summary>

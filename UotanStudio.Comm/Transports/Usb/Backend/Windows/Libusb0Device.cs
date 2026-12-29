@@ -10,21 +10,10 @@ using static UotanStudio.Comm.Transports.Usb.Backend.Windows.Win32API;
 
 namespace UotanStudio.Comm.Transports.Usb.Backend.Windows;
 
-/// <summary>
-/// Drives an interface bound to <c>libusb0.sys</c> (the system USB driver-win32) through its documented IOCTL protocol, with no
-/// external native DLL dependency. This is the backend used by Amlogic's WorldCup Device driver on Windows, which
-/// registers the generic USB device interface GUID and therefore cannot be opened through WinUSB.
-/// <para>通过系统 USB 驱动-win32 公开的 IOCTL 协议直接驱动绑定在 <c>libusb0.sys</c> 上的接口，不依赖外部原生 DLL。
-/// Amlogic 的 WorldCup Device 驱动在 Windows 上注册的是通用 USB 设备接口 GUID，无法经 WinUSB 打开，正是本后端的服务对象。</para>
-/// </summary>
 internal sealed class Libusb0Device : UsbDevice, IUsbDeviceReopenable
 {
-    /// <summary>Size of the shared <c>libusb_request</c> header: timeout plus the 20-byte union.</summary>
-    /// <para>共享 <c>libusb_request</c> 头的大小：超时字段加 20 字节联合体。</para>
     private const int RequestSize = 24;
 
-    /// <summary><c>LIBUSB_MAX_READ_WRITE</c> imposed by the system USB driver on a single bulk transfer.</summary>
-    /// <para>系统 USB 驱动对单次批量传输施加的 <c>LIBUSB_MAX_READ_WRITE</c> 上限。</para>
     private const int MaxTransferBytes = 0x10000;
 
     private const int DefaultIoTimeoutMs = 1000;
@@ -84,7 +73,6 @@ internal sealed class Libusb0Device : UsbDevice, IUsbDeviceReopenable
     /// <inheritdoc/>
     protected override bool IsOpen => IsHandleOpen;
 
-    /// <inheritdoc/>
     internal override bool IsHandleOpen => !_disposed && !_fileHandle.IsInvalid;
 
     /// <inheritdoc/>

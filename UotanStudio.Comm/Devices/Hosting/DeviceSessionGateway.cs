@@ -28,9 +28,6 @@ public sealed class DeviceSessionGateway : IDeviceManagerGateway, IBootProtocolG
     private readonly DeviceController _controller;
     private readonly Func<bool> _hdcServerAvailable;
 
-    /// <summary>Serializes the one-time handover that makes Comm own a device before a command is submitted.
-    /// <para>串行化"让 Comm 拥有设备"的一次性交接，之后才提交指令。</para>
-    /// </summary>
     private readonly SemaphoreSlim _settleGate = new(1, 1);
 
     /// <summary>
@@ -297,9 +294,6 @@ public sealed class DeviceSessionGateway : IDeviceManagerGateway, IBootProtocolG
         }
     }
 
-    /// <summary>Per-read wait submitted with every discrete command.
-    /// <para>每条离散指令提交时的单次读取等待。</para>
-    /// </summary>
     private const int CommandTimeoutMs = 30000;
 
     /// <summary>

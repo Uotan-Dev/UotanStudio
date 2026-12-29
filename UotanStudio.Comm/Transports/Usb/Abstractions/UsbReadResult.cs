@@ -1,23 +1,5 @@
 namespace UotanStudio.Comm.Transports.Usb.Abstractions;
 
-/// <summary>
-/// Describes the outcome of a single packet-level USB read operation.
-/// <para>描述单次数据包级 USB 读取操作的结果。</para>
-/// Unlike the raw <c>int</c> returned by <see cref="IUsbDeviceSession.ReadInto(byte[],int,int,int)"/>,
-/// this result distinguishes a short packet (device closed the transfer with fewer bytes than
-/// requested) from a timeout (no data arrived within the deadline) — information protocol
-/// layers (fastboot/EDL/bootrom) need to frame their Message boundaries correctly.
-/// <para>与 <see cref="IUsbDeviceSession.ReadInto(byte[],int,int,int)"/> 返回的原始 <c>int</c>
-/// 不同，此结果区分"短包"（设备以少于请求的字节数结束传输）与"超时"（在期限内没有数据到达）——
-/// 协议层（fastboot/EDL/bootrom）需要这些信息来正确界定消息边界。</para>
-/// </summary>
-/// <remarks>
-/// Initializes a new read result.
-/// <para>初始化新的读取结果。</para>
-/// </remarks>
-/// <param name="count">The number of bytes read. <para>读取的字节数。</para></param>
-/// <param name="isTimeout">Whether the operation timed out. <para>操作是否超时。</para></param>
-/// <param name="isShortPacket">Whether the transfer ended as a short packet. <para>传输是否以短包结束。</para></param>
 internal readonly struct UsbReadResult(int count, bool isTimeout, bool isShortPacket)
 {
     /// <summary>

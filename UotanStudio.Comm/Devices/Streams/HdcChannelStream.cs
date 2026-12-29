@@ -2,12 +2,6 @@ using UotanStudio.Comm.Protocols.Hdc;
 
 namespace UotanStudio.Comm.Devices.Streams;
 
-/// <summary>
-/// Adapts an HDС task channel to the byte-oriented shape a stream borrower expects, so HarmonyOS channels reach the
-/// same <see cref="IDeviceStreamSession"/> surface as ADB services.
-/// <para>把 HDC 任务通道适配为借用方期待的面向字节形态，使鸿蒙通道与 ADB 服务落到同一个
-/// <see cref="IDeviceStreamSession"/> 面上。</para>
-/// </summary>
 internal sealed class HdcChannelStream(HdcStream channel) : Stream
 {
     /// <inheritdoc/>

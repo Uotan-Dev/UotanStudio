@@ -2,10 +2,6 @@ using UotanStudio.Comm.Contracts;
 
 namespace UotanStudio.Comm.Devices.Streams;
 
-/// <summary>
-/// Origin of a classified channel signal; the adapter that produced it decides the concrete mapping.
-/// <para>已分类通道信号的来源；产生它的适配器决定具体映射。</para>
-/// </summary>
 internal enum ChannelSignalSource
 {
     /// <summary>The peer's signal, delivered to the adapter for classification.
@@ -19,11 +15,6 @@ internal enum ChannelSignalSource
     Local,
 }
 
-/// <summary>
-/// The kind of a classified channel signal. Classification is explicit so a native command byte is never
-/// mistaken for payload data and a half-close is distinct from a full close.
-/// <para>已分类通道信号的类型。分类是显式的，因此原生命令字节不会被误作数据负载，半关闭也与完全关闭不同。</para>
-/// </summary>
 internal enum ChannelSignalKind
 {
     /// <summary>A service or command channel is being opened or has been acknowledged.
@@ -52,18 +43,6 @@ internal enum ChannelSignalKind
     Signaling,
 }
 
-/// <summary>
-/// A channel event after the protocol adapter has classified its native form.
-/// <para>协议适配器将原生形态分类后的通道事件。</para>
-/// </summary>
-/// <param name="ChannelId">The channel the signal belongs to.<para>信号所属通道。</para></param>
-/// <param name="Kind">The classified signal kind.<para>分类后的信号类型。</para></param>
-/// <param name="Source">Whether the signal came from the peer or the local endpoint.
-/// <para>信号来自对端还是本端。</para></param>
-/// <param name="Payload">Payload bytes for <see cref="ChannelSignalKind.Data"/>; empty for other kinds.
-/// <para><see cref="ChannelSignalKind.Data"/> 的负载字节；其它类型为空。</para></param>
-/// <param name="ExitCode">Exit status for <see cref="ChannelSignalKind.Exit"/>, or <see langword="null"/>.
-/// <para><see cref="ChannelSignalKind.Exit"/> 的退出状态，否则为 <see langword="null"/>。</para></param>
 internal readonly record struct ChannelSignal(
     ulong ChannelId,
     ChannelSignalKind Kind,
@@ -71,14 +50,6 @@ internal readonly record struct ChannelSignal(
     byte[]? Payload = null,
     int? ExitCode = null);
 
-/// <summary>
-/// A protocol-neutral, channel-level view of one multiplexed device channel. This is an incremental capability:
-/// it never replaces <see cref="Contracts.IAdbDeviceSession"/> or <see cref="Contracts.IHdcDeviceSession"/> and the
-/// byte-oriented <see cref="IDeviceStreamSession"/> facade stays unchanged.
-/// <para>一条多路复用设备通道的协议中立视图。这是增量能力：它不替换
-/// <see cref="Contracts.IAdbDeviceSession"/> 或 <see cref="Contracts.IHdcDeviceSession"/>，面向字节的
-/// <see cref="IDeviceStreamSession"/> 门面保持不变。</para>
-/// </summary>
 internal interface IDeviceChannel
 {
     /// <summary>Gets the channel identity assigned by the owning session.

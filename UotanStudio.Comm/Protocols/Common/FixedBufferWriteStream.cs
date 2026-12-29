@@ -1,6 +1,5 @@
 namespace UotanStudio.Comm.Protocols.Common;
 
-/// <summary>A write-only view that rejects output beyond its caller-owned bounded memory.</summary>
 internal sealed class FixedBufferWriteStream(Memory<byte> destination) : Stream
 {
     internal int Written { get; private set; }

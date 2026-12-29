@@ -11,32 +11,16 @@ using UotanStudio.Compress.Models.Definitions;
 
 namespace UotanStudio.Comm.Protocols.Adb;
 
-/// <summary>
-/// Sync v2 wire paths (stat_v2, ls_v2, sendrecv_v2): the stat/list responses use the 72/76-byte
-/// little-endian v2 records, push streams a single continuous compressed or raw byte stream as DATA
-/// blocks of at most 64 KiB terminated by DONE, and pull feeds received DATA blocks into one
-/// continuous decompression stream until DONE.
-/// <para>sync v2 线上路径（stat_v2、ls_v2、sendrecv_v2）：stat/list 应答采用 72/76 字节小端 v2 记录；
-/// push 以不超过 64 KiB 的 DATA 块发送单一连续压缩或原始字节流并以 DONE 结束；pull 把收到的
-/// DATA 块喂入单一连续解压流直至 DONE。</para>
-/// </summary>
 internal sealed partial class AdbSyncClient
 {
-    /// <summary>Byte width of the packed sync_stat_v2 body. <para>packed sync_stat_v2 主体的字节宽度。</para></summary>
     private const int V2StatBodySize = 72;
 
-    /// <summary>Byte width of the packed sync_dent_v2 header, including the trailing name length.
-    /// <para>packed sync_dent_v2 头部的字节宽度，含末尾的名称长度。</para></summary>
     private const int V2DentHeaderSize = 76;
 
-    /// <summary>Byte width of the sync_send_v2 setup message. <para>sync_send_v2 setup 消息的字节宽度。</para></summary>
     private const int V2SendSetupSize = 12;
 
-    /// <summary>Byte width of the sync_recv_v2 setup message. <para>sync_recv_v2 setup 消息的字节宽度。</para></summary>
     private const int V2RecvSetupSize = 8;
 
-    /// <summary>Bounded count of in-flight compressed blocks between the wire loop and the codec task.
-    /// <para>线上循环与编解码任务之间在途压缩块的有界数量。</para></summary>
     private const int CodecChannelCapacity = 16;
 
     /// <summary>Stats a remote path, using the 72-byte v2 record when the device advertises stat_v2.
@@ -585,14 +569,8 @@ internal sealed partial class AdbSyncClient
         _ => throw new ArgumentOutOfRangeException(nameof(codec), codec, "Unsupported sync v2 codec."),
     };
 
-    /// <summary>One pooled payload buffer handed from the wire loop to the decode stream. <para>线上循环交给解压流的池化负载缓冲。</para></summary>
     private readonly record struct PooledBlock(byte[] Buffer, int Length);
 
-    /// <summary>
-    /// Collects compressed output into preframed DATA packets (8-byte id/length header plus payload) pushed to the
-    /// wire channel, so the wire loop writes each block without an extra copy.
-    /// <para>把压缩输出收集为带前置帧头的 DATA 包（8 字节 id/长度头加负载）并推入线上通道，线上循环因此无需再次拷贝即可写出每个块。</para>
-    /// </summary>
     private sealed class SyncBlockCollector(Channel<byte[]> channel, int maxBlock, CancellationToken cancellationToken) : Stream
     {
         private byte[] _block = new byte[V1HeaderSize + maxBlock];
@@ -717,11 +695,6 @@ internal sealed partial class AdbSyncClient
         public override void SetLength(long value) => throw new NotSupportedException();
     }
 
-    /// <summary>
-    /// Feeds pooled received blocks to a codec stream and returns each buffer to the shared pool as soon as the codec
-    /// consumes it; reads block until the channel completes, then reports end-of-stream.
-    /// <para>把池化接收块供给编解码器流，编解码器消费完即把缓冲归还共享池；读取会阻塞直至通道完成，然后报告流结束。</para>
-    /// </summary>
     private sealed class SyncBlockFeeder(Channel<PooledBlock> channel) : Stream
     {
         private static readonly PooledBlock Empty = new([], 0);

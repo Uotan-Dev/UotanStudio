@@ -46,9 +46,6 @@ public static class HarmonyUsbHost
     /// </remarks>
     public static void DeclareHarmonyOs(bool isHarmony) => Volatile.Write(ref _declared, isHarmony ? 1 : 0);
 
-    /// <summary>The host's declaration: 0 undeclared, 1 HarmonyOS, -1 not HarmonyOS.
-    /// <para>宿主的声明：0 未声明，1 是鸿蒙，-1 不是鸿蒙。</para>
-    /// </summary>
     private static int _declared;
 
     private static bool ResolveHarmonyOs()

@@ -3,11 +3,6 @@ using System.Text.Json;
 
 namespace UotanStudio.Comm.Protocols.WindowsPhone;
 
-/// <summary>
-/// Builds Nokia Care Suite JSON-RPC 2.0 requests and parses their JSON responses without reflection or
-/// runtime serialization metadata.
-/// <para>在不使用反射或运行期序列化元数据的前提下构建 Nokia Care Suite JSON-RPC 2.0 请求并解析其 JSON 响应。</para>
-/// </summary>
 internal static class NokiaCareSuiteProtocol
 {
     /// <summary>Builds one ASCII JSON-RPC request with no trailing newline.
@@ -205,10 +200,6 @@ internal static class NokiaCareSuiteProtocol
     }
 }
 
-/// <summary>
-/// One parsed Nokia Care Suite response whose <c>result</c> members are read with strict JSON value kinds.
-/// <para>一条已解析的 Nokia Care Suite 响应，其 <c>result</c> 成员按严格 JSON 值类型读取。</para>
-/// </summary>
 internal sealed class NokiaCareSuiteResponse : IDisposable
 {
     private readonly JsonDocument _document;
@@ -311,10 +302,6 @@ internal sealed class NokiaCareSuiteResponse : IDisposable
     public void Dispose() => _document.Dispose();
 }
 
-/// <summary>
-/// Failure of one Nokia Care Suite exchange: malformed JSON, a JSON-RPC error member, or a missing result object.
-/// <para>一次 Nokia Care Suite 交互的失败：JSON 畸形、出现 JSON-RPC error 成员，或缺少 result 对象。</para>
-/// </summary>
 internal sealed class NokiaCareSuiteProtocolException : Exception
 {
     /// <summary>Initializes the exception with a diagnostic message.

@@ -5,28 +5,12 @@ using UotanStudio.Comm.Contracts;
 
 namespace UotanStudio.Comm.Transports.Usb.Abstractions;
 
-/// <summary>
-/// Builds stable identity keys for USB devices.
-/// <para>为 USB 设备构建稳定标识键。</para>
-/// </summary>
 internal static class UsbDeviceIdentity
 {
-    /// <summary>
-    /// Index of the serial segment in a <see cref="BuildKey"/>-produced key.
-    /// <para><see cref="BuildKey"/> 生成的键中序列号段的下标。</para>
-    /// </summary>
     private const int SerialSegmentIndex = 7;
 
-    /// <summary>
-    /// Index of the device-path segment in a <see cref="BuildKey"/>-produced key.
-    /// <para><see cref="BuildKey"/> 生成的键中设备路径段的下标。</para>
-    /// </summary>
     private const int DevicePathSegmentIndex = 8;
 
-    /// <summary>
-    /// Number of segments in a <see cref="BuildKey"/>-produced key.
-    /// <para><see cref="BuildKey"/> 生成的键的分段数。</para>
-    /// </summary>
     private const int SegmentCount = 9;
 
     /// <summary>

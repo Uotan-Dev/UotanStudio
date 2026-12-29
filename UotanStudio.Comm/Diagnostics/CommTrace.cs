@@ -238,11 +238,6 @@ public ref struct CommTraceMessage
         _builder = isEnabled ? new DefaultInterpolatedStringHandler(literalLength, formattedCount) : default;
     }
 
-    /// <summary>
-    /// Gets whether the handler produced text.
-    /// <para>获取处理器是否产生了文本。</para>
-    /// </summary>
-    /// <value><see langword="true"/> when appends were enabled. <para>追加启用时为 <see langword="true"/>。</para></value>
     internal readonly bool IsEnabled => _enabled;
 
     /// <summary>

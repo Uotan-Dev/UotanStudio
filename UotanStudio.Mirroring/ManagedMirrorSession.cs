@@ -3,8 +3,8 @@ using UotanStudio.Comm.Contracts;
 
 namespace UotanStudio.Mirroring;
 
-/// <summary>Owns the ADB and scrcpy transports while presentation consumes decoded packets. Server log lines are forwarded to the optional <c>logSink</c> so this layer stays decoupled from any host logging service.
-/// <para>持有 ADB 与 scrcpy 传输直至呈现层消费解码包。 server 日志行转发给可选的 <c>logSink</c>，使本层与宿主日志服务解耦。</para></summary>
+/// <summary>Owns the ADB and mirroring transports while presentation consumes encoded packets. Server log lines are forwarded to the optional <c>logSink</c> so this layer stays decoupled from any host logging service.
+/// <para>持有 ADB 与 投屏 传输直至呈现层消费编码包。 server 日志行转发给可选的 <c>logSink</c>，使本层与宿主日志服务解耦。</para></summary>
 public sealed class ManagedMirrorSession : IDisposable
 {
     private readonly ScrcpyClient _client;
@@ -17,11 +17,11 @@ public sealed class ManagedMirrorSession : IDisposable
     private int _disposed;
     private bool _displayPowerOn = true;
 
-    /// <summary>Creates a session over a connected scrcpy client and the resources behind it.
-    /// <para>基于已连接的 scrcpy 客户端及其背后资源创建会话。</para>
+    /// <summary>Creates a session over a connected mirroring client and the resources behind it.
+    /// <para>基于已连接的 投屏 客户端及其背后资源创建会话。</para>
     /// </summary>
-    /// <param name="client">The connected scrcpy client this session forwards frames and control to.
-    /// <para>本会话转发帧与控制消息的目标、已连接的 scrcpy 客户端。</para></param>
+    /// <param name="client">The connected mirroring client this session forwards frames and control to.
+    /// <para>本会话转发帧与控制消息的目标、已连接的 投屏 客户端。</para></param>
     /// <param name="shell">Shell stream used to pump server log output; disposed with the session.
     /// <para>用于抽取服务端日志输出的 shell 流；随会话一同释放。</para></param>
     /// <param name="adbSession">Optional ADB device session owning the streams; disposed with the session unless
@@ -75,14 +75,14 @@ public sealed class ManagedMirrorSession : IDisposable
     /// <para>服务端的编码标识表明音频已禁用、且音频流已关闭时为 <see langword="true"/>。</para></value>
     public bool AudioDisabledByServer => _client.AudioDisabledByServer;
 
-    /// <summary>Whether the scrcpy control socket is currently open.
-    /// <para>scrcpy 控制 socket 当前是否已打开。</para></summary>
+    /// <summary>Whether the mirroring control socket is currently open.
+    /// <para>投屏 控制 socket 当前是否已打开。</para></summary>
     /// <value><see langword="true"/> while a control stream is held and <see cref="SendControl"/> can be used.
     /// <para>持有控制流、可使用 <see cref="SendControl"/> 时为 <see langword="true"/>。</para></value>
     public bool IsControlConnected => _client.IsControlConnected;
 
-    /// <summary>Opens the scrcpy sockets, retrying up to twenty times at 250 ms intervals while the session is alive. Server error output captured meanwhile is folded into the thrown <see cref="IOException"/> message.
-    /// <para>打开 scrcpy socket；在会话存活期间最多重试二十次、每次间隔 250 毫秒。 期间捕获的服务端错误输出会并入抛出的 <see cref="IOException"/> 消息。</para></summary>
+    /// <summary>Attempts to connect up to 20 times at 250 ms intervals while the session is active. Each attempt retries the first stream at 50 ms intervals within a three-second budget. Server errors are included in the <see cref="IOException"/>.
+    /// <para>会话存活时最多尝试连接 20 次，间隔 250 毫秒；每次尝试在 3 秒预算内每隔 50 毫秒重试首个流。服务端错误会并入 <see cref="IOException"/>。</para></summary>
     /// <exception cref="IOException">Every attempt failed and the server emitted log detail; the message carries the summarized server errors.
     /// <para>所有尝试均失败且服务端产生了日志细节；消息携带概括后的服务端错误。</para></exception>
     /// <exception cref="InvalidDataException">The final attempt failed during the handshake and no server log detail was captured; such underlying errors are rethrown unchanged.
@@ -119,8 +119,8 @@ public sealed class ManagedMirrorSession : IDisposable
         }
     }
 
-    /// <summary>Reads one framed video packet from the underlying scrcpy client.
-    /// <para>从底层 scrcpy 客户端读取一个分帧视频包。</para></summary>
+    /// <summary>Reads one framed video packet from the underlying mirroring client.
+    /// <para>从底层 投屏 客户端读取一个分帧视频包。</para></summary>
     /// <param name="timeoutMs">Per-read timeout in milliseconds.
     /// <para>单次读取超时（毫秒）。</para></param>
     /// <returns>The frame, or <see langword="null"/> when no header arrived before the timeout.
@@ -133,8 +133,8 @@ public sealed class ManagedMirrorSession : IDisposable
     /// <para>服务端在包读取中途关闭了视频流。</para></exception>
     public ScrcpyVideoFrame? ReadFrame(int timeoutMs) => _client.ReadFrame(timeoutMs);
 
-    /// <summary>Reads one framed audio packet from the underlying scrcpy client.
-    /// <para>从底层 scrcpy 客户端读取一个分帧音频包。</para></summary>
+    /// <summary>Reads one framed audio packet from the underlying mirroring client.
+    /// <para>从底层 投屏 客户端读取一个分帧音频包。</para></summary>
     /// <param name="timeoutMs">Per-read timeout in milliseconds.<para>单次读取超时（毫秒）。</para></param>
     /// <returns>The audio packet, or <see langword="null"/> when no header arrived before the timeout.
     /// <para>音频包；超时前未收到头部时返回 <see langword="null"/>。</para></returns>
@@ -210,9 +210,9 @@ public sealed class ManagedMirrorSession : IDisposable
     }
 
     /// <summary>
-    /// Toggles the device screen power. The scrcpy message only carries an absolute on/off mode, so the session
+    /// Toggles the device screen power. The mirroring message only carries an absolute on/off mode, so the session
     /// remembers the last value sent and inverts it; a fresh session assumes the screen is on.
-    /// <para>切换设备屏幕电源状态。scrcpy 的消息只接受绝对的开/关模式，因此本会话记录上一次下发的状态用于反向
+    /// <para>切换设备屏幕电源状态。投屏 的消息只接受绝对的开/关模式，因此本会话记录上一次下发的状态用于反向
     /// 切换；会话新建时假定屏幕是点亮的。</para>
     /// </summary>
     /// <exception cref="InvalidOperationException">Control is disabled or the session is not connected.

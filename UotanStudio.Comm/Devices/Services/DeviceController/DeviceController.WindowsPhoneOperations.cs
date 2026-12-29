@@ -12,10 +12,10 @@ namespace UotanStudio.Comm.Devices.Services;
 public sealed partial class DeviceController
 {
     /// <summary>
-    /// Reads the Nokia Care Suite identity and configuration facts from a Lumia in normal mode through the
+    /// Reads the NewCombi identity and configuration facts from a Lumia in normal mode through the
     /// NewCombi interface. The endpoint is borrowed or brought up from its stable key for the duration of the call
     /// and released afterwards; a method the device refuses leaves only its own fields empty.
-    /// <para>经 NewCombi 接口从正常模式 Lumia 读取 Nokia Care Suite 身份与配置事实。调用期间按稳定键借用或拉起端点，
+    /// <para>经 NewCombi 接口从正常模式 Lumia 读取 NewCombi 身份与配置事实。调用期间按稳定键借用或拉起端点，
     /// 调用后归还；设备拒绝的方法只让其对应字段留空。</para>
     /// </summary>
     /// <param name="deviceKey">Stable key of the Windows Phone normal-mode endpoint.

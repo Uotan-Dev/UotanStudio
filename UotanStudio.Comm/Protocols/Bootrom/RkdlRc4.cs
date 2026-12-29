@@ -1,20 +1,5 @@
 namespace UotanStudio.Comm.Protocols.Bootrom;
 
-/// <summary>
-/// Vendor RC4 stream cipher the RK28 ID-block path applies to loader data, loader code and ID-block sectors.
-/// <para>RK28 ID block 路径对 loader 数据、loader 代码与 ID block 扇区施加的厂商 RC4 流密码。</para>
-/// </summary>
-/// <remarks>
-/// The key schedule is not standard RC4: it rebuilds <c>K[i] = key[i % 16]</c> by masking the index with
-/// <c>0x0f</c>, so the 16-byte key repeats instead of being consumed once. The state is rebuilt for every call, so a
-/// sector is always encrypted from a fresh keystream; <see cref="EncryptSectors"/> therefore resets per sector rather
-/// than continuing the stream. This cipher is vendor-specific and stays local to the protocol layer instead of joining
-/// the checksum and digest surface of <c>UotanStudio.Hash</c>.
-/// <para>密钥编排并非标准 RC4：它用 <c>0x0f</c> 掩码索引重建 <c>K[i] = key[i % 16]</c>，16 字节密钥因此
-/// 循环使用而不是只消费一次。每次调用都重建状态，所以每个扇区总是从新的密钥流开始加密；
-/// <see cref="EncryptSectors"/> 因此按扇区重置而不是延续流。该密码是厂商私有实现，留在协议层，不并入
-/// <c>UotanStudio.Hash</c> 的校验和与摘要接口。</para>
-/// </remarks>
 internal static class RkdlRc4
 {
     private static ReadOnlySpan<byte> Key =>

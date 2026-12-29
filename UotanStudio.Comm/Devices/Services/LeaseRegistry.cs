@@ -3,21 +3,12 @@ using UotanStudio.Comm.Diagnostics;
 
 namespace UotanStudio.Comm.Devices.Services;
 
-/// <summary>
-/// Owns the controller's endpoint reservation table, active lease table and placeholder-teardown table.
-/// Every member expects the caller to hold the controller gate; the registry itself takes no lock so the
-/// reservation, registration and release steps stay atomic with controller state.
-/// <para>持有控制器的端点占用表、活动租约表与“释放中”占位清理表。所有成员都要求调用方持有控制器锁；
-/// 注册表自身不加锁，使占用、登记与释放步骤与控制器状态保持原子一致。</para>
-/// </summary>
 internal sealed class LeaseRegistry
 {
     private readonly HashSet<DeviceEndpointId> _leased = [];
     private readonly Dictionary<DeviceEndpointId, Task> _placeholderTeardowns = [];
     private readonly Dictionary<DeviceEndpointId, DeviceLease> _openLeases = [];
 
-    /// <summary>Outcome of trying to reserve an endpoint for a new open.
-    /// <para>为新的开启操作占用端点的结果。</para></summary>
     internal enum ReservationOutcome
     {
         /// <summary>The reservation was acquired. <para>占用已取得。</para></summary>
@@ -31,12 +22,8 @@ internal sealed class LeaseRegistry
         Busy
     }
 
-    /// <summary>The raw reservation set, for controller parts that reserve directly under the gate.
-    /// <para>原始占用集合，供控制器各分部在持有锁时直接占用。</para></summary>
     internal HashSet<DeviceEndpointId> Leased => _leased;
 
-    /// <summary>The raw active-lease table, for controller parts that inspect or detach leases.
-    /// <para>原始活动租约表，供控制器各分部检查或摘除租约。</para></summary>
     internal Dictionary<DeviceEndpointId, DeviceLease> OpenLeases => _openLeases;
 
     /// <summary>

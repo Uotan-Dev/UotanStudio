@@ -4,14 +4,6 @@ using System.Text;
 
 namespace UotanStudio.Comm.Transports.Usb.Drivers;
 
-/// <summary>
-/// The self-contained native boundary for the vendor driver package operations: cfgmgr32 devnode
-/// lookup, property and status reads, device id list queries, re-enumeration, and the setupapi
-/// driver-store staging and removal APIs. Every declaration is private to this class so the shapes
-/// cannot collide with the transport interop classes.
-/// <para>Rockusb 驱动包操作的自包含原生边界：cfgmgr32 设备节点定位、属性读取与重枚举，以及 setupapi
-/// 的驱动仓库暂存与移除 API。所有声明都是本类私有的，不会与传输层互操作类发生形状冲突。</para>
-/// </summary>
 internal static partial class WinUsbDriverNativeMethods
 {
     internal const uint CrSuccess = 0x00000000;
@@ -20,104 +12,48 @@ internal static partial class WinUsbDriverNativeMethods
 
     internal const uint DevPropTypeString = 0x00000012;
 
-    /// <summary>The <c>DEVPROP_TYPE_STRING_LIST</c> property type of multi-string properties such as the hardware ids.
-    /// <para>多字符串属性（如硬件 ID 列表）的 <c>DEVPROP_TYPE_STRING_LIST</c> 属性类型。</para></summary>
     internal const uint DevPropTypeStringList = 0x00000013;
 
-    /// <summary>The <c>WAIT_OBJECT_0</c> result of <c>CMP_WaitNoPendingInstallEvents</c>: no device installation is pending.
-    /// <para><c>CMP_WaitNoPendingInstallEvents</c> 的 <c>WAIT_OBJECT_0</c> 结果：当前没有挂起的设备安装。</para></summary>
     internal const uint WaitObject0 = 0x00000000;
 
-    /// <summary>The <c>WAIT_TIMEOUT</c> result of <c>CMP_WaitNoPendingInstallEvents</c>: a device installation is pending.
-    /// <para><c>CMP_WaitNoPendingInstallEvents</c> 的 <c>WAIT_TIMEOUT</c> 结果：仍有挂起的设备安装。</para></summary>
     internal const uint WaitTimeout = 0x00000102;
 
-    /// <summary>The <c>SPOST_PATH</c> source type for <c>SetupCopyOEMInf</c>: the INF is staged from a file path.
-    /// <para><c>SetupCopyOEMInf</c> 的 <c>SPOST_PATH</c> 来源类型：从文件路径暂存 INF。</para></summary>
     internal const uint SpOemSourcePath = 0x00000000;
 
-    /// <summary>The <c>SUOI_FORCEDELETE</c> flag for <c>SetupUninstallOEMInf</c>: delete the staged package files.
-    /// <para><c>SetupUninstallOEMInf</c> 的 <c>SUOI_FORCEDELETE</c> 标志：删除已暂存包的文件。</para></summary>
     internal const uint SuoiForceDelete = 0x00000001;
 
-    /// <summary>The <c>INSTALLFLAG_FORCE</c> flag for <c>UpdateDriverForPlugAndPlayDevices</c>: install the
-    /// package even when another driver also matches the device.
-    /// <para><c>UpdateDriverForPlugAndPlayDevices</c> 的 <c>INSTALLFLAG_FORCE</c> 标志：即使还有别的驱动匹配该
-    /// 设备也安装该包。</para></summary>
     internal const uint InstallFlagForce = 0x00000001;
 
-    /// <summary>The <c>INSTALLFLAG_NONINTERACTIVE</c> flag for <c>UpdateDriverForPlugAndPlayDevices</c>: never
-    /// show installation UI.
-    /// <para><c>UpdateDriverForPlugAndPlayDevices</c> 的 <c>INSTALLFLAG_NONINTERACTIVE</c> 标志：不显示任何
-    /// 安装界面。</para></summary>
     internal const uint InstallFlagNonInteractive = 0x00000004;
 
-    /// <summary>The <c>CM_REENUMERATE_RETRY_INSTALLATION</c> flag for <c>CM_Reenumerate_DevNode</c>: retry driver
-    /// installation for devnodes whose last install failed. Combine it with
-    /// <see cref="CmReenumerateAsynchronous"/>, otherwise the call waits for the install to finish.
-    /// <para><c>CM_Reenumerate_DevNode</c> 的 <c>CM_REENUMERATE_RETRY_INSTALLATION</c> 标志：对上次安装失败的
-    /// 设备节点重试驱动安装。必须与 <see cref="CmReenumerateAsynchronous"/> 组合，否则调用会等待安装完成。</para></summary>
     internal const uint CmReenumerateRetryInstallation = 0x00000002;
 
-    /// <summary>The <c>CM_REENUMERATE_ASYNCHRONOUS</c> flag for <c>CM_Reenumerate_DevNode</c>: return as soon as the
-    /// re-enumeration is queued instead of waiting for the PnP install, which a stalled device node can hold
-    /// open indefinitely.
-    /// <para><c>CM_Reenumerate_DevNode</c> 的 <c>CM_REENUMERATE_ASYNCHRONOUS</c> 标志：重枚举排队后立即返回，
-    /// 不等待 PnP 安装，因为卡住的设备节点可能让其无限期挂起。</para></summary>
     internal const uint CmReenumerateAsynchronous = 0x00000004;
 
-    /// <summary>The <c>INVALID_HANDLE_VALUE</c> a failed <c>SetupDiCreateDeviceInfoList</c> returns.
-    /// <para><c>SetupDiCreateDeviceInfoList</c> 失败时返回的 <c>INVALID_HANDLE_VALUE</c>。</para></summary>
     internal static readonly IntPtr InvalidHandleValue = new(-1);
 
-    /// <summary>The <c>CM_GETIDLIST_FILTER_PRESENT</c> flag for <c>CM_Get_Device_ID_List_Size</c> and
-    /// <c>CM_Get_Device_ID_List</c>: list only devnodes whose device is currently present.
-    /// <para><c>CM_Get_Device_ID_List_Size</c> 与 <c>CM_Get_Device_ID_List</c> 的 <c>CM_GETIDLIST_FILTER_PRESENT</c>
-    /// 标志：只列出设备当前在位的设备节点。</para></summary>
     internal const uint CmGetIdListFilterPresent = 0x00000001;
 
-    /// <summary>The <c>DN_HAS_PROBLEM</c> status bit of <c>CM_Get_DevNode_Status</c>: the devnode reports a problem
-    /// code.
-    /// <para><c>CM_Get_DevNode_Status</c> 的 <c>DN_HAS_PROBLEM</c> 状态位：设备节点报告了问题码。</para></summary>
     internal const uint DnHasProblem = 0x00000400;
 
-    /// <summary>The <c>DN_QUERY_REMOVE_PENDING</c> status bit of <c>CM_Get_DevNode_Status</c>: a remove
-    /// request is pending for the devnode, so no driver operation can start on it.
-    /// <para><c>CM_Get_DevNode_Status</c> 的 <c>DN_QUERY_REMOVE_PENDING</c> 状态位：设备节点上有挂起的
-    /// 移除请求，其上无法开始驱动操作。</para></summary>
     internal const uint DnQueryRemovePending = 0x00010000;
 
-    /// <summary>The <c>DN_QUERY_REMOVE_ACTIVE</c> status bit: the devnode is inside a remove query.
-    /// <para><c>DN_QUERY_REMOVE_ACTIVE</c> 状态位：设备节点正处于移除查询中。</para></summary>
     internal const uint DnQueryRemoveActive = 0x00020000;
 
-    /// <summary>The <c>DN_WILL_BE_REMOVED</c> status bit: the devnode is queued for removal, so PnP cannot
-    /// install a driver on it.
-    /// <para><c>DN_WILL_BE_REMOVED</c> 状态位：设备节点已排队等待移除，PnP 无法在其上安装驱动。</para></summary>
     internal const uint DnWillBeRemoved = 0x00040000;
 
-    /// <summary>The <c>CM_PROB_FAILED_INSTALL</c> problem code that marks a devnode without an installed driver.
-    /// <para>标记设备节点未安装驱动的 <c>CM_PROB_FAILED_INSTALL</c> 问题码。</para></summary>
     internal const uint CmProbFailedInstall = 0x0000001C;
 
-    /// <summary>The Win32 error <c>ERROR_FILE_NOT_FOUND</c>; <c>SetupUninstallOEMInf</c> reports it when the package is already gone.
-    /// <para>Win32 错误 <c>ERROR_FILE_NOT_FOUND</c>；包已不存在时 <c>SetupUninstallOEMInf</c> 会返回它。</para></summary>
     internal const int ErrorFileNotFound = 2;
 
-    /// <summary>The format GUID of the <c>DEVPKEY_Device_Driver*</c> property family.
-    /// <para><c>DEVPKEY_Device_Driver*</c> 属性族的格式 GUID。</para></summary>
     private static readonly Guid DeviceDriverFmtid = new("a8b865dd-2e3d-4094-ad97-e593a70c75d6");
 
-    /// <summary>The format GUID of the <c>DEVPKEY_Device_*</c> property family.
-    /// <para><c>DEVPKEY_Device_*</c> 属性族的格式 GUID。</para></summary>
     private static readonly Guid DeviceFmtid = new("a45c254e-df1c-4efd-8020-67d146a850e0");
 
     internal static readonly DevPropKey DriverInfPathKey = new(DeviceDriverFmtid, 5);
     internal static readonly DevPropKey DriverProviderKey = new(DeviceDriverFmtid, 9);
     internal static readonly DevPropKey DriverServiceKey = new(DeviceFmtid, 6);
 
-    /// <summary>The <c>DEVPKEY_Device_HardwareIds</c> multi-string property.
-    /// <para><c>DEVPKEY_Device_HardwareIds</c> 多字符串属性。</para></summary>
     internal static readonly DevPropKey DeviceHardwareIdsKey = new(DeviceFmtid, 3);
 
     private const int MaxPropertyBytes = 64 * 1024;
@@ -371,8 +307,6 @@ internal static partial class WinUsbDriverNativeMethods
         return string.IsNullOrEmpty(prefix) ? message : $"{prefix}: {message}";
     }
 
-    /// <summary>The <c>SP_DEVINFO_DATA</c> layout: size, class GUID, devnode handle and a reserved pointer.
-    /// <para><c>SP_DEVINFO_DATA</c> 的布局：大小、类 GUID、设备节点句柄与保留指针。</para></summary>
     [StructLayout(LayoutKind.Sequential)]
     internal struct SpDevinfoData
     {
@@ -389,11 +323,6 @@ internal static partial class WinUsbDriverNativeMethods
         public IntPtr Reserved;
     }
 
-    /// <summary>
-    /// The native <c>DEVPROPKEY</c>: a format GUID plus a property id, byte-for-byte matching
-    /// <c>devpropdef.h</c>.
-    /// <para>原生 <c>DEVPROPKEY</c>：格式 GUID 加属性编号，与 <c>devpropdef.h</c> 逐字节对齐。</para>
-    /// </summary>
     [StructLayout(LayoutKind.Sequential)]
     internal struct DevPropKey
     {

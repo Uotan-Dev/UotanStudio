@@ -606,12 +606,7 @@ public sealed partial class MtkSession
 
     /// <summary>Disables the target watchdog with the chip-specific write sequence defined for that chip.
     /// <para>使用按芯片区分的已定义写序列禁用目标看门狗。</para></summary>
-    /// <remarks>The steps come from <see cref="MtkPreloaderWatchdogTable.Resolve"/>; chips the table
-    /// leaves without a sequence are refused with <see cref="NotSupportedException"/> naming the
-    /// hardware code rather than being driven with invented registers. See the class remarks for the
-    /// branch sources.
-    /// <para>步骤来自 <see cref="MtkPreloaderWatchdogTable.Resolve"/>；芯片表未记录序列的芯片会以指名硬件码的
-    /// <see cref="NotSupportedException"/> 被拒绝，而不是用凭空编造的寄存器去驱动。分支来源见类备注。</para></remarks>
+    /// <remarks>Missing watchdog sequences cause <see cref="NotSupportedException"/> with the hardware code. <para>缺少看门狗写序列时抛出包含硬件码的 <see cref="NotSupportedException"/>。</para></remarks>
     /// <param name="confirmWrite">The explicit caller opt-in that authorizes the writes.
     /// <para>授权这些写入的显式调用方选择。</para></param>
     /// <param name="cancellationToken">The operation cancellation token.<para>操作取消令牌。</para></param>

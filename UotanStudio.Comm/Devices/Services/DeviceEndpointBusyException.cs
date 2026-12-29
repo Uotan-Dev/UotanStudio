@@ -102,11 +102,5 @@ public sealed class DeviceEndpointBusyException : InvalidOperationException
     /// <para>观察到的代数；抛出方未提供时为零。</para></value>
     public long ReleaseGeneration => ReleaseStamp.Value;
 
-    /// <summary>
-    /// The release generation kept as its own type so it cannot be compared with a snapshot or route counter.
-    /// <para>以独立类型保留的释放代际，因此不会与清单或路由计数互相比较。</para>
-    /// </summary>
-    /// <value>The strongly typed generation captured at rejection.
-    /// <para>拒绝时捕获的强类型代际。</para></value>
     internal ReleaseGeneration ReleaseStamp { get; }
 }

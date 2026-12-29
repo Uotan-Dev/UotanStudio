@@ -9,26 +9,6 @@ using UotanStudio.Comm.Protocols.Hdc;
 
 namespace UotanStudio.Mirroring;
 
-/// <summary>
-/// UI Test control channel of the mirror path: gesture RPC over the forwarded JSON socket and
-/// key / text injection over the device shell.
-/// <para>设备工具链风格投屏路径的 UI Test 控制通道：经转发 JSON socket 的手势 RPC，以及经设备 shell 的按键与
-/// 文本注入。</para>
-/// </summary>
-/// <remarks>
-/// The forwarded stream carries unseparated JSON documents in both directions: one request is written, one
-/// response is read, and the parser keeps the unconsumed tail for the next call. A partially written request or
-/// a partially read response leaves the request/response boundary unknown, so the channel never reuses a stream
-/// after a transport failure; it disposes the stream and reports itself disconnected instead.
-/// Gestures are serialized through one queue and one pump, so the daemon sees one call at a time; only
-/// consecutive moves of the same API are coalesced and down/up boundaries are never dropped. Keys and text use a
-/// separate bounded queue because they travel over the HDC shell rather than over the socket.
-/// <para>转发的流在两个方向上都承载无分隔的 JSON 文档：写一条请求、读一条响应，解析器保留未消费的尾部供下一次调用。
-/// 请求只写入一部分或响应只读取一部分都会让请求/响应边界变得未知，因此通道在传输失败后绝不复用该流，而是释放
-/// 该流并把自身标记为已断开。
-/// 手势经单个队列与单个泵串行化，使守护进程一次只看到一条调用；只合并同一 API 的连续 move，down/up 边界永不
-/// 丢弃。按键与文本使用独立的有界队列，因为它们经 HDC shell 而非 socket 传输。</para>
-/// </remarks>
 internal sealed class OhscrcpyControlChannel : IOhscrcpyControlChannel
 {
     private const string HypiumModule = "com.ohos.devicetest.hypiumApiHelper";
@@ -37,11 +17,6 @@ internal sealed class OhscrcpyControlChannel : IOhscrcpyControlChannel
     private const string DriverInstance = "Driver#0";
     private const string DisplaySizeApi = "Driver.getDisplaySize";
 
-    /// <summary>Candidate Hypium <c>callHypiumApi</c> names for writing the pasteboard. The UI Test agent exposes
-    /// the generic bridge but no clipboard-specific symbol, so availability is probed at runtime and the first
-    /// accepted name is cached for the session.
-    /// <para>Hypium <c>callHypiumApi</c> 写入剪贴板的候选名称。UI Test 代理只暴露通用桥而没有剪贴板专用符号，
-    /// 因此在运行时逐个探测并在会话内缓存首个被接受的名称。</para></summary>
     private static readonly string[] ClipboardWriteApis =
     [
         "pasteboard.setPasteData",
@@ -53,8 +28,6 @@ internal sealed class OhscrcpyControlChannel : IOhscrcpyControlChannel
         "setClipboard",
     ];
 
-    /// <summary>Candidate Hypium <c>callHypiumApi</c> names for reading the pasteboard.
-    /// <para>Hypium <c>callHypiumApi</c> 读取剪贴板的候选名称。</para></summary>
     private static readonly string[] ClipboardReadApis =
     [
         "pasteboard.getPasteData",
@@ -74,8 +47,6 @@ internal sealed class OhscrcpyControlChannel : IOhscrcpyControlChannel
     private const string AxisDownApi = "AxisDown";
     private const string AxisStopApi = "AxisStop";
 
-    /// <summary>Gesture API names accepted by the UI Test daemon.
-    /// <para>UI Test 守护进程接受的手势 API 名称。</para></summary>
     private static readonly HashSet<string> GestureApis = new(StringComparer.Ordinal)
     {
         "touchDown",
@@ -299,11 +270,11 @@ internal sealed class OhscrcpyControlChannel : IOhscrcpyControlChannel
         EnqueueGesture(AxisStopApi, x, y);
     }
 
-    /// <summary>Queues one OpenHarmony key action through <c>uinput</c>.
-    /// <para>经 <c>uinput</c> 排队一次 OpenHarmony 按键动作。</para>
+    /// <summary>Queues one HDC key action through <c>uinput</c>.
+    /// <para>经 <c>uinput</c> 排队一次 HDC 按键动作。</para>
     /// </summary>
-    /// <param name="keyCode">OpenHarmony key code; negative values are rejected.
-    /// <para>OpenHarmony 键码；负值会被拒绝。</para></param>
+    /// <param name="keyCode">HDC key code; negative values are rejected.
+    /// <para>HDC 键码；负值会被拒绝。</para></param>
     /// <param name="action">Down, up or a full press. <para>按下、抬起或完整按压。</para></param>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="keyCode"/> is negative, or
     /// <paramref name="action"/> is not a defined value. <para><paramref name="keyCode"/> 为负数，或
@@ -955,18 +926,10 @@ internal sealed class OhscrcpyControlChannel : IOhscrcpyControlChannel
         return false;
     }
 
-    /// <summary>One queued gesture call. <para>一条已排队的手势调用。</para></summary>
     private readonly record struct GestureCall(string Api, int X, int Y);
 
-    /// <summary>The press still in progress, tracked so disposal can release it.
-    /// <para>仍在进行中的按压，用于在释放时结束它。</para></summary>
     private readonly record struct HeldPress(string ReleaseApi, int X, int Y);
 
-    /// <summary>
-    /// Serializes request/response pairs over one control stream and parses the reply incrementally, so TCP
-    /// fragmentation does not need a message delimiter.
-    /// <para>在单条控制流上串行化请求/响应，并以增量方式解析回复，使 TCP 分片不需要消息分隔符。</para>
-    /// </summary>
     private sealed class Utf8JsonRpcPipe(Stream stream) : IDisposable
     {
         private readonly SemaphoreSlim _gate = new(1, 1);
@@ -1102,8 +1065,4 @@ internal sealed class OhscrcpyControlChannel : IOhscrcpyControlChannel
     }
 }
 
-/// <summary>
-/// The UI Test daemon answered a control request with an application-level <c>exception</c> property.
-/// <para>UI Test 守护进程用应用级 <c>exception</c> 属性回复了一条控制请求。</para>
-/// </summary>
 internal sealed class OhscrcpyControlApiException(string message) : IOException(message);

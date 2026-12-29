@@ -6,10 +6,6 @@ using UotanStudio.Comm.Transports.Usb.Abstractions;
 
 namespace UotanStudio.Comm.Protocols.Adb;
 
-/// <summary>
-/// Represents an ADB protocol session over a device transport.
-/// <para>表示基于设备传输的 ADB 协议会话。</para>
-/// </summary>
 internal sealed class AdbSession : IProtocolSession, IAdbDeviceSession, IGracefulProtocolShutdown
 {
     private bool _disposed;
@@ -71,11 +67,6 @@ internal sealed class AdbSession : IProtocolSession, IAdbDeviceSession, IGracefu
     /// <para>已连接、已认证且未释放时为 <see langword="true"/>。</para></value>
     public bool IsConnected => Connection.IsConnected && !_disposed;
 
-    /// <summary>
-    /// Gets the ADB connection.
-    /// <para>获取 ADB 连接。</para>
-    /// </summary>
-    /// <value>The connection owning the message loop.<para>持有消息循环的连接。</para></value>
     internal AdbConnection Connection { get; }
 
     /// <summary>

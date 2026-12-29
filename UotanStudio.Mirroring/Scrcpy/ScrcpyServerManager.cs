@@ -3,31 +3,15 @@ using UotanStudio.Comm.Contracts;
 
 namespace UotanStudio.Mirroring;
 
-/// <summary>
-/// Deploys and launches the scrcpy server on a device over the self-hosted
-/// ADB wire stack (sync push + long-lived shell stream).
-/// <para>基于自研 ADB wire 栈（sync push + 长驻 shell 流）在设备上部署并启动 scrcpy 服务端。</para>
-/// </summary>
-/// <remarks>
-/// The server is pushed once to <see cref="ScrcpyConstants.ServerDevicePath"/>
-/// and started via <c>CLASSPATH=... app_process</c>. The returned shell stream
-/// must stay open for the lifetime of the session — the server exits when the
-/// shell stream closes (its stdout is the server log).
-/// <para>服务端一次性推送到 <see cref="ScrcpyConstants.ServerDevicePath"/>，经
-/// <c>CLASSPATH=... app_process</c> 启动。返回的 shell 流须在会话生命周期内保持
-/// 打开——shell 流关闭时服务端随之退出（其 stdout 即服务端日志）。</para>
-/// </remarks>
 internal static class ScrcpyServerManager
 {
-    /// <summary>How long the kill command is given to report before the caller moves on.
-    /// <para>结束命令在调用方继续之前被允许上报的时长。</para></summary>
     private const int ReplyWaitMilliseconds = 3000;
 
-    /// <summary>Pushes the scrcpy server jar to the device.
-    /// <para>将 scrcpy 服务端 jar 推送到设备。</para></summary>
+    /// <summary>Pushes the mirroring server jar to the device.
+    /// <para>将 投屏 服务端 jar 推送到设备。</para></summary>
     /// <param name="session">An established ADB session.<para>已建立的 ADB 会话。</para></param>
-    /// <param name="localJarPath">Path of the bundled <c>scrcpy-server</c> jar.
-    /// <para>随附 <c>scrcpy-server</c> jar 的本地路径。</para></param>
+    /// <param name="localJarPath">Path of the local mirroring server jar.
+    /// <para>投屏服务端 jar 的本地路径。</para></param>
     /// <param name="cancellationToken">Cancels the push between sync packets.
     /// <para>在 sync 数据包之间取消推送。</para></param>
     /// <returns>A task that completes once the device has accepted the transfer.
@@ -81,8 +65,8 @@ internal static class ScrcpyServerManager
     }
 
     /// <summary>
-    /// Forces any running scrcpy server process to exit.
-    /// <para>强制退出设备上正在运行的 scrcpy 服务端进程。</para>
+    /// Forces any running mirroring server process to exit.
+    /// <para>强制退出设备上正在运行的 投屏 服务端进程。</para>
     /// </summary>
     /// <param name="session">An established ADB session. <para>已建立的 ADB 会话。</para></param>
     /// <param name="cancellationToken">Cancels the reply wait. <para>取消应答等待。</para></param>

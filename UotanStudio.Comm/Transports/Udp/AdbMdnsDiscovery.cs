@@ -6,27 +6,6 @@ using ZLinq;
 
 namespace UotanStudio.Comm.Transports.Udp;
 
-/// <summary>
-/// Discovers ADB devices on the local network via mDNS, implemented on the NuGet
-/// package <c>Makaretu.Dns.Multicast</c> (pure managed .NET multicast DNS) — no
-/// external adb binary, no adb server, no proxy. It covers the Android 11+ TLS
-/// pairing/connect services and the legacy adb service.
-/// <para>通过 mDNS 在本地网络发现 ADB 设备：基于 NuGet 包
-/// <c>Makaretu.Dns.Multicast</c>（纯托管 .NET 组播 DNS）实现，不依赖外部 adb
-/// 二进制、adb server 或代理，覆盖
-/// Android 11+ 的 TLS 配对/连接服务与较早的 adb 服务。</para>
-/// </summary>
-/// <remarks>
-/// A browse keeps one <see cref="MulticastService"/> alive for its whole deadline and
-/// re-queries on a fixed interval. A responder answers a PTR query with the instance record in the
-/// answer section and the records needed to dial the service in the additional section, so the
-/// missing pieces are fetched with follow-up SRV and address queries rather than by restarting the
-/// socket; recreating that socket per poll would re-join the multicast group on every attempt and
-/// drop the announcements received in between.
-/// <para>一次浏览在整个期限内保留同一个 <see cref="MulticastService"/>，并按固定间隔重新查询。应答方
-/// 响应 PTR 查询时把实例记录放在应答段，把真正拨号所需的记录放在附加段，因此缺失部分靠后续的 SRV 与地址
-/// 查询补齐，而不是重启套接字；每次轮询都重建套接字会在每轮重新加入组播组，并丢掉期间收到的广播。</para>
-/// </remarks>
 internal static class AdbMdnsDiscovery
 {
     /// <summary>
@@ -65,49 +44,23 @@ internal static class AdbMdnsDiscovery
     private static readonly TimeSpan MatchInterval = TimeSpan.FromMilliseconds(400);
     private static readonly TimeSpan RequeryInterval = TimeSpan.FromSeconds(2);
 
-    /// <summary>
-    /// Extra window kept open after the pairing instance resolves, so the connect instance advertised
-    /// alongside it is collected in the same session.
-    /// <para>配对实例解析后继续保留的额外窗口，使同时广播的连接实例在同一会话中被收集。</para>
-    /// </summary>
     private static readonly TimeSpan PairingMatchGrace = TimeSpan.FromMilliseconds(1500);
 
-    /// <summary>
-    /// Extra window kept open after a secure connect instance resolves, so the records of the same burst
-    /// are collected before the browse returns them.
-    /// <para>安全连接实例解析后继续保留的额外窗口，使同一批广播中的记录在浏览返回前被收集。</para>
-    /// </summary>
     private static readonly TimeSpan ConnectMatchGrace = TimeSpan.FromMilliseconds(800);
 
-    /// <summary>
-    /// Service type of the Android 11+ secure connect service without the <c>.local</c> suffix, i.e. the
-    /// text the adb server uses when it keys an auto-connected transport by DNS-SD instance name.
-    /// <para>Android 11+ 安全连接服务的类型名（不含 <c>.local</c>），即 adb server 以 DNS-SD 实例名
-    /// 作为自动连接传输键时使用的文本。</para>
-    /// </summary>
     internal const string AdbTlsConnectTypeName = "_adb-tls-connect._tcp";
 
     private const int MaxInstances = 64;
     private const int MaxAddresses = 128;
 
-    /// <summary>Upper bound of DNS questions sent in one unicast round.
-    /// <para>单轮单播问询发送的 DNS 问题数上限。</para></summary>
     private const int MaxUnicastQueries = 24;
 
-    /// <summary>Largest datagram accepted from a unicast mDNS answer.
-    /// <para>可接受的单播 mDNS 应答数据报上限。</para></summary>
     private const int MaxDatagramBytes = 9000;
 
-    /// <summary>Spacing between unicast query rounds while the device has not answered.
-    /// <para>设备未应答时两轮单播问询之间的间隔。</para></summary>
     private static readonly TimeSpan UnicastQueryInterval = TimeSpan.FromMilliseconds(600);
 
-    /// <summary>Per-receive wait before the unicast loop feeds the next query round.
-    /// <para>单播循环在进入下一轮问询前对每次接收的等待时长。</para></summary>
     private static readonly TimeSpan UnicastReceivePoll = TimeSpan.FromMilliseconds(150);
 
-    /// <summary>Unicast window used when a multicast browse produced no matching connect instance.
-    /// <para>组播浏览未产生匹配的连接实例时使用的单播窗口。</para></summary>
     private static readonly TimeSpan UnicastFallbackWindow = TimeSpan.FromSeconds(1.5);
 
     /// <summary>
@@ -806,7 +759,7 @@ internal static class AdbMdnsDiscovery
         internal void AddServiceType(string serviceType) =>
             _serviceTypes.TryAdd(AdbMdnsDiscovery.NormalizeServiceType(serviceType), 0);
 
-        /// <summary>The SRV port; zero until an SRV record resolves it. SRV 端口；解析到 SRV 记录前为 0。</summary>
+        /// <summary>The SRV port; zero until an SRV record resolves it. <para>SRV 端口；解析到 SRV 记录前为 0。</para></summary>
         public int Port { get; set; }
 
         /// <summary>When the SRV record was last received; <see cref="DateTime.MinValue"/> before the first
@@ -816,10 +769,10 @@ internal static class AdbMdnsDiscovery
         /// 新端口重新广播，因此最新记录才对应正在应答的服务。</para></summary>
         public DateTime LastSeenUtc { get; set; }
 
-        /// <summary>The SRV target host name. SRV 目标主机名。</summary>
+        /// <summary>The SRV target host name. <para>SRV 目标主机名。</para></summary>
         public string? HostName { get; set; }
 
-        /// <summary>The TXT-record properties. TXT 记录属性。</summary>
+        /// <summary>The TXT-record properties. <para>TXT 记录属性。</para></summary>
         public Dictionary<string, string> Properties { get; } = new(StringComparer.OrdinalIgnoreCase);
     }
 
@@ -904,13 +857,4 @@ internal static class AdbMdnsDiscovery
         device.Addresses.Any(candidate => SameAddress(candidate, address));
 }
 
-/// <summary>
-/// One browse session's pairing result: the resolved pairing instance plus the secure connect
-/// instances collected before it resolved.
-/// <para>一次浏览会话的配对结果：解析出的配对实例，以及在解析前后收集到的安全连接实例。</para>
-/// </summary>
-/// <param name="Pairing">The pairing instance, or <c>null</c> when it never appeared.
-/// <para>配对实例；始终未出现时为 <c>null</c>。</para></param>
-/// <param name="ConnectCandidates">Every secure connect instance seen in the same window.
-/// <para>同一窗口内看到的全部安全连接实例。</para></param>
 internal sealed record AdbPairingSnapshot(MdnsDevice? Pairing, IReadOnlyList<MdnsDevice> ConnectCandidates);

@@ -196,12 +196,8 @@ public sealed class SunxiFesHandoff
     /// <para>服务槽位接受的板级配置上限。</para></summary>
     public const int BoardConfigSlotLength = 512 * 1024;
 
-    /// <summary>Offset of the initialization-failure flag inside the parameter area.
-    /// <para>参数区中初始化失败标志的偏移。</para></summary>
     private const int DramInitFlagOffset = 0;
 
-    /// <summary>Offset of the rewrite flag inside the parameter area.
-    /// <para>参数区中重写标志的偏移。</para></summary>
     private const int DramUpdateFlagOffset = 4;
 
     private readonly Func<CancellationToken, Task<SunxiFesSession>> _reopenService;

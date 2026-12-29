@@ -3,12 +3,6 @@ using System.Net.Http.Headers;
 
 namespace UotanStudio.Mirroring;
 
-/// <summary>
-/// Opens the device gRPC endpoints used by the pushed capture library. Implementations must not expose device
-/// sockets to the mirroring layer; the HTTP/2 connection runs over a loopback port that Comm already forwarded.
-/// <para>打开推送采集库使用的设备 gRPC 端点。实现不得向投屏层暴露设备套接字；HTTP/2 连接只经过 Comm 已转发的
-/// 回环端口。</para>
-/// </summary>
 internal interface IOhoscrcpyVideoTransport : IDisposable
 {
     /// <summary>Starts the server-streaming video call and returns the response body.
@@ -27,27 +21,11 @@ internal interface IOhoscrcpyVideoTransport : IDisposable
     void RequestKeyFrame(CancellationToken cancellationToken);
 }
 
-/// <summary>
-/// Standard gRPC-over-HTTP/2 client for the device extension, using a prior-knowledge cleartext HTTP/2
-/// connection. <para>面向设备扩展的标准 gRPC-over-HTTP/2 客户端，使用明文 HTTP/2 的先验知识连接。</para>
-/// </summary>
-/// <remarks>
-/// The contract is small enough that a full gRPC stack would add reflection and trimming surface for two
-/// unary calls and one server stream; this class frames the empty request and reads the response messages
-/// directly. It never sends or accepts compressed messages and bounds every payload.
-/// <para>契约足够小，引入完整 gRPC 栈只会为两个一元调用和一个服务端流增加反射与裁剪面；本类直接为空的请求分帧并读取
-/// 响应消息。它不发送也不接受压缩消息，并对每个负载设界。</para>
-/// </remarks>
 internal sealed class OhoscrcpyGrpcTransport : IOhoscrcpyVideoTransport
 {
     private const int DefaultVideoReadyBudgetMs = 15_000;
-    /// <summary>Per-attempt bound for one video <c>onStart</c> request, so a tunnel that accepts the
-    /// connection but never answers cannot hang the start. <para>单次视频 <c>onStart</c> 请求的时限，使接受连接
-    /// 却永不应答的隧道不会把启动挂死。</para></summary>
     private const int VideoAttemptTimeoutMs = 4000;
 
-    /// <summary>Per-attempt bound for one unary <c>onRequestIDRFrame</c> call.
-    /// <para>单次一元 <c>onRequestIDRFrame</c> 调用的时限。</para></summary>
     private const int KeyFrameAttemptTimeoutMs = 3000;
 
     private const int FirstRetryDelayMs = 250;

@@ -1,8 +1,8 @@
 namespace UotanStudio.Comm.Protocols.Hdc;
 
 /// <summary>
-/// HDC protocol constants aligned with OpenHarmony (hdc_define.h, define_enum.h).
-/// <para>与 OpenHarmony 对齐的 HDC 协议常量。</para>
+/// HDC protocol constants.
+/// <para>HDC 协议常量。</para>
 /// </summary>
 public static class HdcConstants
 {
@@ -113,8 +113,8 @@ public static class HdcConstants
 }
 
 /// <summary>
-/// HDC wire command identifiers (OpenHarmony, define_enum.h HdcCommand).
-/// <para>HDC 线命令标识符（OpenHarmony，define_enum.h HdcCommand）。</para>
+/// HDC wire command identifiers.
+/// <para>HDC 线命令标识符。</para>
 /// </summary>
 public enum HdcCommand : ushort
 {
@@ -258,15 +258,11 @@ public enum HdcCommand : ushort
     HeartbeatMsg = 5000,
 }
 
-/// <summary>
-/// HDC connection transport types.
-/// <para>HDC 连接传输类型。</para>
-/// </summary>
 internal enum HdcConnType : byte
 {
-    /// <summary>USB transport. USB 传输。</summary>
+    /// <summary>USB transport. <para>USB 传输。</para></summary>
     Usb = 0,
-    /// <summary>TCP/IP transport. TCP/IP 传输。</summary>
+    /// <summary>TCP/IP transport. <para>TCP/IP 传输。</para></summary>
     Tcp = 1,
     /// <summary>
     /// Serial transport.
@@ -285,10 +281,6 @@ internal enum HdcConnType : byte
     Unknown = 4,
 }
 
-/// <summary>
-/// HDC connection status flags.
-/// <para>HDC 连接状态标志。</para>
-/// </summary>
 internal enum HdcConnStatus : byte
 {
     /// <summary>
@@ -318,10 +310,6 @@ internal enum HdcConnStatus : byte
     Unauthorized = 4,
 }
 
-/// <summary>
-/// USB option byte values for HDC USB framing.
-/// <para>HDC USB 帧的选项字节值。</para>
-/// </summary>
 internal enum HdcUsbOption : byte
 {
     /// <summary>
@@ -336,10 +324,6 @@ internal enum HdcUsbOption : byte
     Reset = 2,
 }
 
-/// <summary>
-/// HDC message severity levels.
-/// <para>HDC 消息严重性级别。</para>
-/// </summary>
 internal enum HdcMessageLevel : byte
 {
     /// <summary>

@@ -12,13 +12,6 @@ namespace UotanStudio.Comm.Devices.Services;
 /// </summary>
 public sealed partial class DeviceController
 {
-    /// <summary>
-    /// Outstanding loans keyed by the lease they borrow, one entry per loan rather than one per lease: a settled device
-    /// hands out the same <see cref="DeviceLease"/> instance to every borrower, so a lease-keyed single value would let a
-    /// later borrow overwrite an earlier one and leave that claim unreturned.
-    /// <para>按所借租约登记的未归还借用；每条借用各占一条记录，而不是每份租约一条：已稳定设备把同一个
-    /// <see cref="DeviceLease"/> 实例交给每个借用方，因此“每租约一个值”会让后一次借用覆盖前一次，留下永不归还的认领。</para>
-    /// </summary>
     private readonly ConcurrentDictionary<DeviceLease, LoanLedger> _activeLoans = new();
 
     private IDeviceOperationPort? _operations;
@@ -278,19 +271,8 @@ public sealed partial class DeviceController
         }
     }
 
-    /// <summary>
-    /// Number of snapshot opens attempted for one loan while a concurrent refresh keeps retiring the snapshot.
-    /// <para>并发刷新不断使快照过期时，一次借用最多尝试的快照打开次数。</para>
-    /// </summary>
     private const int DiscoveredOpenAttempts = 3;
 
-    /// <summary>
-    /// The loans one lease handed out, in the order they were issued. A ledger is only reachable while it holds at least
-    /// one loan, and its own lock serializes issue against return so two concurrent borrows of one device each keep a
-    /// distinct record.
-    /// <para>一份租约发出的全部借用，按发出顺序排列。只有仍持有至少一条借用时台账才可达；它自身的锁把发出与归还串行化，
-    /// 因此同一设备的两次并发借用各保留独立记录。</para>
-    /// </summary>
     private sealed class LoanLedger
     {
         private readonly Lock _gate = new();

@@ -298,11 +298,11 @@ public sealed class TegraRcmHeaderLayout
 /// </summary>
 /// <remarks>
 /// This is a pure codec. It never touches USB and never performs RSA-PSS signing: <see cref="Create"/> computes
-/// the zero-key AES-CMAC over <see cref="SignedData"/> that the vendor tool writes into every host message, and
+/// the zero-key AES-CMAC over <see cref="SignedData"/>, and
 /// leaves the RSA modulus and RSA-PSS signature zeroed because those need a private key the caller has not
 /// supplied. Device replies are not shaped like host messages, so they travel through <see cref="TegraRcmReply"/>
 /// instead.
-/// <para>本类型只是编解码器，不接触 USB，也不执行 RSA-PSS 签名：<see cref="Create"/> 按厂商工具的做法对
+/// <para>本类型只是编解码器，不接触 USB，也不执行 RSA-PSS 签名：<see cref="Create"/> 对
 /// <see cref="SignedData"/> 计算零密钥 AES-CMAC 并写入每条主机消息，而 RSA 模数与 RSA-PSS 签名保持为零，因为那需要
 /// 调用方尚未提供的私钥。设备应答与主机消息形态不同，经 <see cref="TegraRcmReply"/> 表示。</para>
 /// </remarks>

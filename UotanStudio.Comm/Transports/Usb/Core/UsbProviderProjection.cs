@@ -7,10 +7,6 @@ using UotanStudio.Comm.Transports.Usb.Backend;
 
 namespace UotanStudio.Comm.Transports.Usb.Core;
 
-/// <summary>
-/// Projects backend <see cref="UsbDevice"/> lists into session or info collections, applying optional filters.
-/// <para>将后端 <see cref="UsbDevice"/> 列表投影为会话或信息集合，并应用可选过滤器。</para>
-/// </summary>
 internal static class UsbProviderProjection
 {
     /// <summary>

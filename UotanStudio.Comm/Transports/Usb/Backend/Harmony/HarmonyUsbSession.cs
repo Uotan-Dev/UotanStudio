@@ -2,17 +2,6 @@ using System.Runtime.InteropServices;
 
 namespace UotanStudio.Comm.Transports.Usb.Backend.Harmony;
 
-/// <summary>
-/// An opened mobile HarmonyOS device: a USB Manager pipe plus the kernel descriptor it handed out.
-/// <para>已打开的移动鸿蒙设备：一个 USB Manager 管道及其交出的内核描述符。</para>
-/// </summary>
-/// <remarks>
-/// Closing is split the way the service defines it: the descriptor is the service's resource, so
-/// <c>OH_UsbManager_ClosePipe</c> releases it and this type must not also close the integer. Interfaces are
-/// claimed and transferred through the documented usbfs ioctls on that descriptor.
-/// <para>关闭按服务的定义拆分：描述符属于服务资源，由 <c>OH_UsbManager_ClosePipe</c> 释放，本类型不得再关闭该整数。
-/// 接口申请与传输经该描述符上文档化的 usbfs ioctl 完成。</para>
-/// </remarks>
 internal sealed class HarmonyUsbSession : IHarmonyUsbSession
 {
     private readonly HarmonyUsbPipeNative _pipe;
@@ -31,9 +20,6 @@ internal sealed class HarmonyUsbSession : IHarmonyUsbSession
         FileDescriptor = fileDescriptor;
     }
 
-    /// <summary>Gets the kernel descriptor the service handed out.
-    /// <para>获取服务交出的内核描述符。</para>
-    /// </summary>
     internal int FileDescriptor { get; }
 
     /// <summary>

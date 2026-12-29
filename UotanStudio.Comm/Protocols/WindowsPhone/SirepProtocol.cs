@@ -3,29 +3,10 @@ using System.Text;
 
 namespace UotanStudio.Comm.Protocols.WindowsPhone;
 
-/// <summary>
-/// One decoded Windows Phone 8.1 Sirep frame: the request or response kind, the four-character operation,
-/// the transaction id and the payload that follows the 20-byte header.
-/// <para>一条解码后的 Windows Phone 8.1 Sirep 帧：请求或应答种类、四字符操作、事务 ID，以及 20 字节头之后的负载。</para>
-/// </summary>
-/// <param name="Kind">"Rqst" or "Rspn". <para>"Rqst" 或 "Rspn"。</para></param>
-/// <param name="Operation">The four-character operation, for example "Eci0". <para>四字符操作，例如 "Eci0"。</para></param>
-/// <param name="TransactionId">The transaction id echoed by the reply. <para>应答回显的事务 ID。</para></param>
-/// <param name="Payload">The bytes after the 20-byte header. <para>20 字节头之后的字节。</para></param>
 internal readonly record struct SirepPacket(string Kind, string Operation, uint TransactionId, byte[] Payload);
 
-/// <summary>
-/// The attributes and size returned by a Sirep <c>Gfi0</c> file-information reply.
-/// <para>Sirep <c>Gfi0</c> 文件信息应答返回的属性与大小。</para>
-/// </summary>
-/// <param name="Attributes">File attributes at payload offset 4. <para>负载偏移 4 的文件属性。</para></param>
-/// <param name="Size">File size at payload offset 36. <para>负载偏移 36 的文件大小。</para></param>
 internal readonly record struct SirepFileInfo(uint Attributes, uint Size);
 
-/// <summary>
-/// The role a Sirep <c>Gfl0</c> reply plays in the streamed file download.
-/// <para>Sirep <c>Gfl0</c> 应答在流式文件下载中承担的角色。</para>
-/// </summary>
 internal enum SirepFileChunkKind
 {
     /// <summary>A <c>Dton</c> reply: data follows the four-byte marker. <para><c>Dton</c> 应答：四字节标记之后是数据。</para></summary>
@@ -38,18 +19,8 @@ internal enum SirepFileChunkKind
     Complete,
 }
 
-/// <summary>
-/// One parsed <c>Gfl0</c> reply: its role and the data bytes it contributes.
-/// <para>一条解析后的 <c>Gfl0</c> 应答：其角色与贡献的数据字节。</para>
-/// </summary>
-/// <param name="Kind">The reply role. <para>应答角色。</para></param>
-/// <param name="Data">The data carried by the reply, empty for <see cref="SirepFileChunkKind.Complete"/>. <para>应答携带的数据；<see cref="SirepFileChunkKind.Complete"/> 时为空。</para></param>
 internal readonly record struct SirepFileChunk(SirepFileChunkKind Kind, byte[] Data);
 
-/// <summary>
-/// Thrown when a Sirep operation reports a negative little-endian HRESULT, or when a Sirep frame cannot be decoded.
-/// <para>当 Sirep 操作报告负的小端 HRESULT，或 Sirep 帧无法解码时抛出。</para>
-/// </summary>
 internal sealed class SirepException : IOException
 {
     /// <summary>
@@ -69,15 +40,6 @@ internal sealed class SirepException : IOException
     public string Operation { get; }
 }
 
-/// <summary>
-/// Builds and parses the Windows Phone 8.1 Sirep wire format: <c>Srp0</c>, a little-endian total length,
-/// <c>Rqst</c> or <c>Rspn</c>, a four-character operation, a little-endian transaction id and the payload, with
-/// a default single-packet limit of 4096 bytes. The operation bodies are exposed separately so callers and tests
-/// can compose frames without a transport, while <see cref="SirepClient"/> drives a duplex <see cref="Stream"/>.
-/// <para>构造并解析 Windows Phone 8.1 Sirep 线格式：<c>Srp0</c>、小端总长度、<c>Rqst</c> 或 <c>Rspn</c>、四字符操作、
-/// 小端事务 ID 与负载，默认单包上限 4096 字节。各操作载荷单独公开，使调用方与测试无需传输层即可组帧；
-/// <see cref="SirepClient"/> 则在双工 <see cref="Stream"/> 上驱动请求。</para>
-/// </summary>
 internal static class SirepProtocol
 {
     /// <summary>Size in bytes of the fixed Sirep frame header. <para>Sirep 固定帧头字节数。</para></summary>
@@ -126,7 +88,7 @@ internal static class SirepProtocol
     /// <summary>Operation that launches a process. <para>启动进程的操作。</para></summary>
     public const string SprOperation = "Spr0";
 
-    /// <summary>Default launch flags: 0x10, the value the reference client sends. <para>默认启动标志：0x10，参考客户端发送的值。</para></summary>
+    /// <summary>Default launch flags: 0x10. <para>默认启动标志：0x10。</para></summary>
     public const uint LaunchFlags = 0x10;
 
     /// <summary>Default client identifier sent with <c>Eci0</c>. <para>随 <c>Eci0</c> 发送的默认客户端标识。</para></summary>
@@ -135,7 +97,7 @@ internal static class SirepProtocol
     /// <summary>Default per-request timeout used by <see cref="SirepClient"/>. <para><see cref="SirepClient"/> 使用的默认单请求超时。</para></summary>
     public const int DefaultTimeoutMs = 30000;
 
-    /// <summary>Size in bytes the reference documents for the <c>Eci0</c> reply payload. <para>参考文档记载的 <c>Eci0</c> 应答负载字节数。</para></summary>
+    /// <summary>Size in bytes for the <c>Eci0</c> reply payload. <para><c>Eci0</c> 应答负载字节数。</para></summary>
     public const int EciReplyLength = 32;
 
     /// <summary>
@@ -430,13 +392,7 @@ internal static class SirepProtocol
     /// <para>校验 <c>Eci0</c> 应答负载：偏移 0 的小端 HRESULT 不得为负值。</para>
     /// </summary>
     /// <param name="payload">The <c>Eci0</c> reply payload. <para><c>Eci0</c> 应答负载。</para></param>
-    /// <remarks>
-    /// The reference protocol notes describe a 32-byte reply and a status field at offset 20 that is zero on success,
-    /// without saying whether that offset counts from the frame or the payload; the reference client only checks the
-    /// HRESULT at payload offset 0, which is what this method validates.
-    /// <para>参考协议说明记载应答为 32 字节、偏移 20 的状态字段成功时为 0，但未说明该偏移从帧还是负载起算；
-    /// 参考客户端只检查负载偏移 0 的 HRESULT，本方法同样只校验该字段。</para>
-    /// </remarks>
+    ///
     /// <exception cref="InvalidDataException">The payload has fewer than four bytes. <para>负载不足四个字节。</para></exception>
     /// <exception cref="SirepException">The HRESULT is negative. <para>HRESULT 为负值。</para></exception>
     public static void ValidateEciReply(ReadOnlySpan<byte> payload)
@@ -562,16 +518,6 @@ internal static class SirepProtocol
     }
 }
 
-/// <summary>
-/// Sirep request client over a duplex stream, for example the tunnel stream returned by
-/// <see cref="IpOverUsbSession.OpenStreamAsync"/>. It owns transaction numbering and timeout handling but no USB
-/// resource, so tests can drive it with an in-memory stream. Requests time out after <c>timeoutMs</c>; the
-/// timeout surfaces as <see cref="TimeoutException"/> while caller cancellation surfaces as
-/// <see cref="OperationCanceledException"/>.
-/// <para>运行在双工流（例如 <see cref="IpOverUsbSession.OpenStreamAsync"/> 返回的隧道流）上的 Sirep 请求客户端。
-/// 它负责事务编号与超时处理但不持有 USB 资源，因此测试可用内存流驱动。请求在 <c>timeoutMs</c> 后超时，
-/// 表现为 <see cref="TimeoutException"/>；调用方取消则表现为 <see cref="OperationCanceledException"/>。</para>
-/// </summary>
 internal sealed class SirepClient
 {
     private readonly Stream _stream;
@@ -776,14 +722,8 @@ internal sealed class SirepClient
         }
     }
 
-    /// <summary>
-    /// Validates the reply kind and transaction id. The reply operation tag is deliberately not compared: the phone
-    /// answers with its own tag (a Lumia 925 replies to <c>Eci0</c> with <c>Rspn</c> operation <c>Ger0</c> and a
-    /// non-negative status payload), and the reference client ignores that tag, so requiring it would reject a valid
-    /// reply.
-    /// <para>校验应答种类与事务 ID。特意不比较应答操作标记：手机以自身标记作答（Lumia 925 对 <c>Eci0</c> 回复 <c>Rspn</c>
-    /// 操作 <c>Ger0</c> 与非负状态负载），参考客户端忽略该标记，强制比较会拒绝合法应答。</para>
-    /// </summary>
+    /// <summary>Validates the reply kind and transaction ID. The phone may use a different operation tag.
+    /// <para>校验应答类型与事务 ID；设备可使用不同的操作标记。</para></summary>
     /// <param name="reply">The reply frame. <para>应答帧。</para></param>
     /// <param name="transactionId">The expected transaction id. <para>期望的事务 ID。</para></param>
     /// <exception cref="InvalidDataException">The reply is not a response or echoes another transaction id. <para>应答不是响应帧或回显了另一个事务 ID。</para></exception>

@@ -17,7 +17,6 @@ public sealed class SunxiFesSession : SunxiEfexSession
     /// <para>单次擦除确认在运行失败前允许的最长等待，单位为毫秒。</para></summary>
     public const int EraseTimeoutMilliseconds = 300_000;
 
-    /// <summary>Length of the erase request payload. <para>擦除请求负载的长度。</para></summary>
     private const int EraseRequestSize = 16;
 
     /// <summary>Creates a FES session over one bulk transport. <para>在一条批量传输之上创建 FES 会话。</para></summary>

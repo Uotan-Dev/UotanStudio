@@ -6,24 +6,8 @@ using ZLinq;
 
 namespace UotanStudio.Comm.Protocols.Adb;
 
-/// <summary>
-/// One row of the mDNS table a running adb server maintains under
-/// <c>host:mdns:services</c>, holding a dial-ready device address and TCP port.
-/// <para>正在运行的 adb server 在 <c>host:mdns:services</c> 下维护的 mDNS 表中的一行，
-/// 包含可直接拨号的设备地址与 TCP 端口。</para>
-/// </summary>
-/// <param name="Instance">The DNS-SD instance label advertised by the phone.
-/// <para>手机广播的 DNS-SD 实例标签。</para></param>
-/// <param name="ServiceType">The service type without a trailing dot.
-/// <para>不带尾点的服务类型。</para></param>
-/// <param name="Host">The resolved device IP address. <para>已解析的设备 IP 地址。</para></param>
-/// <param name="Port">The resolved service TCP port. <para>已解析的服务 TCP 端口。</para></param>
 internal sealed record AdbServerMdnsEntry(string Instance, string ServiceType, string Host, int Port);
 
-/// <summary>
-/// Reports how the server answered an mDNS table request.
-/// <para>报告 server 对 mDNS 表请求的应答情况。</para>
-/// </summary>
 internal enum AdbServerMdnsStatus
 {
     /// <summary>The server answered and returned its current rows.
@@ -39,10 +23,6 @@ internal enum AdbServerMdnsStatus
     TransientFailure,
 }
 
-/// <summary>
-/// Reads the adb server's own mDNS table over its control socket.
-/// <para>通过 adb server 的控制套接字读取其自身的 mDNS 表。</para>
-/// </summary>
 internal static class AdbServerMdns
 {
     private const string ServicesCommand = "host:mdns:services";
@@ -305,22 +285,7 @@ internal static class AdbServerMdns
         new(entry.Instance, null, entry.Port, [entry.Host], EmptyProperties, entry.ServiceType);
 }
 
-/// <summary>
-/// Outcome of one <c>host:mdns:services</c> request.
-/// <para>一次 <c>host:mdns:services</c> 请求的结果。</para>
-/// </summary>
-/// <param name="Status">How the server answered. <para>server 的应答情况。</para></param>
-/// <param name="Entries">The current rows. <para>当前的表内容。</para></param>
 internal readonly record struct AdbServerMdnsQuery(AdbServerMdnsStatus Status,
     IReadOnlyList<AdbServerMdnsEntry> Entries);
 
-/// <summary>
-/// Outcome of a poll loop over the server's mDNS table.
-/// <para>对 server 的 mDNS 表进行轮询循环的结果。</para>
-/// </summary>
-/// <param name="Supported">Whether the server answered the command during the loop;
-/// <c>false</c> means no mDNS table is exposed.
-/// <para>循环期间 server 是否应答了该命令；为 <c>false</c> 表示未暴露 mDNS 表。</para></param>
-/// <param name="Entry">The matching row, or <c>null</c> when the deadline passed without
-/// one. <para>匹配的行；期限到期仍无匹配时为 <c>null</c>。</para></param>
 internal readonly record struct AdbServerMdnsLookup(bool Supported, AdbServerMdnsEntry? Entry);

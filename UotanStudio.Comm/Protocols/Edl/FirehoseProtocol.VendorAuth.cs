@@ -41,11 +41,6 @@ public partial class FirehoseProtocol
     /// </summary>
     public const int VendorSignatureLength = 256;
 
-    /// <summary>
-    /// The target log token that marks a completed authentication; a refusal uses the noun form
-    /// "authentication" and therefore never matches it.
-    /// <para>标记认证完成的目标日志记号；拒绝时使用的是名词形式 "authentication"，因此不会与之匹配。</para>
-    /// </summary>
     internal const string AuthenticatedLogToken = "authenticated";
 
     /// <summary>

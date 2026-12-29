@@ -6,13 +6,6 @@ using UotanStudio.Comm.Transports.Usb.Abstractions;
 
 namespace UotanStudio.Comm.Transports.Usb.Core;
 
-/// <summary>
-/// Caches the first full USB enumeration and applies later hotplug events incrementally: only the device a
-/// hint names is re-probed, every other device is served from the cache without backend I/O. A hint that
-/// cannot name exactly one cached device falls back to a complete enumeration before any mutation is kept.
-/// <para>缓存首次全量枚举，并以增量方式应用后续热插拔事件：只重新探测提示点名的设备，其余设备直接从
-/// 缓存供给、不产生后端 I/O。若提示无法唯一指向一台已缓存设备，则先回退到完整枚举，再保留结果。</para>
-/// </summary>
 internal sealed class UsbEnumerationSnapshot
 {
     private readonly Lock _gate = new();
@@ -76,8 +69,6 @@ internal sealed class UsbEnumerationSnapshot
         }
     }
 
-    /// <summary>Gets a cached inventory, or an empty list before the first pass.
-    /// <para>获取缓存清单；首轮之前返回空列表。</para></summary>
     internal IReadOnlyList<UsbDeviceInfo> Current
     {
         get
@@ -102,7 +93,6 @@ internal sealed class UsbEnumerationSnapshot
         }
     }
 
-    /// <summary>Gets whether a baseline pass has completed. <para>获取基线轮次是否已完成。</para></summary>
     internal bool HasBaseline
     {
         get
@@ -114,8 +104,6 @@ internal sealed class UsbEnumerationSnapshot
         }
     }
 
-    /// <summary>Gets the number of cached devices, for diagnostics and tests.
-    /// <para>获取缓存中的设备数量，供诊断与测试使用。</para></summary>
     internal int Count
     {
         get

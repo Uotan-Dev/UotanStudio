@@ -37,7 +37,6 @@ public sealed record FactoryBuildImage(string Name, string FileName, IReadOnlyLi
 /// </summary>
 public sealed record FactoryBuildContents
 {
-    /// <summary>Accepted image file size bound (1 GiB), far above any single factory image.</summary>
     internal const long MaxImageFileBytes = 1024L * 1024 * 1024;
     /// <summary>Required chip id string from the metabuild header.
     /// <para>元构建头要求的芯片号字符串。</para></summary>
@@ -60,9 +59,9 @@ public sealed record FactoryBuildContents
 
     /// <summary>
     /// Flattens the metabuild for one flavor into the ordered program/erase plan: images that carry
-    /// no filename erase their partition, matching the flash-bundle semantics already used here.
-    /// <para>把元构建按单个 flavor 展平成有序的刷写/擦除计划：无文件名的镜像擦除其分区，与
-    /// 本库既有的 flash-bundle 语义一致。</para>
+    /// no filename erase their partition in this format, unlike rawprogram placeholders.
+    /// <para>把元构建按单个 flavor 展平成有序的刷写/擦除计划：本格式下无文件名的镜像擦除其分区，
+    /// 与 rawprogram 占位项不同。</para>
     /// </summary>
     /// <param name="flavor">The selected flavor, or <see langword="null"/> to keep every image.
     /// <para>选中的 flavor；<see langword="null"/> 保留全部镜像。</para></param>

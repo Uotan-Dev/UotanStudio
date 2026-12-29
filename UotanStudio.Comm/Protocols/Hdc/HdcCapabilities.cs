@@ -3,7 +3,6 @@ using System.Text;
 
 namespace UotanStudio.Comm.Protocols.Hdc;
 
-/// <summary>HDC capability TLV: 16-byte tag, 16-byte decimal byte length, UTF-8 value.</summary>
 internal static class HdcCapabilities
 {
     /// <summary>

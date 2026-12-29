@@ -2,13 +2,6 @@ using UotanStudio.Comm.Contracts;
 
 namespace UotanStudio.Comm.Transports.Usb.Abstractions;
 
-/// <summary>
-/// Identifies one USB device a hotplug event touched so an incremental pass can re-probe only that device
-/// instead of walking the whole bus. A hint carries every identity form the backends use; a backend matches
-/// on the forms it published at discovery and ignores the rest.
-/// <para>标识热插拔事件触及的单台 USB 设备，使增量轮次只重新探测该设备而不必遍历整条总线。
-/// 提示携带各后端使用的全部身份形式；后端按发现时公布的形式匹配，其余忽略。</para>
-/// </summary>
 internal sealed class UsbDeviceProbeHint
 {
     /// <summary>Gets the change kind the event source reported. <para>获取事件来源上报的变化类型。</para></summary>

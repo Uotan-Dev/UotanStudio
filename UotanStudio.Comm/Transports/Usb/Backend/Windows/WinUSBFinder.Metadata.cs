@@ -556,35 +556,14 @@ internal static partial class WinUSBFinder
             _ => BackendLegacy
         };
 
-    /// <summary>Serializes descriptor probes per interface path, so one scan never opens the same interface twice at
-    /// once while probes of different devices proceed in parallel.
-    /// <para>按接口路径串行化描述符探测，使一次扫描不会同时打开同一个接口两次，同时不同设备的探测可以并行。</para></summary>
     private static readonly SerialProbeShardGate SerialProbeGate = new();
 
-    /// <summary>Interface class of the vendor-specific debug interfaces whose iSerial exists only in the descriptor.
-    /// <para>厂商自定义调试接口的接口类，其 iSerial 只存在于描述符中。</para>
-    /// </summary>
     private const byte VendorSpecificInterfaceClass = 0xFF;
 
-    /// <summary>Interface class a Rockchip mask ROM or loader port exposes: mass storage with the bulk-only protocol, which
-    /// carries no serial-only evidence but does carry the <c>bcdUSB</c> bit that separates the two stages.
-    /// <para>瑞芯微 mask ROM 或 loader 端口暴露的接口类：大容量存储 + bulk-only 协议，它没有“仅凭序列号”可用的证据，
-    /// 但携带区分两个阶段的 <c>bcdUSB</c> 位。</para>
-    /// </summary>
     private const byte MaskRomStorageInterfaceClass = 0x08;
 
-    /// <summary>Rockchip vendor id: a boot ROM node reports no interface class worth trusting before its driver is bound.
-    /// <para>瑞芯微厂商 ID：boot ROM 节点在驱动绑定前不报告可用的接口类。</para>
-    /// </summary>
     private const ushort RockchipVendorId = 0x2207;
 
-    /// <summary>What one bounded descriptor probe read from an interface.
-    /// <para>一次有界描述符探测从接口读到的内容。</para>
-    /// </summary>
-    /// <param name="Serial">The iSerial string descriptor value, or <see langword="null"/> when unread.
-    /// <para>iSerial 字符串描述符取值；未读到时为 <see langword="null"/>。</para></param>
-    /// <param name="BcdUsb">The device descriptor's <c>bcdUSB</c> field, or <see langword="null"/> when unread.
-    /// <para>设备描述符的 <c>bcdUSB</c> 字段；未读到时为 <see langword="null"/>。</para></param>
     private readonly record struct DescriptorProbe(string? Serial, ushort? BcdUsb);
 
     /// <summary>Whether this interface is worth one non-claiming descriptor probe: vendor-specific debug interfaces carry

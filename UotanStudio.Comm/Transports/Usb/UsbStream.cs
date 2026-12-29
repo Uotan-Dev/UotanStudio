@@ -2,14 +2,6 @@ using UotanStudio.Comm.Transports.Usb.Abstractions;
 
 namespace UotanStudio.Comm.Transports.Usb;
 
-/// <summary>
-/// Exposes an opened USB device session as a <see cref="Stream"/>.
-/// A thin-layer convenience wrapper: reads and writes map directly to session bulk I/O
-/// with the configured timeouts. The stream does NOT own the session — callers remain
-/// responsible for the session lifetime.
-/// <para>将会话作为 <see cref="Stream"/> 暴露的薄层便利包装：读写直接映射到会话的批量 I/O，
-/// 并使用配置的超时时间。流不拥有会话——调用方仍负责会话的生命周期。</para>
-/// </summary>
 internal sealed class UsbStream : Stream
 {
 

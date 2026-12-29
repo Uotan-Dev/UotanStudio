@@ -1,31 +1,11 @@
 namespace UotanStudio.Comm.Protocols.Mtk;
 
-/// <summary>
-/// Derives bounded operation deadlines from the byte count an erase has to cover, so a whole-device
-/// erase is not judged with the same budget as a single small partition.
-/// <para>按擦除需覆盖的字节数推导有界操作期限，使整片擦除不会与单个小分区共用同一预算。</para>
-/// </summary>
 internal static class MtkTimeoutPolicy
 {
-    /// <summary>The floor every erase budget is raised to, in milliseconds.
-    /// <para>所有擦除预算被抬升到的下限，单位毫秒。</para></summary>
     internal const int MinimumEraseTimeoutMs = 120_000;
 
-    /// <summary>The ceiling every erase budget is clamped to, in milliseconds.
-    /// <para>所有擦除预算被限制到的上限，单位毫秒。</para></summary>
     internal const int MaximumEraseTimeoutMs = 86_400_000;
 
-    /// <summary>
-    /// The throughput floor used to derive a budget, in bytes per second.
-    /// <para>用于推导预算的吞吐下限，单位字节每秒。</para>
-    /// </summary>
-    /// <remarks>
-    /// 512 KiB/s is deliberately conservative: slow eMMC parts and NAND block erases with retirement
-    /// can fall well below the peak figure, and a budget that expires while the device is still erasing
-    /// is worse than one that waits too long.
-    /// <para>512 KiB/s 是刻意保守的取值：较慢的 eMMC 与带退役处理的 NAND 块擦除会明显低于峰值，
-    /// 而"设备仍在擦除时预算就到期"比"等得过久"更糟。</para>
-    /// </remarks>
     private const long EraseThroughputFloorBytesPerSecond = 512 * 1024;
 
     /// <summary>

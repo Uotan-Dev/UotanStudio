@@ -1,13 +1,5 @@
 namespace UotanStudio.Comm.Transports.Usb.Abstractions;
 
-/// <summary>
-/// Optional, per-session tuning knobs applied when opening a USB device session.
-/// <para>打开 USB 设备会话时可选的、按会话生效的调优项。</para>
-/// Every property is nullable; an all-null instance preserves the backend's built-in
-/// behaviour (WinUSB 60 s default timeout, RAW_IO off, blocking no-data reads).
-/// <para>所有属性均可空；全空的实例保持后端内置行为（WinUSB 60 秒默认超时、
-/// RAW_IO 关闭、无数据读阻塞）。</para>
-/// </summary>
 internal sealed class UsbSessionOptions
 {
     internal bool MetadataOnly { get; init; }

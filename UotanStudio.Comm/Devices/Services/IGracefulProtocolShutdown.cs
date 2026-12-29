@@ -1,12 +1,5 @@
 namespace UotanStudio.Comm.Devices.Services;
 
-/// <summary>
-/// Lets a protocol session say goodbye in its own wire format before the transport is released. The lease teardown
-/// runs it once, ahead of the session and transport disposal, so a closing application ends the device-side session
-/// instead of leaving it to time out after the USB handle disappears.
-/// <para>让协议会话在传输释放之前用自身的线协议告别。租约清理在会话与传输释放之前执行一次，使正在关闭的应用
-/// 结束设备端会话，而不是等 USB 句柄消失后由对端超时。</para>
-/// </summary>
 internal interface IGracefulProtocolShutdown
 {
     /// <summary>

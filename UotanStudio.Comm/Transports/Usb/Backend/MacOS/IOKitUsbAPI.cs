@@ -2,29 +2,6 @@ using System.Runtime.InteropServices;
 
 namespace UotanStudio.Comm.Transports.Usb.Backend.MacOS;
 
-/// <summary>
-/// P/Invoke surface for the IOKit.framework classic (MIG) API.
-/// <para>IOKit.framework 经典（MIG）API 的 P/Invoke 表面。</para>
-/// </summary>
-/// <remarks>
-/// The macOS backend targets the IOKit classic API (loadable on every macOS
-/// release) because IOUSBHost.framework is unloadable on current macOS — its
-/// main binary is absent and only a BridgeSupport stub remains. Method
-/// pointers are read via the double indirection validated on real hardware
-/// (vtable pointer, then method slot); the <c>Offset_*</c> constants below
-/// match the verified layout, with IUnknown at offsets 1/3 behind a leading
-/// pseudo-vtable slot. Do NOT "normalize" them to a standard IUnknown 0/1/2
-/// layout — that dereferences the wrong slot and SIGSEGVs the process.
-/// Device-level <c>USBDeviceOpen</c> is deliberately never called (follows
-/// adb usb_osx.cc). See README "Platform Notes (macOS IOKit backend)".
-/// <para>macOS 后端面向 IOKit 经典 API（每个 macOS 发行版均可加载），因为
-/// IOUSBHost.framework 在当前 macOS 上不可加载——主二进制缺失，仅剩 BridgeSupport
-/// 桩。方法指针按真实硬件验证的双重解引用读取（先读 vtable 指针，再读方法槽位）；
-/// 下方 <c>Offset_*</c> 常量与已验证布局一致，IUnknown 位于前导伪 vtable 槽之后的
-/// 偏移 1/3。切勿"规范化"为标准 IUnknown 0/1/2 布局——那会解引用错误槽位并使进程
-/// SIGSEGV。刻意不调用设备级 <c>USBDeviceOpen</c>（遵循 adb usb_osx.cc）。
-/// 详见 README「平台注意事项（macOS IOKit 后端）」。</para>
-/// </remarks>
 internal static partial class IOKitUsbAPI
 {
     public const string IOKit = "/System/Library/Frameworks/IOKit.framework/IOKit";

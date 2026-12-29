@@ -4,13 +4,6 @@ using UotanStudio.Comm.Knowledge.Drivers;
 
 namespace UotanStudio.Comm.Transports.Usb.Backend.MacOS;
 
-/// <summary>
-/// Read-only macOS driver-occupancy probe. The USB device service is matched by its exact
-/// <c>IORegistryEntryID</c>; a serial driver is proved only by an <c>IOSerialBSDClient</c> descendant that
-/// publishes a BSD character device. No device is opened or claimed.
-/// <para>macOS 只读驱动占用探针。USB 设备服务按精确的 <c>IORegistryEntryID</c> 匹配；只有发布 BSD 字符设备的
-/// <c>IOSerialBSDClient</c> 后代才能证明串口驱动占用。不会打开或申请任何设备。</para>
-/// </summary>
 internal static class MacDriverBindingProbe
 {
     /// <summary>Probes one IOKit device path for a serial binding and its exact BSD nodes.

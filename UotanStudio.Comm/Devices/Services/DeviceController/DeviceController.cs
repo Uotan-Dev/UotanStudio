@@ -37,8 +37,6 @@ public sealed partial class DeviceController : IDisposable, IAsyncDisposable
     private readonly System.Collections.Concurrent.ConcurrentDictionary<string, DeviceLease> _startupLeases =
         new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>How long an unclaimed speculative lease may hold a USB interface before it is released.
-    /// <para>未被领取的投机租约持有 USB 接口的最长时间，超时后自动释放。</para></summary>
     private static readonly TimeSpan StartupLeaseTtl = TimeSpan.FromSeconds(15);
     private readonly Dictionary<string, DateTimeOffset> _startupLeaseDeadlines = new(StringComparer.OrdinalIgnoreCase);
     private CancellationTokenSource? _startupLeaseCollector;
@@ -924,12 +922,6 @@ public sealed partial class DeviceController : IDisposable, IAsyncDisposable
             : $"{endpoint.Id.Source}|{endpoint.Id.Transport}|{endpoint.Id.Address}";
     }
 
-    /// <summary>
-    /// Bounded upper limit for an open that is waiting on a detached lease's teardown. A timeout fails
-    /// closed: the reservation is never handed to a new open before that teardown has completed.
-    /// <para>开启等待已摘除租约清理时的有界上限。超时一律 fail-closed：清理完成之前占用绝不会
-    /// 交给新的开启操作。</para>
-    /// </summary>
     private static readonly TimeSpan PlaceholderTeardownBudget = TimeSpan.FromMilliseconds(1000);
 
     private LeaseRegistry.ReservationOutcome TryReserveForOpenLocked(DeviceEndpointId id, out Task? teardown)

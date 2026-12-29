@@ -471,10 +471,6 @@ internal static class LinuxUsbFinder
             };
     }
 
-    /// <summary>
-    /// Parsed usbfs descriptor metadata: device ids plus the matched interface/endpoint pair.
-    /// <para>解析出的 usbfs 描述符元数据：设备 ID 及匹配的接口/端点对。</para>
-    /// </summary>
     internal sealed class LinuxUsbDescriptorInfo
     {
         public ushort VendorId { get; set; }

@@ -4,36 +4,11 @@ using UotanStudio.Comm.Diagnostics;
 
 namespace UotanStudio.Comm.Transports.Usb.Backend.Harmony;
 
-/// <summary>
-/// The mobile HarmonyOS USB surface: the USB Manager service enumerates, authorizes and hands over a descriptor.
-/// <para>移动鸿蒙 USB 接口层：由 USB Manager 服务负责枚举、授权并交出描述符。</para>
-/// </summary>
-/// <remarks>
-/// A mobile system exposes no device node of its own to an application, so nothing can be done without the
-/// service: it lists devices, prompts the user, and returns the kernel descriptor once permission is held. The
-/// descriptor is then driven with the documented <c>USBDEVFS_*</c> ioctls, which is the only transfer path an
-/// application has here.
-/// <para>移动系统不向应用暴露自有设备节点，因此脱离该服务无法做任何事：它列出设备、提示用户，并在权限成立后返回内核描述符。
-/// 随后用文档化的 <c>USBDEVFS_*</c> ioctl 驱动该描述符，这是应用在此唯一的传输路径。</para>
-/// <para>The service is reached through <c>libohusb_manager.so</c>, which exists only on a mobile system with the
-/// USB Manager kit; every entry point reports the absence rather than throwing, so a desktop process that loads
-/// this adapter simply reports itself unavailable.
-/// 服务经 <c>libohusb_manager.so</c> 访问，该库只存在于具备 USB Manager 套件的移动系统；每个入口以报告缺失代替抛出，
-/// 因此加载本适配器的桌面进程只会报告自身不可用。</para>
-/// </remarks>
 internal sealed class HarmonyUsbSurface : IHarmonyUsbSurface
 {
     /// <summary>The shared instance of the surface. <para>接口层的共享实例。</para></summary>
     public static HarmonyUsbSurface Instance { get; } = new();
 
-    /// <summary>The pending permission requests, keyed by the token handed to the service.
-    /// <para>挂起的权限请求，以交给服务的令牌为键。</para>
-    /// </summary>
-    /// <remarks>
-    /// The callback arrives on a service thread with only the <c>userContext</c> pointer this side supplied, so
-    /// the reply is matched through that token and completed on the waiting async method.
-    /// <para>回调在服务线程上只带着本侧提供的 <c>userContext</c> 指针到达，因此用该令牌匹配应答，并在等待中的异步方法上完成。</para>
-    /// </remarks>
     private readonly ConcurrentDictionary<IntPtr, TaskCompletionSource<bool>> _pending = new();
     private static readonly HarmonyUsbPermissionCallback PermissionCallback = OnPermissionResult;
 

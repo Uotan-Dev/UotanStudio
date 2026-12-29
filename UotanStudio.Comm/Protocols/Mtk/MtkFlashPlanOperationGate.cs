@@ -3,17 +3,6 @@ using UotanStudio.Comm.Protocols.Common.Evidence;
 
 namespace UotanStudio.Comm.Protocols.Mtk;
 
-/// <summary>
-/// Holds the family-neutral cancellation gate and outcome evidence for one flash-plan execution.
-/// <para>为一次刷写计划执行持有与协议族无关的取消门和结果证据。</para>
-/// </summary>
-/// <remarks>
-/// The gate is deliberately small: it checks the caller's token and records one terminal evidence entry.
-/// It does not own the session operation semaphore, which remains in each executor's <c>try/finally</c>, and
-/// it does not own deadline wiring, which stays in <see cref="MtkFlashPlanCrossCutting.RunBoundedExchangeAsync"/>.
-/// <para>操作门刻意保持精简：只检查调用方令牌并记录一条终止证据。会话操作信号量仍由各执行器的
-/// <c>try/finally</c> 持有；期限关联仍由 <see cref="MtkFlashPlanCrossCutting.RunBoundedExchangeAsync"/> 负责。</para>
-/// </remarks>
 internal sealed class MtkFlashPlanOperationGate
 {
     private readonly CancellationToken _cancellationToken;

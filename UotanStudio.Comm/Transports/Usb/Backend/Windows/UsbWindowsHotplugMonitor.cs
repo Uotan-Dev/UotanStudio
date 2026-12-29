@@ -10,22 +10,6 @@ using UotanStudio.Comm.Transports.Usb.Core;
 
 namespace UotanStudio.Comm.Transports.Usb.Backend.Windows;
 
-/// <summary>
-/// Event-driven USB device monitoring on Windows via a hidden Message-only window that
-/// registers <c>RegisterDeviceNotification</c> for the known interface GUIDs and re-runs
-/// enumeration + diff on every <c>WM_DEVICECHANGE</c> (arrival/removal) event.
-/// <para>Windows 上的事件驱动 USB 设备监视：通过隐藏消息窗口为已知接口 GUID 注册
-/// <c>RegisterDeviceNotification</c>，每次收到 <c>WM_DEVICECHANGE</c>（插入/移除）事件时
-/// 重新枚举并做快照对比。</para>
-/// Falls back to <see cref="UsbDeviceMonitor"/> polling at the caller when the hidden window
-/// cannot be created (e.g. headless/restricted sessions).
-/// <para>无法创建隐藏窗口（例如受限会话）时，由调用方回退到 <see cref="UsbDeviceMonitor"/> 轮询。</para>
-/// The constructor waits a bounded time for the window and the device-notification registrations
-/// to complete and throws when that startup fails, so the failure surfaces synchronously instead
-/// of only through the error callback.
-/// <para>构造函数在有界时间内等待窗口和设备通知注册完成；启动失败时抛出异常，使失败同步暴露，
-/// 而不只是经错误回调报告。</para>
-/// </summary>
 internal sealed class UsbWindowsHotplugMonitor : IDisposable
 {
     private readonly Func<IReadOnlyList<UsbDeviceProbeHint>, IReadOnlyList<UsbDeviceChange>> _pass;
@@ -232,6 +216,7 @@ internal sealed class UsbWindowsHotplugMonitor : IDisposable
         }
     }
 
+    /// <summary>Dispatches a device notification to the hotplug monitor. <para>将设备通知分派给热插拔监视器。</para></summary>
     /// <remarks>
     /// The event names the interface that arrived or left, so the inventory can forget exactly that
     /// instance instead of re-reading every interface on the bus.

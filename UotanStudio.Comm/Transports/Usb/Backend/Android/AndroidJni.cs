@@ -2,35 +2,8 @@ using System.Runtime.InteropServices;
 
 namespace UotanStudio.Comm.Transports.Usb.Backend.Android;
 
-/// <summary>
-/// JNI surface used to reach the Android USB Host API from managed code that targets plain <c>net11.0</c>.
-/// <para>用于在目标框架为纯 <c>net11.0</c> 的托管代码中访问 Android USB Host API 的 JNI 表面。</para>
-/// </summary>
-/// <remarks>
-/// The managed process never links <c>libandroid.so</c> or a Java VM directly. A JNI-capable runtime registers
-/// the process VM, and every call below is made through the <c>JNIEnv</c> function table of that VM. Each
-/// argument is therefore described at the JNI level: object references are <see cref="IntPtr"/> handles,
-/// method ids are resolved from their name and signature, and every local reference created by a call is
-/// released in the same frame that created it.
-/// <para>托管进程从不直接链接 <c>libandroid.so</c> 或 Java VM。具备 JNI 能力的运行时会注册进程 VM，下述每次
-/// 调用都经由该 VM 的 <c>JNIEnv</c> 函数表完成。因此每个参数都在 JNI 层面描述：对象引用为 <see cref="IntPtr"/>
-/// 句柄，方法 ID 由名称与签名解析，每次调用创建的局部引用都在创建它的同一帧内释放。</para>
-/// <para>Desktop processes have no Java runtime: <see cref="JavaVm"/> stays <see cref="IntPtr.Zero"/> and the
-/// Android backend reports itself unsupported instead of failing.
-/// 桌面进程没有 Java 运行时：<see cref="JavaVm"/> 保持 <see cref="IntPtr.Zero"/>，Android 后端因此报告自身不可用，
-/// 而不是失败。</para>
-/// </remarks>
 internal static partial class AndroidJni
 {
-    /// <summary>
-    /// The shared library exporting <c>JNI_GetCreatedJavaVMs</c> on Android.
-    /// <para>在 Android 上导出 <c>JNI_GetCreatedJavaVMs</c> 的共享库。</para>
-    /// </summary>
-    /// <remarks>
-    /// <c>libnativehelper.so</c> is the platform library that exports the JNI creation entry points; the
-    /// <c>libart</c>/<c>libdvm</c> libraries do not export them.
-    /// <para><c>libnativehelper.so</c> 是导出 JNI 创建入口的平台库；<c>libart</c>/<c>libdvm</c> 并不导出这些符号。</para>
-    /// </remarks>
     private const string LibJni = "libnativehelper.so";
 
     /// <summary>
@@ -59,17 +32,8 @@ internal static partial class AndroidJni
     /// </remarks>
     public static IntPtr JavaVm => Probe().Vm;
 
-    /// <summary>
-    /// <c>jint (*AttachCurrentThread)(JavaVM*, void**, void*)</c>, index 4 of the <c>JNIInvokeInterface</c>
-    /// table.
-    /// <para><c>jint (*AttachCurrentThread)(JavaVM*, void**, void*)</c>，<c>JNIInvokeInterface</c> 表的第 4 项。</para>
-    /// </summary>
     private delegate int AttachCurrentThreadDelegate(IntPtr vm, out IntPtr env, IntPtr args);
 
-    /// <summary>
-    /// <c>jint (*DetachCurrentThread)(JavaVM*)</c>, index 5 of the <c>JNIInvokeInterface</c> table.
-    /// <para><c>jint (*DetachCurrentThread)(JavaVM*)</c>，<c>JNIInvokeInterface</c> 表的第 5 项。</para>
-    /// </summary>
     private delegate int DetachCurrentThreadDelegate(IntPtr vm);
 
     /// <summary>

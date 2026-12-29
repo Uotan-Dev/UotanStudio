@@ -3,10 +3,6 @@ using UotanStudio.Comm.Devices.Services;
 
 namespace UotanStudio.Comm.Devices.Settling;
 
-/// <summary>
-/// One Comm-owned device: the lease plus the bookkeeping that lets callers borrow it without ever owning it.
-/// <para>单个 Comm 持有的设备：租约，加上使调用方能够借用而绝不拥有的记账状态。</para>
-/// </summary>
 internal sealed class SettledDeviceEntry : ISettledDevice
 {
     private static readonly TimeSpan ReleaseDrainBudget = TimeSpan.FromSeconds(5);

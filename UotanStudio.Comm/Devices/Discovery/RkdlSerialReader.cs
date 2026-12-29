@@ -9,17 +9,6 @@ using UotanStudio.Comm.Transports.Usb.Abstractions;
 
 namespace UotanStudio.Comm.Devices.Discovery;
 
-/// <summary>
-/// Builds the display identity of a discovered Rockchip bootrom/loader device, aligned with
-/// RKDevTool: loader-mode devices get the chip name read via one short READ_CHIP_INFO probe, and
-/// every row carries a location suffix from the observed USB topology so two identical boards are
-/// told apart. Maskrom ports cannot answer chip info, so their identity keeps the maskrom label
-/// plus the location suffix, never a guessed chip name.
-/// <para>为发现的瑞芯微 bootrom/loader 设备构建显示身份，与 RKDevTool 对齐：loader 模式的设备
-/// 经一次短暂 READ_CHIP_INFO 探测读取芯片名，且每一行都带来自已观测 USB 拓扑的位置后缀，
-/// 使两块相同的开发板可区分。Maskrom 端口无法应答芯片信息，因此其身份保持 maskrom 标签加
-/// 位置后缀，绝不猜测芯片名。</para>
-/// </summary>
 internal static class RkdlSerialReader
 {
     /// <summary>
@@ -45,9 +34,9 @@ internal static class RkdlSerialReader
     /// </returns>
     /// <remarks>
     /// READ_CHIP_INFO is a loader-mode command; a maskrom device answers with a failure and
-    /// the identity keeps the maskrom label, exactly like RKDevTool's MASKROM rows.
+    /// the identity keeps the maskrom label.
     /// <para>READ_CHIP_INFO 是 loader 模式命令；maskrom 设备会应答失败，身份保持 maskrom
-    /// 标签，与 RKDevTool 的 MASKROM 行一致。</para>
+    /// 标签。</para>
     /// </remarks>
     internal static string? Read(ICommKit kit, UsbDeviceInfo device, IUsbLogger? failureSink = null)
     {
@@ -105,10 +94,10 @@ internal static class RkdlSerialReader
     }
 
     /// <summary>
-    /// Formats the observed location evidence as the row suffix: on Windows the RKDevTool-style
+    /// Formats the observed location evidence as the row suffix: on Windows the physical
     /// physical hub chain (for example <c>1-3-1</c>), falling back to the PnP instance-id tail, and
     /// elsewhere the backend's physical port path verbatim.
-    /// <para>把已观测的位置证据格式化为行后缀：Windows 上为 RKDevTool 风格的物理集线器链
+    /// <para>把已观测的位置证据格式化为行后缀：Windows 上为 物理集线器链
     /// （如 <c>1-3-1</c>），失败时回退 PnP 实例 ID 尾部；其他后端为后端的物理端口路径原样。</para>
     /// </summary>
     /// <param name="device">The discovered USB device descriptor. <para>已发现的 USB 设备描述符。</para></param>

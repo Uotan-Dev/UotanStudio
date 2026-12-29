@@ -1,12 +1,5 @@
 namespace UotanStudio.Comm.Protocols.WindowsPhone;
 
-/// <summary>
-/// Wire constants of the Windows Phone IpOverUsb transport over USB: the 9-byte transfer and command
-/// headers, the 512-byte zero-length-packet padding rule, the command numbers, the stream-id bit and the
-/// handshake defaults.
-/// <para>Windows Phone IpOverUsb USB 传输的线格式常量：9 字节传输头与命令头、512 字节零长度包填充规则、
-/// 命令号、流 ID 位与握手默认值。</para>
-/// </summary>
 internal static class IpOverUsbConstants
 {
     /// <summary>Size in bytes of the transfer header: length, CRC-32, sequence. <para>传输头字节数：长度、CRC-32、序号。</para></summary>
@@ -21,7 +14,7 @@ internal static class IpOverUsbConstants
     /// <summary>The only pad byte the transport accepts after a transfer whose length is a multiple of 512. <para>传输长度是 512 的倍数时传输层唯一接受的填充字节。</para></summary>
     public const byte PadByte = 0;
 
-    /// <summary>Largest transfer length the phone's partner buffer accepts; the reference uses 65535 bytes. <para>手机伙伴缓冲区接受的最大长度；参考实现为 65535 字节。</para></summary>
+    /// <summary>Largest transfer length the phone's partner buffer accepts: 65535 bytes. <para>手机伙伴缓冲区接受的最大长度为 65535 字节。</para></summary>
     public const int MaxTransferLength = 65535;
 
     /// <summary>Largest single command payload that fits into one transfer. <para>单条命令能装入一个传输的最大负载。</para></summary>

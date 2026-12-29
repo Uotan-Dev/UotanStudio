@@ -23,33 +23,16 @@ public sealed class AdbServerServices(string serial, string host = "127.0.0.1", 
 {
     private readonly int _port = port ?? DebugBridgeEndpoints.AdbServerPort;
 
-    /// <summary>Oldest adb server protocol version accepted by this client (A_VERSION_MIN, 0x001F).
-    /// <para>本客户端接受的最旧 adb server 协议版本（A_VERSION_MIN，0x001F）。</para></summary>
     private const int MinimumServerVersion = 0x001F;
 
-    /// <summary>Byte window size used while streaming shell output, doubling up to the line ceiling.
-    /// <para>流式读取 shell 输出时使用的字节窗口大小，按两倍增长直到行上限。</para></summary>
     private const int ShellLineWindowBytes = 8192;
 
-    /// <summary>Ceiling for one unterminated shell output line; a device that never emits a newline is refused.
-    /// <para>单个未结尾 shell 输出行的上限；从不换行的设备会被拒绝。</para></summary>
     private const int MaximumShellLineBytes = 1024 * 1024;
 
-    /// <summary>Gets the protocol version reported by the adb server queried most recently in this process, or
-    /// <see langword="null"/> before the first answer. It is recorded for diagnostics only; a rejected server is
-    /// never restarted automatically.
-    /// <para>获取本进程最近查询的 adb server 报告的协议版本；首次应答前为 <see langword="null"/>。该值仅用于诊断，
-    /// 被拒绝的 server 绝不会被自动重启。</para></summary>
-    /// <value>The parsed <c>host:version</c> value, or <see langword="null"/> when no server answered yet.
-    /// <para>解析出的 <c>host:version</c> 值；尚无 server 应答时为 <see langword="null"/>。</para></value>
     internal static int? LastServerVersion { get; private set; }
 
-    /// <summary>How long an answered <c>host:version</c> is reused per endpoint before the probe runs again.
-    /// <para>每个端点在重新探测之前复用已应答 <c>host:version</c> 的时长。</para></summary>
     private const long VersionReuseMilliseconds = 60_000;
 
-    /// <summary>Answered server versions keyed by <c>host:port</c> with the tick count they were read at.
-    /// <para>按 <c>host:port</c> 保存的已应答 server 版本与其读取时的计数值。</para></summary>
     private static readonly ConcurrentDictionary<string, (int Version, long Ticks)> ServerVersions = new(StringComparer.Ordinal);
 
     /// <summary>
@@ -865,19 +848,8 @@ public sealed class AdbServerServices(string serial, string host = "127.0.0.1", 
     }
 }
 
-/// <summary>
-/// Raised when the adb server reports that it could not create or start its pairing client, so its pairing
-/// attempt never reached the device. The caller may complete the same pairing in-process with this host's key.
-/// <para>adb server 报告无法创建或启动其配对客户端，因此它的配对尝试从未到达设备。调用方可用本主机的密钥在
-/// 进程内完成同一次配对。</para>
-/// </summary>
 internal sealed class AdbServerPairingClientException(string message) : IOException(message);
 
-/// <summary>
-/// Preserves unread bytes when adapting ADB packet chunks to a byte-oriented stream.
-/// <para>在把 ADB 数据包块适配为面向字节的流时保留未读字节。</para>
-/// </summary>
-/// <param name="stream">The ADB packet stream to adapt. <para>要适配的 ADB 包流。</para></param>
 internal sealed class AdbServiceStream(Contracts.IAdbStream stream) : Stream
 {
     private bool _disposed;

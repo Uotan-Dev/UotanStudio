@@ -24,22 +24,22 @@ public enum SunxiBootFileMode : uint
 /// </summary>
 public enum SunxiStorageKind
 {
-    /// <summary>Raw NAND. <para>raw NAND。</para></summary>
+    /// <summary>Raw NAND. <para>raw NAND 存储介质。</para></summary>
     Nand = 0,
 
     /// <summary>SD card. <para>SD 卡。</para></summary>
     Sdcard = 1,
 
-    /// <summary>eMMC. <para>eMMC。</para></summary>
+    /// <summary>eMMC. <para>eMMC 存储介质。</para></summary>
     Emmc = 2,
 
-    /// <summary>SPI NOR. <para>SPI NOR。</para></summary>
+    /// <summary>SPI NOR. <para>SPI NOR 存储介质。</para></summary>
     Spinor = 3,
 
-    /// <summary>eMMC v3. <para>eMMC v3。</para></summary>
+    /// <summary>eMMC v3. <para>eMMC v3 存储介质。</para></summary>
     Emmc3 = 4,
 
-    /// <summary>SPI NAND. <para>SPI NAND。</para></summary>
+    /// <summary>SPI NAND. <para>SPI NAND 存储介质。</para></summary>
     Spinand = 5,
 
     /// <summary>SD card slot 1. <para>SD 卡槽 1。</para></summary>
@@ -48,7 +48,7 @@ public enum SunxiStorageKind
     /// <summary>eMMC slot 0. <para>eMMC 槽 0。</para></summary>
     Emmc0 = 7,
 
-    /// <summary>UFS. <para>UFS。</para></summary>
+    /// <summary>UFS. <para>UFS 存储介质。</para></summary>
     Ufs = 8
 }
 
@@ -80,22 +80,22 @@ public enum SunxiBootImageRole
     /// storage word. <para>没有专用 TOC 镜像的存储类型（eMMC 各变体或未上报的存储字）所用的 TOC boot0。</para></summary>
     Boot0TocDefault,
 
-    /// <summary>TOC SD boot0. <para>TOC SD boot0。</para></summary>
+    /// <summary>TOC SD boot0. <para>TOC SD boot0 启动镜像。</para></summary>
     Boot0TocSd,
 
-    /// <summary>TOC NAND boot0. <para>TOC NAND boot0。</para></summary>
+    /// <summary>TOC NAND boot0. <para>TOC NAND boot0 启动镜像。</para></summary>
     Boot0TocNand,
 
-    /// <summary>TOC SPI NOR boot0. <para>TOC SPI NOR boot0。</para></summary>
+    /// <summary>TOC SPI NOR boot0. <para>TOC SPI NOR boot0 启动镜像。</para></summary>
     Boot0TocNor,
 
-    /// <summary>TOC UFS boot0. <para>TOC UFS boot0。</para></summary>
+    /// <summary>TOC UFS boot0. <para>TOC UFS boot0 启动镜像。</para></summary>
     Boot0TocUfs,
 
     /// <summary>Normal boot1 (U-Boot). <para>正常启动的 boot1（U-Boot）。</para></summary>
     Boot1Normal,
 
-    /// <summary>TOC boot1. <para>TOC boot1。</para></summary>
+    /// <summary>TOC boot1. <para>TOC boot1 启动镜像。</para></summary>
     Boot1Toc,
 
     /// <summary>Packaged boot1 for non-SPI-NOR storage. <para>非 SPI NOR 存储的打包 boot1。</para></summary>

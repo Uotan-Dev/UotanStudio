@@ -3,21 +3,8 @@ using UotanStudio.Comm.Protocols.Common.Evidence;
 
 namespace UotanStudio.Comm.Protocols.Mtk;
 
-/// <summary>
-/// Cross-cutting policy shared by the Legacy, XFlash and XML flash-plan executors.
-/// <para>Legacy、XFlash 与 XML 刷写计划执行器共享的横切策略。</para>
-/// </summary>
-/// <remarks>
-/// The helper owns only protocol-family-neutral work: argument bounds, the single session operation lease,
-/// cancellation checks, a linked deadline for one bounded exchange, and neutral outcome evidence. Partition
-/// validation, source retention and the actual storage exchanges stay in each family's executor.
-/// <para>该辅助类型只负责与协议族无关的工作：参数边界、唯一的会话操作租约、取消检查、单次有界交互的
-/// 关联期限以及中性的结果证据。分区验证、源持有与实际存储交互仍留在各族执行器中。</para>
-/// </remarks>
 internal static class MtkFlashPlanCrossCutting
 {
-    /// <summary>The maximum accepted erase timeout, in milliseconds.
-    /// <para>可接受的最大擦除超时，单位毫秒。</para></summary>
     internal const int MaxEraseTimeoutMs = 86_400_000;
 
     /// <summary>

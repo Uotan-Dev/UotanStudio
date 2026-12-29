@@ -1,9 +1,9 @@
 namespace UotanStudio.Comm.Protocols.WindowsPhone;
 
 /// <summary>
-/// Read-only identity and configuration facts a Lumia in normal mode reported through the Nokia Care Suite JSON-RPC
+/// Read-only identity and configuration facts a Lumia in normal mode reported through the NewCombi JSON-RPC
 /// methods. Every property carries its default when the corresponding method, property or value was unsupported.
-/// <para>正常模式 Lumia 经 Nokia Care Suite JSON-RPC 方法上报的只读身份与配置事实。对应方法、属性或取值不受支持时，
+/// <para>正常模式 Lumia 经 NewCombi JSON-RPC 方法上报的只读身份与配置事实。对应方法、属性或取值不受支持时，
 /// 每个属性保持默认值。</para>
 /// </summary>
 public sealed class WindowsPhoneDeviceInfo

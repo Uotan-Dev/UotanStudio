@@ -70,18 +70,12 @@ public sealed class SunxiFlashPlan : IDisposable, IOfflineFlashPlan
     {
     }
 
-    /// <summary>Largest tagged entry the plan reads fully into memory; boot images stay far below it.
-    /// <para>计划整读进内存的最大带标签条目；引导镜像远低于该值。</para></summary>
     private const long MaximumTaggedEntryBytes = 64 * 1024 * 1024;
 
-    /// <summary>Largest MBR entry the parser accepts; the vendor table is 16 KiB.
-    /// <para>解析器接受的 MBR 条目上限；厂商整表为 16 KiB。</para></summary>
     private const long MaximumMbrEntryBytes = 1024 * 1024;
 
-    /// <summary>Largest vendor partition list the parser accepts. <para>解析器接受的厂商分区清单上限。</para></summary>
     private const long MaximumPartitionListBytes = 1024 * 1024;
 
-    /// <summary>Chunk-count ceiling handed to the sparse reader. <para>传给稀疏读取器的块数量上限。</para></summary>
     private const int MaximumSparseChunks = 1024 * 1024;
 
     private readonly FileStream _container;
@@ -537,10 +531,6 @@ public sealed class SunxiFlashPlan : IDisposable, IOfflineFlashPlan
     }
 }
 
-/// <summary>
-/// One partition payload view: a raw entry stream or an expanded Android sparse view over it.
-/// <para>一个分区负载视图：原始条目流，或以其为基础的 Android 稀疏展开视图。</para>
-/// </summary>
 internal sealed class SunxiPartitionSource : IDisposable
 {
     private readonly Stream _entry;

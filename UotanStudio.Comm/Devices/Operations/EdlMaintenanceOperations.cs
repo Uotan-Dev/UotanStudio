@@ -292,16 +292,10 @@ public sealed record EdlReadbackEntry(string Partition, string FileName, long St
 /// </summary>
 public static class EdlMaintenanceOperations
 {
-    /// <summary>The highest LUN number a name resolution probes; LUNs above it are never addressed.
-    /// <para>按名解析探测的最高 LUN 编号；高于它的 LUN 绝不会被寻址。</para></summary>
     private const int MaxScannedLun = 7;
 
-    /// <summary>The partition that carries the bootloader control block.
-    /// <para>承载引导控制块的分区。</para></summary>
     private const string BootloaderControlPartition = "misc";
 
-    /// <summary>The chunk count a sparse metadata walk accepts; it matches the ceiling the program path applies.
-    /// <para>sparse 元数据遍历接受的块数量上限；与写入路径采用的上限一致。</para></summary>
     private const int MaximumSparseChunks = 65536;
 
     /// <summary>
@@ -2271,15 +2265,6 @@ public static class EdlMaintenanceOperations
         }
     }
 
-    /// <summary>
-    /// Forwards a byte-counted read as whole percentages on the reporting thread, so a transfer that reports every
-    /// block produces at most one record per completed percent.
-    /// <para>在触发上报的线程上把按字节计数的读取按整百分比转发，使逐块上报的传输最多只产生每个完成百分比一条记录。</para>
-    /// </summary>
-    /// <param name="sink">The caller's sink, or <see langword="null"/> to report nothing.
-    /// <para>调用方的接收器；为 <see langword="null"/> 时不上报任何内容。</para></param>
-    /// <param name="label">The label every record carries. <para>每条记录携带的标签。</para></param>
-    /// <param name="totalBytes">The declared byte length of the read. <para>读取声明的字节长度。</para></param>
     private sealed class EdlByteProgress(IProgress<EdlMaintenanceProgress>? sink, string label, long totalBytes)
         : IProgress<long>
     {
@@ -2308,15 +2293,6 @@ public static class EdlMaintenanceOperations
         }
     }
 
-    /// <summary>
-    /// One GPT extent to program: its start sector, sector count, owning LUN, manifest filename and exact bytes.
-    /// <para>要写出的一个 GPT 范围：起始扇区、扇区数、所属 LUN、清单名与精确字节。</para>
-    /// </summary>
-    /// <param name="StartSector">First sector of the extent. <para>范围起始扇区。</para></param>
-    /// <param name="SectorCount">Sector count of the extent. <para>范围扇区数。</para></param>
-    /// <param name="Lun">Target physical partition number. <para>目标物理分区号。</para></param>
-    /// <param name="FileName">Filename token carried by the program command. <para>写入命令携带的文件名标记。</para></param>
-    /// <param name="Bytes">The exact bytes to program. <para>要写出的精确字节。</para></param>
     private sealed record EdlGptProgramRequest(long StartSector, long SectorCount, int Lun, string FileName,
         byte[] Bytes);
 }

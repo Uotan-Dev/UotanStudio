@@ -3,7 +3,6 @@ using UotanStudio.Firmware.Formats.Sparse.Models;
 
 namespace UotanStudio.Comm.Protocols.Edl;
 
-/// <summary>Applies Firehose sector constraints to a validated Firmware sparse image.</summary>
 internal static class FirehoseSparseLayout
 {
     internal static SparseFile Read(Stream source, long sectorSize, FirehoseSectorAddress startSector,

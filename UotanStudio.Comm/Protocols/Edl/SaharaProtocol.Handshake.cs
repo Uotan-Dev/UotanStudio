@@ -11,59 +11,18 @@ namespace UotanStudio.Comm.Protocols.Edl;
 /// </summary>
 public sealed partial class SaharaProtocol
 {
-    /// <summary>
-    /// Largest declared packet length accepted while classifying the first packet, covering every
-    /// Sahara packet this host dispatches (48-byte HELLO is the largest) with margin.
-    /// <para>分类首包时接受的最大声明包长，覆盖本主机分发的所有 Sahara 包（最大为 48 字节的 HELLO）并留有余量。</para>
-    /// </summary>
     private const int FirstPacketLengthBoundBytes = 64;
 
-    /// <summary>
-    /// Read timeout used while discarding packets a failed attempt left in the endpoint, short enough to keep
-    /// recovery inside the caller's retry budget.
-    /// <para>丢弃失败尝试遗留在端点中的数据包时使用的读取超时，短到足以把恢复控制在调用方的重试预算内。</para>
-    /// </summary>
     private const int StaleDrainTimeoutMs = 250;
 
-    /// <summary>
-    /// Upper bound on the packets discarded before a reset, so a target that keeps streaming cannot hold the
-    /// recovery open.
-    /// <para>复位前排空的数据包上限，使持续输出的目标无法把恢复过程拖住。</para>
-    /// </summary>
     private const int StaleDrainPacketLimit = 8;
 
-    /// <summary>
-    /// Total budget spent waiting for a reset target to re-announce HELLO. It is a whole budget, not a single read:
-    /// a bootrom that needs longer than one slice to service the reset still re-announces HELLO inside it.
-    /// <para>等待被复位目标重新宣告 HELLO 的总预算。它是整段预算而不是单次读取：需要超过一个读取切片的
-    /// bootrom 仍会在这段预算内重新宣告 HELLO。</para>
-    /// </summary>
     private const int StaleRecoveryBudgetMs = EdlConstants.HelloProbeTimeoutMs * 2;
 
-    /// <summary>
-    /// Budget spent waiting for HELLO after an explicit RESET_STATE_MACHINE wake on a link that had already been
-    /// probed. A bootrom that spent its single HELLO on the probe needs one full re-announcement, and usbfs targets
-    /// on slower host controllers take materially longer to service the reset than the plain two-probe budget
-    /// allows, so this wake gets its own wider window instead of reusing <see cref="StaleRecoveryBudgetMs"/>.
-    /// <para>在已经探测过的链路上显式写入 RESET_STATE_MACHINE 唤醒后等待 HELLO 的预算。把唯一一次 HELLO 用在探测上的
-    /// bootrom 需要完整重新宣告一次，而较慢主机控制器上的 usbfs 目标处理复位明显更久，因此这次唤醒使用更宽的窗口，而不是
-    /// 复用 <see cref="StaleRecoveryBudgetMs"/>。</para>
-    /// </summary>
     private const int ExplicitWakeBudgetMs = EdlConstants.HelloProbeTimeoutMs * 6;
 
-    /// <summary>
-    /// How many escalating recovery steps a failed exchange goes through before the target is reported unrecoverable:
-    /// the state-machine reset, the full Sahara reset, and a speculative HELLO_RESPONSE.
-    /// <para>失败的交换在被报告为不可恢复之前依次尝试的恢复步骤数：状态机复位、完整 Sahara 复位，以及主动
-    /// HELLO_RESPONSE。</para>
-    /// </summary>
     private const int RecoveryEscalationSteps = 3;
 
-    /// <summary>
-    /// Per-read slice applied inside the HELLO recovery budget; a slice that ends without a packet spends only that
-    /// slice, so the budget survives until the target finally answers.
-    /// <para>HELLO 恢复预算内每次读取的切片；没有数据包的切片只消耗该切片，使预算一直保留到目标应答为止。</para>
-    /// </summary>
     private const int StaleRecoveryReadTimeoutMs = 500;
 
     /// <summary>
@@ -1046,15 +1005,4 @@ public sealed partial class SaharaProtocol
         }
     }
 }
-/// <summary>
-/// The first packet of an upload: either the HELLO the target announced or the packet that continues a
-/// transfer the target already started. The target cannot do both, so the two travel as one value instead of
-/// a nullable pair whose members must be kept mutually exclusive by hand.
-/// <para>上传的首个数据包：目标宣告的 HELLO，或目标早已开始的传输所继续的数据包。目标不可能同时做这两件事，
-/// 因此二者作为一个值传递，而不是一对必须手工维持互斥的可空成员。</para>
-/// </summary>
-/// <remarks>
-/// The cases are positional: the first is the announced HELLO, the second is the complete packet.
-/// <para>各分支按位置排列：第一个是宣告的 HELLO，第二个是完整的数据包。</para>
-/// </remarks>
 internal union SaharaFirstPacket(SaharaHelloPacket, byte[]);

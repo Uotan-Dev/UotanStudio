@@ -4,76 +4,59 @@ using System.Text;
 namespace UotanStudio.Mirroring;
 
 /// <summary>
-/// Translates the scrcpy control messages produced by <see cref="ScrcpyControlMessageWriter"/> into
-/// <see cref="OhscrcpyControlAction"/> values for the OpenHarmony mirror path, so the existing
+/// Translates the mirroring control messages produced by <see cref="ScrcpyControlMessageWriter"/> into
+/// <see cref="OhscrcpyControlAction"/> values for the HDC mirror path, so the existing
 /// mirror UI keeps its single input encoding for both device families.
-/// <para>把 <see cref="ScrcpyControlMessageWriter"/> 产生的 scrcpy 控制消息翻译为 <see cref="OhscrcpyControlAction"/>
-/// 值，供  OpenHarmony 投屏路径使用，使现有投屏界面在两类设备上继续使用同一套输入编码。</para>
+/// <para>把 <see cref="ScrcpyControlMessageWriter"/> 产生的 投屏 控制消息翻译为 <see cref="OhscrcpyControlAction"/>
+/// 值，供  HDC 投屏路径使用，使现有投屏界面在两类设备上继续使用同一套输入编码。</para>
 /// </summary>
 /// <remarks>
 /// Only the message families the mirror view emits are translated: touch, scroll, key code, text,
-/// back / screen-on, display power and the decoder reset. Clipboard and UHID messages have no OpenHarmony
+/// back / screen-on, display power and the decoder reset. Clipboard and UHID messages have no HDC
 /// equivalent and map to <see cref="OhscrcpyControlActionKind.None"/>, which is why the mirror view keeps
 /// clipboard features disabled for HDC targets.
-/// OpenHarmony key codes differ from Android key codes, so generic key codes are remapped through
-/// <see cref="TryMapKeyCode"/>. Back, home, power and volume are the dedicated OpenHarmony codes; the device
-/// injects its own down/up pair for them, so only the scrcpy down edge becomes one
+/// HDC key codes differ from Android key codes, so generic key codes are remapped through
+/// <see cref="TryMapKeyCode"/>. Back, home, power and volume are the dedicated HDC codes; the device
+/// injects its own down/up pair for them, so only the mirroring down edge becomes one
 /// <see cref="OhscrcpyControlActionKind.KeyPress"/> and the up edge produces nothing. The Android task switcher
-/// (<c>KEYCODE_APP_SWITCH</c>) is the OpenHarmony recent-tasks chord <c>META_LEFT</c> + <c>TAB</c>, which is one
+/// (<c>KEYCODE_APP_SWITCH</c>) is the HDC recent-tasks chord <c>META_LEFT</c> + <c>TAB</c>, which is one
 /// <see cref="OhscrcpyControlActionKind.KeyChord"/> on its down edge only.
 /// <para>只翻译投屏界面实际发出的消息族：触摸、滚轮、键码、文本、返回/点亮、屏幕电源与解码器重置。剪贴板与 UHID
-/// 消息在 OpenHarmony 中没有对应物，映射为 <see cref="OhscrcpyControlActionKind.None"/>，因此投屏界面对 HDC
+/// 消息在 HDC 中没有对应物，映射为 <see cref="OhscrcpyControlActionKind.None"/>，因此投屏界面对 HDC
 /// 目标应保持剪贴板功能关闭。
-/// OpenHarmony 键码与 Android 键码不同，通用键码经 <see cref="TryMapKeyCode"/> 重映射。返回、主页、电源与音量
-/// 使用 OpenHarmony 专用键码；设备侧会为它们自行注入按下与抬起，因此只有 scrcpy 的按下沿会变成一次
+/// HDC 键码与 Android 键码不同，通用键码经 <see cref="TryMapKeyCode"/> 重映射。返回、主页、电源与音量
+/// 使用 HDC 专用键码；设备侧会为它们自行注入按下与抬起，因此只有 投屏 的按下沿会变成一次
 /// <see cref="OhscrcpyControlActionKind.KeyPress"/>，抬起沿不产生动作。Android 多任务键
-/// （<c>KEYCODE_APP_SWITCH</c>）对应 OpenHarmony 的 <c>META_LEFT</c> + <c>TAB</c> 最近任务组合键，只在按下沿
+/// （<c>KEYCODE_APP_SWITCH</c>）对应 HDC 的 <c>META_LEFT</c> + <c>TAB</c> 最近任务组合键，只在按下沿
 /// 产生一次 <see cref="OhscrcpyControlActionKind.KeyChord"/>。</para>
 /// </remarks>
 public static class ScrcpyToOhscrcpyControlAdapter
 {
-    /// <summary>Byte length of an <c>INJECT_TOUCH_EVENT</c> message.
-    /// <para><c>INJECT_TOUCH_EVENT</c> 消息的字节长度。</para></summary>
     private const int TouchMessageLength = 32;
 
-    /// <summary>Byte length of an <c>INJECT_SCROLL_EVENT</c> message.
-    /// <para><c>INJECT_SCROLL_EVENT</c> 消息的字节长度。</para></summary>
     private const int ScrollMessageLength = 21;
 
-    /// <summary>Byte length of an <c>INJECT_KEYCODE</c> message.
-    /// <para><c>INJECT_KEYCODE</c> 消息的字节长度。</para></summary>
     private const int KeyCodeMessageLength = 14;
 
-    /// <summary>Byte length shared by the length prefix of an <c>INJECT_TEXT</c> message: type byte plus a 32-bit length.
-    /// <para><c>INJECT_TEXT</c> 消息长度前缀共享的字节数：类型字节加 32 位长度。</para></summary>
     private const int TextHeaderLength = 5;
 
-    /// <summary>Android <c>KEYCODE_HOME</c>. <para>Android <c>KEYCODE_HOME</c>。</para></summary>
     private const int AndroidKeycodeHome = 3;
 
-    /// <summary>Android <c>KEYCODE_BACK</c>. <para>Android <c>KEYCODE_BACK</c>。</para></summary>
     private const int AndroidKeycodeBack = 4;
 
-    /// <summary>Android <c>KEYCODE_VOLUME_UP</c>. <para>Android <c>KEYCODE_VOLUME_UP</c>。</para></summary>
     private const int AndroidKeycodeVolumeUp = 24;
 
-    /// <summary>Android <c>KEYCODE_VOLUME_DOWN</c>. <para>Android <c>KEYCODE_VOLUME_DOWN</c>。</para></summary>
     private const int AndroidKeycodeVolumeDown = 25;
 
-    /// <summary>Android <c>KEYCODE_POWER</c>. <para>Android <c>KEYCODE_POWER</c>。</para></summary>
     private const int AndroidKeycodePower = 26;
 
-    /// <summary>Android <c>KEYCODE_APP_SWITCH</c>, the recents key the mirror view injects; it becomes the
-    /// OpenHarmony <c>META_LEFT</c> + <c>TAB</c> chord.
-    /// <para>投屏界面注入的多任务键 Android <c>KEYCODE_APP_SWITCH</c>；它对应 OpenHarmony 的 <c>META_LEFT</c> +
-    /// <c>TAB</c> 组合键。</para></summary>
     private const int AndroidKeycodeAppSwitch = 187;
 
     private const string TouchDownApi = "touchDown";
     private const string TouchMoveApi = "touchMove";
     private const string TouchUpApi = "touchUp";
 
-    /// <summary>Translates one scrcpy control message. <para>翻译一条 scrcpy 控制消息。</para>
+    /// <summary>Translates one 投屏 control message. <para>翻译一条 投屏 控制消息。</para>
     /// </summary>
     /// <param name="message">A complete message produced by <see cref="ScrcpyControlMessageWriter"/>.
     /// <para>由 <see cref="ScrcpyControlMessageWriter"/> 产生的完整消息。</para></param>
@@ -82,9 +65,9 @@ public static class ScrcpyToOhscrcpyControlAdapter
     /// <para>方法返回 <see langword="true"/> 时为翻译后的动作；否则为类型是
     /// <see cref="OhscrcpyControlActionKind.None"/> 的默认动作。</para></param>
     /// <returns><see langword="true"/> when the message maps to an action that must be sent; <see langword="false"/>
-    /// when the message is empty, truncated, unknown, or deliberately has no OpenHarmony equivalent (clipboard,
+    /// when the message is empty, truncated, unknown, or deliberately has no HDC equivalent (clipboard,
     /// UHID, release of a dedicated key).
-    /// <para>消息映射为需要发送的动作时为 <see langword="true"/>；消息为空、被截断、未知，或确实没有 OpenHarmony
+    /// <para>消息映射为需要发送的动作时为 <see langword="true"/>；消息为空、被截断、未知，或确实没有 HDC
     /// 对应物（剪贴板、UHID、专用键的抬起）时为 <see langword="false"/>。</para></returns>
     public static bool TryTranslate(ReadOnlySpan<byte> message, out OhscrcpyControlAction action)
     {
@@ -165,8 +148,8 @@ public static class ScrcpyToOhscrcpyControlAdapter
     }
 
     /// <summary>Translates one key-code message, collapsing dedicated keys into a single press and the Android task
-    /// switcher into the OpenHarmony task-switcher chord.
-    /// <para>翻译一条键码消息，把专用键折叠为一次按压，并把 Android 多任务键翻译为 OpenHarmony 任务切换组合键。</para>
+    /// switcher into the HDC task-switcher chord.
+    /// <para>翻译一条键码消息，把专用键折叠为一次按压，并把 Android 多任务键翻译为 HDC 任务切换组合键。</para>
     /// </summary>
     private static bool TryTranslateKeyCode(ReadOnlySpan<byte> message, out OhscrcpyControlAction action)
     {
@@ -292,13 +275,13 @@ public static class ScrcpyToOhscrcpyControlAdapter
     private static int Clamp(uint value, ushort dimension) =>
         dimension == 0 ? (int)Math.Min(value, int.MaxValue) : (int)Math.Min(value, (uint)(dimension - 1));
 
-    /// <summary>Maps an Android key code to the OpenHarmony <c>KeyCode</c> the device injects.
-    /// <para>把 Android 键码映射为设备注入的 OpenHarmony <c>KeyCode</c>。</para>
+    /// <summary>Maps an Android key code to the HDC <c>KeyCode</c> the device injects.
+    /// <para>把 Android 键码映射为设备注入的 HDC <c>KeyCode</c>。</para>
     /// </summary>
-    /// <param name="androidKeyCode">Android key code from the scrcpy message.
-    /// <para>scrcpy 消息中的 Android 键码。</para></param>
-    /// <param name="ohKeyCode">OpenHarmony key code, or 0 when unmapped.
-    /// <para>OpenHarmony 键码；无映射时为 0。</para></param>
+    /// <param name="androidKeyCode">Android key code from the mirroring message.
+    /// <para>投屏 消息中的 Android 键码。</para></param>
+    /// <param name="ohKeyCode">HDC key code, or 0 when unmapped.
+    /// <para>HDC 键码；无映射时为 0。</para></param>
     /// <returns><see langword="true"/> when the code was mapped.
     /// <para>映射成功时为 <see langword="true"/>。</para></returns>
     public static bool TryMapKeyCode(int androidKeyCode, out int ohKeyCode)

@@ -7,17 +7,6 @@ using static UotanStudio.Comm.Transports.Usb.Backend.Windows.Win32API;
 
 namespace UotanStudio.Comm.Transports.Usb.Backend.Windows;
 
-/// <summary>
-/// Drives the vendor bulkusb-style driver interface through its private IOCTLs and plain ReadFile/WriteFile.
-/// <para>通过私有 IOCTL 与普通 ReadFile/WriteFile 驱动厂商 bulkusb 风格驱动接口。</para>
-/// </summary>
-/// <remarks>
-/// The handle is opened for synchronous I/O, so the per-call <c>timeoutMs</c> a chunk method receives cannot
-/// be enforced by the OS; a stuck driver blocks the caller until the I/O completes or the device disappears,
-/// and only the driver's own timeout errors surface as <c>UsbChunkStatus.Timeout</c>.
-/// <para>句柄以同步 I/O 打开，因此分块方法收到的每次调用超时无法由操作系统强制；驱动卡住时调用方会阻塞到
-/// I/O 完成或设备消失，只有驱动自身返回的超时错误才会表现为 <c>UsbChunkStatus.Timeout</c>。</para>
-/// </remarks>
 internal class LegacyUsbDevice : UsbDevice
 {
     private const int IoTimeoutMs = 30000;
@@ -158,7 +147,6 @@ internal class LegacyUsbDevice : UsbDevice
 
     protected override bool IsOpen => !_disposed && !_fileHandle.IsInvalid;
 
-    /// <inheritdoc/>
     internal override bool IsHandleOpen => !_disposed && !_fileHandle.IsInvalid;
 
     protected override UsbChunkResult ReadChunk(IntPtr buffer, int length, int timeoutMs)

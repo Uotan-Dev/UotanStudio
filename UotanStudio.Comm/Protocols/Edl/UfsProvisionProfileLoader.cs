@@ -384,14 +384,6 @@ public static class UfsProvisionProfileLoader
         return string.IsNullOrWhiteSpace(current.Message) ? "the document is malformed." : current.Message;
     }
 
-    /// <summary>
-    /// A read-only view that refuses to yield more than a fixed number of bytes, so a hostile profile
-    /// cannot make the parser buffer an unbounded document.
-    /// <para>只读视图，拒绝产出超过固定长度的字节，使恶意配置文件无法迫使解析器缓冲无上限的文件。</para>
-    /// </summary>
-    /// <param name="inner">The wrapped stream. <para>被包装的流。</para></param>
-    /// <param name="maximumBytes">The hard read budget. <para>读取字节硬上限。</para></param>
-    /// <param name="leaveOpen">Whether the wrapped stream survives this view's disposal. <para>视图释放时是否保留被包装的流。</para></param>
     private sealed class BoundedProfileStream(Stream inner, int maximumBytes, bool leaveOpen) : Stream
     {
         private long _consumed;

@@ -2,7 +2,6 @@ using UotanStudio.Core.IO;
 
 namespace UotanStudio.Comm.Protocols.Common;
 
-/// <summary>Publishes a completed storage read through a unique staging file beside its destination.</summary>
 internal static class StorageFilePublisher
 {
     internal static async Task PublishAsync(string destinationPath, long length, Func<Stream, Task> read,

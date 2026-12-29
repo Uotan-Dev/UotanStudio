@@ -2,31 +2,8 @@ using System.Collections.Concurrent;
 
 namespace UotanStudio.Comm.Protocols.Adb;
 
-/// <summary>
-/// Shares one <c>host:devices-l</c> listing across the ownership decisions of a short window, so a command path
-/// does not pay a fresh control-socket exchange every time it asks whether the server owns a serial. A caller that
-/// just paid for a listing (a discovery pass) publishes it instead of letting the next decision repeat the exchange.
-/// <para>在短窗口内把一次 <c>host:devices-l</c> 列表共享给多条归属判定，使命令路径不必每次询问 server 是否拥有
-/// 某序列号都重付一次控制套接字往返。刚刚付过代价取得列表的调用方（一次发现遍历）直接发布该列表，使下一次判定
-/// 不必重复这次往返。</para>
-/// </summary>
-/// <remarks>
-/// The holding is process-global because the route snapshot and the adb server it describes are both process-global.
-/// A holding expires after <see cref="TtlMilliseconds"/>, so a hotplug is observed by the next command at the latest
-/// one window later. A listing that failed is never recorded and drops the previous holding: a caller whose listing
-/// failed must report that failure instead of answering from an older list.
-/// <para>条目是进程级的，因为它所描述的路由快照与 adb server 都是进程级的。条目在 <see cref="TtlMilliseconds"/>
-/// 后过期，因此热插拔最迟在一个窗口之后的下一条命令被观察到。失败的列表绝不登记，并丢弃上一条条目：列出目标失败的
-/// 调用方必须如实报告该失败，而不是用更旧的列表作答。</para>
-/// </remarks>
 internal static class AdbTargetSnapshotCache
 {
-    /// <summary>
-    /// How long a listing stays authoritative for ownership decisions. A command batch finishes well inside this
-    /// window, and one window is short enough that a device that just appeared is owned by the next command.
-    /// <para>一份列表在归属判定中保持权威的时长。一批命令远在这个窗口之内完成，而一个窗口足够短，
-    /// 使刚出现的设备在下一条命令就被认领。</para>
-    /// </summary>
     internal const int TtlMilliseconds = 1000;
 
     private static readonly ConcurrentDictionary<(string Host, int Port), Holding> Holdings = [];
@@ -91,9 +68,6 @@ internal static class AdbTargetSnapshotCache
     /// </summary>
     internal static void Clear() => Holdings.Clear();
 
-    /// <summary>How many endpoints currently hold a listing, for diagnostics and tests.
-    /// <para>当前持有列表的端点数，供诊断与测试使用。</para>
-    /// </summary>
     internal static int Count => Holdings.Count;
 
     /// <summary>

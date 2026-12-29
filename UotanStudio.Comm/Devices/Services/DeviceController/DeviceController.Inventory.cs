@@ -209,8 +209,8 @@ public sealed partial class DeviceController
     /// 调用方需自行 <c>Connect()</c> 并在失败时释放。</para>
     /// </summary>
     /// <param name="host">Daemon hostname or IP literal. <para>守护进程主机名或 IP 字面量。</para></param>
-    /// <param name="port">Daemon TCP port, for example the OpenHarmony emulator's <c>5557</c>.
-    /// <para>守护进程 TCP 端口，例如 OpenHarmony 模拟器的 <c>5557</c>。</para></param>
+    /// <param name="port">Daemon TCP port, for example the HDC emulator's <c>5557</c>.
+    /// <para>守护进程 TCP 端口，例如 HDC 模拟器的 <c>5557</c>。</para></param>
     /// <returns>An unconnected direct session. <para>尚未连接的直接会话。</para></returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="port"/> is outside 1..65535.
     /// <para><paramref name="port"/> 不在 1..65535 范围内。</para></exception>
@@ -311,10 +311,10 @@ public sealed partial class DeviceController
         => Discovery.FastbootSerialReader.Read(RequiredKit, info);
 
     /// <summary>
-    /// Best-effort display identity read for a Rockchip bootrom/loader device, aligned with RKDevTool:
+    /// Best-effort display identity read for a Rockchip bootrom/loader device:
     /// the chip name via one short READ_CHIP_INFO probe plus the USB location suffix. The
     /// claim/probe mechanism lives in the discovery layer and the host only consumes the result.
-    /// <para>Best-effort 读取瑞芯微 bootrom/loader 设备的显示身份，与 RKDevTool 对齐：经一次短暂的
+    /// <para>Best-effort 读取瑞芯微 bootrom/loader 设备的显示身份：经一次短暂的
     /// READ_CHIP_INFO 探测读取芯片名并附上 USB 位置后缀。认领/探测机制在 Comm 发现层，
     /// 宿主只消费结果。</para>
     /// </summary>

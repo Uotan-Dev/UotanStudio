@@ -79,42 +79,16 @@ public static class SpacemiTCardImageWriter
 
     private const int ImageAlignBytes = 4096;
 
-    /// <summary>Upper bound for a single partition's measured content, so a hostile gzip stream cannot
-    /// expand into an unbounded host measurement. <para>单个分区测量内容的上限，防止恶意 gzip 流在宿主
-    /// 测量阶段无限膨胀。</para></summary>
     private const long MaximumContentBytes = 512L << 30;
 
-    /// <summary>Upper bound for the synthesized image, catching absurd table offsets that would otherwise
-    /// ask the file system for an exabyte-scale file. <para>合成镜像的上限，拦截会向文件系统申请 EB 级
-    /// 文件的荒谬表偏移。</para></summary>
     private const long MaximumImageBytes = 16L << 40;
 
     private const string UniqueIdDomainPrefix = "spacemit-card-image:";
 
-    /// <summary>
-    /// The standard EFI System Partition type GUID, which the vendor card layout assigns to its system-boot
-    /// partition (named "EFI System" there, "ESP"/"esp" in the flash tables).
-    /// <para>标准 EFI 系统分区类型 GUID，厂商卡布局把它赋给其 system-boot 分区（那里名为 "EFI System"，
-    /// 刷机表中为 "ESP"/"esp"）。</para></summary>
     private static readonly Guid EfiSystemPartitionGuid = new("C12A7328-F81F-11D2-BA4B-00A0C93EC93B");
 
-    /// <summary>
-    /// The Linux filesystem data type GUID, which the vendor card layout assigns to its data partitions (CIDATA,
-    /// root) and which every partition outside the vendor table falls back to.
-    /// <para>Linux 文件系统数据类型 GUID，厂商卡布局把它赋给其数据分区（CIDATA、root），厂商表之外的分区
-    /// 也回退到它。</para></summary>
     private static readonly Guid LinuxFilesystemGuid = new("0FC63DAF-8483-4772-8E79-3D69D8477DE4");
 
-    /// <summary>
-    /// The partition type GUIDs copied from the vendor card layout definition
-    /// (<c>gadget.yaml</c>, the K3 Ubuntu card image): each firmware slot carries a
-    /// vendor-chosen type GUID keyed by its partition name, and the system-boot partition carries
-    /// the standard EFI type. A name the vendor layout does not list falls back to the Linux
-    /// filesystem data type the same layout uses for its data partitions.
-    /// <para>仿照厂商卡布局定义（<c>gadget.yaml</c>，K3 Ubuntu 卡镜像）复制的分区类型 GUID：
-    /// 每个固件槽位按分区名携带厂商选定的类型 GUID，system-boot 分区携带标准 EFI 类型。厂商布局未
-    /// 列出的名称回退到同一布局中数据分区使用的 Linux 文件系统数据类型。</para>
-    /// </summary>
     private static readonly Dictionary<string, Guid> VendorTypeGuids = new(StringComparer.OrdinalIgnoreCase)
     {
         ["env"] = new("64C85018-D1B1-48BF-8D09-76A005AB67CC"),

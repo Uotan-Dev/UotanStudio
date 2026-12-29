@@ -16,8 +16,6 @@ namespace UotanStudio.Comm.Protocols.Adb;
 /// <para>目标的链路类别：网络串号、模拟器控制台或 DNS-SD 实例为 <c>TCP</c>，其余串号为 <c>USB</c>。</para></param>
 public sealed record AdbTargetInfo(string Serial, string State, string Transport)
 {
-    /// <summary>ADB's local emulator transport always serializes as this prefix plus the console port.
-    /// <para>ADB 的本地模拟器传输始终序列化为该前缀加控制台端口。</para></summary>
     private const string EmulatorPrefix = "emulator-";
 
     /// <summary>

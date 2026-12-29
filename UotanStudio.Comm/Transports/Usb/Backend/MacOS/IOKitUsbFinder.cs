@@ -6,36 +6,14 @@ using UotanStudio.Comm.Diagnostics;
 
 namespace UotanStudio.Comm.Transports.Usb.Backend.MacOS;
 
-/// <summary>
-/// Enumerates USB devices on macOS via the IOKit.framework classic API
-/// (<c>IOServiceMatching("IOUSBDevice")</c> + <c>IORegistryEntryCreateCFProperty</c>),
-/// replacing the IOUSBHost.framework path that is unloadable on current macOS.
-/// <para>在 macOS 上通过 IOKit.framework 经典 API
-/// （<c>IOServiceMatching("IOUSBDevice")</c> + <c>IORegistryEntryCreateCFProperty</c>）
-/// 枚举 USB 设备，替替当前 macOS 上不可加载的 IOUSBHost.framework 路径。</para>
-/// </summary>
 internal static partial class IOKitUsbFinder
 {
     private static readonly IntPtr DefaultAllocator = IntPtr.Zero;
 
-    /// <summary>
-    /// Whether the last IOServiceGetMatchingServices call succeeded. Surfaced
-    /// through diagnostics like <c>copy-devices</c>.
-    /// <para>最后一次 IOServiceGetMatchingServices 调用是否成功。通过
-    /// <c>copy-devices</c> 等诊断暴露。</para>
-    /// </summary>
     internal static bool LastCopyDevicesSucceeded { get; private set; } = true;
 
-    /// <summary>
-    /// Number of IOUSBDevice services observed on the last scan, before filtering.
-    /// <para>上次扫描观测到的 IOUSBDevice 服务数，过滤前。</para>
-    /// </summary>
     internal static int LastScannedDeviceCount { get; private set; }
 
-    /// <summary>
-    /// Number of devices that matched the filter on the last scan.
-    /// <para>上次扫描匹配过滤器的设备数。</para>
-    /// </summary>
     internal static int LastMatchedDeviceCount { get; private set; }
 
     /// <summary>

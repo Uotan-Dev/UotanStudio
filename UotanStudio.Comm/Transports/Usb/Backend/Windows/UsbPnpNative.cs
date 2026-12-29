@@ -5,16 +5,6 @@ using UotanStudio.Core.Text;
 
 namespace UotanStudio.Comm.Transports.Usb.Backend.Windows;
 
-/// <summary>
-/// The native boundary for cfgmgr32 and device-property reads. All P/Invoke declarations, the
-/// <c>CR_*</c> and <c>DEVPROP_TYPE_*</c> constants, and the decoding of one property from a
-/// <c>DEVINST</c> live here; a failure on any single property only degrades that field to
-/// <see langword="null"/> and never throws, keeping the topology enumeration read-only and
-/// zero-interference.
-/// <para>cfgmgr32 与设备属性读取的原生边界。这里集中所有 P/Invoke、<c>CR_*</c> 与
-/// <c>DEVPROP_TYPE_*</c> 常量，以及从 <c>DEVINST</c> 解码单个属性的逻辑；任何单个属性读取失败都只会
-/// 让对应字段降级为 <see langword="null"/>，绝不抛出，以保证拓扑枚举是只读且零干扰的。</para>
-/// </summary>
 internal static partial class UsbPnpNative
 {
     private const uint CrSuccess = 0x00000000;
@@ -444,12 +434,6 @@ internal static partial class UsbPnpNative
         return Encoding.Unicode.GetString(data).Split('\0', StringSplitOptions.RemoveEmptyEntries);
     }
 
-    /// <summary>
-    /// The native <c>DEVPROPKEY</c>: a format GUID plus a property id, byte-for-byte matching the
-    /// <c>DEVPROPKEY</c> in <c>devpropdef.h</c>.
-    /// <para>原生 <c>DEVPROPKEY</c>：一个格式 GUID 加一个属性编号，与 <c>devpropdef.h</c> 的
-    /// <c>DEVPROPKEY</c> 逐字节对齐。</para>
-    /// </summary>
     [StructLayout(LayoutKind.Sequential)]
     private struct DEVPROPKEY
     {

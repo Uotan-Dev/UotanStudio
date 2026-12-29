@@ -9,13 +9,6 @@ using UotanStudio.Comm.Transports.Usb.Abstractions;
 
 namespace UotanStudio.Comm.Devices.Discovery;
 
-/// <summary>
-/// Reads a fastboot device's serial during discovery via one briefly claimed
-/// <c>getvar serialno</c> probe.
-/// <para>发现阶段通过一次短暂认领接口的 <c>getvar serialno</c> 探测读取 fastboot 设备的序列号。</para>
-/// Any failure yields <c>null</c> and is reported as an error line, keeping discovery best-effort.
-/// <para>任何失败都返回 <c>null</c> 并作为错误行上报，使发现过程保持尽力而为。</para>
-/// </summary>
 internal static class FastbootSerialReader
 {
     /// <summary>

@@ -6,20 +6,20 @@ using UotanStudio.Comm.Protocols.Hdc;
 namespace UotanStudio.Mirroring;
 
 /// <summary>
-/// Presents one mirror session to the editor regardless of whether it runs the scrcpy server or the pushed
-/// ohscrcpy UI Test extension, so the view model keeps one connection type.
-/// <para>把一条投屏会话统一呈现给编辑器，无论它运行 scrcpy 服务端还是推送的 ohscrcpy UI Test 扩展，视图模型
+/// Presents one mirror session to the editor regardless of whether it runs the mirroring server or the pushed
+/// HDC mirroring UI Test extension, so the view model keeps one connection type.
+/// <para>把一条投屏会话统一呈现给编辑器，无论它运行 投屏 服务端还是推送的 HDC 投屏 UI Test 扩展，视图模型
 /// 只需一种连接类型。</para>
 /// </summary>
 /// <remarks>
 /// Both paths deliver <see cref="ScrcpyVideoFrame"/> access units with the same flag bits, so the decode
-/// and GPU presentation loops are shared. Control messages stay in the scrcpy encoding at this boundary:
-/// the ohscrcpy path translates them with <see cref="ScrcpyToOhscrcpyControlAdapter"/>, and messages without
-/// a UI Test equivalent (UHID) are ignored. Clipboard messages have an ohscrcpy implementation: writes try Hypium
+/// and GPU presentation loops are shared. Control messages stay in the mirroring encoding at this boundary:
+/// the HDC mirroring path translates them with <see cref="ScrcpyToOhscrcpyControlAdapter"/>, and messages without
+/// a UI Test equivalent (UHID) are ignored. Clipboard messages have an HDC implementation: writes try Hypium
 /// RPC and fall back to shell text injection, while reads use Hypium RPC when the device exposes it.
 /// <para>两条路径都以相同标志位交付 <see cref="ScrcpyVideoFrame"/> 访问单元，因此解码与 GPU 呈现循环共用。控制消息在
-/// 本边界保持 scrcpy 编码：ohscrcpy 路径用 <see cref="ScrcpyToOhscrcpyControlAdapter"/> 翻译，没有 UI Test
-/// 对应物的消息（UHID）会被忽略。剪贴板在 ohscrcpy 路径上已有实现：写入先试 Hypium RPC，再回退到 shell 文本注入；
+/// 本边界保持 投屏 编码：HDC 投屏 路径用 <see cref="ScrcpyToOhscrcpyControlAdapter"/> 翻译，没有 UI Test
+/// 对应物的消息（UHID）会被忽略。剪贴板在 HDC 投屏 路径上已有实现：写入先试 Hypium RPC，再回退到 shell 文本注入；
 /// 读取在设备暴露相应 API 时经 Hypium RPC 完成。</para>
 /// </remarks>
 public sealed class MirrorSessionFacade : IDisposable
@@ -38,9 +38,9 @@ public sealed class MirrorSessionFacade : IDisposable
         _ohscrcpy = session;
     }
 
-    /// <summary>Wraps an ADB scrcpy session. <para>包装 ADB scrcpy 会话。</para></summary>
-    /// <param name="session">Connected or connectable scrcpy session.
-    /// <para>已连接或可连接的 scrcpy 会话。</para></param>
+    /// <summary>Wraps an ADB 投屏 session. <para>包装 ADB 投屏 会话。</para></summary>
+    /// <param name="session">Connected or connectable mirroring session.
+    /// <para>已连接或可连接的 投屏 会话。</para></param>
     /// <returns>The facade delegating to <paramref name="session"/>.
     /// <para>委托给 <paramref name="session"/> 的门面。</para></returns>
     /// <exception cref="ArgumentNullException"><paramref name="session"/> is <see langword="null"/>.
@@ -48,9 +48,9 @@ public sealed class MirrorSessionFacade : IDisposable
     public static MirrorSessionFacade FromScrcpy(ManagedMirrorSession session)
         => new(session ?? throw new ArgumentNullException(nameof(session)));
 
-    /// <summary>Wraps an HDC ohscrcpy session. <para>包装 HDC ohscrcpy 会话。</para></summary>
-    /// <param name="session">Connected or connectable ohscrcpy session.
-    /// <para>已连接或可连接的 ohscrcpy 会话。</para></param>
+    /// <summary>Wraps an HDC 投屏 session. <para>包装 HDC 投屏 会话。</para></summary>
+    /// <param name="session">Connected or connectable HDC mirroring session.
+    /// <para>已连接或可连接的 HDC 投屏 会话。</para></param>
     /// <returns>The facade delegating to <paramref name="session"/>.
     /// <para>委托给 <paramref name="session"/> 的门面。</para></returns>
     /// <exception cref="ArgumentNullException"><paramref name="session"/> is <see langword="null"/>.
@@ -59,13 +59,13 @@ public sealed class MirrorSessionFacade : IDisposable
         => new(session ?? throw new ArgumentNullException(nameof(session)));
 
     /// <summary>
-    /// Pushes the scrcpy server jar through an already-running ADB server and starts a mirror session over it.
-    /// <para>经已运行的 ADB 服务端推送 scrcpy 服务端 jar，并在其上启动投屏会话。</para>
+    /// Pushes the mirroring server jar through an already-running ADB server and starts a mirror session over it.
+    /// <para>经已运行的 ADB 服务端推送 投屏 服务端 jar，并在其上启动投屏会话。</para>
     /// </summary>
     /// <param name="server">ADB server services bound to the target serial.
     /// <para>绑定目标序列号的 ADB 服务端服务。</para></param>
-    /// <param name="jarPath">Local path of the bundled <c>scrcpy-server</c> jar.
-    /// <para>随附 <c>scrcpy-server</c> jar 的本地路径。</para></param>
+    /// <param name="jarPath">Local path of the mirroring server jar.
+    /// <para>投屏服务端 jar 的本地路径。</para></param>
     /// <param name="options">Server launch options; also selects which sockets the client opens.
     /// <para>服务端启动选项；同时决定客户端打开哪些 socket。</para></param>
     /// <param name="logSink">Optional sink receiving decoded server log text; may be called from a background thread.
@@ -102,14 +102,14 @@ public sealed class MirrorSessionFacade : IDisposable
     }
 
     /// <summary>
-    /// Pushes the scrcpy server jar over a native USB ADB session, starts the server and returns the owning session.
-    /// <para>经原生 USB ADB 会话推送 scrcpy 服务端 jar，启动服务端并返回持有资源的会话。</para>
+    /// Pushes the mirroring server jar over a native USB ADB session, starts the server and returns the owning session.
+    /// <para>经原生 USB ADB 会话推送 投屏 服务端 jar，启动服务端并返回持有资源的会话。</para>
     /// </summary>
     /// <param name="session">Connected or connectable native USB ADB session; it is opened when not connected and
     /// disposed with the returned session.
     /// <para>已连接或可连接的原生 USB ADB 会话；未连接时会被打开，并随返回的会话一同释放。</para></param>
-    /// <param name="jarPath">Local path of the bundled <c>scrcpy-server</c> jar.
-    /// <para>随附 <c>scrcpy-server</c> jar 的本地路径。</para></param>
+    /// <param name="jarPath">Local path of the mirroring server jar.
+    /// <para>投屏服务端 jar 的本地路径。</para></param>
     /// <param name="options">Server launch options; also selects which sockets the client opens.
     /// <para>服务端启动选项；同时决定客户端打开哪些 socket。</para></param>
     /// <param name="lease">Optional device lease released after the ADB session.
@@ -329,10 +329,10 @@ public sealed class MirrorSessionFacade : IDisposable
         }
     }
 
-    /// <summary>Whether the session runs the HDC ohscrcpy path.
-    /// <para>会话是否运行 HDC ohscrcpy 路径。</para></summary>
-    /// <value><see langword="true"/> for ohscrcpy, <see langword="false"/> for scrcpy.
-    /// <para>ohscrcpy 为 <see langword="true"/>，scrcpy 为 <see langword="false"/>。</para></value>
+    /// <summary>Whether the session runs the HDC mirroring path.
+    /// <para>会话是否运行 HDC 投屏 路径。</para></summary>
+    /// <value><see langword="true"/> for HDC mirroring, <see langword="false"/> for ADB mirroring.
+    /// <para>HDC 投屏 为 <see langword="true"/>，ADB 投屏为 <see langword="false"/>。</para></value>
     public bool IsHdc => _ohscrcpy is not null;
 
     /// <summary>Device name reported to the editor. <para>报告给编辑器的设备名。</para></summary>
@@ -344,16 +344,16 @@ public sealed class MirrorSessionFacade : IDisposable
     /// <para>编码与尺寸；首个配置之前为 <see langword="null"/>。</para></value>
     public ScrcpyVideoMetadata? VideoMetadata => _scrcpy?.VideoMetadata ?? _ohscrcpy?.VideoMetadata;
 
-    /// <summary>Audio codec metadata; always <see langword="null"/> on the ohscrcpy path.
-    /// <para>音频编码元数据；ohscrcpy 路径始终为 <see langword="null"/>。</para></summary>
-    /// <value>The scrcpy audio header, or <see langword="null"/>.
-    /// <para>scrcpy 音频头部，或 <see langword="null"/>。</para></value>
+    /// <summary>Audio codec metadata; always <see langword="null"/> on the HDC mirroring path.
+    /// <para>音频编码元数据；HDC 投屏 路径始终为 <see langword="null"/>。</para></summary>
+    /// <value>The mirroring audio header, or <see langword="null"/>.
+    /// <para>投屏 音频头部，或 <see langword="null"/>。</para></value>
     public ScrcpyAudioMetadata? AudioMetadata => _scrcpy?.AudioMetadata;
 
-    /// <summary>Whether scrcpy refused the audio stream during the handshake.
-    /// <para>scrcpy 是否在握手期间拒绝了音频流。</para></summary>
-    /// <value><see langword="false"/> on the ohscrcpy path.
-    /// <para>ohscrcpy 路径为 <see langword="false"/>。</para></value>
+    /// <summary>Whether the mirroring server refused the audio stream during the handshake.
+    /// <para>投屏服务端是否在握手期间拒绝了音频流。</para></summary>
+    /// <value><see langword="false"/> on the HDC mirroring path.
+    /// <para>HDC 投屏 路径为 <see langword="false"/>。</para></value>
     public bool AudioDisabledByServer => _scrcpy?.AudioDisabledByServer ?? false;
 
     /// <summary>Whether control messages can be written. <para>是否可以写入控制消息。</para></summary>
@@ -384,16 +384,16 @@ public sealed class MirrorSessionFacade : IDisposable
         return _ohscrcpy!.ReadFrame(timeoutMs);
     }
 
-    /// <summary>Reads one audio packet; always <see langword="null"/> on the ohscrcpy path.
-    /// <para>读取一个音频包；ohscrcpy 路径始终为 <see langword="null"/>。</para></summary>
+    /// <summary>Reads one audio packet; always <see langword="null"/> on the HDC mirroring path.
+    /// <para>读取一个音频包；HDC 投屏 路径始终为 <see langword="null"/>。</para></summary>
     /// <param name="timeoutMs">Per-read timeout in milliseconds. <para>单次读取超时（毫秒）。</para></param>
     /// <returns>The audio packet, or <see langword="null"/>. <para>音频包，或 <see langword="null"/>。</para></returns>
     public ScrcpyAudioFrame? ReadAudioFrame(int timeoutMs) => _scrcpy?.ReadAudioFrame(timeoutMs);
 
     /// <summary>Reads one device → client message. <para>读取一条设备到客户端消息。</para></summary>
     /// <param name="timeoutMs">Per-read timeout in milliseconds. <para>单次读取超时（毫秒）。</para></param>
-    /// <returns>The scrcpy device message, or <see langword="null"/> when none arrived.
-    /// <para>scrcpy 设备消息；无消息时为 <see langword="null"/>。</para></returns>
+    /// <returns>The mirroring device message, or <see langword="null"/> when none arrived.
+    /// <para>投屏 设备消息；无消息时为 <see langword="null"/>。</para></returns>
     public ScrcpyDeviceMessage? ReadDeviceMessage(int timeoutMs = 0)
     {
         if (_scrcpy is not null) return _scrcpy.ReadDeviceMessage(timeoutMs);
@@ -401,8 +401,8 @@ public sealed class MirrorSessionFacade : IDisposable
     }
 
     /// <summary>
-    /// Sends one scrcpy control message. The ohscrcpy path translates it and silently drops messages without
-    /// an equivalent. <para>发送一条 scrcpy 控制消息。ohscrcpy 路径会翻译它，并静默丢弃没有对应物的消息。</para>
+    /// Sends one mirroring control message. The HDC mirroring path translates it and silently drops messages without
+    /// an equivalent. <para>发送一条 投屏 控制消息。HDC 投屏 路径会翻译它，并静默丢弃没有对应物的消息。</para>
     /// </summary>
     /// <param name="message">A message from <see cref="ScrcpyControlMessageWriter"/>.
     /// <para>由 <see cref="ScrcpyControlMessageWriter"/> 生成的消息。</para></param>
@@ -433,9 +433,9 @@ public sealed class MirrorSessionFacade : IDisposable
     }
 
     /// <summary>
-    /// Writes text to the device clipboard. The ohscrcpy path tries Hypium RPC, then shell text injection when no
+    /// Writes text to the device clipboard. The HDC mirroring path tries Hypium RPC, then shell text injection when no
     /// Hypium clipboard API is available.
-    /// <para>把文本写入设备剪贴板。ohscrcpy 路径先尝试 Hypium RPC，没有可用的 Hypium 剪贴板 API 时回退到 shell
+    /// <para>把文本写入设备剪贴板。HDC 投屏 路径先尝试 Hypium RPC，没有可用的 Hypium 剪贴板 API 时回退到 shell
     /// 文本注入。</para>
     /// </summary>
     /// <param name="text">Clipboard text. <para>剪贴板文本。</para></param>
@@ -453,9 +453,9 @@ public sealed class MirrorSessionFacade : IDisposable
     }
 
     /// <summary>
-    /// Requests the device clipboard. The ohscrcpy path answers through Hypium RPC when the device exposes a
+    /// Requests the device clipboard. The HDC mirroring path answers through Hypium RPC when the device exposes a
     /// clipboard read API; without one it reports no result rather than inventing text.
-    /// <para>请求设备剪贴板。设备暴露剪贴板读取 API 时 ohscrcpy 路径经 Hypium RPC 回答；没有该 API 时不返回结果，
+    /// <para>请求设备剪贴板。设备暴露剪贴板读取 API 时 HDC 投屏 路径经 Hypium RPC 回答；没有该 API 时不返回结果，
     /// 不编造文本。</para>
     /// </summary>
     /// <param name="copyKey">Copy or cut key. <para>复制或剪切键。</para></param>

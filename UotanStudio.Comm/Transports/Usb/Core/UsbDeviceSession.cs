@@ -6,18 +6,6 @@ using UotanStudio.Comm.Transports.Usb.Backend;
 
 namespace UotanStudio.Comm.Transports.Usb.Core;
 
-/// <summary>
-/// Represents an active session over a USB device, implementing both synchronous and asynchronous I/O.
-/// <para>表示 USB 设备上的活动会话，实现同步和异步 I/O。</para>
-/// Reads, writes and control transfers are serialized through separate direction gates so
-/// concurrent protocol threads (e.g. a status thread plus a transfer thread in adb-Style
-/// clients) can run full-duplex: a blocked read on the IN endpoint never stalls a write on
-/// the OUT endpoint. Same-direction operations remain strictly serialized to keep transfers
-/// on the same endpoints from interleaving.
-/// <para>读、写与控制传输通过各自方向的门闩串行化，使并发协议线程（例如 adb 风格客户端的
-/// 状态线程与传输线程）可以全双工运行：IN 端点上的阻塞读不会阻塞 OUT 端点上的写。
-/// 同向操作仍然严格串行，避免同一端点上的传输交错。</para>
-/// </summary>
 internal sealed class UsbDeviceSession(string apiName, UsbApiKind kind, UsbDevice device)
     : IUsbDeviceSession, IUsbDeviceSessionReopenable
 {

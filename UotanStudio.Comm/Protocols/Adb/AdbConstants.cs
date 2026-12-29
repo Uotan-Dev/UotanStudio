@@ -1,9 +1,5 @@
 namespace UotanStudio.Comm.Protocols.Adb;
 
-/// <summary>
-/// Constants of the ADB wire protocol.
-/// <para>ADB 线上协议常量。</para>
-/// </summary>
 internal static class AdbConstants
 {
     /// <summary>
@@ -79,10 +75,6 @@ internal static class AdbConstants
     public static string BuildConnectPayload() => $"host::features={Features}";
 }
 
-/// <summary>
-/// ADB wire command identifiers, byte-swapped for little-endian wire order.
-/// <para>ADB 线上命令标识符，已按小端线序做字节交换。</para>
-/// </summary>
 internal enum AdbCommand : uint
 {
     /// <summary>
@@ -132,10 +124,6 @@ internal enum AdbCommand : uint
     Wrte = 0x45545257,
 }
 
-/// <summary>
-/// ADB authentication subtypes carried in the Arg0 field of AUTH messages.
-/// <para>ADB 认证子类型，承载于 AUTH 消息的 Arg0 字段。</para>
-/// </summary>
 internal enum AdbAuthType : uint
 {
     /// <summary>
@@ -155,10 +143,6 @@ internal enum AdbAuthType : uint
     RsaPublicKey = 3,
 }
 
-/// <summary>
-/// Shell v2 protocol frame kinds.
-/// <para>Shell v2 协议帧类型。</para>
-/// </summary>
 internal enum ShellFrameKind : byte
 {
     /// <summary>
@@ -193,10 +177,6 @@ internal enum ShellFrameKind : byte
     WindowSizeChange = 5,
 }
 
-/// <summary>
-/// Sync wire command identifiers.
-/// <para>Sync 线命令标识符。</para>
-/// </summary>
 internal static class SyncIds
 {
     /// <summary>Stat a remote file. <para>查询远端文件状态。</para></summary>
@@ -234,10 +214,6 @@ internal static class SyncIds
     public const string RecvV2 = "RCV2";
 }
 
-/// <summary>
-/// Sync v2 setup flag bits carried in the <c>sync_send_v2</c>/<c>sync_recv_v2</c> message.
-/// <para>sync v2 的 setup 旗标位，承载于 <c>sync_send_v2</c>/<c>sync_recv_v2</c> 消息。</para>
-/// </summary>
 internal static class SyncFlags
 {
     /// <summary>Brotli-compressed data stream. <para>Brotli 压缩数据流。</para></summary>

@@ -64,44 +64,18 @@ public sealed class SpacemiTFlasher
 
     private const int GzipHeaderBytes = 4;
 
-    /// <summary>Storage block size the device floors the chunked-gzip append offset to and rounds
-    /// raw writes up to; 512 bytes on eMMC/SD where chunked gzip applies.
-    /// <para>设备端对 gzip 分块追加偏移向下取整、对 raw 写入向上取整所用的存储块大小；
-    /// gzip 分块适用的 eMMC/SD 上为 512 字节。</para></summary>
     private const int FlashBlockSizeBytes = 512;
 
-    /// <summary>Extra headroom (beyond the gzip worst-case expansion bound) reserved per raw gzip
-    /// chunk to absorb any gzip-implementation overhead the conservative bound does not predict.
-    /// <para>每个 raw gzip 分块在 gzip 最坏膨胀上限之外额外预留的余量，吸收保守上限未能预测的
-    /// 任何 gzip 实现开销。</para></summary>
     private const long GzipChunkSafetyMargin = 4 * 1024;
 
-    /// <summary>Upper bound for a single raw gzip chunk, so a device reporting a huge
-    /// max-download-size cannot force an equally huge host allocation.
-    /// <para>单个 raw gzip 分块的上限，避免设备上报的巨大 max-download-size 逼出同样巨大的
-    /// 宿主端分配。</para></summary>
     private const long MaxGzipChunkBytes = 0x10000000;
 
     private readonly SpacemiTFlashPackage _package;
     private readonly SpacemiTFlashOptions _options;
     private readonly Dictionary<string, string> _variables = new(StringComparer.Ordinal);
 
-    /// <summary>Verified content length and its SHA-256, cached per target and content kind so a repeated verify does not re-hash or re-decompress the image. <para>被校验内容长度与其 SHA-256，按目标与内容类型缓存，使重复校验不必重新哈希或重新解压镜像。</para></summary>
     private readonly Dictionary<string, (long Length, byte[] Digest)> _sourceDigests = new(StringComparer.Ordinal);
 
-    /// <summary>
-    /// Targets whose content the host cannot meaningfully verify by read-back even though the partition is readable:
-    /// <c>env</c> is re-persisted by U-Boot with runtime state, so partition bytes never match the staged file.
-    /// A block-device partition the tables mark hidden is
-    /// skipped by the per-target rule in <see cref="FlashPartition"/> instead: it has no device GPT entry, so its
-    /// read-back probe answers "no such partition" (and the device rebuilds <c>bootinfo</c>/<c>fsbl</c> boot-area
-    /// content itself), while on an MTD table every partition including <c>bootinfo</c> is verified.
-    /// <para>分区可读、但宿主无法通过回读有效校验内容的目标：<c>env</c> 会被 U-Boot 以运行时状态重存，分区字节
-    /// 永远不会与暂存文件一致。布局表标记为 hidden 的块设备分区改由
-    /// <see cref="FlashPartition"/> 的逐目标规则跳过：它在设备 GPT 中没有条目，回读探测会应答 "no such
-    /// partition"（且 <c>bootinfo</c>/<c>fsbl</c> 的 boot 区内容由设备端自行重建）；而 MTD 表上包括
-    /// <c>bootinfo</c> 在内的每个分区都会被校验。</para>
-    /// </summary>
     private static readonly HashSet<string> VerifySkippedTargets = new(StringComparer.Ordinal) { "env" };
 
     private const string VariableBagTempPrefix = "temp.";
@@ -239,6 +213,7 @@ public sealed class SpacemiTFlasher
         _ => true
     };
 
+    /// <summary>Queries a variable and reconnects on retry. <para>查询变量，重试时重新连接设备。</para></summary>
     /// <remarks>
     /// Each retry re-establishes the device connection, so a getvar that is waiting for the gadget
     /// to come up after a re-enumeration does not retry forever on a stale handle.
@@ -309,6 +284,7 @@ public sealed class SpacemiTFlasher
         });
     }
 
+    /// <summary>Continues device execution and reconnects. <para>让设备继续执行并重新连接。</para></summary>
     /// <remarks>
     /// <c>continue</c> makes the device leave fastboot and drop the USB link, so it may never answer
     /// OKAY and can even reset the transport; a missing or failed response is the expected outcome
@@ -336,6 +312,7 @@ public sealed class SpacemiTFlasher
         return ReopenAfterReEnumeration(session, reopenSession, progress, cancellationToken, allowSkip: false);
     }
 
+    /// <summary>Executes an OEM command and handles link changes. <para>执行 OEM 命令并处理链路变化。</para></summary>
     /// <remarks>
     /// The super-speed switch makes the device drop the current link and re-enumerate at USB3;
     /// the OKAY may never be seen, exactly like <c>continue</c>. A non-OKAY answer is treated as
@@ -475,6 +452,7 @@ public sealed class SpacemiTFlasher
         }
     }
 
+    /// <summary>Resolves partition targets and image sizes. <para>解析分区目标及镜像大小。</para></summary>
     /// <remarks>
     /// A vendor regex image marker (<c>/…/</c>) is resolved against every file's package-relative
     /// path: zero matches keeps the "missing from the package" failure, and two or more matches fail
@@ -668,6 +646,7 @@ public sealed class SpacemiTFlasher
         }
     }
 
+    /// <summary>Verifies the bytes written to a partition. <para>校验写入分区的字节。</para></summary>
     /// <remarks>
     /// The comparison covers exactly the bytes the transfer wrote (the source image's first
     /// <c>length</c> bytes versus the read-back's first <c>length</c> bytes), because a partition
@@ -690,6 +669,7 @@ public sealed class SpacemiTFlasher
         VerifyReadBack(session, targetName, imagePath, contentLength, sourceDigest, progress, cancellationToken);
     }
 
+    /// <summary>Verifies the expanded contents of a compressed image. <para>校验压缩镜像解压后的内容。</para></summary>
     /// <remarks>
     /// The device writes a gzip source as its decompressed content, so a gzip source is compared by that
     /// content, capped at the table's partition size when one is declared and otherwise read to its end.
@@ -843,13 +823,6 @@ public sealed class SpacemiTFlasher
         }
     }
 
-    /// <summary>
-    /// Stream wrapper that feeds only the first N bytes into a digest accumulator and silently
-    /// discards anything beyond, so read-back padding the device adds (block-aligned NOR reads
-    /// round the staged length up) never enters the comparison.
-    /// <para>流包装：只把前 N 字节送入摘要累加器，超出部分静默丢弃，使设备端因块对齐 NOR 读取向上
-    /// 取整而多送的回读填充不进入比对。</para>
-    /// </summary>
     private sealed class DigestPrefixStream(DigestAccumulator accumulator, long hashedBytes) : Stream
     {
         private long _accepted;
@@ -913,6 +886,7 @@ public sealed class SpacemiTFlasher
             : null;
     }
 
+    /// <summary>Writes a partition in chunks. <para>分块写入分区。</para></summary>
     /// <remarks>
     /// The device resets its gzip append offset to zero when a non-gzip payload arrives and then
     /// advances that offset by the raw payload's length, so a fresh chunked sequence first writes
@@ -1000,6 +974,7 @@ public sealed class SpacemiTFlasher
             maxDownload, chunkBytes, gzipLevel, timeout, progress, cancellationToken);
     }
 
+    /// <summary>Transfers gzip members for a chunked write. <para>传输分块写入所需的 gzip 数据成员。</para></summary>
     /// <remarks>
     /// Sends only the gzip members after <see cref="FlashChunked"/> has written the leading raw block;
     /// see there for the alignment and expansion bounds this loop preserves.
@@ -1332,6 +1307,7 @@ public sealed class SpacemiTFlasher
             BinaryPrimitives.ReadUInt32LittleEndian(header) == SparseFormat.SparseHeaderMagic;
     }
 
+    /// <summary>Checks the image for a gzip header. <para>检查镜像是否含 gzip 头。</para></summary>
     /// <remarks>
     /// Mirrors the device's <c>check_gzip_format</c>: the gzip header magic (1f 8b), the deflate
     /// method byte and no reserved flag bits, so the host decompresses exactly the payloads the
@@ -1386,11 +1362,6 @@ public sealed class SpacemiTFlasher
             total);
     }
 
-    /// <summary>
-    /// Maps the compressed bytes of one chunk onto the image's raw byte range; see
-    /// <see cref="CreateScaledByteProgress"/>.
-    /// <para>把单个分块的压缩字节映射到镜像的原始字节区间；见 <see cref="CreateScaledByteProgress"/>。</para>
-    /// </summary>
     private sealed class ScaledByteProgress(
         IProgress<SpacemiTFlashProgress> sink, string phase, string? partition,
         long rawStart, long rawLength, long compressedLength, long total) : IProgress<long>

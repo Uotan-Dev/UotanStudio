@@ -6,10 +6,6 @@ using UotanStudio.Comm.Transports.Usb.Providers;
 
 namespace UotanStudio.Comm.Transports.Usb.Core;
 
-/// <summary>
-/// Stores and creates registered USB API providers.
-/// <para>存储并创建已注册的 USB API 提供器。</para>
-/// </summary>
 internal sealed class UsbApiRegistry
 {
     private readonly Dictionary<string, Func<IUsbApiProvider>> _factories = new(StringComparer.OrdinalIgnoreCase);

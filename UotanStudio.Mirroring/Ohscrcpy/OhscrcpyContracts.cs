@@ -1,9 +1,5 @@
 namespace UotanStudio.Mirroring;
 
-/// <summary>
-/// One input step translated from a scrcpy control message into the OpenHarmony <c>uinput</c> command set.
-/// <para>由 scrcpy 控制消息翻译为 OpenHarmony <c>uinput</c> 命令集的一个输入步骤。</para>
-/// </summary>
 internal enum OhscrcpyKeyAction
 {
     /// <summary>Press the key down. <para>按下按键。</para></summary>
@@ -14,8 +10,8 @@ internal enum OhscrcpyKeyAction
     Press,
 }
 
-/// <summary>Kind of one action produced by the scrcpy-to-OpenHarmony control translation.
-/// <para>scrcpy 到 OpenHarmony 控制翻译产生的一个动作类型。</para>
+/// <summary>Kind of one action produced by the ADB-to-HDC control translation.
+/// <para>投屏 到 HDC 控制翻译产生的一个动作类型。</para>
 /// </summary>
 public enum OhscrcpyControlActionKind
 {
@@ -47,8 +43,8 @@ public enum OhscrcpyControlActionKind
 /// <param name="Kind">Action kind. <para>动作类型。</para></param>
 /// <param name="X">Display X for gestures. <para>手势的显示坐标 X。</para></param>
 /// <param name="Y">Display Y for gestures. <para>手势的显示坐标 Y。</para></param>
-/// <param name="KeyCode">OpenHarmony key code for key actions, or the modifier of a chord.
-/// <para>按键动作的 OpenHarmony 键码；组合键动作时为修饰键。</para></param>
+/// <param name="KeyCode">HDC key code for key actions, or the modifier of a chord.
+/// <para>按键动作的 HDC 键码；组合键动作时为修饰键。</para></param>
 /// <param name="Text">UTF-8 text for text actions. <para>文本动作的 UTF-8 文本。</para></param>
 /// <param name="Gesture">Gesture API name for gesture actions. <para>手势动作的 API 名称。</para></param>
 /// <param name="SecondaryKeyCode">Chord partner of <paramref name="KeyCode"/>; zero for other actions.
@@ -62,10 +58,6 @@ public readonly record struct OhscrcpyControlAction(
     string Gesture = "",
     int SecondaryKeyCode = 0);
 
-/// <summary>
-/// UI Test control channel: gesture RPC over the daemon socket plus shell-based key and text injection.
-/// <para>UI Test 控制通道：经守护进程 socket 的手势 RPC，以及基于 shell 的按键与文本注入。</para>
-/// </summary>
 internal interface IOhscrcpyControlChannel : IDisposable
 {
     /// <summary>Whether the JSON control socket is connected. <para>JSON 控制 socket 是否已连接。</para></summary>
@@ -91,8 +83,8 @@ internal interface IOhscrcpyControlChannel : IDisposable
     /// <para>把一次滚轮步进排队为轴手势加停止。</para></summary>
     void SendScroll(bool up, int x, int y);
 
-    /// <summary>Queues one OpenHarmony key action through <c>uinput</c>.
-    /// <para>经 <c>uinput</c> 排队一次 OpenHarmony 按键动作。</para></summary>
+    /// <summary>Queues one HDC key action through <c>uinput</c>.
+    /// <para>经 <c>uinput</c> 排队一次 HDC 按键动作。</para></summary>
     void SendKey(int keyCode, OhscrcpyKeyAction action);
 
     /// <summary>Queues one two-key chord through <c>uinput</c>: both keys go down and come back up in one command.
@@ -128,8 +120,6 @@ internal interface IOhscrcpyControlChannel : IDisposable
     OhscrcpyClipboardReadResult? TryReadClipboard();
 }
 
-/// <summary>Path that handled one ohscrcpy clipboard operation.
-/// <para>处理一次 ohscrcpy 剪贴板操作的路径。</para></summary>
 internal enum OhscrcpyClipboardMethod
 {
     /// <summary>No path handled the operation. <para>没有任何路径处理该操作。</para></summary>
@@ -142,11 +132,6 @@ internal enum OhscrcpyClipboardMethod
     Shell,
 }
 
-/// <summary>Clipboard text read from the device and the path that produced it.
-/// <para>从设备读出的剪贴板文本及产生它的路径。</para></summary>
-/// <param name="Text">Clipboard text. <para>剪贴板文本。</para></param>
-/// <param name="Method">Always <see cref="OhscrcpyClipboardMethod.Hypium"/> for a successful read.
-/// <para>读取成功时始终为 <see cref="OhscrcpyClipboardMethod.Hypium"/>。</para></param>
 internal sealed record OhscrcpyClipboardReadResult(string Text, OhscrcpyClipboardMethod Method);
 
 /// <summary>Capture parameters passed to the pushed device library.
@@ -181,88 +166,38 @@ public sealed record OhscrcpyLaunchOptions(
     }
 }
 
-/// <summary>UI Test capabilities probed from one device. <para>从单台设备探测到的 UI Test 能力。</para>
-/// </summary>
-/// <param name="UiTestVersion">Four-component UI Test version. <para>四段式 UI Test 版本。</para></param>
-/// <param name="Architecture">Device <c>uname -m</c> text. <para>设备 <c>uname -m</c> 文本。</para></param>
-/// <param name="Model">Device product model. <para>设备产品型号。</para></param>
 internal sealed record UiTestDeviceInfo(Version UiTestVersion, string Architecture, string Model)
 {
-    /// <summary>
-    /// Whether the UI Test version exposes the Unix video socket. This gate covers the video endpoint only; the
-    /// control endpoint follows <see cref="ControlAgentVersion"/>.
-    /// <para>UI Test 版本是否暴露 Unix 视频 socket。该闸门只决定视频端点；控制端点跟随
-    /// <see cref="ControlAgentVersion"/>。</para>
-    /// </summary>
     internal bool UsesUnixVideoSocket => UiTestVersion > OhscrcpyConstants.UnixSocketMinimumVersion;
 
-    /// <summary>
-    /// Control-agent file name this device is served, resolved from the UI Test version and the architecture; it is
-    /// also the file <see cref="OhscrcpyServerManager.EnsureControlDaemon"/> pushes, so the endpoint below can never
-    /// disagree with the agent actually installed.
-    /// <para>该设备使用的控制代理文件名，由 UI Test 版本与架构解析；它也是
-    /// <see cref="OhscrcpyServerManager.EnsureControlDaemon"/> 推送的文件，因此下面的端点不会与实际安装的代理不一致。</para>
-    /// </summary>
     internal string ControlAgentFileName => OhscrcpyServerManager.SelectControlAgent(UiTestVersion, Architecture);
 
-    /// <summary>Version parsed from <see cref="ControlAgentFileName"/>.
-    /// <para>由 <see cref="ControlAgentFileName"/> 解析出的版本。</para>
-    /// </summary>
     internal Version ControlAgentVersion => OhscrcpyServerManager.ParseControlAgentVersion(ControlAgentFileName);
 
-    /// <summary>Whether the selected control agent serves the JSON control RPC on the Unix abstract socket.
-    /// <para>所选控制代理是否在 Unix 抽象 socket 上提供 JSON 控制 RPC。</para>
-    /// </summary>
     internal bool UsesUnixControlSocket =>
         ControlAgentVersion >= OhscrcpyConstants.UnixControlAgentMinimumVersion;
 
-    /// <summary>Video forward endpoint, gated by the UI Test version.
-    /// <para>视频转发端点，按 UI Test 版本设闸门。</para>
-    /// </summary>
     internal string VideoEndpoint => UsesUnixVideoSocket
         ? OhscrcpyConstants.UnixVideoEndpoint
         : OhscrcpyConstants.LegacyVideoEndpoint;
 
-    /// <summary>Control forward endpoint, gated by the selected control agent version.
-    /// <para>控制转发端点，按所选控制代理版本设闸门。</para>
-    /// </summary>
     internal string ControlEndpoint => UsesUnixControlSocket
         ? OhscrcpyConstants.UnixControlEndpoint
         : OhscrcpyConstants.LegacyControlEndpoint;
 }
 
-/// <summary>Owned UI Test control daemon state that must be cleaned up with the session.
-/// <para>随会话一同清理的、由本会话持有的 UI Test 控制守护进程状态。</para>
-/// </summary>
-/// <param name="OwnedProcessIds">Daemon process ids started by this session. <para>本会话启动的守护进程号。</para></param>
-/// <param name="InstalledAgent">Whether this session replaced the device control agent.
-/// <para>本会话是否替换了设备控制代理。</para></param>
-/// <param name="RemoteAgentPath">Device path of the control agent. <para>控制代理的设备路径。</para></param>
-/// <param name="BackupPath">Device path of the replaced agent, or an empty string.
-/// <para>被替换代理的设备路径；未替换时为空串。</para></param>
 internal sealed record ControlDaemonHandle(
     IReadOnlyList<int> OwnedProcessIds,
     bool InstalledAgent,
     string RemoteAgentPath,
     string BackupPath);
 
-/// <summary>Owned video extension state that must be cleaned up with the session.
-/// <para>随会话一同清理的、由本会话持有的视频扩展状态。</para>
-/// </summary>
-/// <param name="ExtensionName">Pushed extension file name. <para>推送的扩展文件名。</para></param>
-/// <param name="RemotePath">Device path of the pushed library. <para>推送库的设备路径。</para></param>
-/// <param name="RemoteLogPath">Device path of the daemon log. <para>守护进程日志的设备路径。</para></param>
-/// <param name="ProcessIds">Extension process ids started by this session.
-/// <para>本会话启动的扩展进程号。</para></param>
 internal sealed record VideoDaemonHandle(
     string ExtensionName,
     string RemotePath,
     string RemoteLogPath,
     IReadOnlyList<int> ProcessIds);
 
-/// <summary>Device-side setup, version probing and cleanup for the pushed capture path.
-/// <para>推送采集路径的设备侧准备、版本探测与清理。</para>
-/// </summary>
 internal static partial class OhscrcpyServerManager
 {
     private static string? runtimeDirectory;

@@ -34,41 +34,14 @@ namespace UotanStudio.Comm.Protocols.Edl.Programmer;
 /// </remarks>
 public static class EdlProgrammerFolderScanner
 {
-    /// <summary>
-    /// Gets the default ceiling on the number of extension-matching candidate files a single scan admits.
-    /// <para>获取单次扫描默认接纳的“扩展名匹配候选文件”数量上限。</para>
-    /// </summary>
-    /// <value>A bounded candidate count, large enough for a vendor loader folder while keeping one scan
-    /// bounded. <para>有界的候选数量，足以覆盖厂商 loader 目录，同时让单次扫描保持有界。</para></value>
     internal const int DefaultMaximumCandidateFiles = 4096;
 
-    /// <summary>
-    /// Gets the default per-file size ceiling; a candidate larger than this is refused without being opened.
-    /// <para>获取默认的单文件大小上限；超过该值的候选在不打开文件的情况下直接被拒绝。</para>
-    /// </summary>
-    /// <value>A 256 MiB ceiling, generous for Sahara programmers and mirroring the bounded-buffer ceilings
-    /// used elsewhere in the solution. <para>256 MiB 上限，对 Sahara programmer 足够宽松，并与解决方案其他
-    /// 有界缓冲上限保持同一量级。</para></value>
     internal const long DefaultMaximumProgrammerFileBytes = 256L * 1024 * 1024;
 
-    /// <summary>
-    /// Gets the largest underscore-separated segment count a convention-shaped name may carry.
-    /// <para>获取符合约定的文件名允许的下划线分段最大数量。</para>
-    /// </summary>
-    /// <value>Eight segments: the 16-hex-digit hardware id, the 16-hex-digit hash prefix and at most six
-    /// free-form vendor tags. <para>八段：16 个十六进制字符的硬件标识符、16 个十六进制字符的哈希前缀，
-    /// 以及至多六个厂商自由标记。</para></value>
     internal const int MaximumNameSegments = 8;
 
     private const int HardwareIdentifierHexLength = 16;
     private const int PublicKeyHashPrefixHexLength = 16;
-    /// <summary>
-    /// Extensions the scan admits: the single-image <c>.elf</c> and <c>.mbn</c> programmers, the bare
-    /// <c>.bin</c> form, the multi-ELF <c>.melf</c> container newer loaders ship as, and the
-    /// <c>.xml</c> multi-image programmer manifest.
-    /// <para>扫描接纳的扩展名：单镜像的 <c>.elf</c> 与 <c>.mbn</c> programmer、裸 <c>.bin</c> 形式、较新
-    /// loader 使用的多 ELF <c>.melf</c> 容器，以及多镜像 programmer 清单 <c>.xml</c>。</para>
-    /// </summary>
     private static readonly string[] ProgrammerExtensions = [".bin", ".mbn", ".elf", ".melf", ".xml"];
 
     /// <summary>
@@ -622,33 +595,6 @@ public sealed record EdlProgrammerFolderScanResult(
 /// </param>
 public sealed record EdlProgrammerFolderSkip(string FileName, string Path, string Reason);
 
-/// <summary>
-/// The identity pieces a convention-shaped loader file name asserts, before any byte was read.
-/// <para>符合约定的 loader 文件名在读取任何字节之前所断言的身份片段。</para>
-/// </summary>
-/// <param name="FileName">
-/// The parsed bare file name. <para>被解析的纯文件名。</para>
-/// </param>
-/// <param name="HardwareId">
-/// The full 64-bit hardware id, the same value <see cref="SaharaDeviceIdentity.HardwareId"/> is compared
-/// against. <para>完整的 64 位硬件标识符，与 <see cref="SaharaDeviceIdentity.HardwareId"/> 比较所用的值一致。</para>
-/// </param>
-/// <param name="ChipIdentifierHex">
-/// The lower-case first eight hexadecimal characters: the MSM chip id segment.
-/// <para>小写的前八个十六进制字符，即 MSM 芯片标识段。</para>
-/// </param>
-/// <param name="DeviceIdentifierHex">
-/// The trailing eight hexadecimal characters: the device id segment.
-/// <para>末尾的八个十六进制字符，即设备标识段。</para>
-/// </param>
-/// <param name="OemPublicKeyHashPrefixHex">
-/// The lower-case sixteen-character OEM public-key-hash prefix. It is never declared
-/// as <see cref="EdlProgrammerDescriptor.OemPublicKeyHashes"/>, because that contract needs at least 32
-/// hexadecimal characters and the selector compares the complete Sahara reply.
-/// <para>小写的十六字符 OEM 公钥哈希前缀。它从不写入
-/// <see cref="EdlProgrammerDescriptor.OemPublicKeyHashes"/>：该契约要求至少 32 个十六进制字符，而选择器比较的是
-/// 完整的 Sahara 回复。</para>
-/// </param>
 internal sealed record EdlProgrammerNameIdentity(
     string FileName,
     ulong HardwareId,

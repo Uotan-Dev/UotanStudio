@@ -11,11 +11,6 @@ namespace UotanStudio.Comm.Protocols.Fastboot;
 /// </summary>
 public sealed partial class FastbootSession : IProtocolSession
 {
-    /// <summary>
-    /// Frame delimiters: they end an INFO/TEXT payload or a DATA size field, and a run of them after a
-    /// frame is padding that belongs to that frame.
-    /// <para>帧分隔符：用于结束 INFO/TEXT 负载或 DATA 尺寸字段，帧之后的连续分隔符属于该帧的填充。</para>
-    /// </summary>
     private static readonly SearchValues<byte> ResponseDelimiters = SearchValues.Create([(byte)'\0', (byte)'\r', (byte)'\n']);
     private readonly int _timeoutMs;
     private readonly Dictionary<string, string> _varCache = new(StringComparer.Ordinal);
@@ -23,55 +18,14 @@ public sealed partial class FastbootSession : IProtocolSession
     private HashSet<string>? _logicalPartitionsFromMetadata;
     private long? _maxDownloadSize;
 
-    /// <summary>
-    /// Bytes the device accepted for the download currently in flight, or 0 while no download is
-    /// pending. Set when a DATA frame is accepted and cleared at the terminal frame, so an abandoned
-    /// download can be drained with exactly the byte count the bootloader still expects.
-    /// <para>设备为当前进行中下载所接受的字节数；无下载待处理时为 0。在接受 DATA 帧时置位，在终止帧处
-    /// 清零，使被弃单的下载能按 bootloader 仍在等待的确切字节数排空。</para>
-    /// </summary>
     private long _pendingDownloadBytes;
 
-    /// <summary>
-    /// Wall-clock budget for the trailing terminal frame drained after an abandoned download. It is
-    /// deliberately shorter than the command timeout: the zero padding that precedes it already told
-    /// the bootloader the download is complete, so a device that stays silent is treated as lost and
-    /// the transport is reset instead of blocking the caller for a full command timeout.
-    /// <para>弃单下载后排空尾部终止帧的墙上时间预算。刻意短于命令超时：其前的零填充已经告诉 bootloader
-    /// 下载完成，此时仍沉默的设备按丢失处理并重置传输，而不是让调用方阻塞整个命令超时。</para>
-    /// </summary>
     private const int AbortDrainTimeoutMs = 5000;
 
-    /// <summary>
-    /// Payload bytes received after a terminal frame of the previous response and not yet
-    /// consumed. Fastboot replies are packet-framed on the wire, so keeping the remainder
-    /// resynchronizes the stream instead of attributing stale bytes to the next command.
-    /// <para>上一次响应的终止帧之后收到且尚未消费的负载字节。fastboot 应答在线上是按包成帧的，
-    /// 保留余量可以让流重新同步，而不是把过期字节算到下一条命令头上。</para>
-    /// </summary>
     private readonly PendingBuffer _pendingBytes = new();
 
-    /// <summary>
-    /// Terminal reply a command-write probe already collected for the command now in flight, or
-    /// <see langword="null"/> when the caller must wait for a fresh one. A bulk write that the transport
-    /// reported as accepting nothing may still have delivered the frame, so the probe answers "did the
-    /// device already reply" before the frame is written a second time; when it did, that reply belongs to
-    /// the pending command and must be handed to the next <see cref="ReceiveResponse"/> instead of being
-    /// waited for all over again (the device will not answer twice).
-    /// <para>命令写入探测已为当前进行中的命令收集到的终止应答；调用方必须等待新应答时为
-    /// <see langword="null"/>。传输报告未接受任何字节的批量写入仍可能已送达该帧，因此探测在重写该帧之前回答
-    /// “设备是否已经应答”。若已应答，该应答属于当前命令，必须交给下一次 <see cref="ReceiveResponse"/>，
-    /// 而不是重新等待——设备不会应答两次。</para>
-    /// </summary>
     private FastbootResponse? _preReadResponse;
 
-    /// <summary>
-    /// Growable byte accumulator for wire framing. Appends copy a whole transport read at once and
-    /// decoders slice the buffer directly, so no per-byte list append or whole-buffer copy per UTF-8
-    /// decode occurs.
-    /// <para>线上组帧用的可增长字节累积器。追加按整次传输读取一次性拷贝，解码直接对缓冲区分片，
-    /// 因此不存在逐字节的列表追加或每次 UTF-8 解码的整缓冲拷贝。</para>
-    /// </summary>
     private sealed class PendingBuffer
     {
         private byte[] _buffer = new byte[FastbootConstants.ResponseBufferSize * 4];
@@ -129,20 +83,10 @@ public sealed partial class FastbootSession : IProtocolSession
         }
     }
 
-    /// <summary>Upper bound on bytes accumulated for one command's TEXT payload; a device flooding
-    /// TEXT frames beyond this fails the command instead of growing the buffer unboundedly.
-    /// <para>单条命令 TEXT 负载的累计字节上限；设备发送超过此上限的 TEXT 帧时命令失败，
-    /// 而不是无界增长缓冲。</para></summary>
     private const int MaxTextBytes = 4 * 1024 * 1024;
 
     private bool _disposed;
 
-    /// <summary>
-    /// Serializes every exchange on this session. Fastboot is strictly one request in flight, so two
-    /// callers sharing a settled lease must never interleave a command frame, payload chunk, or response read.
-    /// <para>串行化本会话上的每次交换。fastboot 严格同时只允许一条请求在途，因此共享已稳定租约的两个调用方
-    /// 绝不得交错命令帧、负载分块或响应读取。</para>
-    /// </summary>
     private readonly Lock _exchangeGate = new();
 
     /// <summary>Protocol identifier reported to the host layer. <para>上报给宿主层的协议标识符。</para></summary>

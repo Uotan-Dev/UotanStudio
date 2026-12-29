@@ -189,11 +189,6 @@ public sealed class TegraFlashOptions
         }
     }
 
-    /// <summary>
-    /// Gets the entry point the device starts the bootloader at: <see cref="BootloaderEntryAddress"/> when the caller
-    /// set one, otherwise <see cref="BootloaderLoadAddress"/>. <para>获取设备启动 bootloader 的入口点：调用方设置了
-    /// <see cref="BootloaderEntryAddress"/> 时取该值，否则取 <see cref="BootloaderLoadAddress"/>。</para>
-    /// </summary>
     internal uint EffectiveBootloaderEntryAddress
         => BootloaderEntryAddress ?? BootloaderLoadAddress ?? 0;
 

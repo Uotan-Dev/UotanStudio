@@ -1,9 +1,5 @@
 namespace UotanStudio.Comm.Transports.Usb.Abstractions;
 
-/// <summary>
-/// Thrown when a USB device handle is closed or invalid.
-/// <para>当 USB 设备句柄已关闭或无效时抛出的异常。</para>
-/// </summary>
 internal sealed class UsbDeviceHandleClosedException : InvalidOperationException
 {
     /// <summary>
@@ -35,10 +31,6 @@ internal sealed class UsbDeviceHandleClosedException : InvalidOperationException
     }
 }
 
-/// <summary>
-/// Thrown when a USB transfer operation fails.
-/// <para>当 USB 传输操作失败时抛出的异常。</para>
-/// </summary>
 internal sealed class UsbTransferException : IOException
 {
     /// <summary>
@@ -99,10 +91,6 @@ internal sealed class UsbTransferException : IOException
     }
 }
 
-/// <summary>
-/// Thrown when a USB device fails to open.
-/// <para>当 USB 设备打开失败时抛出的异常。</para>
-/// </summary>
 internal sealed class UsbDeviceOpenException : InvalidOperationException
 {
     /// <summary>
@@ -141,14 +129,6 @@ internal sealed class UsbDeviceOpenException : InvalidOperationException
     }
 }
 
-/// <summary>
-/// Thrown when the USB device is unplugged or disconnected during a transfer.
-/// Upper-layer protocols (adb/fastboot/EDL etc.) can catch this exception to trigger
-/// re-enumeration / reconnect logic; it is distinct from ordinary I/O errors.
-/// <para>当 USB 设备在传输期间被拔出或断开时抛出的异常。</para>
-/// <para>上层协议（adb/fastboot/EDL 等）可捕获此异常以触发重枚举/重连逻辑，
-/// 它与一般 I/O 错误（<see cref="UsbTransferException"/>、IOException）相区分。</para>
-/// </summary>
 internal sealed class UsbDeviceDisconnectedException : IOException
 {
     /// <summary>

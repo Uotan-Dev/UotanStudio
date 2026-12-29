@@ -1,10 +1,5 @@
 namespace UotanStudio.Comm.Diagnostics;
 
-/// <summary>
-/// One-line summary of a caught exception for diagnostics messages: type, message and the throw-site frame, so a
-/// swallowed failure keeps its call point next to the reason.
-/// <para>被捕获异常的单行诊断摘要：类型、消息与抛出点帧，使被吞掉的失败在原因旁保留调用点。</para>
-/// </summary>
 internal static class ExceptionSummary
 {
     /// <summary>

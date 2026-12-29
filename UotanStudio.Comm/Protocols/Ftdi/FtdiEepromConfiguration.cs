@@ -6,13 +6,13 @@ public enum FtdiChannelMode
     /// <summary>UART, the default serial mode. <para>UART，默认串口模式。</para></summary>
     Uart,
 
-    /// <summary>245 FIFO. <para>245 FIFO。</para></summary>
+    /// <summary>245 FIFO. <para>245 FIFO 模式。</para></summary>
     Fifo,
 
     /// <summary>OPTO isolated mode. <para>OPTO 隔离模式。</para></summary>
     Opto,
 
-    /// <summary>CPU FIFO. <para>CPU FIFO。</para></summary>
+    /// <summary>CPU FIFO. <para>CPU FIFO 模式。</para></summary>
     CpuFifo,
 
     /// <summary>FT1284, FT232H only. <para>FT1284，仅 FT232H。</para></summary>

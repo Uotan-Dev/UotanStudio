@@ -238,17 +238,6 @@ public static class MtkEfuseFieldTable
     public static IReadOnlyList<ushort> SupportedHardwareCodes { get; } =
         [.. Groups.SelectMany(group => group.HardwareCodes).Distinct()];
 
-    /// <summary>Gets every group of hardware codes and encoded cells.
-    /// <para>获取每个分组的硬件代码与编码单元。</para></summary>
-    /// <remarks>
-    /// The view is built once at type initialisation from the same arrays the lookup walks, so it
-    /// adds no per-call allocation.
-    /// <para>该视图在类型初始化时依据查找实际遍历的同一批数组一次性构造，不增加每次调用的分配。</para>
-    /// </remarks>
-    /// <value>
-    /// The hardware codes and encoded cells of each group, in table order.
-    /// <para>每个分组的硬件代码与编码单元，按表顺序排列。</para>
-    /// </value>
     internal static IReadOnlyList<(IReadOnlyList<ushort> HardwareCodes, IReadOnlyList<ulong> Cells)> TranscribedGroups { get; } =
         [.. Groups.Select(group => (
             (IReadOnlyList<ushort>)group.HardwareCodes,

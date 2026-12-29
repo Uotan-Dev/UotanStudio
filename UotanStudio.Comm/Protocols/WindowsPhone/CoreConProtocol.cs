@@ -2,21 +2,13 @@ using System.Buffers.Binary;
 
 namespace UotanStudio.Comm.Protocols.WindowsPhone;
 
-/// <summary>
-/// The fixed 28-byte CoreCon message header: magic, command, two reserved words, HRESULT, one reserved word and
-/// the length field.
-/// <para>固定的 28 字节 CoreCon 消息头：魔数、命令、两个保留字、HRESULT、一个保留字与长度字段。</para>
-/// </summary>
-/// <param name="Command">The command number, for example 1, 22 or 25. <para>命令号，例如 1、22 或 25。</para></param>
-/// <param name="HResult">The little-endian HRESULT carried by replies. <para>应答携带的小端 HRESULT。</para></param>
-/// <param name="Length">The raw length field: requests store the body length, replies store either the total length or the body length. <para>原始长度字段：请求存负载长度，应答存总长度或负载长度。</para></param>
 internal readonly record struct CoreConHeader(uint Command, int HResult, uint Length)
 {
     /// <summary>
-    /// Resolves the reply body length the way the reference client does: a length field of at least 28 is a total
+    /// Resolves the reply body length: a length field of at least 28 is a total
     /// length including the header, anything smaller is a body length. Bodies of 28 or more bytes therefore cannot
     /// be distinguished when a reply uses the body-length convention.
-    /// <para>按参考客户端的方式解析应答负载长度：长度字段不小于 28 时视为包含头的总长度，更小时视为负载长度。
+    /// <para>解析应答负载长度：长度字段不小于 28 时视为包含头的总长度，更小时视为负载长度。
     /// 因此当应答使用负载长度约定且负载达到 28 字节以上时无法区分。</para>
     /// </summary>
     /// <returns>The reply body length in bytes. <para>应答负载字节数。</para></returns>
@@ -38,29 +30,10 @@ internal readonly record struct CoreConHeader(uint Command, int HResult, uint Le
     }
 }
 
-/// <summary>
-/// One decoded CoreCon reply: its header and body bytes.
-/// <para>一条解码后的 CoreCon 应答：头与负载字节。</para>
-/// </summary>
-/// <param name="Header">The decoded header. <para>解码后的头。</para></param>
-/// <param name="Body">The body bytes. <para>负载字节。</para></param>
 internal readonly record struct CoreConMessage(CoreConHeader Header, byte[] Body);
 
-/// <summary>
-/// The system information returned by CoreCon command 1: OS major, minor and build numbers followed by the CPU
-/// architecture word.
-/// <para>CoreCon 命令 1 返回的系统信息：操作系统主版本、次版本、构建号，随后是 CPU 架构字。</para>
-/// </summary>
-/// <param name="OsMajor">OS major version at body offset 0. <para>负载偏移 0 的操作系统主版本。</para></param>
-/// <param name="OsMinor">OS minor version at body offset 4. <para>负载偏移 4 的操作系统次版本。</para></param>
-/// <param name="OsBuild">OS build number at body offset 8. <para>负载偏移 8 的操作系统构建号。</para></param>
-/// <param name="CpuArchitecture">CPU architecture word at body offset 12. <para>负载偏移 12 的 CPU 架构字。</para></param>
 internal readonly record struct CoreConSystemInfo(uint OsMajor, uint OsMinor, uint OsBuild, uint CpuArchitecture);
 
-/// <summary>
-/// Thrown when a CoreCon reply reports a failed HRESULT, or when a CoreCon message cannot be decoded.
-/// <para>当 CoreCon 应答报告失败的 HRESULT，或 CoreCon 消息无法解码时抛出。</para>
-/// </summary>
 internal sealed class CoreConException : IOException
 {
     /// <summary>
@@ -80,15 +53,6 @@ internal sealed class CoreConException : IOException
     public uint Command { get; }
 }
 
-/// <summary>
-/// Builders and parsers for the CoreCon protocol used to install and update XAP packages on Windows Phone 8.1:
-/// the 28-byte message header (magic <c>0x445356FF</c>, command, reserved words, HRESULT, length), command 1
-/// system information, commands 22 and 25 install/update payloads, and the pure transport/client handshake
-/// byte sequences.
-/// <para>用于在 Windows Phone 8.1 上安装与更新 XAP 包的 CoreCon 协议构造与解析：28 字节消息头（魔数
-/// <c>0x445356FF</c>、命令、保留字、HRESULT、长度）、命令 1 系统信息、命令 22 与 25 安装/更新负载，
-/// 以及纯函数形式的传输/客户端握手字节序列。</para>
-/// </summary>
 internal static class CoreConProtocol
 {
     /// <summary>Little-endian message magic, wired as <c>FF 56 53 44</c>. <para>小端消息魔数，线上为 <c>FF 56 53 44</c>。</para></summary>
@@ -100,7 +64,7 @@ internal static class CoreConProtocol
     /// <summary>Command that requests the OS and CPU information. <para>请求操作系统与 CPU 信息的命令。</para></summary>
     public const uint GetSystemInfoCommand = 1;
 
-    /// <summary>Command that sends a file to the phone; the reference client uploads over Sirep instead. <para>向手机发送文件的命令；参考客户端改用 Sirep 上传。</para></summary>
+    /// <summary>Command that sends a file to the phone. <para>向手机发送文件的命令。</para></summary>
     public const uint SendFileCommand = 2;
 
     /// <summary>Command that downloads a file from the phone. <para>从手机下载文件的命令。</para></summary>
@@ -115,7 +79,7 @@ internal static class CoreConProtocol
     /// <summary>Deployment flag for a sideloaded XAP: <c>0x20</c>. <para>旁加载 XAP 的部署标志：<c>0x20</c>。</para></summary>
     public const uint SideloadFlag = 0x20;
 
-    /// <summary>Package type value the reference client sends for a XAP: 0. <para>参考客户端为 XAP 发送的包类型值：0。</para></summary>
+    /// <summary>Package type value for a XAP: 0. <para>XAP 的包类型值：0。</para></summary>
     public const uint XapPackageType = 0;
 
     /// <summary>TCP port the CoreCon proxy listens on after the Sirep bootstrap. <para>Sirep 引导后 CoreCon 代理监听的 TCP 端口。</para></summary>
@@ -235,12 +199,7 @@ internal static class CoreConProtocol
     /// </summary>
     /// <param name="body">The reply body, at least 16 bytes. <para>应答负载，至少 16 字节。</para></param>
     /// <returns>The parsed system information. <para>解析出的系统信息。</para></returns>
-    /// <remarks>
-    /// The reference only reads the first three words; it lists CPU architecture as a fourth reply field without
-    /// showing its width, so the CPU architecture word at offset 12 is assumed to be a little-endian 32-bit value.
-    /// <para>参考实现只读取前三个字；它把 CPU 架构列为第四个应答字段但未说明宽度，因此偏移 12 的 CPU 架构字
-    /// 按小端 32 位值假定。</para>
-    /// </remarks>
+    /// <remarks>The CPU architecture field is interpreted as a little-endian 32-bit value. <para>CPU 架构字段按小端 32 位值解析。</para></remarks>
     /// <exception cref="InvalidDataException">The body is shorter than 16 bytes. <para>负载短于 16 字节。</para></exception>
     public static CoreConSystemInfo ParseSystemInfoReply(ReadOnlySpan<byte> body)
     {
@@ -265,7 +224,7 @@ internal static class CoreConProtocol
     /// 的混合端序布局，路径长度包含两个 NUL 字节。</para>
     /// </summary>
     /// <param name="productId">The product GUID of the XAP. <para>XAP 的产品 GUID。</para></param>
-    /// <param name="instanceId">The instance GUID; the reference uses the product GUID. <para>实例 GUID；参考实现使用产品 GUID。</para></param>
+    /// <param name="instanceId">The instance GUID. <para>实例 GUID。</para></param>
     /// <param name="packagePath">The XAP path on the phone. <para>手机上的 XAP 路径。</para></param>
     /// <param name="flags">The deployment flags; <see cref="SideloadFlag"/> by default. <para>部署标志；默认 <see cref="SideloadFlag"/>。</para></param>
     /// <param name="packageType">The package type; <see cref="XapPackageType"/> by default. <para>包类型；默认 <see cref="XapPackageType"/>。</para></param>
@@ -297,9 +256,8 @@ internal static class CoreConProtocol
     }
 
     /// <summary>
-    /// Builds the install/update payload for a XAP whose instance GUID equals its product GUID, as the reference
-    /// client sends it.
-    /// <para>为实例 GUID 等于产品 GUID 的 XAP 构造安装/更新负载，与参考客户端一致。</para>
+    /// Builds the install/update payload for a XAP whose instance GUID equals its product GUID.
+    /// <para>为实例 GUID 等于产品 GUID 的 XAP 构造安装/更新负载。</para>
     /// </summary>
     /// <param name="productId">The product GUID of the XAP. <para>XAP 的产品 GUID。</para></param>
     /// <param name="packagePath">The XAP path on the phone. <para>手机上的 XAP 路径。</para></param>

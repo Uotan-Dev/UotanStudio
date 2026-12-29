@@ -39,7 +39,6 @@ internal partial class WinUSBDevice
 
     protected override bool IsOpen => !_winUsbHandle.IsInvalid;
 
-    /// <inheritdoc/>
     internal override bool IsHandleOpen => !_winUsbHandle.IsInvalid;
 
     protected override UsbChunkResult ReadChunk(IntPtr buffer, int length, int timeoutMs)

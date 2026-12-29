@@ -4,20 +4,8 @@ using System.Net.Sockets;
 
 namespace UotanStudio.Comm.Transports.Tcp;
 
-/// <summary>
-/// Probes a bounded TCP port range with parallel connects and reports the ports that accepted one. The scan is
-/// bounded by the caller's port range, per-probe deadline, concurrency and cancellation token; when an accept
-/// callback approves a port the scan stops early, so a caller that can recognize its service does not pay for the
-/// rest of the range.
-/// <para>以并行连接探测有界 TCP 端口范围，并报告接受了连接的端口。扫描受调用方给出的端口范围、单次探测期限、
-/// 并发数与取消令牌约束；接受回调认可某个端口时扫描提前结束，使能识别自身服务的调用方不必等待剩余范围。</para>
-/// </summary>
 internal static class TcpPortScanner
 {
-    /// <summary>
-    /// Degrees of parallelism used when the caller does not pick one.
-    /// <para>调用方未指定时使用的并发度。</para>
-    /// </summary>
     internal const int DefaultConcurrency = 256;
 
     /// <summary>
@@ -140,13 +128,4 @@ internal static class TcpPortScanner
             : new DnsEndPoint(host, port);
 }
 
-/// <summary>
-/// Outcome of one bounded port scan: every port that accepted a TCP connection and the port an accept callback
-/// approved, if any.
-/// <para>一次有界端口扫描的结果：接受过 TCP 连接的全部端口，以及接受回调认可的端口（如有）。</para>
-/// </summary>
-/// <param name="OpenPorts">Ports that accepted a connection, ascending.
-/// <para>接受过连接的端口，升序排列。</para></param>
-/// <param name="AcceptedPort">The approved port, or zero when the scan ended without approval.
-/// <para>被认可的端口；扫描未经认可结束时为 0。</para></param>
 internal readonly record struct TcpPortScanResult(IReadOnlyList<int> OpenPorts, int AcceptedPort);

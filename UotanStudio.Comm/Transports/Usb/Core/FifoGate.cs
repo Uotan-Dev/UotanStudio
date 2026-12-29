@@ -1,21 +1,11 @@
 namespace UotanStudio.Comm.Transports.Usb.Core;
 
-/// <summary>
-/// Serializes work in strict arrival order: every entrant takes the next place in line and runs only when the
-/// previous entrant has finished, so a burst of device probes cannot overtake an earlier one or open the same handle
-/// twice at once.
-/// <para>按严格到达顺序串行化：每个进入者领取下一个排队位置，只有前一个进入者完成后才运行，因此一批设备探测
-/// 不会越过更早的探测，也不会同时打开同一个句柄。</para>
-/// </summary>
 internal sealed class FifoGate
 {
     private readonly Lock _sync = new();
     private TaskCompletionSource _tail = Completed();
     private int _pending;
 
-    /// <summary>Entrants currently queued or holding the gate, for diagnostics and orderly tests.
-    /// <para>当前排队或持有闸门的进入者数量，用于诊断与可判定的测试。</para>
-    /// </summary>
     internal int PendingCount
     {
         get

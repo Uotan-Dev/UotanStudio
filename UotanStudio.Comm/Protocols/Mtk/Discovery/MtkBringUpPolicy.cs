@@ -4,13 +4,6 @@ using UotanStudio.Comm.Transports.Serial;
 
 namespace UotanStudio.Comm.Protocols.Mtk.Discovery;
 
-/// <summary>
-/// Declares that the MediaTek boot handshake runs unchanged over the VCOM/CDC pipe a preloader may be bound to, so
-/// a serial transport is a legal shape for this protocol, and completes that handshake on a serial session the
-/// factory cannot finish on its own.
-/// <para>声明联发科启动握手可在 preloader 可能绑定的 VCOM/CDC 管道上原样运行，因此串口传输是该协议的合法形态，
-/// 并在工厂无法自行完成时于串口会话上补完该握手。</para>
-/// </summary>
 internal sealed class MtkBringUpPolicy : IDeviceBringUpPolicy, ISerialArrivalPolicy
 {
     /// <inheritdoc/>

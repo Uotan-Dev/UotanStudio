@@ -4,9 +4,9 @@ using UotanStudio.Comm.Transports.Usb.Abstractions;
 namespace UotanStudio.Comm.Protocols.WindowsPhone;
 
 /// <summary>
-/// Read-only Nokia Care Suite JSON-RPC session over one opened NewCombi bulk interface; it reads the Lumia
+/// Read-only NewCombi JSON-RPC session over one opened NewCombi bulk interface; it reads the Lumia
 /// identity and configuration facts and never sends a write-side method.
-/// <para>运行在已打开 NewCombi 批量接口上的只读 Nokia Care Suite JSON-RPC 会话；它读取 Lumia 身份与配置事实，
+/// <para>运行在已打开 NewCombi 批量接口上的只读 NewCombi JSON-RPC 会话；它读取 Lumia 身份与配置事实，
 /// 绝不发送写入侧方法。</para>
 /// </summary>
 /// <remarks>

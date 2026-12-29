@@ -4,13 +4,6 @@ using UotanStudio.Comm.Transports.Usb.Abstractions;
 
 namespace UotanStudio.Comm.Protocols.Amlogic;
 
-/// <summary>
-/// Byte-exact builders and parsers of the Amlogic WorldCup control payloads: the identify answer, the
-/// <c>WR_LARGE_MEM</c> header, the jump command, the textual command buffer, the media control packet and the
-/// AMLC handshake packets.
-/// <para>Amlogic WorldCup 控制负载的逐字节构造与解析：身份应答、<c>WR_LARGE_MEM</c> 头、跳转命令、文本命令缓冲区、
-/// 媒体控制包与 AMLC 握手包。</para>
-/// </summary>
 internal static class AmlogicFrames
 {
     /// <summary>
@@ -50,9 +43,9 @@ internal static class AmlogicFrames
     }
 
     /// <summary>
-    /// Writes the 16-byte <c>WR_LARGE_MEM</c> header the vendor tool sends: destination address, piece size, the
+    /// Writes the 16-byte <c>WR_LARGE_MEM</c> header: destination address, piece size, the
     /// 16-bit one's-complement checksum of the piece in the low half of the third word and a zero reserved word.
-    /// <para>写入厂商工具发送的 16 字节 <c>WR_LARGE_MEM</c> 头：目标地址、片段大小、第三字低半部承载的片段 16 位一补数校验和，
+    /// <para>写入16 字节 <c>WR_LARGE_MEM</c> 头：目标地址、片段大小、第三字低半部承载的片段 16 位一补数校验和，
     /// 以及一个为零的保留字。</para>
     /// </summary>
     /// <param name="destination">Destination span of at least 16 bytes. <para>至少 16 字节的目标跨度。</para></param>
@@ -116,8 +109,8 @@ internal static class AmlogicFrames
     /// <param name="destination">Destination span of at least 32 bytes. <para>至少 32 字节的目标跨度。</para></param>
     /// <param name="retry">Retry attempt the packet belongs to. <para>该包所属的重试次数。</para></param>
     /// <param name="length">Chunk length in bytes. <para>分块字节数。</para></param>
-    /// <param name="sequence">Media sequence of the chunk, which advances by 16 per chunk.
-    /// <para>分块的媒体序号，每块递增 16。</para></param>
+    /// <param name="sequence">Media sequence of the chunk under the selected policy.
+    /// <para>所选策略下该分块的媒体序号。</para></param>
     /// <param name="checksum">32-bit media checksum of the chunk. <para>分块的 32 位媒体校验和。</para></param>
     public static void WriteMediaPacket(Span<byte> destination, uint retry, uint length, uint sequence,
         uint checksum)
@@ -213,10 +206,6 @@ internal static class AmlogicFrames
     private const int AmlcPacketSize = 16;
 }
 
-/// <summary>
-/// Minimal vendor-request surface the Amlogic session needs, so the protocol is testable without a device.
-/// <para>Amlogic 会话所需的最小厂商请求面，使协议无需设备即可测试。</para>
-/// </summary>
 internal interface IAmlogicTransport
 {
     /// <summary>Gets the product id the endpoint enumerated with. <para>获取端点枚举时的产品 ID。</para></summary>
@@ -259,10 +248,6 @@ internal interface IAmlogicTransport
     Task<int> BulkReadAsync(Memory<byte> buffer, int timeoutMs, CancellationToken cancellationToken);
 }
 
-/// <summary>
-/// Adapter that runs the Amlogic session over an opened USB device session.
-/// <para>把 Amlogic 会话跑在已打开的 USB 设备会话之上的适配器。</para>
-/// </summary>
 internal sealed class AmlogicUsbTransport(IUsbDeviceSession session) : IAmlogicTransport
 {
     /// <inheritdoc/>

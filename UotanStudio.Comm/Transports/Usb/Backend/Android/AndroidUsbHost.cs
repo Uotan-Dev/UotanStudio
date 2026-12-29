@@ -53,11 +53,8 @@ public static class AndroidUsbHost
     /// </summary>
     public static bool IsAvailable => AndroidJni.JavaVm != IntPtr.Zero && Volatile.Read(ref _context) != IntPtr.Zero;
 
-    /// <summary>Gets the published context handle, or zero. <para>获取已公布的上下文句柄，或零。</para></summary>
     internal static IntPtr ContextHandle => Volatile.Read(ref _context);
 
-    /// <summary>Gets the registered permission requester, if any.
-    /// <para>获取已注册的权限请求器（若有）。</para></summary>
     internal static IAndroidUsbPermissionRequester? PermissionRequester => Volatile.Read(ref _requester);
 
     /// <summary>

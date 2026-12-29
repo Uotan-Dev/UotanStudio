@@ -1,11 +1,5 @@
 namespace UotanStudio.Comm.Protocols.Unisoc;
 
-/// <summary>
-/// Vendor and wire constants of the UNISOC (Spreadtrum) BSL download protocol: the download serial pair, the HDLC
-/// frame markers, payload bounds and the per-command timeouts the sessions apply.
-/// <para>紫光展锐（Spreadtrum）BSL 下载协议的厂商与线上常量：下载串口 VID/PID、HDLC 帧标记、负载上限与各命令
-/// 使用的超时。</para>
-/// </summary>
 internal static class UnisocConstants
 {
     /// <summary>UNISOC USB vendor id. <para>紫光展锐 USB 厂商 id。</para></summary>

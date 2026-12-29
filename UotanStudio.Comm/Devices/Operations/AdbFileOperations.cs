@@ -12,8 +12,6 @@ namespace UotanStudio.Comm.Devices.Operations;
 /// </summary>
 public static class AdbFileOperations
 {
-    /// <summary>Per-read wait for a deletion command.
-    /// <para>删除指令的单次读取等待。</para></summary>
     private const int DeleteReadTimeoutMs = 30_000;
 
     /// <summary>Pushes a local file to the device over the sync service, one acknowledged packet at a time.
@@ -52,8 +50,8 @@ public static class AdbFileOperations
     /// <param name="session">Connected ADB session that owns the transfer.
     /// <para>持有该传输的已连接 ADB 会话。</para></param>
     /// <param name="remotePath">Source file on the device. <para>设备上的源文件。</para></param>
-    /// <param name="localPath">Local destination; created or truncated.
-    /// <para>本地目标；不存在则创建，存在则截断。</para></param>
+    /// <param name="localPath">Local destination; published only after a complete transfer.
+    /// <para>本地目标；传输完整后才替换。</para></param>
     /// <param name="cancellationToken">Checked before the sync stream opens and between packets.
     /// <para>在打开 sync 流之前以及数据包之间检查。</para></param>
     /// <returns>A task completing when every byte landed in the local file.

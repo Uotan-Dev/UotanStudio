@@ -41,35 +41,13 @@ public sealed record EdlStreamingBackupOutcome(bool Success, string Summary);
 /// </summary>
 public static class EdlStreamingOperations
 {
-    /// <summary>
-    /// The block ceiling for one streaming bad-block scan, bounding the controller round-trips a single scan
-    /// may cause.
-    /// <para>单次流式坏块扫描的块数上限，为一次扫描可能产生的控制器往返数设界。</para>
-    /// </summary>
     private const int MaxBadBlockScanBlocks = 512;
 
-    /// <summary>
-    /// The accepted codewords-per-page ceiling, derived from <c>sectors_per_page = PAGESIZE / sectorsize</c>
-    /// over the supported sector-size range.
-    /// <para>可接受的每页码字数上限，由 <c>sectors_per_page = PAGESIZE / sectorsize</c> 在受支持的扇区尺寸
-    /// 区间上导出。</para>
-    /// </summary>
     private const uint MaxSectorsPerPage = (uint)(StreamingConstants.MaxReportedSectorBytes
         / StreamingConstants.MinReportedSectorBytes);
 
-    /// <summary>
-    /// The largest bad-marker byte position that fits, namely the 10-bit BAD_BLOCK_BYTE_NUM field of
-    /// NAND_DEV0_CFG1.
-    /// <para>坏块标记字节位置可写入的最大值，即 NAND_DEV0_CFG1 中 BAD_BLOCK_BYTE_NUM 的 10 位域宽。</para>
-    /// </summary>
     private const uint MaxBadBlockByteNumber = 0x3FF;
 
-    /// <summary>
-    /// The window that must stay addressable from the controller base: NAND_FLASH_BUFFER sits at base +0x100
-    /// and carries one <see cref="StreamingConstants.BadMarkBufferSize"/>-byte bad-mark buffer.
-    /// <para>从控制器基地址起需要保持可寻址的窗口：NAND_FLASH_BUFFER 位于基地址 +0x100，其上一个坏标记
-    /// 缓冲区宽 <see cref="StreamingConstants.BadMarkBufferSize"/> 字节。</para>
-    /// </summary>
     private const int FlashBufferWindowBytes = 0x100 + StreamingConstants.BadMarkBufferSize;
 
     /// <summary>
@@ -1024,12 +1002,8 @@ public sealed record EdlStreamingNandEccResult(
 
 internal sealed class ThrottledFlashByteProgress(Action<long> publish) : IProgress<long>
 {
-    /// <summary>Window in milliseconds during which at most one report is published.
-    /// <para>最多发布一次报告的窗口长度（毫秒）。</para></summary>
     private const int WindowMilliseconds = 100;
 
-    /// <summary>Sentinel for "no value published yet", a byte total no loop can produce.
-    /// <para>表示“尚未发布任何值”的哨兵值，即任何循环都不可能产生的字节总数。</para></summary>
     private const long NoValue = -1L;
 
     private long lastPublishedBytes = NoValue;

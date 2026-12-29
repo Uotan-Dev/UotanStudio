@@ -7,25 +7,6 @@ using UotanStudio.Comm.Transports.Usb.Abstractions;
 
 namespace UotanStudio.Comm.Transports.Usb.Backend.Android;
 
-/// <summary>
-/// Event-driven USB hotplug monitoring through the platform's attach/detach broadcast.
-/// <para>经平台接入/拔出广播实现的事件驱动 USB 热插拔监视。</para>
-/// </summary>
-/// <remarks>
-/// The platform announces a device attach or detach as a broadcast to registered receivers. Receiving one
-/// requires registering a receiver object with the application's context, which is an object the host owns; this
-/// monitor therefore only participates when the host registered a receiver through
-/// <see cref="AndroidUsbHost.RegisterHotplugSink"/> and pushes the device name of each event. Every event becomes
-/// one specific probe hint, so a pass re-probes that single device instead of walking the bus.
-/// <para>平台以广播形式向已注册的接收者宣告设备接入或拔出。接收广播需要把接收器对象注册到应用上下文，而该对象由宿主
-/// 持有；因此只有当宿主经 <see cref="AndroidUsbHost.RegisterHotplugSink"/> 注册了接收器并把每个事件的设备名推送进来时，
-/// 本监视器才参与工作。每个事件都会变成一个具体的探测提示，使一轮处理只重新探测那一台设备而不必遍历总线。</para>
-/// <para>When the host registers no sink, this monitor throws at construction and the communication layer falls back
-/// to its polling monitor, exactly as the other event-driven backends do when their native notifications are
-/// unavailable.
-/// 当宿主未注册接收器时，本监视器在构造时抛出，由通信层回退到轮询监视器，这与其它事件驱动后端在原生通知不可用时的
-/// 行为一致。</para>
-/// </remarks>
 internal sealed class AndroidUsbHotplugMonitor : IDisposable
 {
     private readonly Func<IReadOnlyList<UsbDeviceProbeHint>, IReadOnlyList<UsbDeviceChange>> _pass;
@@ -149,10 +130,6 @@ internal sealed class AndroidUsbHotplugMonitor : IDisposable
         _shutdown.Dispose();
     }
 
-    /// <summary>
-    /// Receives the host's attach/detach pushes and turns them into probe hints.
-    /// <para>接收宿主的接入/拔出推送并转换为探测提示。</para>
-    /// </summary>
     private sealed class Sink(AndroidUsbHotplugMonitor owner) : AndroidUsbHost.IAndroidUsbHotplugSink
     {
         /// <inheritdoc/>

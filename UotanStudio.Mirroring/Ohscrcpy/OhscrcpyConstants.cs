@@ -1,9 +1,9 @@
 namespace UotanStudio.Mirroring;
 
 /// <summary>
-/// Constants of the OpenHarmony mirror path: the UI Test control socket, the gRPC video
+/// Constants of the HDC mirror path: the UI Test control socket, the gRPC video
 /// socket published by the pushed device capture library, and the input key codes it injects.
-/// <para>设备工具链风格 OpenHarmony 投屏路径的常量：UI Test 控制 socket、推送到设备的采集库发布的 gRPC 视频
+/// <para>设备工具链风格 HDC 投屏路径的常量：UI Test 控制 socket、推送到设备的采集库发布的 gRPC 视频
 /// socket，以及它注入的输入键码。</para>
 /// </summary>
 /// <remarks>
@@ -144,29 +144,29 @@ public static class OhscrcpyConstants
     /// <para>视频转发与首个访问单元的预算（毫秒）。</para></summary>
     public const int VideoConnectTimeoutMs = 20_000;
 
-    /// <summary>OpenHarmony <c>KEYCODE_HOME</c>. <para>OpenHarmony <c>KEYCODE_HOME</c>。</para></summary>
+    /// <summary><c>KEYCODE_HOME</c>. <para>主页键 <c>KEYCODE_HOME</c>。</para></summary>
     public const int KeyCodeHome = 1;
 
-    /// <summary>OpenHarmony <c>KEYCODE_BACK</c>. <para>OpenHarmony <c>KEYCODE_BACK</c>。</para></summary>
+    /// <summary><c>KEYCODE_BACK</c>. <para>返回键 <c>KEYCODE_BACK</c>。</para></summary>
     public const int KeyCodeBack = 2;
 
-    /// <summary>OpenHarmony <c>KEYCODE_VOLUME_UP</c>. <para>OpenHarmony <c>KEYCODE_VOLUME_UP</c>。</para></summary>
+    /// <summary><c>KEYCODE_VOLUME_UP</c>. <para>音量增大键 <c>KEYCODE_VOLUME_UP</c>。</para></summary>
     public const int KeyCodeVolumeUp = 16;
 
-    /// <summary>OpenHarmony <c>KEYCODE_VOLUME_DOWN</c>. <para>OpenHarmony <c>KEYCODE_VOLUME_DOWN</c>。</para></summary>
+    /// <summary><c>KEYCODE_VOLUME_DOWN</c>. <para>音量减小键 <c>KEYCODE_VOLUME_DOWN</c>。</para></summary>
     public const int KeyCodeVolumeDown = 17;
 
-    /// <summary>OpenHarmony <c>KEYCODE_POWER</c>. <para>OpenHarmony <c>KEYCODE_POWER</c>。</para></summary>
+    /// <summary><c>KEYCODE_POWER</c>. <para>电源键 <c>KEYCODE_POWER</c>。</para></summary>
     public const int KeyCodePower = 18;
 
-    /// <summary>OpenHarmony <c>KEYCODE_V</c>, the paste short-cut modifier partner used by the shell fallback.
-    /// <para>OpenHarmony <c>KEYCODE_V</c>，shell 回退时粘贴快捷键的配对键。</para></summary>
+    /// <summary>HDC <c>KEYCODE_V</c>, the paste short-cut modifier partner used by the shell fallback.
+    /// <para>HDC <c>KEYCODE_V</c>，shell 回退时粘贴快捷键的配对键。</para></summary>
     public const int KeyCodeV = 2057;
 
     /// <summary>
-    /// OpenHarmony <c>KEYCODE_TAB</c>, the key of the task-switcher chord this path injects for the mirror's
+    /// HDC <c>KEYCODE_TAB</c>, the key of the task-switcher chord this path injects for the mirror's
     /// Recents button.
-    /// <para>OpenHarmony <c>KEYCODE_TAB</c>，本路径为投屏「多任务」按钮注入的任务切换组合键所用的键。</para>
+    /// <para>HDC <c>KEYCODE_TAB</c>，本路径为投屏「多任务」按钮注入的任务切换组合键所用的键。</para>
     /// </summary>
     /// <remarks>
     /// The value follows the device-side key map that pairs the desktop <c>TAB</c> code (9) with
@@ -178,9 +178,9 @@ public static class OhscrcpyConstants
     public const int KeyCodeTab = 2049;
 
     /// <summary>
-    /// OpenHarmony <c>KEYCODE_META_LEFT</c>, the modifier of the task-switcher chord this path injects for the
+    /// HDC <c>KEYCODE_META_LEFT</c>, the modifier of the task-switcher chord this path injects for the
     /// mirror's Recents button.
-    /// <para>OpenHarmony <c>KEYCODE_META_LEFT</c>，本路径为投屏「多任务」按钮注入的任务切换组合键的修饰键。</para>
+    /// <para>HDC <c>KEYCODE_META_LEFT</c>，本路径为投屏「多任务」按钮注入的任务切换组合键的修饰键。</para>
     /// </summary>
     /// <remarks>
     /// The value follows the same device-side key map, where the desktop <c>META</c> code (157) maps to

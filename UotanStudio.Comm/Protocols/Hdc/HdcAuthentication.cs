@@ -47,25 +47,8 @@ public enum HdcAuthVerifyType : byte
 /// </summary>
 public sealed class HdcAuthentication : IDisposable
 {
-    /// <summary>
-    /// RSA key size in bits used by HDC.
-    /// <para>HDC 使用的 RSA 密钥位数。</para>
-    /// </summary>
-    /// <remarks>
-    /// The daemon reads a 3072-bit host identity. A 4096-bit identity is not accepted: the Base64
-    /// <c>RSAPublicKey</c> record uses a 128-word modulus table that peers reading it reject outright
-    /// (they demand 64 words), and the handshake exchanges the PEM public key instead.
-    /// <para>守护进程读取 3072 位主机身份。4096 位身份不被接受：Base64 <c>RSAPublicKey</c> 记录使用
-    /// 128 字模数表，读取该记录的守护进程只接受 64 字并直接拒绝；握手交换的是 PEM 公钥。</para>
-    /// </remarks>
     private const int RSA_KEY_BITS = 3072;
 
-    /// <summary>
-    /// Separates the host label from the public key inside the handshake <c>buf</c> field, the
-    /// <c>HDC_HOST_DAEMON_BUF_SEPARATOR</c> byte <c>0x0C</c>.
-    /// <para>在握手 <c>buf</c> 字段内分隔主机标注与公钥的字节，即
-    /// <c>HDC_HOST_DAEMON_BUF_SEPARATOR</c> 的 <c>0x0C</c>。</para>
-    /// </summary>
     private const string BufferSeparator = "\f";
 
     /// <summary>
@@ -135,11 +118,6 @@ public sealed class HdcAuthentication : IDisposable
         return string.IsNullOrEmpty(home) ? "." : home;
     }
 
-    /// <summary>
-    /// Gets the host name, which is the label the daemon shows in its connection-authorization prompt.
-    /// <para>获取主机名，即守护进程在连接授权提示中显示的标注。</para>
-    /// </summary>
-    /// <value>The local host name. <para>本机主机名。</para></value>
     internal static string HostName => Dns.GetHostName();
 
     /// <summary>

@@ -130,8 +130,6 @@ public sealed class DeviceLease : IAsyncDisposable, IDisposable
         return session is not null;
     }
 
-    /// <summary>Whether teardown has started; a speculative lease in this state must never be handed to a caller.
-    /// <para>清理是否已开始；处于该状态的投机租约绝不能交给调用方。</para></summary>
     internal bool IsTornDown
     {
         get { lock (_lifecycleGate) { return _teardown is not null; } }
@@ -162,15 +160,6 @@ public sealed class DeviceLease : IAsyncDisposable, IDisposable
         return new StreamRegistration(this, stream);
     }
 
-    /// <summary>
-    /// Tears the lease down once: closes streams, drains the command pool, disposes the session
-    /// and transport, then returns the endpoint reservation; concurrent and later calls await the
-    /// same teardown.
-    /// <para>仅执行一次清理：关闭流、排空指令池、释放会话与传输，再归还端点占用；并发与后续
-    /// 调用等待同一次清理。</para>
-    /// </summary>
-    /// <summary>Budget for the protocol farewell that precedes session disposal.
-    /// <para>会话释放之前那段协议告别所用的预算。</para></summary>
     private static readonly TimeSpan GracefulShutdownBudget = TimeSpan.FromMilliseconds(500);
 
     /// <summary>
@@ -233,15 +222,6 @@ public sealed class DeviceLease : IAsyncDisposable, IDisposable
         }
     }
 
-    /// <summary>
-    /// The single teardown task shared by every disposer. The controller registers it as the evidence
-    /// that a detached lease has finished releasing its endpoint, so a reservation can never be handed
-    /// to a new open before this task completes.
-    /// <para>所有释放方共享的唯一清理任务。控制器把它登记为已摘除租约完成端点归还的证据，
-    /// 因此在该任务完成之前占用绝不会交给新的开启操作。</para>
-    /// </summary>
-    /// <value>The shared teardown task; reading it starts teardown when it has not started.
-    /// <para>共享的清理任务；读取时若尚未开始则启动清理。</para></value>
     internal Task Teardown => GetOrStartTeardown();
 
     private Task GetOrStartTeardown()

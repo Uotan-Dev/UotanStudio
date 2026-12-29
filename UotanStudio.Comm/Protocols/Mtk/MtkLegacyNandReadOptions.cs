@@ -163,13 +163,5 @@ public sealed record MtkLegacyNandReadOptions
         return bytes;
     }
 
-    /// <summary>The host-identity byte every Legacy NAND read frame carries after its command byte.
-    /// <para>每个 Legacy NAND 读帧在命令字节之后携带的主机标识字节。</para></summary>
-    /// <remarks>
-    /// The download agent takes a host discriminator here and the protocol uses 32-bit address and length
-    /// fields; the command is not the 64-bit storage form used by the eMMC and NOR readers.
-    /// <para>下载代理在此处接受一个主机区分字节，且协议使用 32 位地址与长度字段；该命令不是 eMMC 与 NOR
-    /// 读取器所用的 64 位存储形式。</para>
-    /// </remarks>
     internal const byte LegacyHostOsByte = 0x0C;
 }

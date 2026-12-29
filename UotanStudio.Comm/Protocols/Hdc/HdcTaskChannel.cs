@@ -1,9 +1,5 @@
 namespace UotanStudio.Comm.Protocols.Hdc;
 
-/// <summary>
-/// A bounded HDC task channel shared by the direct device route and the HDC server route.
-/// <para>直连设备路由与 HDC server 路由共用的有界 HDC 任务通道。</para>
-/// </summary>
 internal interface IHdcTaskChannel
 {
     /// <summary>

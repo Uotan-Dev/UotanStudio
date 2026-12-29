@@ -25,7 +25,7 @@ public sealed partial class RkdlSession
     /// descriptor's <c>bcdUSB</c> value (see <see cref="RkdlConstants.BcdUsbLoaderBit"/>). Callers must re-observe the
     /// device through the device layer, using <see cref="CreateLoaderTransitionOffer"/>; whether a re-enumerating
     /// bootrom transition passes the controller's USB reconnection validation needs real-device
-    /// confirmation and has not been verified in this repository. A positive byte-count return
+    /// confirmation. A positive byte-count return
     /// therefore only means every entry was transmitted, not that the loader took over.
     /// <para>先解析条目表；当任一条目声明的 <c>dwDataDelay</c> 超过
     /// <see cref="RkdlConstants.MaxLoaderDataDelayMs"/> 时，在任何 vendor 请求发出之前拒绝该镜像。
@@ -39,7 +39,7 @@ public sealed partial class RkdlSession
     /// 构造时拍摄的设备信息快照，在会话内永远观测不到该模式变化，而且 loader 接管后会清除设备描述符
     /// <c>bcdUSB</c> 取值的 bit 0（见 <see cref="RkdlConstants.BcdUsbLoaderBit"/>）。
     /// 调用方必须借助 <see cref="CreateLoaderTransitionOffer"/> 通过设备层重新观测设备；重新枚举的
-    /// bootrom 迁移能否通过控制器的 USB 重连校验需真机确认，本仓库未在硬件上验证。因此正的字节数
+    /// bootrom 迁移能否通过控制器的 USB 重连校验需真机确认。因此正的字节数
     /// 返回值只代表每个条目已发出，不代表 loader 已经接管。</para>
     /// </remarks>
     /// <param name="loaderImage">The loader image bytes (RKBOOT .bin). <para>loader 镜像字节（RKBOOT .bin）。</para></param>

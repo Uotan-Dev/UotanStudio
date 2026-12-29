@@ -1,6 +1,5 @@
 namespace UotanStudio.Comm.Protocols.Edl.FlashBundle;
 
-/// <summary>Resolves untrusted image members inside an explicitly selected firmware directory.</summary>
 internal static class FlashBundlePath
 {
     private static readonly string[] ReservedDeviceNames =

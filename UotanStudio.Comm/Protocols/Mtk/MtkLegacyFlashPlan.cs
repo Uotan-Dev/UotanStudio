@@ -476,8 +476,6 @@ public sealed class MtkLegacyFlashPlan : IDisposable
     internal sealed record PreparedLegacyOperation(MtkLegacyFlashOperation Description, Stream? Source,
         long SourceOffset);
 
-    /// <summary>Presents a source range followed by zero bytes up to an aligned total length.
-    /// <para>把源范围之后直到对齐总长度的部分呈现为零字节。</para></summary>
     internal sealed class TailPaddedStream(Stream source, long sourceOffset, long dataLength, long totalLength)
         : Stream
     {

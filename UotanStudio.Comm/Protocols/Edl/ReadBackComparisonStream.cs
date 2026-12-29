@@ -2,10 +2,6 @@ using System.Runtime.ExceptionServices;
 
 namespace UotanStudio.Comm.Protocols.Edl;
 
-/// <summary>
-/// Compares streamed device data using bounded memory, deferring comparison failures until the response is consumed.
-/// <para>以有界内存比较设备数据，待响应消费完毕后才报告比较失败。</para>
-/// </summary>
 internal sealed class ReadBackComparisonStream(Stream source, string filename) : Stream
 {
     private readonly byte[] _buffer = new byte[65536];

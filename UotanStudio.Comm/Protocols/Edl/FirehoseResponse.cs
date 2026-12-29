@@ -136,10 +136,6 @@ public class FirehoseResponse
         $"FirehoseResponse({(IsAck ? "ACK" : "NAK")}, Attributes={Attributes.Count})";
 }
 
-/// <summary>
-/// Parses Firehose XML responses from the target device.
-/// <para>解析来自目标设备的 Firehose XML 响应。</para>
-/// </summary>
 internal static class FirehoseResponseParser
 {
     /// <summary>
@@ -333,12 +329,6 @@ internal static class FirehoseResponseParser
     }
 }
 
-/// <summary>
-/// Result of parsing a complete <c>&lt;data&gt;</c> block: zero or more log nodes and an
-/// optional response node.
-/// <para>一个完整 <c>&lt;data&gt;</c> 块的解析结果：零个或多个 log 节点，以及可选的
-/// response 节点。</para>
-/// </summary>
 internal sealed class FirehoseDataBlock
 {
     /// <summary>Gets explicitly requested bounded vendor payload attributes. <para>获取显式请求的、有界的厂商 payload 属性。</para></summary>

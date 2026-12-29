@@ -1,9 +1,5 @@
 namespace UotanStudio.Comm.Transports.Usb.Abstractions;
 
-/// <summary>
-/// Describes a USB control transfer setup packet.
-/// <para>描述 USB 控制传输的 setup 包。</para>
-/// </summary>
 internal struct UsbSetupPacket
 {
     /// <summary>

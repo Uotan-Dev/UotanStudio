@@ -1,10 +1,5 @@
 namespace UotanStudio.Comm.Protocols.Ftdi;
 
-/// <summary>
-/// The D2XX-backed transport: it holds one vendor handle open for the lifetime of the operation and
-/// forwards word reads, word writes and the erase through it.
-/// <para>由 D2XX 承载的传输：在操作期间持有一个厂商句柄，并经它转发按字读取、按字写入与擦除。</para>
-/// </summary>
 internal sealed class FtdiD2xxTransport : IFtdiEepromTransport
 {
     private readonly FtdiD2xxApi _api;

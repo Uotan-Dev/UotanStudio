@@ -7,80 +7,30 @@ using UotanStudio.Comm.Transports.Tcp;
 namespace UotanStudio.Comm.Protocols.Hdc;
 
 /// <summary>
-/// Represents an HDC (OpenHarmony Device Connector) connection over a device transport:
+/// Represents an HDC connection over a device transport:
 /// session handshake, message dispatch loop, and channel multiplexing.
 /// <para>基于设备传输的 HDC 连接：会话握手、消息分发循环、通道复用。</para>
 /// </summary>
 public sealed class HdcConnection : IDisposable
 {
-    /// <summary>
-    /// Default I/O timeout in milliseconds.
-    /// <para>默认 I/O 超时（毫秒）。</para>
-    /// </summary>
     private const int DefaultTimeoutMs = 5000;
 
-    /// <summary>
-    /// Idle timeout for reading one frame body. Bulk IN transfers can pause for several seconds while the device
-    /// starts a UI Test daemon or loads a capture library, so a body read must tolerate a longer silent window
-    /// than the header wait before faulting the whole session.
-    /// <para>读取单个报文体的空闲超时。设备启动 UI Test 守护进程或加载采集库时批量 IN 传输可能静默数秒，
-    /// 因此在判定整条会话故障之前，报文体读取必须比报文头等待容忍更长的静默窗口。</para>
-    /// </summary>
     internal const int FrameBodyIdleTimeoutMs = 30_000;
 
-    /// <summary>
-    /// Client version text sent in the handshake and advertised in <c>supportfeatures</c>.
-    /// <para>握手中发送、并在 <c>supportfeatures</c> 中宣告的客户端版本文本。</para>
-    /// </summary>
     internal const string ClientVersion = "Ver: 3.3.0a";
 
-    /// <summary>
-    /// Timeout for channel-open acknowledgment in milliseconds.
-    /// <para>通道打开确认超时（毫秒）。</para>
-    /// </summary>
     private const int ChannelOpenTimeoutMs = 10000;
 
-    /// <summary>
-    /// Largest byte count one HDC USB block may announce. <see cref="HdcUsbHead.DataSize"/> covers the
-    /// whole daemon packet that follows the USB header, so the ceiling is the payload limit plus the
-    /// fixed daemon PayloadHead of <see cref="HdcConstants.HeaderSize"/> bytes plus
-    /// <see cref="HdcDaemonCodec.MaximumMetadataSize"/>, which is 1035 framing bytes on top of the payload limit.
-    /// Blocks above it can never satisfy <see cref="HdcDaemonCodec.Decode(ReadOnlySpan{byte})"/> and are rejected before their body is read.
-    /// <para>HDC 单个 USB 块可声明的最大字节数。<see cref="HdcUsbHead.DataSize"/> 覆盖 USB 头之后的完整守护进程报文，
-    /// 因此上限等于负载上限加上 <see cref="HdcConstants.HeaderSize"/> 字节的固定守护进程头与
-    /// <see cref="HdcDaemonCodec.MaximumMetadataSize"/>，即负载上限再加 1035 字节帧开销。
-    /// 超过该值的块无法满足 <see cref="HdcDaemonCodec.Decode(ReadOnlySpan{byte})"/>，会在读取其主体前被拒绝。</para>
-    /// </summary>
     internal const int MaximumUsbBlockSize = HdcConstants.MaxPayloadSize + HdcConstants.HeaderSize + HdcDaemonCodec.MaximumMetadataSize;
 
-    /// <summary>
-    /// Capacity of the reusable buffer that absorbs one stale USB block during session setup. It is one
-    /// daemon payload limit plus slack for the USB framing, so a single read can drain the largest block
-    /// the peer may still be queued behind the reset marker.
-    /// <para>会话建立期间复用缓冲区的容量，用于吸收单个陈旧 USB 块。其大小为一个守护进程负载上限加上 USB 帧余量，
-    /// 因此一次读取即可排空对端在重置标记之后仍在排队的最大块。</para>
-    /// </summary>
     private const int StaleBlockBufferSize = 513 * 1024;
 
-    /// <summary>
-    /// Overall budget for waiting until the USB peer reports an idle OUT pipe.
-    /// <para>等待 USB 对端 OUT 管道变为空闲的总预算（毫秒）。</para>
-    /// </summary>
     private const int StaleBlockDrainTimeoutMs = 3000;
 
-    /// <summary>
-    /// Upper bound of one blocking read issued while draining stale USB blocks.
-    /// <para>排空陈旧 USB 块时单次阻塞读取的上限（毫秒）。</para>
-    /// </summary>
     private const int StaleBlockReadTimeoutMs = 160;
 
     private readonly ICommTransport _transport;
     private readonly byte[] _usbHeadScratch = new byte[11];
-    /// <summary>
-    /// Reused 11-byte USB send header buffer; every write happens inside <c>_sendLock</c>, so concurrent sends
-    /// cannot interleave over it.
-    /// <para>复用的 11 字节 USB 发送头缓冲；所有写入都发生在 <c>_sendLock</c> 内，并发发送不会在它上面交错。</para>
-    /// </summary>
     private readonly byte[] _sendHeaderScratch = new byte[HdcConstants.HeaderSize];
     private readonly HdcAuthentication _authentication;
     private readonly Lock _sendLock = new();
@@ -102,11 +52,6 @@ public sealed class HdcConnection : IDisposable
     private ulong _heartbeatCount;
     private HdcForwardManager? _forwards;
 
-    /// <summary>
-    /// Cached USB OUT endpoint max packet size, resolved once per connection.
-    /// <para>USB OUT 端点的最大包大小，连接建立时解析一次并缓存，
-    /// 避免每条消息重复枚举接口/端点。</para>
-    /// </summary>
     private int _usbOutPacketSize;
 
     /// <summary>
@@ -616,7 +561,7 @@ public sealed class HdcConnection : IDisposable
     /// <returns><c>true</c> if the peer responded; otherwise, <c>false</c>. <para>对端是否在超时前响应。</para></returns>
     public bool WaitForPeer(int timeoutMs = 10000) => _peerReady.Wait(timeoutMs);
 
-    /// <summary>Sends a native task transition on a registered channel.</summary>
+    /// <summary>Sends a native task transition on a registered channel. <para>在已注册通道上发送原生任务状态转换。</para></summary>
     internal void SendOnChannel(HdcStream stream, HdcCommand command, byte[] payload)
     {
         EnsureConnected();

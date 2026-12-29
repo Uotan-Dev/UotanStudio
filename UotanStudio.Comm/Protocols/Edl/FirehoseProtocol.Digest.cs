@@ -15,13 +15,6 @@ public sealed partial class FirehoseProtocol
 {
     private ProgramPayloadDigest? _programPayloadDigest;
 
-    /// <summary>
-    /// Set once the target proves it cannot answer <c>&lt;getsha256digest&gt;</c> (a rejection or a
-    /// silent command), so later verifications skip straight to the authoritative read-back comparison
-    /// instead of paying another command timeout.
-    /// <para>目标一旦被证实无法应答 <c>&lt;getsha256digest&gt;</c>（拒绝或命令沉默）即置位，使后续校验
-    /// 直接走权威的回读比对，而不再支付一次命令超时。</para>
-    /// </summary>
     private bool _targetDigestUnavailable;
 
     private sealed record ProgramPayloadDigest(long SourceLength, long StartSector, long NumSectors,

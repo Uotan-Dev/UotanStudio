@@ -3,19 +3,6 @@ using System.Text;
 
 namespace UotanStudio.Comm.Protocols.Ftdi;
 
-/// <summary>
-/// A fully managed implementation of the FTDI vendor driver's configuration-area protocol, without loading
-/// <c>ftd2xx.dll</c>. It opens the COM-capable USB interface of a VCP-bound FTDI bridge with the platform
-/// APIs and sends the private I/O controls to <c>ftdibus.sys</c>. A bridge still bound to the vendor driver
-/// is reached through the driver interface.
-/// <para>FTDI 厂商驱动配置区协议的纯托管实现，不加载 <c>ftd2xx.dll</c>。它用平台 API 打开仍绑定 VCP 的
-/// FTDI 桥接芯片的串口型 USB 接口，并向 <c>ftdibus.sys</c> 发送私有 I/O 控制码。仍绑定厂商驱动的芯片经驱动接口到达。</para>
-/// </summary>
-/// <remarks>
-/// The control codes and buffer layouts below are device-interface contracts verified against real hardware;
-/// they are not documented FTDI APIs.
-/// <para>下列控制码与缓冲区布局是已在真机验证的设备接口契约，而非 FTDI 公开文档化的 API。</para>
-/// </remarks>
 internal static partial class FtdiVendorIoctl
 {
     private const uint GenericRead = 0x80000000;
@@ -24,34 +11,19 @@ internal static partial class FtdiVendorIoctl
     private const uint FileShareWrite = 0x00000002;
     private const uint OpenExisting = 3;
 
-    /// <summary>Reads the vendor identity block into a 104-byte buffer; the serial starts at byte 24 and
-    /// the description at byte 40.</summary>
-    /// <para>把厂商身份块读入 104 字节缓冲；序列号自第 24 字节起，描述自第 40 字节起。</para>
     private const uint IoctlGetDeviceInfo = 0x00222198;
 
-    /// <summary>Opens/initializes a handle on the interface (4 bytes in and out).
-    /// <para>在接口上打开/初始化一个句柄（进出各 4 字节）。</para></summary>
     private const uint IoctlOpen = 0x002220A4;
 
-    /// <summary>Reads one EEPROM word: 4-byte offset in, 2-byte value out.
-    /// <para>读取一个 EEPROM 字：输入 4 字节偏移，输出 2 字节值。</para></summary>
     private const uint IoctlReadEeprom = 0x00222080;
 
-    /// <summary>Writes one EEPROM word: 4-byte offset plus 2-byte value in.
-    /// <para>写入一个 EEPROM 字：输入 4 字节偏移加 2 字节值。</para></summary>
     private const uint IoctlWriteEeprom = 0x00222084;
 
-    /// <summary>Erases the EEPROM with the vendor magic 0xADEE0BAD in a 4-byte buffer.
-    /// <para>用 4 字节缓冲中的厂商魔数 0xADEE0BAD 擦除 EEPROM。</para></summary>
     private const uint IoctlEraseEeprom = 0x00222088;
     private const uint EraseMagic = 0xADEE0BAD;
 
-    /// <summary>The device interface class the vendor VCP driver publishes for its serial interfaces.
-    /// <para>厂商 VCP 驱动为其串口接口发布的设备接口类。</para></summary>
     private static readonly Guid VendorSerialInterfaceGuid = new("219d0508-57a8-4ff5-97a1-bd86587c6c7e");
 
-    /// <summary>The maximum number of interfaces walked by the enumeration.
-    /// <para>枚举时遍历的接口数上限。</para></summary>
     private const int MaxInterfaces = 256;
 
     /// <summary>
@@ -293,7 +265,6 @@ internal static partial class FtdiVendorIoctl
         return Encoding.ASCII.GetString(bytes, 0, end < 0 ? bytes.Length : end).Trim();
     }
 
-    /// <summary>An opened handle on a vendor-driver endpoint. <para>在厂商驱动端点上打开的句柄。</para></summary>
     internal sealed class VendorHandle : IDisposable
     {
         private nint _handle;
@@ -438,12 +409,5 @@ internal static partial class FtdiVendorIoctl
     private static partial bool SetupDiDestroyDeviceInfoList(nint deviceInfoSet);
 }
 
-/// <summary>One vendor-driver endpoint: a channel of an FTDI bridge addressed by its USB interface path.</summary>
-/// <para>一个厂商驱动端点：经其 USB 接口路径寻址的 FTDI 桥接芯片通道。</para>
-/// <param name="Path">The Win32 device interface path. <para>Win32 设备接口路径。</para></param>
-/// <param name="VendorId">The USB vendor id. <para>USB 厂商 ID。</para></param>
-/// <param name="ProductId">The USB product id. <para>USB 产品 ID。</para></param>
-/// <param name="ChannelIndex">The USB interface number, used as the channel index. <para>用作通道号的 USB 接口编号。</para></param>
-/// <param name="Family">The chip family the VID/PID pair names. <para>VID/PID 组合指向的芯片系列。</para></param>
 internal sealed record FtdiVendorEndpoint(string Path, ushort VendorId, ushort ProductId, int ChannelIndex,
     FtdiChipFamily Family);

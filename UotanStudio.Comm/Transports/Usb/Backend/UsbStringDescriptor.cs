@@ -3,10 +3,6 @@ using UotanStudio.Core.Text;
 
 namespace UotanStudio.Comm.Transports.Usb.Backend;
 
-/// <summary>
-/// Decodes USB string descriptors (GET_DESCRIPTOR STRING responses).
-/// <para>解码 USB 字符串描述符（GET_DESCRIPTOR STRING 响应）。</para>
-/// </summary>
 internal static class UsbStringDescriptor
 {
     /// <summary>

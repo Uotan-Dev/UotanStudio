@@ -2,13 +2,6 @@ using UotanStudio.Comm.Protocols.Common.Evidence;
 
 namespace UotanStudio.Comm.Protocols.Edl;
 
-/// <summary>
-/// The three coarse stages of an EDL run: Sahara programmer upload, Firehose command exchange, and the
-/// FlashBundle command sequence. This is host-side evidence bookkeeping; it never claims that the device
-/// internally reached a stage the host did not observe on the wire.
-/// <para>EDL 运行的三个粗粒度阶段：Sahara programmer 上传、Firehose 命令交换以及 FlashBundle 命令序列。
-/// 这是宿主侧证据登记，绝不在宿主未在线上观测到时声称设备内部到达某阶段。</para>
-/// </summary>
 internal enum EdlStage
 {
     /// <summary>Sahara HELLO negotiation and programmer transfer.<para>Sahara HELLO 协商与 programmer 传输。</para></summary>
@@ -21,16 +14,8 @@ internal enum EdlStage
     FlashBundle
 }
 
-/// <summary>
-/// Thin, stage-aware factory over the shared <see cref="ProtocolEvidenceHelpers"/> and
-/// <see cref="OperationEvidence"/> contracts. It keeps the three EDL stages distinguishable in evidence
-/// phases and command summaries without rewriting the Sahara, Firehose or FlashBundle engines.
-/// <para>在共享 <see cref="ProtocolEvidenceHelpers"/> 与 <see cref="OperationEvidence"/> 契约之上的轻量阶段感知工厂。
-/// 它让三个阶段在证据阶段名与命令摘要中保持可区分，而无需重写 Sahara、Firehose 或 FlashBundle 引擎。</para>
-/// </summary>
 internal static class EdlStageEvidence
 {
-    /// <summary>The single protocol identifier used by every EDL evidence record.<para>每条 EDL 证据记录使用的统一协议标识。</para></summary>
     internal const string ProtocolId = "edl";
 
     /// <summary>Maps a stage to its stable evidence phase prefix.<para>把阶段映射到其稳定的证据阶段前缀。</para></summary>

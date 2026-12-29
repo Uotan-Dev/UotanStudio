@@ -2,21 +2,6 @@ using System.Buffers.Binary;
 
 namespace UotanStudio.Comm.Protocols.WindowsPhone;
 
-/// <summary>
-/// The 36-byte IpOverUsb partner handshake payload: a 16-byte partner GUID in mixed-endian (little-endian first
-/// three fields, the same layout as <c>Guid.ToByteArray()</c> and Python <c>uuid.UUID.bytes_le</c>),
-/// followed by six little-endian 32-bit fields: version, partner transfer buffers, partner transfer buffer size,
-/// connection buffers and connection buffer size.
-/// <para>36 字节 IpOverUsb 伙伴握手负载：16 字节伙伴 GUID（混合端序，前三个字段小端，与
-/// <c>Guid.ToByteArray()</c> 及 Python <c>uuid.UUID.bytes_le</c> 布局一致），随后是六个小端 32 位字段：
-/// 版本、伙伴传输缓冲区数量、伙伴传输缓冲区大小、连接缓冲区数量与连接缓冲区大小。</para>
-/// </summary>
-/// <param name="PartnerGuid">The partner GUID; the phone uses its USB serial number. <para>伙伴 GUID；手机使用其 USB 序列号。</para></param>
-/// <param name="Version">Protocol version, 1 in the reference SDK. <para>协议版本，参考 SDK 中为 1。</para></param>
-/// <param name="PartnerTransferBuffers">Partner transfer buffer count, 4 in the reference SDK. <para>伙伴传输缓冲区数量，参考 SDK 中为 4。</para></param>
-/// <param name="PartnerTransferBufferSize">Partner transfer buffer size, 65535 in the reference SDK. <para>伙伴传输缓冲区大小，参考 SDK 中为 65535。</para></param>
-/// <param name="ConnectionBuffers">Connection buffer count, 16 in the reference SDK. <para>连接缓冲区数量，参考 SDK 中为 16。</para></param>
-/// <param name="ConnectionBufferSize">Connection buffer size, 16000 in the reference SDK. <para>连接缓冲区大小，参考 SDK 中为 16000。</para></param>
 internal readonly record struct IpOverUsbHandshake(
     Guid PartnerGuid,
     uint Version,
@@ -29,9 +14,9 @@ internal readonly record struct IpOverUsbHandshake(
     public const int PayloadSize = IpOverUsbConstants.HandshakePayloadSize;
 
     /// <summary>
-    /// Creates the PC-side handshake advertised by the reference SDK: version 1, 4 partner transfer buffers of
+    /// Creates the PC-side handshake: version 1, 4 partner transfer buffers of
     /// 65535 bytes, 16 connection buffers of 16000 bytes.
-    /// <para>创建参考 SDK 宣告的 PC 侧握手：版本 1、4 个 65535 字节的伙伴传输缓冲区、16 个 16000 字节的连接缓冲区。</para>
+    /// <para>创建PC 侧握手：版本 1、4 个 65535 字节的伙伴传输缓冲区、16 个 16000 字节的连接缓冲区。</para>
     /// </summary>
     /// <param name="partnerGuid">The partner GUID to advertise. <para>要宣告的伙伴 GUID。</para></param>
     /// <returns>The PC-side handshake. <para>PC 侧握手。</para></returns>

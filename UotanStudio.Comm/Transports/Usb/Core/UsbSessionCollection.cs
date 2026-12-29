@@ -2,15 +2,6 @@ using UotanStudio.Comm.Transports.Usb.Abstractions;
 
 namespace UotanStudio.Comm.Transports.Usb.Core;
 
-/// <summary>
-/// Wraps a set of device sessions and disposes them together.
-/// <para>封装一组设备会话并统一释放。</para>
-/// </summary>
-/// <remarks>
-/// Initializes a new session collection.
-/// <para>初始化新的会话集合。</para>
-/// </remarks>
-/// <param name="sessions">The sessions to wrap. <para>需要封装的会话集合。</para></param>
 internal sealed class UsbSessionCollection(IReadOnlyList<IUsbDeviceSession> sessions) : IDisposable
 {
 

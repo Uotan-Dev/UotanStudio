@@ -335,20 +335,8 @@ public sealed partial class FirehoseProtocol(ICommTransport transport, FirehoseC
 {
     private const int DisposalGateTimeoutMs = 250;
 
-    /// <summary>
-    /// Per-round bound for the capability-discovery <c>&lt;nop&gt;</c>; expiry abandons discovery and
-    /// keeps the gating equally strict, so one probe never stalls a flash for minutes.
-    /// <para>能力发现用的单次 <c>&lt;nop&gt;</c> 往返时限；到点即放弃并保持原有严格门控，
-    /// 绝不让一次发现把刷写拖成分钟级等待。</para>
-    /// </summary>
     private const int CapabilityDiscoveryTimeoutMs = 5000;
 
-    /// <summary>
-    /// Per-attempt bound on the target logs retained from a configure exchange, so a talkative programmer
-    /// cannot grow the retry loop's memory and the media refusal still lands inside the bound.
-    /// <para>单次 configure 交互保留的目标日志条数上限，使健谈的 programmer 无法撑大重试循环的内存，
-    /// 同时介质拒绝仍落在上限之内。</para>
-    /// </summary>
     private const int MaximumConfigureLogs = 32;
 
     private readonly ICommTransport _transport = transport ?? throw new ArgumentNullException(nameof(transport));
@@ -442,7 +430,7 @@ public sealed partial class FirehoseProtocol(ICommTransport transport, FirehoseC
         return await ConfigureCoreAsync(maxRetries, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Configures an already-owned transport; the caller must hold the operation lease.</summary>
+    /// <summary>Configures an already-owned transport; the caller must hold the operation lease. <para>配置已持有的传输；调用方必须持有操作租约。</para></summary>
     internal async Task<FirehoseResponse> ConfigureCoreAsync(int maxRetries, CancellationToken cancellationToken,
         bool deferStorageDetection = false)
     {
@@ -1230,17 +1218,8 @@ public sealed partial class FirehoseProtocol(ICommTransport transport, FirehoseC
             };
     }
 
-    /// <summary>
-    /// Gets the effective slot number emitted on program/read/erase commands.
-    /// <para>获取 program/read/erase 命令输出的有效槽位编号。</para>
-    /// </summary>
     private int? EffectiveSlot => Configuration.Slot != 0 ? Configuration.Slot : null;
 
-    /// <summary>
-    /// Gets the NAND pages-per-block value carried on program/read/erase commands, or zero on storage that is
-    /// not NAND.
-    /// <para>获取随 program/read/erase 命令下发的 NAND 每块页数；非 NAND 存储时为零。</para>
-    /// </summary>
     private long NandPagesPerBlockHint => Configuration.StorageType == FirehoseStorageType.Nand
         && Configuration.NandPagesPerBlock > 0
             ? Configuration.NandPagesPerBlock
@@ -1317,7 +1296,7 @@ public sealed partial class FirehoseProtocol(ICommTransport transport, FirehoseC
         }
     }
 
-    /// <summary>Reserves the transport, including the Sahara-to-Firehose initialization transition.</summary>
+    /// <summary>Reserves the transport, including the Sahara-to-Firehose initialization transition. <para>预留传输，包括从 Sahara 切换到 Firehose 的初始化过程。</para></summary>
     internal async ValueTask<OperationLease> EnterOperationAsync(CancellationToken cancellationToken)
     {
         ThrowIfDisposed();
@@ -1353,13 +1332,6 @@ public sealed partial class FirehoseProtocol(ICommTransport transport, FirehoseC
         }
     }
 
-    /// <summary>
-    /// Releases one transport transaction. The owning <see cref="FirehoseProtocol"/> disposes the
-    /// shared gate, so a lease that outlives the session returns its permit only while the gate is
-    /// still usable.
-    /// <para>归还一次传输事务。共享门由所属的 <see cref="FirehoseProtocol"/> 释放，因此晚于会话
-    /// 结束的租约仅在门仍可用时归还许可。</para>
-    /// </summary>
     internal sealed class OperationLease(SemaphoreSlim gate) : IDisposable
     {
         private SemaphoreSlim? _gate = gate;
@@ -1374,7 +1346,7 @@ public sealed partial class FirehoseProtocol(ICommTransport transport, FirehoseC
         }
     }
 
-    /// <summary>Marks an uncertain initialization as unusable until the transport is reconnected.</summary>
+    /// <summary>Marks an uncertain initialization as unusable until the transport is reconnected. <para>初始化结果不确定时将传输标记为不可用，直至重新连接。</para></summary>
     internal void Invalidate() => _faulted = true;
 
     private long ValidateStorageRange(long startSector, long numSectors, int physicalPartition)

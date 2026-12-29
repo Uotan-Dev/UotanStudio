@@ -23,7 +23,7 @@ public sealed partial class FirehoseProtocol
         return await ProvisionUfsOwnedAsync(common, bodies, epilogue, commit, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Provisions UFS while the caller holds the operation lease.</summary>
+    /// <summary>Provisions UFS while the caller holds the operation lease. <para>在调用方持有操作租约时配置 UFS。</para></summary>
     internal Task<FirehoseResponse> ProvisionUfsOwnedAsync(UfsCommon common, IReadOnlyList<UfsBody> bodies,
         UfsEpilogue epilogue, bool commit, CancellationToken cancellationToken)
     {

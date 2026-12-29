@@ -94,8 +94,6 @@ public sealed class AdbAuthentication : IDisposable
         return new AdbAuthentication(rsa);
     }
 
-    /// <summary>Gets the underlying RSA key. <para>获取底层 RSA 密钥。</para></summary>
-    /// <value>The RSA key backing this authentication. <para>支撑本认证的 RSA 密钥。</para></value>
     internal RSA RsaKey => _rsa;
 
     /// <summary>

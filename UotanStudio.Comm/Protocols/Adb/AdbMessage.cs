@@ -4,14 +4,6 @@ using UotanStudio.Hash.Sums;
 
 namespace UotanStudio.Comm.Protocols.Adb;
 
-/// <summary>
-/// Represents a single ADB wire message: a fixed 24-byte header followed by an optional payload.
-/// <para>表示单条 ADB 线上消息：固定的 24 字节头部加可选负载。</para>
-/// </summary>
-/// <param name="command">The ADB command identifier. <para>ADB 命令标识。</para></param>
-/// <param name="arg0">The first argument. <para>第一个参数。</para></param>
-/// <param name="arg1">The second argument. <para>第二个参数。</para></param>
-/// <param name="payload">The optional payload bytes. <para>可选的负载字节。</para></param>
 internal sealed class AdbMessage(AdbCommand command, uint arg0, uint arg1, byte[]? payload = null)
 {
     /// <summary>
@@ -50,10 +42,6 @@ internal sealed class AdbMessage(AdbCommand command, uint arg0, uint arg1, byte[
     public string PayloadAsString() => Payload is { Length: > 0 } ? System.Text.Encoding.UTF8.GetString(Payload) : string.Empty;
 }
 
-/// <summary>
-/// Serializes and deserializes ADB wire messages (24-byte header + payload).
-/// <para>序列化与反序列化 ADB 线上消息（24 字节头部 + 负载）。</para>
-/// </summary>
 internal static class AdbMessaging
 {
     /// <summary>

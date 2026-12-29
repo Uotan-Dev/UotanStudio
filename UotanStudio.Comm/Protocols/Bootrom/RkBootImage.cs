@@ -5,10 +5,6 @@ using UotanStudio.Hash.RockchipCrc32;
 
 namespace UotanStudio.Comm.Protocols.Bootrom;
 
-/// <summary>
-/// One entry of an RKBOOT loader image (STRUCT_RKBOOT_ENTRY).
-/// <para>RKBOOT loader 镜像中的一个条目（STRUCT_RKBOOT_ENTRY）。</para>
-/// </summary>
 internal sealed class RkBootEntry
 {
     /// <summary>
@@ -45,13 +41,6 @@ internal sealed class RkBootEntry
     public uint DataDelay { get; init; }
 }
 
-/// <summary>
-/// Parser for Rockchip RKBOOT loader images: a header tagged BOOT or LDR points at the
-/// 471, 472 and loader entry tables, and the last four bytes hold a Rockchip CRC-32
-/// covering the file.
-/// <para>Rockchip RKBOOT loader 镜像解析器：标签为 BOOT 或 LDR 的头指向 471、472 与
-/// loader 三个条目表，末尾 4 字节保存覆盖整文件的 Rockchip CRC-32。</para>
-/// </summary>
 internal sealed class RkBootImage
 {
     /// <summary>

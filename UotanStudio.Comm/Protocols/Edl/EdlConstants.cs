@@ -3,10 +3,6 @@ using System.Text;
 
 namespace UotanStudio.Comm.Protocols.Edl;
 
-/// <summary>
-/// EDL (Emergency Download Mode) protocol constants.
-/// <para>EDL（紧急下载模式）协议常量。</para>
-/// </summary>
 internal static class EdlConstants
 {
     /// <summary>
@@ -508,10 +504,6 @@ internal static class EdlConstants
     public const int MaximumPacketDigestCount = 8213;
 }
 
-/// <summary>
-/// Sahara protocol command codes.
-/// <para>Sahara 协议命令码。</para>
-/// </summary>
 internal enum SaharaCommand : uint
 {
     /// <summary>
@@ -727,10 +719,6 @@ public enum SaharaImageId : uint
     Hash = 0x0F,
 }
 
-/// <summary>
-/// EDL error codes.
-/// <para>EDL 错误码。</para>
-/// </summary>
 internal enum EdlErrorCode
 {
     /// <summary>

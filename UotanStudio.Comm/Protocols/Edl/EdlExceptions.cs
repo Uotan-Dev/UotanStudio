@@ -1,9 +1,5 @@
 namespace UotanStudio.Comm.Protocols.Edl;
 
-/// <summary>
-/// Exception thrown when an EDL protocol operation fails.
-/// <para>EDL 协议操作失败时抛出的异常。</para>
-/// </summary>
 internal class EdlException : Exception
 {
     /// <summary>
@@ -97,10 +93,6 @@ internal class EdlException : Exception
     };
 }
 
-/// <summary>
-/// Exception thrown when a Sahara protocol operation fails.
-/// <para>Sahara 协议操作失败时抛出的异常。</para>
-/// </summary>
 internal class SaharaException : EdlException
 {
     /// <summary>
@@ -119,10 +111,6 @@ internal class SaharaException : EdlException
     public SaharaException(string message, Exception inner) : base(EdlErrorCode.SaharaProtocolError, message, inner) { }
 }
 
-/// <summary>
-/// Exception thrown when a Firehose protocol operation fails.
-/// <para>Firehose 协议操作失败时抛出的异常。</para>
-/// </summary>
 internal class FirehoseException : EdlException
 {
     /// <summary>

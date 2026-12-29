@@ -35,8 +35,6 @@ public sealed class HdcServerClient(string host = "127.0.0.1", int? port = null)
     /// <c>Routing.DebugBridgeEndpoints</c>。</para></summary>
     /// <value>The default host-channel port used when no explicit port is supplied.<para>未显式提供端口时使用的默认宿主通道端口。</para></value>
     public static int DefaultServerPort => DebugBridgeEndpoints.HdcServerPort;
-    /// <summary>Gets whether this client has been disposed.
-    /// <para>获取此客户端是否已释放。</para></summary>
     internal bool IsDisposed => _disposed;
     /// <summary>Maximum frame allocation.<para>单帧分配上限。</para></summary>
     public const int MaximumFrameBytes = 4 * 1024 * 1024;

@@ -73,9 +73,6 @@ public sealed class MtkMbrSnapshot
     /// </summary>
     public const byte ExtendedLbaType = 0x0F;
 
-    /// <summary>The upper bound on chain hops, so a corrupt chain cannot spin the reader forever.
-    /// <para>链跳数上限，使损坏的链无法让读取器无限空转。</para>
-    /// </summary>
     internal const int MaximumChainHops = 128;
 
     internal MtkMbrSnapshot(byte partitionId, uint totalSectors,

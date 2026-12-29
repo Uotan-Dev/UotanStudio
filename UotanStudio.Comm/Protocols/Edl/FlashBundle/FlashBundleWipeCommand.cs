@@ -84,82 +84,26 @@ public sealed record FlashWipePreview
     public bool IsAuthorized => CommandXml is not null;
 }
 
-/// <summary>
-/// A wipe request whose confirmation, geometry and region gates have all been satisfied, together with the
-/// command document the builder produced for it. An instance is built in one pass and never mutated, so a
-/// refused request cannot leave a partially built command behind for a later attempt to reuse.
-/// <para>确认、几何与区域门控均已满足的擦写请求，并附带构建器为其生成的命令文档。实例一次性构造且
-/// 永不修改，因此被拒绝的请求不会留下构造到一半的命令供后续尝试复用。</para>
-/// </summary>
-/// <param name="StartSector">The resolved absolute starting sector.
-/// <para>解析后的绝对起始扇区。</para></param>
-/// <param name="SectorCount">The number of sectors to overwrite. <para>待覆盖的扇区数。</para></param>
-/// <param name="PhysicalPartitionNumber">The physical partition or LUN. <para>物理分区或 LUN。</para></param>
-/// <param name="SectorSize">The sector size the region was resolved with.
-/// <para>解析本区域所用的扇区大小。</para></param>
-/// <param name="Slot">The slot binding, when the request carries one.
-/// <para>请求携带槽位时的槽位绑定。</para></param>
-/// <param name="ZeroFilename">The zeros payload filename identifier.
-/// <para>零字节负载文件名标识。</para></param>
-/// <param name="ByteCount">The checked number of storage bytes overwritten.
-/// <para>经校验的覆盖存储字节数。</para></param>
-/// <param name="CommandXml">The program-with-zeros document for the region.
-/// <para>针对本区域的写零编程命令文档。</para></param>
 internal sealed record FlashBundleWipeCommand(long StartSector, long SectorCount, int PhysicalPartitionNumber,
     long SectorSize, int? Slot, string ZeroFilename, long ByteCount, string CommandXml)
 {
-    /// <summary>
-    /// The only phrase that authorises a wipe, compared with ordinal case sensitivity.
-    /// <para>唯一可授权擦写的短语，按区分大小写的序数方式比较。</para>
-    /// </summary>
-    /// <value>The literal <c>WIPE</c>.<para>字面量 <c>WIPE</c>。</para></value>
     internal const string RequiredPhrase = WipeConfirmation.RequiredPhrase;
 
-    /// <summary>
-    /// The refusal recorded when no confirmation, or a different phrase, was supplied.
-    /// <para>未提供确认或所提供短语不同时应记录的拒绝理由。</para>
-    /// </summary>
-    /// <value>Stable refusal text ending in the no-write guarantee.<para>以不写入保证结尾的稳定拒绝文本。</para></value>
     internal const string MissingConfirmationReason =
         "A wipe requires the caller-supplied WIPE confirmation; nothing was written.";
 
-    /// <summary>
-    /// The refusal recorded for an entire-storage wipe without the second explicit flag.
-    /// <para>整段存储擦写未附带第二项显式开关时应记录的拒绝理由。</para>
-    /// </summary>
-    /// <value>Stable refusal text naming <c>AllowEntireStorageWipe</c>.<para>命名 <c>AllowEntireStorageWipe</c> 的稳定拒绝文本。</para></value>
     internal const string AmbiguousEntireStorageReason =
         "An entire-storage wipe also requires AllowEntireStorageWipe; nothing was written.";
 
-    /// <summary>
-    /// The refusal recorded when the target never reported geometry for the partition.
-    /// <para>目标从未为该分区上报几何信息时应记录的拒绝理由。</para>
-    /// </summary>
-    /// <value>Stable refusal text naming the missing geometry.<para>命名缺失几何信息的稳定拒绝文本。</para></value>
     internal const string MissingGeometryReason =
         "The wipe target cannot be resolved without reported storage geometry; nothing was written.";
 
-    /// <summary>
-    /// The refusal recorded when the requested region does not resolve against the reported geometry.
-    /// <para>所请求区域无法依据上报几何解析时应记录的拒绝理由。</para>
-    /// </summary>
-    /// <value>Stable refusal text naming the unresolvable region.<para>命名无法解析区域的稳定拒绝文本。</para></value>
     internal const string UnresolvableRegionReason =
         "The wipe target region is outside the reported storage geometry; nothing was written.";
 
-    /// <summary>
-    /// The refusal recorded when the manifest sector size contradicts the reported one.
-    /// <para>清单扇区大小与上报扇区大小矛盾时应记录的拒绝理由。</para>
-    /// </summary>
-    /// <value>Stable refusal text naming the sector-size contradiction.<para>命名扇区大小矛盾的稳定拒绝文本。</para></value>
     internal const string SectorSizeConflictReason =
         "The wipe element declares a sector size the target does not report; nothing was written.";
 
-    /// <summary>
-    /// The refusal recorded when range validation rejected the command document.
-    /// <para>范围校验拒绝该命令文档时应记录的拒绝理由。</para>
-    /// </summary>
-    /// <value>Stable refusal text naming the rejected range.<para>命名被拒绝范围的稳定拒绝文本。</para></value>
     internal const string CommandBuildReason =
         "The wipe command was rejected by range validation; nothing was written.";
 

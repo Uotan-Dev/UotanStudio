@@ -4,19 +4,8 @@ using UotanStudio.Comm.Transports.Tcp;
 
 namespace UotanStudio.Comm.Protocols.Adb;
 
-/// <summary>
-/// Opens ADB sessions to adbd's Android 11+ secure service (<c>_adb-tls-connect</c>) over this host's identity
-/// chain, the same way a direct network endpoint is opened: the certificate derived from the user key is presented
-/// in the handshake and the device authenticates that key, which pairing registered.
-/// <para>以本主机身份链打开到 adbd Android 11+ 安全服务（<c>_adb-tls-connect</c>）的 ADB 会话，与打开直连网络端点
-/// 的方式一致：握手时出示由用户密钥派生的证书，由设备校验该密钥——即配对阶段登记的那一个。</para>
-/// </summary>
 internal static class AdbSecureSessionFactory
 {
-    /// <summary>
-    /// Default plaintext connect deadline of the transport.
-    /// <para>传输的默认明文连接期限。</para>
-    /// </summary>
     internal const int DefaultConnectTimeoutMs = 5000;
 
     /// <summary>

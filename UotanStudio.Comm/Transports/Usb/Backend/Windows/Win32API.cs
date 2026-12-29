@@ -236,10 +236,6 @@ internal static partial class Win32API
     public const int ERROR_INSUFFICIENT_BUFFER = 122;
     public const int ERROR_NO_MORE_ITEMS = 259;
 
-    /// <summary>
-    /// OVERLAPPED structure used for native asynchronous (overlapped) I/O.
-    /// <para>用于原生异步（重叠）I/O 的 OVERLAPPED 结构。</para>
-    /// </summary>
     [StructLayout(LayoutKind.Sequential)]
     internal struct OVERLAPPED
     {

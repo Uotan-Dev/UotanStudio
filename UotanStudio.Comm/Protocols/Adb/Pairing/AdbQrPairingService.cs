@@ -101,102 +101,32 @@ public static class AdbQrPairingService
     private static readonly TimeSpan ServerTableRefreshInterval = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan PairingRefreshTimeout = TimeSpan.FromSeconds(5);
 
-    /// <summary>
-    /// Grace after pairing before every advertised secure connect instance is tried, not only the ones that
-    /// identify the paired device, so a dual-stack responder that publishes the service under another address
-    /// family or host name still yields a dialable port.
-    /// <para>配对后先只试能标识出已配对设备的实例，超过该宽限期后连其余广播实例也一并尝试，使以另一地址族或主机名
-    /// 发布该服务的双栈应答方仍能给出可拨号端口。</para>
-    /// </summary>
     private static readonly TimeSpan ForeignPortFallbackDelay = TimeSpan.FromSeconds(4);
 
-    /// <summary>
-    /// Window of one post-pairing connect browse. The daemon re-advertises its TLS service on a new port after
-    /// pairing, so the browse is repeated until the deadline instead of trusting the pre-pairing candidates.
-    /// <para>配对后一次连接浏览的窗口。守护进程会在配对后以新端口重新广播其 TLS 服务，因此浏览会在期限内重复，
-    /// 而不是只信任配对前的候选。</para>
-    /// </summary>
     private static readonly TimeSpan ConnectBrowseWindow = TimeSpan.FromSeconds(3);
 
-    /// <summary>
-    /// Window of the unicast DNS-SD query sent to the device itself when multicast delivered no secure connect
-    /// instance, covering networks where the phone's multicast answers are filtered.
-    /// <para>组播没有交出任何安全连接实例时向设备自身发送的单播 DNS-SD 问询窗口，覆盖手机会被过滤组播应答的网络。</para>
-    /// </summary>
     private static readonly TimeSpan UnicastQueryTimeout = TimeSpan.FromSeconds(1.2);
 
-    /// <summary>
-    /// Window of the browse performed only to pre-fill the manual port when no advertised port answered.
-    /// <para>仅为预填手动端口而执行的一次浏览窗口，用于没有任何广播端口应答时。</para>
-    /// </summary>
     private static readonly TimeSpan SuggestionBrowseWindow = TimeSpan.FromSeconds(2);
 
-    /// <summary>
-    /// How long a successful <c>host:connect:</c> reply is verified against the server's target list. The reply
-    /// only proves that some socket accepted the connection, so a transport that never leaves <c>offline</c>
-    /// must not be mistaken for the device's secure connect service.
-    /// <para><c>host:connect:</c> 的成功应答要在 server 的目标列表里复核的时长。该应答只证明某个套接字接受了
-    /// 连接，因此始终停留在 <c>offline</c> 的传输不能被当成设备的安全连接服务。</para>
-    /// </summary>
     private static readonly TimeSpan ConnectVerifyTimeout = TimeSpan.FromSeconds(2);
 
-    /// <summary>
-    /// Spacing between target-list polls while a fresh explicit connection is verified.
-    /// <para>复核新建显式连接时两次目标列表轮询之间的间隔。</para>
-    /// </summary>
     private static readonly TimeSpan ConnectVerifyInterval = TimeSpan.FromMilliseconds(200);
 
-    /// <summary>
-    /// Spacing between TCP probes of an advertised secure connect port that does not answer yet, while the
-    /// daemon finishes restarting its TLS service after pairing.
-    /// <para>广播出的安全连接端口尚未应答时，两次 TCP 探测之间的间隔；此时守护进程可能仍在重启其 TLS 服务。</para>
-    /// </summary>
     private static readonly TimeSpan DirectPortRetryInterval = TimeSpan.FromMilliseconds(500);
 
-    /// <summary>
-    /// First port of the range probed when the device advertises no secure connect service: adbd allocates its TLS
-    /// listener from the Linux ephemeral range, whose Android default starts here.
-    /// <para>设备没有广播安全连接服务时探测范围的起始端口：adbd 从 Linux 临时端口范围分配其 TLS 监听端口，Android 的
-    /// 默认范围从此处开始。</para>
-    /// </summary>
     private const int SecurePortScanFirst = 32768;
 
-    /// <summary>
-    /// Last port of the probed range, i.e. the Android default upper bound of the ephemeral range.
-    /// <para>探测范围的末个端口，即 Android 临时端口范围的默认上界。</para>
-    /// </summary>
     private const int SecurePortScanLast = 60999;
 
-    /// <summary>
-    /// Probes in flight while the range is scanned; the daemon's own listener answers in one round trip, so the
-    /// remaining budget is what the parallelism is spent on.
-    /// <para>扫描范围时在途的探测数；守护进程自身的监听器在一个往返内应答，并发度实际上花在剩余预算上。</para>
-    /// </summary>
     private const int SecurePortScanConcurrency = 768;
 
-    /// <summary>
-    /// Deadline of one plaintext probe; a port that neither accepts nor refuses by then counts as closed.
-    /// <para>单次明文探测的期限；届时既未接受也未拒绝的端口按关闭处理。</para>
-    /// </summary>
     private static readonly TimeSpan SecurePortProbeTimeout = TimeSpan.FromMilliseconds(250);
 
-    /// <summary>
-    /// Deadline of the whole range scan, so a device that answers nothing cannot stall the pairing flow.
-    /// <para>整个范围扫描的期限，使完全不应答的设备无法拖住配对流程。</para>
-    /// </summary>
     private static readonly TimeSpan SecurePortScanBudget = TimeSpan.FromSeconds(10);
 
-    /// <summary>
-    /// Deadline of the ADB handshake that confirms a scanned port really is the daemon's TLS service.
-    /// <para>确认被扫描端口确实是守护进程 TLS 服务的 ADB 握手期限。</para>
-    /// </summary>
     private static readonly TimeSpan SecurePortHandshakeTimeout = TimeSpan.FromSeconds(4);
 
-    /// <summary>
-    /// Plaintext connect deadline of one scanned port, shorter than the handshake deadline because the range scan
-    /// already proved the port accepts a connection.
-    /// <para>单个被扫描端口的明文连接期限；范围扫描已证明该端口接受连接，因此该期限短于握手期限。</para>
-    /// </summary>
     private const int SecurePortConnectTimeoutMs = 1500;
 
     /// <summary>
@@ -1237,15 +1167,6 @@ public static class AdbQrPairingService
         }
     }
 
-    /// <summary>
-    /// What one range scan found: the port that completed an ADB handshake, how many ports accepted a connection,
-    /// and the lowest of them for pre-filling a manual port.
-    /// <para>一次范围扫描的结果：完成 ADB 握手的端口、接受过连接的端口数，以及其中最小的端口（用于预填手动端口）。</para>
-    /// </summary>
-    /// <param name="Port">The accepted port, or zero when no port completed a handshake.
-    /// <para>被接受的端口；没有端口完成握手时为 0。</para></param>
-    /// <param name="Listening">How many ports accepted a connection. <para>接受过连接的端口数。</para></param>
-    /// <param name="FirstListening">The lowest listening port, or zero. <para>最小的监听端口；没有时为 0。</para></param>
     private readonly record struct SecurePortScan(int Port, int Listening, int FirstListening);
 
     /// <summary>
@@ -1437,27 +1358,8 @@ public static class AdbQrPairingService
     }
 }
 
-/// <summary>
-/// Identity of the phone a QR pairing targets: the address its pairing advertisement resolved to and the
-/// SRV host name that advertisement carried.
-/// <para>扫码配对目标手机的标识：其配对广播解析出的地址与该广播携带的 SRV 主机名。</para>
-/// </summary>
-/// <param name="Host">The resolved device address. <para>解析出的设备地址。</para></param>
-/// <param name="HostName">The SRV target host name, when the source reported one.
-/// <para>来源报告时的 SRV 目标主机名。</para></param>
-/// <param name="Guid">The instance name adbd registered for its TLS service, i.e. <c>persist.adb.wifi.guid</c>,
-/// which the pairing exchange returns as the device GUID. <para>adbd 为其 TLS 服务注册的实例名，即
-/// <c>persist.adb.wifi.guid</c>；配对交换以设备 GUID 返回该值。</para></param>
 internal sealed record AdbPairingEndpoint(string Host, string? HostName, string? Guid = null);
 
-/// <summary>
-/// One device row of the adb server's listing together with the dialable address that row resolves to.
-/// <para>adb server 列表中的一条设备行，以及该行解析出的可拨号地址。</para>
-/// </summary>
-/// <param name="Serial">The server serial that authoritatively identifies the transport.
-/// <para>权威标识该传输的 server 串号。</para></param>
-/// <param name="Address">The dialable <c>host:port</c> address for that transport.
-/// <para>该传输的可拨号 <c>host:port</c> 地址。</para></param>
 internal sealed record AdbServerConnection(string Serial, string Address);
 
 /// <summary>

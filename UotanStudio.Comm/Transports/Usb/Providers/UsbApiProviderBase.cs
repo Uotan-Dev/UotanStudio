@@ -8,13 +8,6 @@ using UotanStudio.Comm.Transports.Usb.Core;
 
 namespace UotanStudio.Comm.Transports.Usb.Providers;
 
-/// <summary>
-/// Shared template for USB API providers: discovery → enumeration → capabilities.
-/// <para>USB API 提供器的共享模板：发现 → 枚举 → 能力。</para>
-/// Subclasses supply the backend identity, support check, backend enumeration and the
-/// capability profile; the common session/info projection is implemented here once.
-/// <para>子类提供后端身份、支持判定、后端枚举与能力轮廓；通用的会话/信息投影在此实现一次。</para>
-/// </summary>
 internal abstract class UsbApiProviderBase : IUsbApiProvider
 {
     /// <inheritdoc/>

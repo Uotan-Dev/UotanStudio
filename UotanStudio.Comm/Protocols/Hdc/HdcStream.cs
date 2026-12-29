@@ -31,12 +31,6 @@ public sealed class HdcStream : IDisposable, IHdcTaskChannel
     /// <para>握手回复记录的对端分配标识；0 表示对端尚未确认该通道。</para></value>
     public uint RemoteChannelId { get; internal set; }
 
-    /// <summary>
-    /// Gets or sets the data command used when sending payloads on this channel.
-    /// Defaults to <see cref="HdcCommand.ShellData"/>.
-    /// <para>获取或设置在此通道上发送负载时使用的数据命令。
-    /// 默认为 <see cref="HdcCommand.ShellData"/>。</para>
-    /// </summary>
     internal HdcCommand DataCommand { get; set; } = HdcCommand.ShellData;
 
     /// <summary>

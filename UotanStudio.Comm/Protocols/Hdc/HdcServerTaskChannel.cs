@@ -4,17 +4,6 @@ using System.Text;
 
 namespace UotanStudio.Comm.Protocols.Hdc;
 
-/// <summary>
-/// Duplex task channel over one HDC host-server connection, using the HDC server frame format.
-/// <para>基于单条 HDC 宿主 server 连接的双工任务通道，采用 HDC server 的帧格式。</para>
-/// </summary>
-/// <remarks>
-/// Every frame is a big-endian 32-bit length followed by its payload. Task frames prefix the payload with the
-/// two-byte little-endian command id (<c>CMD_FILE_*</c>, <c>CMD_APP_*</c>, <c>CMD_KERNEL_CHANNEL_CLOSE</c>,
-/// <c>CMD_KERNEL_ECHO</c>); any other frame carries server text such as a <c>[Fail]</c> rejection.
-/// <para>每帧为 4 字节大端长度加负载。任务帧在负载前加 2 字节小端命令标识（<c>CMD_FILE_*</c>、<c>CMD_APP_*</c>、
-/// <c>CMD_KERNEL_CHANNEL_CLOSE</c>、<c>CMD_KERNEL_ECHO</c>）；其它帧承载 server 文本，例如 <c>[Fail]</c> 拒绝信息。</para>
-/// </remarks>
 internal sealed class HdcServerTaskChannel : IHdcTaskChannel, IDisposable
 {
     private readonly TcpClient _client;

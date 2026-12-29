@@ -282,11 +282,6 @@ public sealed class TegraFlasher
         long? completed, long? total, string message)
         => progress?.Report(new TegraFlashProgress(phase, target, completed, total, message));
 
-    /// <summary>
-    /// Forwards an RCM session's reports into the flash progress stream. The RCM record carries optional byte
-    /// counts, so absent values stay absent instead of turning into zeros.
-    /// <para>把 RCM 会话的报告转发进烧录进度流。RCM 记录的字节数可为空，因此缺失值保持缺失而不变成零。</para>
-    /// </summary>
     private sealed class RcmProgressForwarder(IProgress<TegraFlashProgress> sink) : IProgress<TegraRcmProgress>
     {
         /// <inheritdoc/>
@@ -295,10 +290,6 @@ public sealed class TegraFlasher
                 value.BytesTotal, value.Message));
     }
 
-    /// <summary>
-    /// Forwards an nv3p session's reports into the flash progress stream under the stage that owns the transfer.
-    /// <para>把 nv3p 会话的报告转发进烧录进度流，并归入拥有该传输的阶段。</para>
-    /// </summary>
     private sealed class Nv3pProgressForwarder(IProgress<TegraFlashProgress> sink, string phase)
         : IProgress<TegraNv3pProgress>
     {

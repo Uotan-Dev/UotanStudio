@@ -9,43 +9,12 @@ namespace UotanStudio.Comm.Protocols.Fastboot;
 
 public sealed partial class FastbootSession
 {
-    /// <summary>Upper bound on accumulated INFO lines; a flood beyond this fails the command.</summary>
     private const int MaxInfoLines = 10000;
 
-    /// <summary>
-    /// Wall-clock budget for checking whether the device already answered a command frame whose bulk
-    /// write reported that no byte was accepted, before that same frame is written again. A bulk write
-    /// timeout does not prove the device never saw the frame: the URB may have reached the endpoint and
-    /// only its completion been lost, in which case the device is already replying and re-issuing the
-    /// command would execute it twice. The probe is bounded so a device that answers nothing still
-    /// leaves room for one re-issue inside the same action timeout.
-    /// <para>检查设备是否已经应答“零字节被接受”命令帧的墙上时间预算，该检查在重写同一帧之前进行。
-    /// 批量写入超时并不能证明设备没收到该帧：URB 可能已抵达端点而仅丢失了完成信号，此时设备正在应答，
-    /// 重发该命令会导致它被执行两次。探测是有界的，因此完全沉默的设备仍能在同一动作超时内留出一次重发的时间。</para>
-    /// </summary>
     private const int CommandWriteProbeTimeoutMs = 1000;
 
-    /// <summary>
-    /// Total number of times one command frame may be written. A zero-byte write is recovered once
-    /// (reset then rewrite), so a device that stays silent still fails within two write timeouts
-    /// instead of blocking the caller for an unbounded number of attempts.
-    /// <para>单个命令帧允许写入的总次数。零字节写入只恢复一次（重置后重写），因此始终沉默的设备仍会在两个
-    /// 写入超时内失败，而不是阻塞调用方于无界次数的尝试。</para>
-    /// </summary>
     private const int MaxCommandWriteAttempts = 2;
 
-    /// <summary>
-    /// Upper bound, in milliseconds, on the pause inserted between two consecutive zero-length
-    /// transport reads. Transports are allowed to report "no data yet" as a bare 0 (a USB read that
-    /// timed out, a TCP frame whose payload has not arrived, a UDP datagram that carried no bytes),
-    /// and a loop that retries such a read without pausing burns a core for the whole response
-    /// deadline. The pause grows linearly with the consecutive zero-read count up to this cap, so the
-    /// deadline still bounds wall time while CPU stays bounded.
-    /// <para>两次连续零长度传输读取之间插入的暂停上限（毫秒）。传输允许把“暂无数据”报告为裸 0
-    /// （超时的 USB 读取、负载尚未到达的 TCP 帧、未携带字节的 UDP 数据报），而不加暂停就重试这种读取的
-    /// 循环会在整个响应截止时间内烧满一个核心。暂停随连续零读次数线性增长至该上限，因此截止时间仍然约束
-    /// 墙上时间，同时 CPU 保持有界。</para>
-    /// </summary>
     private const int MaxZeroReadBackoffMs = 5;
 
     /// <summary>

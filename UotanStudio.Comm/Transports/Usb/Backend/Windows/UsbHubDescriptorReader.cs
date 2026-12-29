@@ -7,34 +7,6 @@ using UotanStudio.Comm.Diagnostics;
 
 namespace UotanStudio.Comm.Transports.Usb.Backend.Windows;
 
-/// <summary>
-/// One populated port of one hub as the hub driver reported it: the negotiated speed, the descriptor's
-/// VID/PID, and the port device's driver key name used to correlate the port with a PnP devnode. The driver
-/// key is the authoritative correlation because a vendor controller stack — ASMedia, for example — reports
-/// <c>DEVPKEY_Device_Address</c> values that do not line up with the hub's connection indexes.
-/// <para>集线器驱动报告的单个在位端口：协商速度、描述符 VID/PID，以及用于把端口与 PnP 设备节点关联的
-/// 驱动键名。驱动键是权威关联依据，因为厂商控制器栈（例如 ASMedia）报告的 <c>DEVPKEY_Device_Address</c>
-/// 与集线器连接索引并不一致。</para>
-/// </summary>
-/// <param name="HubInstanceId">
-/// The hub devnode's device instance id. <para>集线器设备节点的设备实例标识。</para>
-/// </param>
-/// <param name="Port">
-/// The one-based port number. <para>一基端口号。</para>
-/// </param>
-/// <param name="VendorId">
-/// The descriptor's vendor id. <para>描述符的厂商 ID。</para>
-/// </param>
-/// <param name="ProductId">
-/// The descriptor's product id. <para>描述符的产品 ID。</para>
-/// </param>
-/// <param name="Speed">
-/// The negotiated link speed of the port. <para>端口的协商链路速度。</para>
-/// </param>
-/// <param name="DriverKeyName">
-/// The port device's driver key name, or <see langword="null"/> when the hub does not report one.
-/// <para>端口设备的驱动键名；集线器未报告时为 <see langword="null"/>。</para>
-/// </param>
 internal sealed record HubPortSnapshot(
     string HubInstanceId,
     uint Port,
@@ -43,140 +15,53 @@ internal sealed record HubPortSnapshot(
     UsbDeviceSpeed Speed,
     string? DriverKeyName);
 
-/// <summary>
-/// Reads a USB device's device descriptor and negotiated link speed from the hub it is plugged into, without
-/// opening the device itself. A port that belongs to a vendor kernel driver — a Rockchip boot ROM port serviced
-/// by <c>rockusb.sys</c>, for example — cannot be opened through WinUSB at all, yet the hub driver still reports
-/// the descriptor it enumerated, including the <c>bcdUSB</c> value that tells the boot ROM's mask ROM stage from
-/// its loader stage, and the speed byte that reports the negotiated link rate.
-/// <para>从设备所插入的集线器读取 USB 设备的设备描述符与协商链路速度，而不打开设备本身。属于厂商内核驱动的
-/// 端口——例如由 <c>rockusb.sys</c> 服务的瑞芯微 boot ROM 端口——根本无法经 WinUSB 打开，但集线器驱动仍会报告
-/// 它枚举到的描述符，其中包含用于区分 boot ROM 的 mask ROM 阶段与 loader 阶段的 <c>bcdUSB</c> 取值，以及报告
-/// 协商链路速率的速度字节。</para>
-/// </summary>
 internal static class UsbHubDescriptorReader
 {
-    /// <summary><c>IOCTL_USB_GET_NODE_CONNECTION_INFORMATION</c>, the request that reports one hub port's device.
-    /// <para><c>IOCTL_USB_GET_NODE_CONNECTION_INFORMATION</c>，报告单个集线器端口设备的请求。</para>
-    /// </summary>
     private const uint IoctlUsbGetNodeConnectionInformation = 0x22040C;
     private const uint IoctlUsbGetDescriptorFromNodeConnection = 0x220410;
 
-    /// <summary><c>IOCTL_USB_GET_NODE_INFORMATION</c>, the request that reports a hub's descriptor including its
-    /// port count.
-    /// <para><c>IOCTL_USB_GET_NODE_INFORMATION</c>，报告集线器描述符（含端口号）的请求。</para>
-    /// </summary>
     private const uint IoctlUsbGetNodeInformation = 0x220408;
 
-    /// <summary><c>IOCTL_USB_GET_NODE_CONNECTION_DRIVERKEY_NAME</c>, the request that reports the driver key name
-    /// of one hub port's device.
-    /// <para><c>IOCTL_USB_GET_NODE_CONNECTION_DRIVERKEY_NAME</c>，报告单个集线器端口设备驱动键名的请求。</para>
-    /// </summary>
     private const uint IoctlUsbGetNodeConnectionDriverKeyName = 0x220420;
 
-    /// <summary><c>IOCTL_USB_GET_NODE_CONNECTION_INFORMATION_EX</c>, whose <c>Speed</c> byte reports the
-    /// negotiated link rate of one hub port's device.
-    /// <para><c>IOCTL_USB_GET_NODE_CONNECTION_INFORMATION_EX</c>，其 <c>Speed</c> 字节报告单个集线器端口设备
-    /// 的协商链路速率。</para>
-    /// </summary>
     private const uint IoctlUsbGetNodeConnectionInformationEx = 0x220448;
 
-    /// <summary><c>IOCTL_USB_GET_NODE_CONNECTION_INFORMATION_EX_V2</c>, whose flags separate a SuperSpeedPlus
-    /// link from plain SuperSpeed.
-    /// <para><c>IOCTL_USB_GET_NODE_CONNECTION_INFORMATION_EX_V2</c>，其标志位把 SuperSpeedPlus 链路与普通
-    /// SuperSpeed 区分开。</para>
-    /// </summary>
     private const uint IoctlUsbGetNodeConnectionInformationExV2 = 0x22045C;
 
-    /// <summary>Bytes of the request buffer: the connection index plus the unused tail the driver tolerates.
-    /// <para>请求缓冲区字节数：连接索引加上驱动可容忍的未使用尾部。</para>
-    /// </summary>
     private const uint RequestBytes = 32;
 
-    /// <summary>Bytes of the EX request buffer, exactly <c>sizeof(USB_NODE_CONNECTION_INFORMATION_EX)</c>:
-    /// the connection index, the embedded descriptor and the fixed output header.
-    /// <para>EX 请求缓冲区字节数，恰好是 <c>sizeof(USB_NODE_CONNECTION_INFORMATION_EX)</c>：连接索引、内嵌
-    /// 描述符与固定输出头。</para>
-    /// </summary>
     private const uint ExRequestBytes = 36;
 
-    /// <summary>Bytes of the V2 request buffer, exactly <c>sizeof(USB_NODE_CONNECTION_INFORMATION_EX_V2)</c>.
-    /// <para>V2 请求缓冲区字节数，恰好是 <c>sizeof(USB_NODE_CONNECTION_INFORMATION_EX_V2)</c>。</para>
-    /// </summary>
     private const uint V2RequestBytes = 16;
 
-    /// <summary>Bytes of the response buffer, above the largest connection-information response.
-    /// <para>响应缓冲区字节数，大于最大的连接信息响应。</para>
-    /// </summary>
     private const uint ResponseBytes = 512;
 
-    /// <summary>Bytes of the V2 response buffer, above the 16-byte V2 record.
-    /// <para>V2 响应缓冲区字节数，大于 16 字节的 V2 记录。</para>
-    /// </summary>
     private const uint V2ResponseBytes = 32;
 
-    /// <summary>Bytes of the driver-key-name response buffer: the 8-byte header plus a class driver key string.
-    /// <para>驱动键名响应缓冲区字节数：8 字节头加一条类驱动键字符串。</para>
-    /// </summary>
     private const uint DriverKeyNameResponseBytes = 256;
 
-    /// <summary>Offset of the embedded <c>USB_DEVICE_DESCRIPTOR</c> behind the leading connection index.
-    /// <para>内嵌 <c>USB_DEVICE_DESCRIPTOR</c> 相对开头连接索引的偏移。</para>
-    /// </summary>
     private const int DescriptorOffset = 4;
 
     private const int BcdUsbOffset = DescriptorOffset + 2;
     private const int IdVendorOffset = DescriptorOffset + 8;
     private const int IdProductOffset = DescriptorOffset + 10;
 
-    /// <summary>Offset of the EX response's <c>Speed</c> byte: connection index, descriptor and
-    /// <c>CurrentConfigurationValue</c> precede it.
-    /// <para>EX 响应中 <c>Speed</c> 字节的偏移：其前是连接索引、描述符与
-    /// <c>CurrentConfigurationValue</c>。</para>
-    /// </summary>
     private const int SpeedOffset = DescriptorOffset + 18 + 1;
 
-    /// <summary>Offset of the node-information response's <c>bNbrPorts</c> byte: the node type and the hub
-    /// descriptor's length and type bytes precede it.
-    /// <para>节点信息响应中 <c>bNbrPorts</c> 字节的偏移：其前是节点类型与集线器描述符的长度、类型字节。</para>
-    /// </summary>
     private const int PortCountOffset = 4 + 2;
 
-    /// <summary>Offset of the driver-key-name response's string behind the connection index and actual length.
-    /// <para>驱动键名响应中字符串的偏移，其前是连接索引与实际长度。</para>
-    /// </summary>
     private const int DriverKeyNameOffset = 8;
 
-    /// <summary>Offset of the V2 response's <c>Flags</c> bitmask behind connection index, length and protocols.
-    /// <para>V2 响应中 <c>Flags</c> 位掩码的偏移，其前是连接索引、长度与协议掩码。</para>
-    /// </summary>
     private const int V2FlagsOffset = 12;
 
-    /// <summary>Node-type value of a plain hub in the node-information response; multi-interface parents carry
-    /// no hub descriptor.
-    /// <para>节点信息响应中普通集线器的节点类型值；多重接口父节点不带集线器描述符。</para>
-    /// </summary>
     private const uint NodeTypeHub = 0;
 
-    /// <summary>Upper bound of ports a single hub may report; the descriptor's byte is a uchar so this is only
-    /// a defensive clamp.
-    /// <para>单个集线器可报告的端口数上限；描述符中该字段是 uchar，此处只是防御性钳制。</para>
-    /// </summary>
     private const uint MaxHubPorts = 255;
 
-    /// <summary>V2 flag bit 2: the device is operating at SuperSpeedPlus or higher.
-    /// <para>V2 标志第 2 位：设备正运行在 SuperSpeedPlus 或更高。</para>
-    /// </summary>
     private const uint V2FlagOperatingAtSuperSpeedPlusOrHigher = 0x4;
 
-    /// <summary>V2 input protocol bitmask the caller understands: USB 1.1, 2.0 and 3.x.
-    /// <para>V2 输入的调用方可理解协议掩码：USB 1.1、2.0 与 3.x。</para>
-    /// </summary>
     private const uint V2SupportedProtocols = 0x7;
 
-    /// <summary>The USB hub device-interface class, published by every hub devnode on this machine.
-    /// <para>USB 集线器设备接口类，本机每个集线器设备节点都会发布。</para>
-    /// </summary>
     private static readonly Guid UsbHubInterfaceClass = new("f18a0e88-c30c-11d0-8815-00a0c906bed8");
 
     /// <summary>

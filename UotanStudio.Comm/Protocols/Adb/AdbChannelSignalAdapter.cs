@@ -2,13 +2,6 @@ using UotanStudio.Comm.Devices.Streams;
 
 namespace UotanStudio.Comm.Protocols.Adb;
 
-/// <summary>
-/// Optional adapter that classifies ADB wire messages and shell v2 frames into channel-level signals. It is additive:
-/// the existing <see cref="AdbStream"/> / <c>IAdbDeviceSession</c> facade is unchanged, and callers may use the
-/// adapter only when they need channel semantics.
-/// <para>将 ADB 线上消息与 shell v2 帧分类为通道级信号的可选适配器。它是增量能力：现有
-/// <see cref="AdbStream"/> / <c>IAdbDeviceSession</c> 门面保持不变，调用方仅在需要通道语义时才使用它。</para>
-/// </summary>
 internal static class AdbChannelSignalAdapter
 {
     /// <summary>Classifies an ADB wire message for one channel.

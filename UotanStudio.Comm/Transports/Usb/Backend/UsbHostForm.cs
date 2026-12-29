@@ -1,19 +1,5 @@
 namespace UotanStudio.Comm.Transports.Usb.Backend;
 
-/// <summary>
-/// The interface shape a native USB backend presents, independent of which operating system provides it.
-/// <para>原生 USB 后端呈现的接口形态，与提供它的操作系统无关。</para>
-/// </summary>
-/// <remarks>
-/// Two shapes exist. A desktop shape owns the device: the process opens a device node or a driver handle and
-/// runs transfers itself over a stable user-space API (WinUSB, usbfs, IOKit). A mobile shape borrows the device:
-/// a platform service enumerates it, the user authorizes it, and the service hands out a descriptor the process
-/// then drives. Windows, Linux and macOS all present the desktop shape; HarmonyOS and Android both present the
-/// mobile shape, because on those systems an application never owns a device node.
-/// <para>存在两种形态。桌面形态拥有设备：进程打开设备节点或驱动句柄，并经由稳定的用户态 API（WinUSB、usbfs、IOKit）
-/// 自行执行传输。移动形态借用设备：平台服务负责枚举，用户授权，服务再交出一个描述符由进程驱动。Windows、Linux 与 macOS
-/// 都呈现桌面形态；鸿蒙与 Android 都呈现移动形态，因为在这些系统上应用从不拥有设备节点。</para>
-/// </remarks>
 internal enum UsbHostForm
 {
     /// <summary>
@@ -29,17 +15,6 @@ internal enum UsbHostForm
     Mobile = 1
 }
 
-/// <summary>
-/// Maps each native backend to the <see cref="UsbHostForm"/> it presents.
-/// <para>把每个原生后端映射到它所呈现的 <see cref="UsbHostForm"/>。</para>
-/// </summary>
-/// <remarks>
-/// The mapping lives beside <see cref="UsbDeviceType"/> so protocol layers can decide what a session can do
-/// without testing operating-system names: a mobile-form session never owns the device node, so operations that
-/// assume ownership (configuration switching, forcing an interface claim past a kernel driver) must be gated.
-/// <para>该映射与 <see cref="UsbDeviceType"/> 相邻，使协议层无需判断操作系统名就能确定会话能做什么：移动形态的会话从不
-/// 拥有设备节点，因此假定所有权存在的操作（切换配置、越过内核驱动强制申请接口）必须被门控。</para>
-/// </remarks>
 internal static class UsbHostForms
 {
     /// <summary>

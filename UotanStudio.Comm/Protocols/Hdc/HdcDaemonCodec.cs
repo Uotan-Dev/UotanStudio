@@ -4,7 +4,6 @@ using UotanStudio.Hash.Sums;
 
 namespace UotanStudio.Comm.Protocols.Hdc;
 
-/// <summary>Device-side framing and SerialStruct protobuf encoding, distinct from host channels.</summary>
 internal static class HdcDaemonCodec
 {
     /// <summary>Maximum accepted serialized metadata length. <para>接受的最大序列化元数据长度。</para></summary>

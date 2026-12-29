@@ -5,7 +5,7 @@ using System.Threading.Channels;
 
 namespace UotanStudio.Mirroring;
 
-/// <summary>Options for one ohscrcpy connection. <para>单条 ohscrcpy 连接的选项。</para></summary>
+/// <summary>Options for one HDC 投屏 connection. <para>单条 HDC 投屏 连接的选项。</para></summary>
 /// <param name="DeviceName">Name shown by the mirror UI; the device protocol announces none.
 /// <para>投屏界面显示的名称；设备协议本身不宣告名称。</para></param>
 /// <param name="ConnectTimeoutMs">Default budget for the control handshake and the first video access unit, in
@@ -14,36 +14,10 @@ public sealed record OhscrcpyClientOptions(
     string DeviceName = "",
     int ConnectTimeoutMs = OhscrcpyConstants.VideoConnectTimeoutMs);
 
-/// <summary>
-/// ohscrcpy client: consumes the H.264 access units the pushed UI Test extension serves over gRPC/HTTP/2 and
-/// translates scrcpy control messages into the UI Test input calls.
-/// <para>ohscrcpy 客户端：消费推送的 UI Test 扩展经 gRPC/HTTP/2 提供的 H.264 访问单元，并把 scrcpy 控制消息
-/// 翻译为 UI Test 输入调用。</para>
-/// </summary>
-/// <remarks>
-/// The device side is not a scrcpy-compatible stream. A capture library runs as a UI Test extension and publishes
-/// a standard gRPC server stream whose <c>payload["data"]</c> carries Annex-B H.264; there is no separate
-/// codec-configuration message, so the parameter sets and geometry are derived from the first access unit.
-/// Frames are handed to <see cref="ReadFrame"/> as <see cref="ScrcpyVideoFrame"/> values with the same flag bits
-/// the scrcpy client uses, so the GPU decode pipeline needs no second implementation.
-/// One background reader pumps the gRPC response into a bounded channel, so exactly one thread may call
-/// <see cref="ReadFrame"/>, which stays synchronous for the host decode loop. The control channel is optional and
-/// its connect failure only disables input, never video.
-/// <para>设备端不是 scrcpy 兼容流。采集库作为 UI Test 扩展运行并发布标准 gRPC 服务端流，其 <c>payload["data"]</c>
-/// 承载 Annex-B H.264；没有独立的编码配置消息，因此参数集与几何从首个访问单元推导。帧以
-/// <see cref="ScrcpyVideoFrame"/> 交给 <see cref="ReadFrame"/>，标志位与 scrcpy 客户端一致，使 GPU 解码管线
-/// 无需第二套实现。
-/// 一个后台读取任务把 gRPC 响应泵入有界通道，因此只能有一个线程调用 <see cref="ReadFrame"/>；该方法保持同步以
-/// 适配宿主解码循环。控制通道是可选的，其连接失败只会禁用输入，不影响视频。</para>
-/// </remarks>
 internal sealed class OhscrcpyClient : IDisposable
 {
-    /// <summary>Budget for reopening the video stream after the device closed it while idle.
-    /// <para>设备待机关闭视频流后重新打开该流的预算。</para></summary>
     private const int ReopenVideoBudgetMs = 3_000;
 
-    /// <summary>Delay between reopen attempts while the device stays in standby.
-    /// <para>设备持续待机时两次重开尝试之间的间隔。</para></summary>
     private const int ReopenRetryDelayMs = 2_000;
 
     private const int PayloadCapacity = 8;
@@ -233,8 +207,8 @@ internal sealed class OhscrcpyClient : IDisposable
     }
 
     /// <summary>
-    /// Translates one scrcpy control message and sends it through the UI Test channel.
-    /// <para>翻译一条 scrcpy 控制消息并经 UI Test 通道发送。</para>
+    /// Translates one mirroring control message and sends it through the UI Test channel.
+    /// <para>翻译一条 投屏 控制消息并经 UI Test 通道发送。</para>
     /// </summary>
     /// <param name="message">A message produced by <see cref="ScrcpyControlMessageWriter"/>.
     /// <para>由 <see cref="ScrcpyControlMessageWriter"/> 产生的消息。</para></param>
@@ -303,9 +277,9 @@ internal sealed class OhscrcpyClient : IDisposable
     }
 
     /// <summary>
-    /// Decodes one scrcpy SET_CLIPBOARD message and writes the text to the device clipboard, falling back to shell
+    /// Decodes one mirroring SET_CLIPBOARD message and writes the text to the device clipboard, falling back to shell
     /// injection when no Hypium clipboard API is available.
-    /// <para>解码一条 scrcpy SET_CLIPBOARD 消息并把文本写入设备剪贴板；没有可用的 Hypium 剪贴板 API 时回退到
+    /// <para>解码一条 投屏 SET_CLIPBOARD 消息并把文本写入设备剪贴板；没有可用的 Hypium 剪贴板 API 时回退到
     /// shell 注入。</para></summary>
     /// <param name="message">Complete SET_CLIPBOARD message. <para>完整的 SET_CLIPBOARD 消息。</para></param>
     /// <returns><see langword="true"/> when the control channel accepted the operation.
@@ -335,8 +309,8 @@ internal sealed class OhscrcpyClient : IDisposable
         return method != OhscrcpyClipboardMethod.None;
     }
 
-    /// <summary>Decodes one scrcpy GET_CLIPBOARD message and queues a device clipboard read.
-    /// <para>解码一条 scrcpy GET_CLIPBOARD 消息并排队一次设备剪贴板读取。</para></summary>
+    /// <summary>Decodes one mirroring GET_CLIPBOARD message and queues a device clipboard read.
+    /// <para>解码一条 投屏 GET_CLIPBOARD 消息并排队一次设备剪贴板读取。</para></summary>
     /// <param name="message">Complete GET_CLIPBOARD message. <para>完整的 GET_CLIPBOARD 消息。</para></param>
     private void SendGetClipboard(ReadOnlySpan<byte> message)
     {
@@ -367,8 +341,8 @@ internal sealed class OhscrcpyClient : IDisposable
 
     /// <summary>Polls one device-to-client clipboard message produced by an explicit GET_CLIPBOARD request.
     /// <para>轮询一次显式 GET_CLIPBOARD 请求产生的设备到客户端剪贴板消息。</para></summary>
-    /// <param name="timeoutMs">Ignored; ohscrcpy clipboard messages are produced synchronously by the request.
-    /// <para>忽略；ohscrcpy 剪贴板消息由请求同步产生。</para></param>
+    /// <param name="timeoutMs">Ignored; HDC mirroring clipboard messages are produced synchronously by the request.
+    /// <para>忽略；HDC 投屏 剪贴板消息由请求同步产生。</para></param>
     /// <returns>The clipboard message or acknowledgement, or <see langword="null"/> when none is pending.
     /// <para>剪贴板消息或确认；没有待读消息时为 <see langword="null"/>。</para></returns>
     public ScrcpyDeviceMessage? ReadDeviceMessage(int timeoutMs = 0)

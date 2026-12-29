@@ -719,12 +719,6 @@ public readonly record struct RouteOpenRequest(DeviceEndpoint Endpoint, IReadOnl
 /// <param name="Endpoint">The leased endpoint.<para>已被租用的端点。</para></param>
 public readonly record struct RouteHold(DeviceEndpoint Endpoint);
 
-/// <summary>
-/// Default route policy backed by the process-global debug-bridge snapshot. It owns no separate state,
-/// so static compatibility calls and controller decisions observe exactly the same mode and epoch.
-/// <para>由进程级调试桥快照支撑的默认路由策略。它不持有独立状态，因此静态兼容调用与控制器判定看到
-/// 完全相同的模式与 epoch。</para>
-/// </summary>
 internal sealed class DebugBridgeRoutePolicy : IRoutePolicy
 {
     /// <inheritdoc/>

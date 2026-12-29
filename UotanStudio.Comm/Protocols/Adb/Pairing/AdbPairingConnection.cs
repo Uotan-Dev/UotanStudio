@@ -8,12 +8,6 @@ using Tls;
 
 namespace UotanStudio.Comm.Protocols.Adb.Pairing;
 
-/// <summary>
-/// Client for the ADB wireless pairing protocol: mutual self-signed TLS 1.3, then SPAKE2
-/// and an AES-128-GCM protected PeerInfo exchange inside the TLS channel.
-/// <para>ADB 无线配对协议客户端：先完成双向自签证书的 TLS 1.3，随后在 TLS 通道内执行
-/// SPAKE2 与 AES-128-GCM 保护的 PeerInfo 交换。</para>
-/// </summary>
 internal static class AdbPairingConnection
 {
     private const byte FrameTypeSpake2Message = 0;
@@ -242,12 +236,6 @@ internal static class AdbPairingConnection
         return System.Text.Encoding.ASCII.GetString(peerInfo, 1, end - 1);
     }
 
-    /// <summary>
-    /// Accepts the pairing service's self-signed certificate. The device regenerates it per process and the
-    /// SPAKE2 password carried in the pairing code authenticates the exchange, so no certificate identity is checked.
-    /// <para>接受配对服务的自签证书。设备每个进程重新生成该证书，而配对码中的 SPAKE2 密码负责认证这次交互，
-    /// 因此不校验证书身份。</para>
-    /// </summary>
     private sealed class AdbPairingServerCertificateValidator : ICertificateValidator
     {
         /// <inheritdoc />

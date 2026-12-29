@@ -3,14 +3,6 @@ using UotanStudio.Comm.Devices.Streams;
 
 namespace UotanStudio.Comm.Protocols.Hdc;
 
-/// <summary>
-/// Optional adapter that classifies HDC task-channel messages into channel-level signals. It is additive: the
-/// existing <see cref="HdcStream"/> / <see cref="IHdcTaskChannel"/> facade is unchanged, and callers may use the
-/// adapter only when they need channel semantics. Native command bytes are never flattened into a byte stream.
-/// <para>将 HDC 任务通道消息分类为通道级信号的可选适配器。它是增量能力：现有
-/// <see cref="HdcStream"/> / <see cref="IHdcTaskChannel"/> 门面保持不变，调用方仅在需要通道语义时才使用它。
-/// 原生命令字节不会被摊平为裸字节流。</para>
-/// </summary>
 internal static class HdcChannelSignalAdapter
 {
     /// <summary>Classifies an HDC message for one channel.

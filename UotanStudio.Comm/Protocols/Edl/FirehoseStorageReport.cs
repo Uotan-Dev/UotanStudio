@@ -2,7 +2,6 @@ using System.Text.Json;
 
 namespace UotanStudio.Comm.Protocols.Edl;
 
-/// <summary>Collects bounded geometry logs for a single owned getstorageinfo transaction.</summary>
 internal sealed class FirehoseStorageReport
 {
     private readonly List<string> _reports = [];

@@ -5,13 +5,6 @@ using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Comm.Protocols.Adb.Pairing;
 
-/// <summary>
-/// SPAKE2 over the Ed25519 group: the client is Alice (mask point M) and the pairing
-/// server is Bob (mask point N). The shared key is a SHA-512 digest of the
-/// length-prefixed transcript.
-/// <para>Ed25519 群上的 SPAKE2：客户端为 Alice（掩码点 M），配对服务端为 Bob（掩码点
-/// N）。共享密钥是对加长度前缀的转写内容求 SHA-512 的摘要。</para>
-/// </summary>
 internal sealed class AdbSpake2
 {
     private const int RoleAlice = 0;
@@ -335,10 +328,6 @@ internal sealed class AdbSpake2
     }
 }
 
-/// <summary>
-/// Bit-access extension members over big integer values.
-/// <para>为大整数值提供按位访问的扩展成员。</para>
-/// </summary>
 internal static class AdbSpake2Extensions
 {
     extension(BigInteger value)

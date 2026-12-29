@@ -3,11 +3,6 @@ using UotanStudio.Comm.Contracts;
 
 namespace UotanStudio.Comm.Protocols.Adb;
 
-/// <summary>
-/// Client for one-shot device-level ADB services such as reboot and remount.
-/// <para>reboot、remount 等一次性设备级 ADB 服务的客户端。</para>
-/// </summary>
-/// <param name="connection">An established ADB connection. <para>已建立的 ADB 连接。</para></param>
 internal sealed class AdbDeviceServices(AdbConnection connection) : IAdbDeviceServices
 {
     private readonly AdbConnection _connection = connection ?? throw new ArgumentNullException(nameof(connection));

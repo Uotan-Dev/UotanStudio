@@ -5,7 +5,6 @@ using UotanStudio.Comm.Protocols.Mtk.XmlProfile;
 
 namespace UotanStudio.Comm.Protocols.Mtk;
 
-/// <summary>A bounded host-directed control message; no target paths are opened or resolved.</summary>
 internal sealed record MtkXmlMessage(string Command, string? Result, IReadOnlyDictionary<string, string> Arguments,
     IReadOnlyList<string> IgnoredFields)
 {

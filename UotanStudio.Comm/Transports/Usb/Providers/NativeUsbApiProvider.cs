@@ -152,6 +152,7 @@ internal sealed class NativeUsbApiProvider : UsbApiProviderBase
             ? WinUSBFinder.TryOpenSingleDevice(devicePath)
             : null;
 
+    /// <summary>Enumerates devices through the active native USB backend. <para>通过当前原生 USB 后端枚举设备。</para></summary>
     /// <remarks>
     /// IOUSBHost loaded but described nothing. The classic IOKit path may still enumerate the device,
     /// so try it instead of reporting an empty macOS inventory; if both are empty the result is empty.

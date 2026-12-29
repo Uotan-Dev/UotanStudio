@@ -6,10 +6,6 @@ using UotanStudio.Comm.Transports.Usb.Backend;
 
 namespace UotanStudio.Comm.Transports.Usb.Core;
 
-/// <summary>
-/// Creates <see cref="UsbDeviceInfo"/> instances from backend <see cref="UsbDevice"/> objects.
-/// <para>从后端 <see cref="UsbDevice"/> 对象创建 <see cref="UsbDeviceInfo"/> 实例。</para>
-/// </summary>
 internal static class UsbDeviceInfoFactory
 {
     /// <summary>

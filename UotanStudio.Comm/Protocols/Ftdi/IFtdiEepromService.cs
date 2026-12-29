@@ -58,6 +58,8 @@ public interface IFtdiEepromService
     /// <param name="info">The layout of the chip. <para>芯片布局。</para></param>
     /// <returns>The area bytes to write, already sealed with the checksum.
     /// <para>要写入的区域字节，已带校验和封存。</para></returns>
+    /// <exception cref="FtdiException">The family does not support the requested FT1284 or DBUS7 option.
+    /// <para>所选芯片系列不支持请求的 FT1284 模式或 DBUS7 挂起选项。</para></exception>
     byte[] BuildImage(IReadOnlyList<byte> original, FtdiEepromConfiguration configuration, FtdiChipInfo info);
 
     /// <summary>

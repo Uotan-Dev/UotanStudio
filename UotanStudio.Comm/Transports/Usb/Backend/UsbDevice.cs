@@ -6,10 +6,6 @@ using UotanStudio.Comm.Transports.Usb.Abstractions;
 
 namespace UotanStudio.Comm.Transports.Usb.Backend;
 
-/// <summary>
-/// Represents an abstract USB device that provides read, write, control transfer, and lifecycle operations.
-/// <para>表示一个抽象 USB 设备，提供读取、写入、控制传输及生命周期操作。</para>
-/// </summary>
 internal abstract partial class UsbDevice : IDisposable
 {
     /// <summary>
@@ -135,14 +131,6 @@ internal abstract partial class UsbDevice : IDisposable
     /// </summary>
     protected abstract string BackendName { get; }
 
-    /// <summary>
-    /// Gets or sets the backend's own text for why the last handle creation was refused, or <see langword="null"/>
-    /// when the backend recorded no native detail. The opener reports it instead of guessing at a cause.
-    /// <para>获取或设置后端对最近一次句柄创建被拒绝给出的原文；后端未记录原生细节时为 <see langword="null"/>。
-    /// 开启器据此上报真实原因，而不是猜测。</para>
-    /// </summary>
-    /// <value>Short text such as <c>kIOReturnExclusiveAccess (0xE00002E5)</c> or an <c>IOReturn</c> name.
-    /// <para>例如 <c>kIOReturnExclusiveAccess (0xE00002E5)</c> 或 <c>IOReturn</c> 错误名。</para></value>
     internal string? OpenFailureDetail { get; set; }
 
     /// <summary>
@@ -403,10 +391,6 @@ internal abstract partial class UsbDevice : IDisposable
     }
 }
 
-/// <summary>
-/// Identifies the platform-specific USB device backend type.
-/// <para>标识平台特定的 USB 设备后端类型。</para>
-/// </summary>
 internal enum UsbDeviceType
 {
     /// <summary>

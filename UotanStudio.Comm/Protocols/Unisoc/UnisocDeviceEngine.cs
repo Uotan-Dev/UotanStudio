@@ -3,30 +3,6 @@ using UotanStudio.Comm.Diagnostics;
 
 namespace UotanStudio.Comm.Protocols.Unisoc;
 
-/// <summary>
-/// Public UNISOC download-session facade: identifies the loader stage on an opened download link (Boot ROM, FDL1
-/// or an already-running FDL2), uploads the two loaders with the documented per-stage checksums, and exposes the
-/// FDL2 storage face, chip UID and completion modes. The link is the vendor download serial port
-/// (<c>1782:4D00</c>) or an equivalent opened transport.
-/// <para>紫光展锐下载会话的公共门面：在已打开的下载链路上识别加载阶段（Boot ROM、FDL1 或已运行的 FDL2）、
-/// 按文档的分阶段校验上传两级加载器，并暴露 FDL2 存储面、芯片 UID 与收尾模式。链路是厂商下载串口
-/// （<c>1782:4D00</c>）或等价的已打开传输。</para>
-/// </summary>
-/// <remarks>
-/// Stage detection follows the hardened probe line: a single-byte CHECK_BAUD probe is parsed under CRC-16
-/// (Boot ROM, including the empty <c>VERIFY_ERROR</c> correction line) and then under the additive checksum (FDL1
-/// version, or the empty <c>UNSUPPORTED_COMMAND</c> of a running FDL2); a silent link allows one CONNECT query and
-/// one retried CHECK_BAUD handshake within the same budget. Any other reply, a malformed frame or budget
-/// exhaustion faults the session instead of guessing. Devices whose Boot ROM does not report <c>SPRD3</c> require
-/// correctly signed loaders; this class never bypasses signature checks. A running FDL2 is attached by acknowledging
-/// <c>DISABLE_TRANSCODE</c> and switches to unescaped frames, and a second-stage exec reply whose loader metadata sets
-/// <c>bDisableHDLC</c> does the same.
-/// <para>阶段识别遵循强化的探测线：单字节 CHECK_BAUD 先按 CRC-16 解析（Boot ROM，含空 <c>VERIFY_ERROR</c> 修正线），
-/// 再按加性校验解析（FDL1 的版本帧，或已运行 FDL2 的空 <c>UNSUPPORTED_COMMAND</c>）；静默链路允许在同预算内做一次
-/// CONNECT 查询与一次带重试的 CHECK_BAUD 握手。其他应答、坏帧或预算耗尽都会使会话失效而不是继续猜测。Boot ROM
-/// 应答不是 <c>SPRD3</c> 的设备要求正确签名的加载器；本类不做任何签名绕过。已运行的 FDL2 通过确认
-/// <c>DISABLE_TRANSCODE</c> 挂载并切换到未转义帧，二级执行应答的加载器元数据置位 <c>bDisableHDLC</c> 时同样处理。</para>
-/// </remarks>
 internal sealed class UnisocDeviceEngine : UnisocSession
 {
     private UnisocDeviceEngine(IUnisocTransport transport, UnisocSessionOptions options)
@@ -42,16 +18,12 @@ internal sealed class UnisocDeviceEngine : UnisocSession
     /// <summary>Gets the identified loader stage. <para>获取识别出的加载阶段。</para></summary>
     public UnisocBootStage Stage => Identity.Stage;
 
-    /// <summary>Gets the validated ordinary-command timeout. <para>获取已校验的普通命令超时。</para></summary>
     internal int CommandTimeoutMs => Options.CommandTimeoutMs;
 
-    /// <summary>Gets the validated storage-chunk timeout. <para>获取已校验的存储分块超时。</para></summary>
     internal int StorageChunkTimeoutMs => Options.StorageChunkTimeoutMs;
 
-    /// <summary>Gets the validated erase timeout. <para>获取已校验的擦除超时。</para></summary>
     internal int EraseTimeoutMs => Options.EraseTimeoutMs;
 
-    /// <summary>Gets the validated storage block size. <para>获取已校验的存储分块大小。</para></summary>
     internal int StorageBlockSize => Options.StorageBlockSize;
 
     /// <summary>Faults the session from an internal storage-face error path.

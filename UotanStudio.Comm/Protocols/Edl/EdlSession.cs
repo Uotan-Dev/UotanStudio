@@ -299,11 +299,6 @@ public sealed partial class EdlSession : IProtocolSession
         ? serial.PortName
         : null;
 
-    /// <summary>
-    /// Gets whether this session runs over the QDLoader serial fallback, whose driver may consume the
-    /// bootrom HELLO before the application reads it.
-    /// <para>获取本会话是否运行在 QDLoader 串口回退上；该驱动可能在应用读到之前就消费掉 bootrom HELLO。</para>
-    /// </summary>
     private bool UsesSerialFallback => Transport is EdlProbeTransport { Inner: SerialTransport };
 
     /// <summary>
@@ -615,7 +610,7 @@ public sealed partial class EdlSession : IProtocolSession
     }
 
     /// <summary>Initializes from a set of images keyed by the Sahara image id the target will request, while the
-    /// caller holds this session's Firehose operation lease.</summary>
+    /// caller holds this session's Firehose operation lease. <para>在调用方持有 Firehose 操作租约时，按目标请求的 Sahara 镜像 ID 从镜像集初始化。</para></summary>
     internal async Task InitializeOwnedFromImagesAsync(IReadOnlyDictionary<uint, Stream>? programmerImages,
         CancellationToken cancellationToken, EdlInitializationOptions? options = null)
     {

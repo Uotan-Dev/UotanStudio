@@ -3,25 +3,10 @@ using UotanStudio.Comm.Transports.Usb.Core;
 
 namespace UotanStudio.Comm.Transports.Usb.Backend.Windows;
 
-/// <summary>
-/// Serializes descriptor probes per device interface instead of per process: two probes of the same interface path still
-/// queue in arrival order and never open one handle twice at once, while probes of different interfaces run concurrently.
-/// A shard nobody uses is retired after a bounded idle lifetime once the table grows, so the mapping cannot grow without
-/// limit across a long session; a probe that races with a retirement simply retries on a fresh shard.
-/// <para>按设备接口而不是按进程串行化描述符探测：同一条接口路径的两次探测仍按到达顺序排队，绝不会同时打开同一个
-/// 句柄；不同接口的探测则可以并行。表增长后，无人使用的分片会在有界空闲生命周期之后被回收，因此该映射不会在长时间
-/// 运行中无界增长；与回收竞争的探测会在新分片上重试。</para>
-/// </summary>
 internal sealed class SerialProbeShardGate
 {
-    /// <summary>How long a shard that nobody uses stays in the table before a sweep may retire it.
-    /// <para>无人使用的分片在被清扫回收之前在表中保留的时长。</para>
-    /// </summary>
     internal static readonly TimeSpan DefaultIdleLifetime = TimeSpan.FromMinutes(5);
 
-    /// <summary>Table size at which a due sweep starts retiring idle shards; below it the table is already small.
-    /// <para>到期清扫开始回收空闲分片的表规模阈值；低于该值时表本身已经很小。</para>
-    /// </summary>
     private const int SweepThreshold = 16;
 
     private readonly ConcurrentDictionary<string, Shard> _shards = new(StringComparer.OrdinalIgnoreCase);
@@ -54,9 +39,6 @@ internal sealed class SerialProbeShardGate
         _nextSweep = clock() + (long)idleLifetime.TotalMilliseconds;
     }
 
-    /// <summary>Number of live shards, for diagnostics and bounded-growth tests.
-    /// <para>在线分片数量，用于诊断与有界增长测试。</para>
-    /// </summary>
     internal int ShardCount => _shards.Count;
 
     /// <summary>Entrants currently queued or holding the gate of one interface path.
@@ -136,13 +118,6 @@ internal sealed class SerialProbeShardGate
         }
     }
 
-    /// <summary>
-    /// One interface's queue: a strict FIFO gate plus the bookkeeping a sweep needs to prove the shard is unused before
-    /// it is retired. Retirement only marks the shard, so an entrant that already entered finishes on it; the table drops
-    /// the marked shard on its next sweep or when that last entrant leaves.
-    /// <para>一条接口的队列：严格 FIFO 闸门，加上清扫在回收分片之前判定其未被使用所需的记账。回收只是给分片打标记，
-    /// 已经进入的进入者仍在其上完成；表会在下一次清扫或最后一个进入者离开时丢弃被标记的分片。</para>
-    /// </summary>
     private sealed class Shard
     {
         private readonly Lock _gate = new();
@@ -220,11 +195,6 @@ internal sealed class SerialProbeShardGate
         }
     }
 
-    /// <summary>
-    /// The shard held by one entrant; disposing it hands that interface's gate to the next queued probe and is safe to
-    /// call repeatedly.
-    /// <para>由一个进入者持有的分片；释放它即把该接口的闸门交给下一个排队探测，重复释放是安全的。</para>
-    /// </summary>
     internal sealed class Scope : IDisposable
     {
         private readonly FifoGate.Scope _lease;

@@ -3,24 +3,6 @@ using UotanStudio.Comm.Transports.Usb.Abstractions;
 
 namespace UotanStudio.Comm.Transports.Usb.Backend.MacOS;
 
-/// <summary>
-/// The native enumeration layer for the macOS I/O Registry USB plane: it performs registry reads only
-/// (<c>IOServiceGetMatchingServices</c>, <c>IORegistryEntryCreateIterator</c>,
-/// <c>IORegistryEntryGetParentEntry</c>, <c>IORegistryEntryCreateCFProperty</c>,
-/// <c>IORegistryEntryGetPath</c>) and turns each service into a <see cref="MacIoRegistryEntry"/> property
-/// bag. Hard constraint: it never opens a device, never claims an interface, and never issues a control
-/// transfer or MIG call, because a wedged device would hang the USB tree window — the same risk the
-/// <see cref="UsbHostFinder"/> header documents when iterating every interface service. Every
-/// <c>io_iterator_t</c>, <c>io_service_t</c>, CF key and CF value is released with try/finally on every
-/// path, so nothing leaks across refresh cycles.
-/// <para>macOS I/O Registry USB 平面的原生枚举层：只读取注册表属性（<c>IOServiceGetMatchingServices</c>、
-/// <c>IORegistryEntryCreateIterator</c>、<c>IORegistryEntryGetParentEntry</c>、
-/// <c>IORegistryEntryCreateCFProperty</c>、<c>IORegistryEntryGetPath</c>），把每个服务读成
-/// <see cref="MacIoRegistryEntry"/> 属性袋。硬约束：绝不打开设备、绝不申请接口、绝不发起控制传输或
-/// MIG 调用，因为卡死的设备会挂住 USB 树窗口；这与 <see cref="UsbHostFinder"/> 头部注释记录的“迭代全部
-/// 接口服务读取属性会在设备卡死时无限阻塞”是同一风险的规避。所有 <c>io_iterator_t</c>、
-/// <c>io_service_t</c>、CF 键与 CF 值都在每条路径上用 try/finally 释放，跨刷新周期不泄漏。</para>
-/// </summary>
 internal static partial class MacIoRegistryNative
 {
     private const int Success = 0;
@@ -42,13 +24,6 @@ internal static partial class MacIoRegistryNative
               NativeLibrary.TryLoad(IOKitUsbAPI.IOKit, out _),
         isThreadSafe: true);
 
-    /// <summary>
-    /// Whether the I/O Registry can be walked from this process: macOS and the IOKit framework resolves.
-    /// <para>能否从本进程遍历 I/O Registry：处于 macOS 且 IOKit 框架可解析。</para>
-    /// </summary>
-    /// <value>
-    /// <see langword="true"/> when registry reads are possible. <para>可执行注册表读取时为 <see langword="true"/>。</para>
-    /// </value>
     internal static bool IsAvailable => RegistryReachable.Value;
 
     /// <summary>

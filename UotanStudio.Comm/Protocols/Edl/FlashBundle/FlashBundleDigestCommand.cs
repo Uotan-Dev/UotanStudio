@@ -2,80 +2,24 @@ using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Comm.Protocols.Edl.FlashBundle;
 
-/// <summary>
-/// A manifest program entry bound to a write digest, after the bytes it covers have been hashed and compared.
-/// A write is bound to its digest in two steps: the program operation writes the range, and a
-/// <c>&lt;getsha256digest&gt;</c> operation over the same range is dispatched right after it, so the target
-/// reports the digest of what it actually stored. This type performs the
-/// first half of that pairing: it hashes exactly the byte sequence the program path will put on the wire, in
-/// the same write chunks, and refuses the entry when the manifest digest does not match, so nothing is written
-/// on a mismatch.
-/// <para>表示与写入摘要绑定的清单 program 条目，且其所覆盖的字节已完成哈希与比对。写入与其摘要分两步绑定：
-/// program 操作先写入该范围，紧接着对同一范围派发 <c>&lt;getsha256digest&gt;</c>，
-/// 由目标上报它实际存储内容的摘要。本类型负责该配对的前半部分：
-/// 它对编程路径即将上线的精确字节序列做哈希，并采用相同的写入分块，一旦清单摘要不匹配就拒绝该条目，
-/// 从而在不匹配时完全不写入。</para>
-/// </summary>
-/// <param name="Digest">The SHA-256 of the exact wire bytes.
-/// <para>即将上线精确字节的 SHA-256。</para></param>
-/// <param name="DigestHex">The lowercase hexadecimal form of <paramref name="Digest"/>.
-/// <para><paramref name="Digest"/> 的小写十六进制形式。</para></param>
-/// <param name="ByteCount">The checked byte length of the programmed range.
-/// <para>待编程范围的经校验字节长度。</para></param>
-/// <param name="PacketCount">The number of write chunks the wire sequence holds.
-/// <para>上线序列所包含的写入块数量。</para></param>
-/// <param name="CommandXml">The digest-bound program document produced for the range.
-/// <para>为本区域生成的摘要绑定编程文档。</para></param>
 internal sealed record FlashBundleDigestCommand(byte[] Digest, string DigestHex, long ByteCount, int PacketCount,
     string CommandXml)
 {
-    /// <summary>
-    /// The refusal recorded when a digest-bound entry declares no signature for its digest.
-    /// <para>摘要绑定条目声明了摘要却没有为其声明签名时应记录的拒绝理由。</para>
-    /// </summary>
-    /// <value>Stable refusal text naming the missing signature.<para>命名缺失签名的稳定拒绝文本。</para></value>
     internal const string MissingSignatureReason =
         "A digest-bound program entry must declare digest_signature and signature_size; nothing was written.";
 
-    /// <summary>
-    /// The refusal recorded when the declared digest does not equal the bytes the program path would send.
-    /// <para>声明的摘要与编程路径即将发送的字节不一致时应记录的拒绝理由。</para>
-    /// </summary>
-    /// <value>Stable refusal text naming the digest mismatch.<para>命名摘要不匹配的稳定拒绝文本。</para></value>
     internal const string DigestMismatchReason =
         "The declared write digest does not match the bytes this program entry would write; nothing was written.";
 
-    /// <summary>
-    /// The refusal recorded when the write sequence needs more packet digests than the digest tables can
-    /// carry (<see cref="EdlConstants.MaximumPacketDigestCount"/>).
-    /// <para>写入序列所需包摘要数量超过摘要表容量
-    ///（<see cref="EdlConstants.MaximumPacketDigestCount"/>）时应记录的拒绝理由。</para>
-    /// </summary>
-    /// <value>Stable refusal text naming the digest-table capacity.<para>命名摘要表容量不足的稳定拒绝文本。</para></value>
     internal const string PacketCapacityReason =
         "The write sequence exceeds the packet digests one signed digest table set can carry; nothing was written.";
 
-    /// <summary>
-    /// The refusal recorded when the range, the chunk bound or the address grammar is out of bounds.
-    /// <para>范围、写入块上限或地址文法越界时应记录的拒绝理由。</para>
-    /// </summary>
-    /// <value>Stable refusal text naming the rejected range.<para>命名被拒绝范围的稳定拒绝文本。</para></value>
     internal const string RangeReason =
         "The digest-bound program range is outside the validated write bounds; nothing was written.";
 
-    /// <summary>
-    /// The refusal recorded when the declared digest is not one SHA-256 width in hexadecimal.
-    /// <para>声明的摘要不是十六进制表示的单个 SHA-256 宽度时应记录的拒绝理由。</para>
-    /// </summary>
-    /// <value>Stable refusal text naming the malformed digest.<para>命名畸形摘要的稳定拒绝文本。</para></value>
     internal const string DigestFormatReason =
         "The declared write digest is not 64 hexadecimal characters; nothing was written.";
 
-    /// <summary>
-    /// The refusal recorded when the declared signature is not well-formed base64 of the declared size.
-    /// <para>声明的签名不是与声明大小相符的合法 Base64 时应记录的拒绝理由。</para>
-    /// </summary>
-    /// <value>Stable refusal text naming the malformed signature.<para>命名畸形签名的稳定拒绝文本。</para></value>
     internal const string SignatureFormatReason =
         "The declared digest signature does not decode to the declared signature size; nothing was written.";
 

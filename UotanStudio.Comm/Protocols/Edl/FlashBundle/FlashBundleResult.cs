@@ -29,8 +29,8 @@ public sealed class FlashBundleResult
     /// Gets or sets the number of program entries that were skipped or failed.
     /// <para>获取或设置被跳过或失败的 program 条目数。</para>
     /// </summary>
-    /// <value>Selected program entries that were not programmed: skipped by policy or dry run, empty erase requests, or the entry whose program or erase failed. Preflight results report the full selected count.
-    /// <para>未执行编程的已选 program 条目：因策略或 dry run 被跳过、空的擦除请求，或 program/erase 失败的那一条。预检结果报告完整的已选数量。</para></value>
+    /// <value>Includes skipped placeholders, policy skips, dry runs and failed program or erase entries.
+    /// <para>包括跳过的占位项、策略跳过、试运行及失败的编程或擦除条目。</para></value>
     public int ProgramEntriesSkipped { get; set; }
 
     /// <summary>
@@ -46,8 +46,8 @@ public sealed class FlashBundleResult
     /// Gets or sets the number of erase entries that were successfully processed.
     /// <para>获取或设置已成功处理的 erase 条目数。</para>
     /// </summary>
-    /// <value>Filename-less program entries erased with a device ACK before the first failure.
-    /// <para>在首次失败前以设备 ACK 完成擦除的无文件名 program 条目数。</para></value>
+    /// <value>Completed explicit erases and opted-in vendor placeholder erases.
+    /// <para>已完成的显式擦除和已启用厂商兼容选项的占位项擦除。</para></value>
     public int EraseEntriesProcessed { get; set; }
 
     /// <summary>
@@ -62,8 +62,8 @@ public sealed class FlashBundleResult
     /// Gets or sets the number of patch entries that were skipped or failed.
     /// <para>获取或设置被跳过或失败的 patch 条目数。</para>
     /// </summary>
-    /// <value>Selected patch entries that were not applied: skipped by policy or the offline dry run, or the entry whose patch failed. Preflight results report the full selected count.
-    /// <para>未应用的已选 patch 条目：因策略或离线 dry run 被跳过，或修补失败的那一条。预检结果报告完整的已选数量。</para></value>
+    /// <value>Includes selected file patches, dry-run skips and failed device patches.
+    /// <para>包括已选的文件补丁、试运行跳过的补丁及失败的设备补丁。</para></value>
     public int PatchEntriesSkipped { get; set; }
 
     /// <summary>

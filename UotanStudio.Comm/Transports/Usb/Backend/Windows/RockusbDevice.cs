@@ -9,33 +9,6 @@ using static UotanStudio.Comm.Transports.Usb.Backend.Windows.Win32API;
 
 namespace UotanStudio.Comm.Transports.Usb.Backend.Windows;
 
-/// <summary>
-/// Drives a Rockchip boot ROM port whose interface is claimed by Rockchip's own <c>rockusb.sys</c> driver instead of
-/// WinUSB. The driver is a bulk-only pass-through built on the Windows bulkusb pattern: it registers the generic USB
-/// device interface, binds exactly one pipe per opened handle, and moves bulk traffic through plain
-/// <c>ReadFile</c> and <c>WriteFile</c> on those handles; control traffic and the loader handshake go
-/// through three private IOCTLs.
-/// <para>驱动接口被瑞芯微自带 <c>rockusb.sys</c> 而非 WinUSB 占用的 boot ROM 端口。该驱动继承了 Windows bulkusb 范式：
-/// 注册通用 USB 设备接口、为每个已打开句柄绑定一条管道，并通过这些句柄上的 <c>ReadFile</c> 与
-/// <c>WriteFile</c> 完成批量传输；控制流量与 loader 握手则走三个私有 IOCTL。</para>
-/// </summary>
-/// <remarks>
-/// The driver decides which pipe a handle talks to from the trailing digits of the file name the caller opens against
-/// the interface symbolic link, in the <c>\PIPEnn</c> form:
-/// <c>\PIPE00</c> selects the interface's first device-to-host (IN) endpoint, <c>\PIPE01</c> its first
-/// host-to-device (OUT) endpoint, and <c>\PIPE02</c> through <c>\PIPE05</c> the pipe with that index in configuration
-/// descriptor order. A handle opened without such a suffix carries no pipe, so <c>ReadFile</c> and
-/// <c>WriteFile</c> on it are rejected; that is why this backend holds one control handle for the IOCTLs plus a
-/// separate handle per bulk direction, and why one handle can never serve both directions. Each pipe handle asks only
-/// for the access right of its own direction, because the driver's per-direction read and write paths reject a handle
-/// that does not carry it.
-/// <para>驱动依据调用方针对接口符号链接打开时所用文件名末尾的数字决定句柄对应哪条管道，形式为
-/// <c>\PIPEnn</c>：<c>\PIPE00</c> 选取接口的第一条设备到主机（IN）端点，
-/// <c>\PIPE01</c> 选取其第一条主机到设备（OUT）端点，<c>\PIPE02</c> 至 <c>\PIPE05</c> 则按配置描述符顺序选取该序号的
-/// 管道。不带该后缀打开的句柄不携带管道，其上的 <c>ReadFile</c> 与 <c>WriteFile</c> 会被拒绝；因此本后端保留一个用于
-/// IOCTL 的控制句柄，再为每个批量方向各持一个句柄，同一个句柄绝不能同时服务两个方向。每条管道句柄只申请自身方向所需的
-/// 访问权限，因为驱动按方向划分的读写路径会拒绝不携带该权限的句柄。</para>
-/// </remarks>
 internal sealed unsafe class RockusbDevice : UsbDevice
 {
     private const int IoTimeoutMs = 30000;
@@ -48,43 +21,14 @@ internal sealed unsafe class RockusbDevice : UsbDevice
     private const int ERROR_DEVICE_REMOVED = 1617;
     private const uint WAIT_OBJECT_0 = 0;
 
-    /// <summary>bulkusb <c>IOCTL_BULKUSB_GET_CONFIG_DESCRIPTOR</c>: returns the configuration descriptor the driver read
-    /// and configured when it started, which is the only way to learn the interface class and the bulk endpoint
-    /// addresses while <c>rockusb.sys</c> owns the port.
-    /// <para>bulkusb 的 <c>IOCTL_BULKUSB_GET_CONFIG_DESCRIPTOR</c>：返回驱动启动时读取并配置的配置描述符，在
-    /// <c>rockusb.sys</c> 占用端口时这是了解接口类与批量端点地址的唯一途径。</para>
-    /// </summary>
     private const uint IoGetConfigurationCode = 0x00220000;
 
-    /// <summary>bulkusb <c>IOCTL_BULKUSB_RESET_PIPE</c>: resets the pipe the calling handle is bound to. It requires a
-    /// pipe handle and is only the fallback recovery path.
-    /// <para>bulkusb 的 <c>IOCTL_BULKUSB_RESET_PIPE</c>：复位调用句柄绑定的那条管道。它要求使用管道句柄，且只作为兜底
-    /// 恢复手段。</para>
-    /// </summary>
     private const uint IoResetPipeCode = 0x00220008;
 
-    /// <summary>Rockchip's <c>IOCTL_BULKUSB_RESET_ALL_PIPES</c>, issued before retrying a bulk command: the driver
-    /// aborts and resets every pipe of the interface in one call, so a pipe left halted by the previous owner of the
-    /// port cannot poison the next transfer. It takes a one-byte input buffer that the driver ignores and requires
-    /// write access.
-    /// <para>瑞芯微的 <c>IOCTL_BULKUSB_RESET_ALL_PIPES</c>，在重试批量命令前发出：驱动在一次调用中中止并复位该接口的
-    /// 全部管道，所以前一占用者留下的已停住管道不会影响下一次传输。它接受一个驱动并不读取的单字节输入缓冲区，
-    /// 并要求写权限。</para>
-    /// </summary>
     private const uint IoResetAllPipesCode = 0x8000A008;
 
-    /// <summary>Vendor request entry for the <c>0x0471</c> (first stage) loader download: the driver sends
-    /// <c>bRequest 0x0C</c> with <c>wValue 0</c> and <c>wIndex 0x0471</c> as a host-to-device control transfer and takes
-    /// the payload from the IOCTL input buffer.
-    /// <para><c>0x0471</c>（第一阶段）loader 下载的厂商请求入口：驱动以主机到设备的控制传输发送 <c>bRequest 0x0C</c>、
-    /// <c>wValue 0</c> 与 <c>wIndex 0x0471</c>，负载取自 IOCTL 输入缓冲区。</para>
-    /// </summary>
     private const uint IoVendorRequest471Code = 0x8000A000;
 
-    /// <summary>Vendor request entry for the <c>0x0472</c> (second stage) loader download, the same request with
-    /// <c>wIndex 0x0472</c>.
-    /// <para><c>0x0472</c>（第二阶段）loader 下载的厂商请求入口，即 <c>wIndex 0x0472</c> 的同一种请求。</para>
-    /// </summary>
     private const uint IoVendorRequest472Code = 0x8000A004;
 
     private const byte TransferTypeMask = 0x03;
@@ -94,19 +38,10 @@ internal sealed unsafe class RockusbDevice : UsbDevice
     private const ushort WIndex471 = 0x0471;
     private const ushort WIndex472 = 0x0472;
 
-    /// <summary>File-name suffix selecting the interface's first IN endpoint, as the driver parses it.
-    /// <para>选取接口第一条 IN 端点的文件名后缀，与驱动的解析方式一致。</para>
-    /// </summary>
     private const string FirstInPipeName = "PIPE00";
 
-    /// <summary>File-name suffix selecting the interface's first OUT endpoint, as the driver parses it.
-    /// <para>选取接口第一条 OUT 端点的文件名后缀，与驱动的解析方式一致。</para>
-    /// </summary>
     private const string FirstOutPipeName = "PIPE01";
 
-    /// <summary>Prefix of the suffix that selects the pipe with a literal index, in two digits.
-    /// <para>按字面序号选取管道的后缀前缀，序号写成两位数。</para>
-    /// </summary>
     private const string LiteralPipeNamePrefix = "PIPE";
 
     private SafeFileHandle _controlHandle = new(new IntPtr(-1), ownsHandle: true);
@@ -128,10 +63,6 @@ internal sealed unsafe class RockusbDevice : UsbDevice
     /// <inheritdoc/>
     public override byte EndpointOut => _endpointOut;
 
-    /// <summary>
-    /// Gets or sets the session options the discovery path requested for this device.
-    /// <para>获取或设置发现路径为该设备请求的会话选项。</para>
-    /// </summary>
     internal UsbSessionOptions? SessionOptions { get; set; }
 
     /// <inheritdoc/>
@@ -576,7 +507,6 @@ internal sealed unsafe class RockusbDevice : UsbDevice
     /// <inheritdoc/>
     protected override bool IsOpen => !_disposed && !_controlHandle.IsInvalid;
 
-    /// <inheritdoc/>
     internal override bool IsHandleOpen => !_disposed && !_controlHandle.IsInvalid;
 
     /// <inheritdoc/>
@@ -708,16 +638,4 @@ internal sealed unsafe class RockusbDevice : UsbDevice
     }
 }
 
-/// <summary>
-/// The pipe handles one Rockchip boot ROM interface needs: the file-name suffixes <c>rockusb.sys</c> resolves to the
-/// wanted bulk endpoints, plus the endpoint addresses those pipes carry.
-/// <para>一个瑞芯微 boot ROM 接口所需的管道句柄：<c>rockusb.sys</c> 解析到目标批量端点的文件名后缀，以及这些管道对应的
-/// 端点地址。</para>
-/// </summary>
-/// <param name="InPipeName">Suffix selecting the device-to-host pipe, for example <c>PIPE00</c>.
-/// <para>选取设备到主机管道的后缀，例如 <c>PIPE00</c>。</para></param>
-/// <param name="OutPipeName">Suffix selecting the host-to-device pipe, for example <c>PIPE01</c>.
-/// <para>选取主机到设备管道的后缀，例如 <c>PIPE01</c>。</para></param>
-/// <param name="EndpointIn">The IN endpoint address the IN pipe carries. <para>IN 管道承载的端点地址。</para></param>
-/// <param name="EndpointOut">The OUT endpoint address the OUT pipe carries. <para>OUT 管道承载的端点地址。</para></param>
 internal sealed record RockusbPipeSelection(string InPipeName, string OutPipeName, byte EndpointIn, byte EndpointOut);

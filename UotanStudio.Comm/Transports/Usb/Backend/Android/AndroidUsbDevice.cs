@@ -3,57 +3,20 @@ using UotanStudio.Comm.Transports.Usb.Abstractions;
 
 namespace UotanStudio.Comm.Transports.Usb.Backend.Android;
 
-/// <summary>
-/// A USB device driven through the platform's USB Host API.
-/// <para>经平台 USB Host API 驱动的 USB 设备。</para>
-/// </summary>
-/// <remarks>
-/// This adapter owns no transfer machinery of its own: chunking, retries, timeouts, tracing and the timeout
-/// semantics of <c>ReadPacket</c> all come from the shared <see cref="UsbDevice"/> base, and this type only
-/// answers single bulk chunks and control transfers by calling the platform. The platform performs request
-/// serialization per endpoint internally, so a device-level lock is unnecessary here.
-/// <para>本适配器不自带传输机制：分块、重试、超时、跟踪与 <c>ReadPacket</c> 的超时语义都来自共享的
-/// <see cref="UsbDevice"/> 基类，本类型只用一次平台调用回答单个批量块与控制传输。平台在内部按端点串行化请求，
-/// 因此这里不需要设备级锁。</para>
-/// <para>The platform connection is created lazily by <see cref="CreateHandle"/>, because discovery must be able to
-/// describe a device without permission and without opening it.
-/// 平台连接由 <see cref="CreateHandle"/> 延迟创建，因为发现阶段必须能在既无权限、也未打开设备的情况下描述它。</para>
-/// </remarks>
 internal sealed class AndroidUsbDevice : UsbDevice
 {
-    /// <summary>The backend tag reported in transfer trace events.
-    /// <para>传输跟踪事件中报告的后端标签。</para>
-    /// </summary>
     private const string Tag = "android-usb";
 
-    /// <summary>The claim flag that detaches a kernel driver bound to the interface.
-    /// <para>摘下绑定在该接口上的内核驱动的申请标志。</para>
-    /// </summary>
     private const bool ForceClaim = true;
 
-    /// <summary>Gets or sets the platform record this device was projected from.
-    /// <para>获取或设置本设备投影自的平台记录。</para>
-    /// </summary>
     internal AndroidUsbDeviceRecord? PlatformRecord { get; set; }
 
-    /// <summary>Gets or sets the canonical protocol token the shared classifier resolved.
-    /// <para>获取或设置共享分类器解析出的规范协议标记。</para>
-    /// </summary>
     internal string? ProtocolName { get; set; }
 
-    /// <summary>Gets or sets the bulk IN endpoint bound to this device.
-    /// <para>获取或设置绑定到本设备的批量 IN 端点。</para>
-    /// </summary>
     internal byte Ep_in { get; set; }
 
-    /// <summary>Gets or sets the bulk OUT endpoint bound to this device.
-    /// <para>获取或设置绑定到本设备的批量 OUT 端点。</para>
-    /// </summary>
     internal byte Ep_out { get; set; }
 
-    /// <summary>Gets or sets the interface the endpoints belong to.
-    /// <para>获取或设置这些端点所属的接口。</para>
-    /// </summary>
     internal byte InterfaceNumber { get; set; }
 
     /// <inheritdoc/>

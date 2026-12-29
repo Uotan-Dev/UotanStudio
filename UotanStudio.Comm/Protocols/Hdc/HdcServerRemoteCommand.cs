@@ -2,16 +2,8 @@ using System.Text;
 
 namespace UotanStudio.Comm.Protocols.Hdc;
 
-/// <summary>
-/// Builds the command text of a remote-client task: <c>&lt;command&gt; remote -cwd "&lt;host cwd&gt;" &lt;arguments&gt;</c>.
-/// <para>构建 remote-client 任务的命令文本：<c>&lt;command&gt; remote -cwd "&lt;宿主工作目录&gt;" &lt;参数&gt;</c>。</para>
-/// </summary>
 internal static class HdcServerRemoteCommand
 {
-    /// <summary>
-    /// Protocol marker that tells the server the client performs the local file I/O; the server strips it and echoes
-    /// the task back to the client. <para>告知 server 由客户端执行本地文件 IO 的协议标记；server 会移除该标记并把任务回送给客户端。</para>
-    /// </summary>
     private const string RemoteMarker = "remote";
 
     /// <summary>

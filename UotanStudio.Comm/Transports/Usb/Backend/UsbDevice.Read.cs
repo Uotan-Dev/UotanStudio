@@ -62,18 +62,8 @@ internal abstract partial class UsbDevice
     }
 #endif
 
-    /// <summary>
-    /// Upper bound on consecutive empty completions one read absorbs before it reports the empty answer. A target that
-    /// keeps completing URBs with no payload must still surface as a timeout instead of spinning inside the backend.
-    /// <para>单次读取在报告空应答之前吸收的连续空完成上限。持续以无负载完成 URB 的目标仍须上报超时，而不是在后端内空转。</para>
-    /// </summary>
     private const int MaximumEmptyCompletions = 64;
 
-    /// <summary>
-    /// Pause between two reads that were re-issued after an empty completion, so a backend answering them instantly
-    /// cannot spend the whole retry budget before the target produces the payload.
-    /// <para>两次因空完成而重新发起的读取之间的停顿，使瞬间返回空完成的后端无法在目标产出负载之前耗光整段重试预算。</para>
-    /// </summary>
     private const int EmptyCompletionPauseMs = 20;
 
     /// <summary>Reads bytes into the specified buffer and reports the transfer outcome.

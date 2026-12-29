@@ -10,16 +10,7 @@ namespace UotanStudio.Comm.Protocols.Tegra;
 /// <para>在一条批量传输之上讲 NVIDIA Tegra 恢复模式（RCM，USB APX）协议：查询 boot ROM 的版本字、同步链路，
 /// 并下载把 boot ROM 变成 nv3p 端点的 miniloader。</para>
 /// </summary>
-/// <remarks>
-/// Every host message carries the zero-key AES-CMAC the vendor tool computes over the signed region, so the download
-/// sends the same integrity marker as <c>tegrarcm</c>. The session never produces an RSA-PSS signature: that needs
-/// private key material the host has to supply, and the vendor tool also leaves the RSA fields zeroed when no key
-/// file is passed. A device in a secure operating mode therefore still rejects a download whose image requires an RSA
-/// signature.
-/// <para>每条主机消息都携带厂商工具对签名区计算的零密钥 AES-CMAC，因此下载发送与 <c>tegrarcm</c> 相同的完整性标记。
-/// 本会话绝不生成 RSA-PSS 签名：那需要主机提供的私钥材料，而厂商工具在未传密钥文件时同样把 RSA 字段留为零。因此，
-/// 运行在安全模式下的设备仍会拒绝需要 RSA 签名的镜像下载。</para>
-/// </remarks>
+/// <remarks>Each host message carries a zero-key AES-CMAC over the signed region. The session does not sign with RSA-PSS; secure targets can reject unsigned images. <para>主机消息携带签名区的零密钥 AES-CMAC。会话不生成 RSA-PSS 签名，安全模式目标可能拒绝未签名镜像。</para></remarks>
 public sealed class TegraRcmSession : IDisposable, ITegraDistinctSession
 {
     string ITegraDistinctSession.SessionIdentity => "rcm";

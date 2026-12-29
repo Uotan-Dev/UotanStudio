@@ -315,37 +315,22 @@ public sealed class FlashServiceOperationException : InvalidOperationException
 /// </summary>
 public static class FlashServiceOperations
 {
-    /// <summary>Partition label the sideload entries report. <para>侧载条目上报的分区标签。</para></summary>
     private const string SideloadPartition = "sideload";
 
-    /// <summary>Partition label the online-install entries report. <para>在线安装条目上报的分区标签。</para></summary>
     private const string AdbPartition = "adb";
 
-    /// <summary>Remote node the sideload package is pushed to.
-    /// <para>侧载包推送到的远端节点。</para></summary>
     private const string SideloadRemotePath = "/sideload/package.zip";
 
-    /// <summary>Recovery mode the device is restarted into. <para>设备重启进入的 recovery 模式。</para></summary>
     private const string SideloadMode = "sideload";
 
-    /// <summary>Device directory a pushed image is staged in before the install command runs.
-    /// <para>推送镜像在安装命令执行前的设备暂存目录。</para></summary>
     private const string TemporaryDirectory = "/data/local/tmp/";
 
-    /// <summary>Reconnect attempts spent waiting for the device to reappear in sideload mode.
-    /// <para>等待设备以 sideload 模式重新出现的重连尝试次数。</para></summary>
     private const int SideloadReconnectAttempts = 30;
 
-    /// <summary>Delay between two reconnect attempts, in milliseconds.
-    /// <para>两次重连尝试之间的延迟毫秒数。</para></summary>
     private const int SideloadReconnectDelayMs = 1000;
 
-    /// <summary>Buffer size one read-back comparison works through, keeping both sides bounded.
-    /// <para>一次回读比对使用的缓冲区大小，使两侧内存占用有界。</para></summary>
     private const int CompareChunkBytes = 65536;
 
-    /// <summary>Whole-sector block size one RKDL read-back pulls per request.
-    /// <para>RKDL 回读每次请求拉取的整扇区块大小。</para></summary>
     private const int ReadbackBlockBytes = 65536;
 
     /// <summary>
@@ -1296,10 +1281,6 @@ public static class FlashServiceOperations
         return true;
     }
 
-    /// <summary>
-    /// Wraps a source stream and reports how many bytes were read from it.
-    /// <para>包装源流，并按读取字节数上报。</para>
-    /// </summary>
     private sealed class ProgressReportingStream : Stream
     {
         private readonly Stream _inner;
@@ -1385,15 +1366,6 @@ public static class FlashServiceOperations
         }
     }
 
-    /// <summary>
-    /// Wraps a range of <see cref="RkdlSession.ReadLBA"/> as a pull-based read-only stream, fetching device data in
-    /// bounded whole-sector blocks so a full read-back never lands in memory.
-    /// <para>把 <see cref="RkdlSession.ReadLBA"/> 的区间读取包装为拉取式只读流：每次以有界的整扇区块向设备取数，避免整段
-    /// 回读进入内存。</para>
-    /// </summary>
-    /// <param name="session">The open session the range is read from. <para>读取该范围的已打开会话。</para></param>
-    /// <param name="startLba">The first sector of the device range. <para>设备范围的首个扇区。</para></param>
-    /// <param name="length">The total bytes the stream yields. <para>该流输出的总字节数。</para></param>
     private sealed class RkdlReadbackStream(RkdlSession session, long startLba, long length) : Stream
     {
         private readonly byte[] _block = new byte[ReadbackBlockBytes];

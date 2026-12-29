@@ -36,16 +36,6 @@ public sealed record AmlogicFlashEntry(string Name, string MainType, string SubT
     };
 }
 
-/// <summary>
-/// The RAM addresses and platform id a GXL <c>platform.conf</c> entry declares.
-/// <para>GXL <c>platform.conf</c> 条目声明的 RAM 地址与平台编号。</para>
-/// </summary>
-/// <param name="Platform">Declared platform id. <para>声明的平台编号。</para></param>
-/// <param name="DdrLoad">DDR stage load address. <para>DDR 阶段加载地址。</para></param>
-/// <param name="DdrRun">DDR stage run address. <para>DDR 阶段运行地址。</para></param>
-/// <param name="UbootLoad">U-Boot stage load address. <para>U-Boot 阶段加载地址。</para></param>
-/// <param name="UbootRun">U-Boot stage run address. <para>U-Boot 阶段运行地址。</para></param>
-/// <param name="Bl2ParaAddress">BL2 parameter block address. <para>BL2 参数块地址。</para></param>
 internal sealed record AmlogicPlatformConfig(uint? Platform, uint? DdrLoad, uint? DdrRun, uint? UbootLoad,
     uint? UbootRun, uint? Bl2ParaAddress);
 
@@ -65,8 +55,6 @@ internal sealed record AmlogicPlatformConfig(uint? Platform, uint? DdrLoad, uint
 /// </remarks>
 public sealed class AmlogicFlashPlan
 {
-    /// <summary>Largest prefix read to classify a boot blob; both content signatures live inside it.
-    /// <para>用于分类引导数据块所读取的最大前缀；两个内容签名都落在其中。</para></summary>
     private const int SignaturePrefixBytes = 32;
     private const int MaximumPlatformConfigBytes = 64 * 1024;
 
@@ -132,8 +120,6 @@ public sealed class AmlogicFlashPlan
     /// </summary>
     public IReadOnlyList<string> BackupEntries { get; }
 
-    /// <summary>Gets the GXL platform configuration values, or <see langword="null"/> when the image carries none.
-    /// <para>获取 GXL 平台配置值；镜像未携带时为 <see langword="null"/>。</para></summary>
     internal AmlogicPlatformConfig? PlatformConfig { get; }
 
     /// <summary>Gets whether the caller confirmed that this plan may write the device.
@@ -553,11 +539,6 @@ public sealed class AmlogicFlashPlan
     }
 }
 
-/// <summary>
-/// Read-only view over consecutive byte ranges of one file, used to present the boot blobs as the single FIP the
-/// AMLC handshake asks for without copying them.
-/// <para>同一文件上连续字节区间的只读视图；用于在不复制的前提下把引导数据块呈现为 AMLC 握手所需的单一 FIP。</para>
-/// </summary>
 internal sealed class AmlogicConcatStream : Stream
 {
     private readonly Stream _inner;

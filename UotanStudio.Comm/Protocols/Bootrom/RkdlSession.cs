@@ -72,13 +72,6 @@ public sealed partial class RkdlSession : IProtocolSession
     /// <para>会话未释放且其传输报告已连接时为 <c>true</c>。</para></value>
     public bool IsConnected => !_disposed && Transport.IsConnected;
 
-    /// <summary>
-    /// Gets the underlying USB device session, when the transport is USB-based
-    /// (<c>null</c> otherwise). Needed for vendor control transfers such as the
-    /// 0x0471/0x0472 loader download.
-    /// <para>当传输基于 USB 时获取底层 USB 设备会话（否则为 <c>null</c>）。
-    /// 0x0471/0x0472 loader 下载等 vendor 控制传输需要它。</para>
-    /// </summary>
     internal IUsbDeviceSession? UsbSession => (Transport as UsbDeviceTransport)?.Session;
 
     /// <summary>Gets the USB vendor ID of the underlying device.

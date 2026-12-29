@@ -3,12 +3,6 @@ using UotanStudio.Comm.Devices.BringUp;
 
 namespace UotanStudio.Comm.Protocols.WindowsPhone;
 
-/// <summary>
-/// Declares the bring-up capabilities of the Nokia Care Suite JSON-RPC protocol: it runs only on the Lumia
-/// normal-mode NewCombi bulk interface, so a serial fallback is not a legal shape for it.
-/// <para>声明 Nokia Care Suite JSON-RPC 协议的拉起能力：它只运行在 Lumia 正常模式 NewCombi 批量接口上，因此串口回退
-/// 不是它的合法形态。</para>
-/// </summary>
 internal sealed class WindowsPhoneBringUpPolicy : IDeviceBringUpPolicy
 {
     /// <inheritdoc/>

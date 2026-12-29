@@ -1,6 +1,5 @@
 namespace UotanStudio.Comm.Protocols.Edl.FlashBundle;
 
-/// <summary>Retains bounded source handles across bundle preflight and execution; not immutable content snapshots.</summary>
 internal sealed class FlashBundleSources : IDisposable
 {
     private readonly Dictionary<string, Source> _files = new(StringComparer.Ordinal);

@@ -2,8 +2,8 @@ using System.Text;
 
 namespace UotanStudio.Comm.Protocols.Hdc;
 
-/// <summary>HDC device commands, using native OpenHarmony semantics.
-/// <para>使用 OpenHarmony 原生命令语义的 HDC 设备服务。</para></summary>
+/// <summary>HDC device commands, using native HDC semantics.
+/// <para>使用 HDC 原生命令语义的 HDC 设备服务。</para></summary>
 public sealed class HdcDeviceServices : Contracts.IHdcDeviceServices
 {
     private readonly HdcConnection? _connection;
@@ -38,7 +38,7 @@ public sealed class HdcDeviceServices : Contracts.IHdcDeviceServices
             : new HdcShellClient(_server, _connectKey!, command);
         return Encoding.UTF8.GetString(shell.Execute(timeoutMs).Stdout);
     }
-    /// <summary>Reads an OpenHarmony system parameter.<para>读取 OpenHarmony 系统参数。</para></summary>
+    /// <summary>Reads an HDC system parameter.<para>读取 HDC 系统参数。</para></summary>
     /// <param name="key">Non-blank parameter name queried via <c>param get</c>.<para>通过 <c>param get</c> 查询的非空白参数名。</para></param>
     /// <returns>The trimmed parameter value.<para>去除首尾空白后的参数值。</para></returns>
     /// <exception cref="ArgumentException"><paramref name="key"/> is null, empty or whitespace.<para><paramref name="key"/> 为 null、空或仅含空白。</para></exception>

@@ -5,49 +5,22 @@ using UotanStudio.Comm.Contracts;
 
 namespace UotanStudio.Comm.Protocols.Adb;
 
-/// <summary>
-/// A single ADB service stream implementing the OPEN / OKAY / WRTE / CLSE state machine.
-/// <para>单条 ADB 服务流，实现 OPEN / OKAY / WRTE / CLSE 状态机。</para>
-/// </summary>
-/// <param name="connection">The owning ADB connection.<para>所属的 ADB 连接。</para></param>
-/// <param name="localId">The local stream identifier.<para>本地流标识。</para></param>
-/// <param name="receiveBudgetBytes">Maximum queued payload bytes before the stream faults.
-/// <para>队列负载达到该字节数后判定流故障。</para></param>
-/// <param name="writePermitWaitMs">Milliseconds a write waits for the peer to acknowledge the previous chunk.
-/// <para>写入等待对端确认上一块的毫秒数。</para></param>
 internal sealed class AdbStream(AdbConnection connection, uint localId,
     int receiveBudgetBytes = AdbStream.ProtocolReceiveBudgetBytes,
     int writePermitWaitMs = AdbStream.DefaultWritePermitWaitMs) : IAdbStream
 {
-    /// <summary>Receive budget for streams opened by the shell, sync and device-service protocol clients.
-    /// <para>shell、sync 与设备服务等协议客户端所开流使用的接收预算。</para></summary>
     internal const int ProtocolReceiveBudgetBytes = 4 * 1024 * 1024;
 
-    /// <summary>Receive budget for raw service streams, which carry sustained producer output.
-    /// <para>裸服务流使用的接收预算，用于承载持续产出的数据。</para></summary>
     internal const int RawServiceReceiveBudgetBytes = 16 * 1024 * 1024;
 
-    /// <summary>Upper bound on queued chunks, applied together with the byte budget so many small chunks
-    /// cannot escape the byte accounting. <para>与字节预算同时生效的队列条目上限，避免大量小块绕过字节记账。</para></summary>
     internal const int MaxQueuedChunks = 4096;
 
-    /// <summary>Default write-permit wait in milliseconds. <para>默认的写入许可等待毫秒数。</para></summary>
     internal const int DefaultWritePermitWaitMs = 10_000;
 
-    /// <summary>Outstanding WRTE frames allowed before the next OKAY is required. adbd acknowledges each WRTE
-    /// independently, so a bounded window removes one round trip per chunk on high-latency links.
-    /// <para>要求下一个 OKAY 之前允许在途的 WRTE 帧数。adbd 会独立确认每个 WRTE，因此有界窗口可在高延迟链路上
-    /// 消除每块一次往返。</para></summary>
     private const int WriteWindow = 8;
 
-    /// <summary>Release ceiling for the data signal: one wake-up per queued chunk plus the terminal signals, so a
-    /// saturated release never throws while buffered payloads always have a waiter to wake.
-    /// <para>数据信号的释放上限：每个排队块一次唤醒再加上终止信号，使饱和释放永不抛出，同时缓冲负载总能有等待者被唤醒。</para></summary>
     private const int SignalCapacity = MaxQueuedChunks + 8;
 
-    /// <summary>Read buffer size ceiling for adb-server-mediated streams, which never negotiate a payload limit
-    /// because the server owns the device link.
-    /// <para>经 adb server 转发的流所用读取缓冲区的上限；此类流不协商负载上限，因为设备链路归 server 持有。</para></summary>
     private const int ServerReadChunkBytes = 64 * 1024;
 
     private readonly AdbConnection _connection = connection ?? throw new ArgumentNullException(nameof(connection));
@@ -891,7 +864,6 @@ internal sealed class AdbStream(AdbConnection connection, uint localId,
             ? segment.Array
             : data.Slice(offset, length).ToArray();
 
-    /// <summary>Outcome of a read that found the queue empty. <para>队列为空时的读取结果。</para></summary>
     private enum WaitState
     {
         /// <summary>Wait for more data. <para>继续等待数据。</para></summary>

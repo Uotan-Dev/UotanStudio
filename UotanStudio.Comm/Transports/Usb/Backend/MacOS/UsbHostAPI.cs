@@ -4,31 +4,6 @@ using static UotanStudio.Comm.Transports.Usb.Backend.MacOS.ObjcRuntime;
 
 namespace UotanStudio.Comm.Transports.Usb.Backend.MacOS;
 
-/// <summary>
-/// Typed message layer over IOUSBHost.framework (Apple's official user-space USB API),
-/// driven through <see cref="ObjcRuntime"/> without a native bridge library.
-/// <para>基于 <see cref="ObjcRuntime"/> 的 IOUSBHost.framework（苹果官方用户空间 USB API）
-/// 类型化消息层，无需原生桥接库。</para>
-/// </summary>
-/// <remarks>
-/// Method shapes mirror the macOS 26 SDK headers exactly:
-/// <list type="bullet">
-/// <item><c>IOUSBHostObject.initWithIOService:options:queue:error:interestHandler:</c> —
-/// initializing the user client is itself the exclusive open; there is no separate
-/// <c>open</c> method. <c>destroy</c> releases the user client.</item>
-/// <item><c>IOUSBHostDevice.sendDeviceRequest:data:bytesTransferred:completionTimeout:error:</c>
-/// — synchronous control transfer on the default endpoint.</item>
-/// <item><c>IOUSBHostInterface.copyPipeWithAddress:</c> — returns a +1 retained
-/// <c>IOUSBHostPipe</c> or nil.</item>
-/// <item><c>IOUSBHostPipe.sendIORequestWithData:bytesTransferred:completionTimeout:error:</c>
-/// — synchronous bulk/interrupt transfer; <c>completionTimeout</c> is
-/// <c>NSTimeInterval</c> (seconds), 0 = no timeout.</item>
-/// </list>
-/// Errors are reported as <c>NSError</c> whose <c>code</c> is the <c>IOReturn</c> value.
-/// <para>方法形态与 macOS 26 SDK 头文件完全一致：初始化用户客户端即为独占打开
-/// （无独立 open 方法），destroy 释放用户客户端；completionTimeout 为秒
-/// （NSTimeInterval，0 表示永不超时）；错误以 NSError.code（IOReturn 值）上报。</para>
-/// </remarks>
 internal static partial class UsbHostAPI
 {
     public const string DeviceClassName = "IOUSBHostDevice";

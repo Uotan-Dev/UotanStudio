@@ -4,8 +4,8 @@ using System.Text;
 namespace UotanStudio.Mirroring;
 
 /// <summary>
-/// Encodes scrcpy control messages (client → device direction).
-/// <para>scrcpy 控制消息编码器（客户端 → 设备方向）。</para>
+/// Encodes mirroring control messages (client → device direction).
+/// <para>投屏 控制消息编码器（客户端 → 设备方向）。</para>
 /// </summary>
 /// <remarks>
 /// Message layout follows the server's <c>ControlMessageReader</c>: a single type byte

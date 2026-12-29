@@ -8,80 +8,35 @@ using UotanStudio.Comm.Transports.Abstractions;
 
 namespace UotanStudio.Comm.Protocols.Adb;
 
-/// <summary>
-/// Represents an ADB connection over a device transport: CNXN handshake, authentication,
-/// message dispatch loop, stream multiplexing, and the TLS upgrade when the peer answers CNXN with A_STLS.
-/// <para>基于设备传输的 ADB 连接：CNXN 握手、认证、消息分发循环、流复用，以及对端用 A_STLS 应答 CNXN 时的 TLS 升级。</para>
-/// </summary>
 internal sealed class AdbConnection : IDisposable
 {
-    /// <summary>Deadline applied to one transport step: queueing for the send gate, writing a frame, or waiting for
-    /// the next readable bytes. A read that keeps making progress resets this deadline per arrival.
-    /// <para>单个传输步骤的期限：排队等待发送闸门、写出一帧，或等待下一批可读字节。持续有进展的读取会按每次
-    /// 到达重置该期限。</para></summary>
     private const int TransportDeadlineMs = 5000;
 
-    /// <summary>Deadline for the continuation of a frame that already started arriving before the peer banner; shorter
-    /// than the general transport deadline so the one bounded resynchronization triggered by a stalled handshake frame
-    /// still fits inside the caller's handshake wait.
-    /// <para>横幅到达前已开始到达的帧的续帧期限；比通用传输期限短，使由握手帧停顿触发的唯一一次有界重同步仍能落在
-    /// 调用方的握手等待之内。</para></summary>
     private const int HandshakeContinuationDeadlineMs = 3000;
 
-    /// <summary>Largest frame read directly into its result array instead of through a pooled staging buffer.
-    /// <para>直接读入结果数组、而不经池化暂存缓冲的最大帧长度。</para></summary>
     private const int DirectFrameReadThreshold = 64 * 1024;
 
-    /// <summary>Empty reads one idle frame header wait absorbs before it reports the link unusable.
-    /// <para>空闲帧头等待在报告链路不可用之前吸收的空读取次数。</para></summary>
-    /// <remarks>A direct USB pipe returns a zero-byte read both for a healthy idle link and for a failed bulk transfer
-    /// that the backend collapsed into <c>UsbChunkResult.Error</c>; the count keeps the first case waiting while
-    /// bounding the second, and the pause below keeps either one from spinning the loop.
-    /// <para>直连 USB 管道在健康空闲链路和后端折叠为 <c>UsbChunkResult.Error</c> 的失败批量传输上都会返回零字节读取；
-    /// 该上限让前者继续等待、同时约束后者，下面的停顿使两种情况都不会空转循环。</para></remarks>
     private const int MaximumIdleEmptyReads = 64;
 
-    /// <summary>Pause between two empty reads of an idle frame header wait, so a backend that answers instantly cannot
-    /// burn the whole retry budget before the peer produces the header.
-    /// <para>空闲帧头等待两次空读取之间的停顿，使瞬间返回的后端无法在对端产出帧头之前耗光整段重试预算。</para></summary>
     private const int IdleEmptyReadPauseMs = 20;
 
-    /// <summary>Number of inbound frames decoded on this connection, used to keep the first frame's raw header at
-    /// debug level and the rest at trace level.
-    /// <para>本连接已解码的入站帧数量；用于让首帧的原始头部落在 debug 级别、其余落在 trace 级别。</para>
-    /// </summary>
     private int _inboundMessageCount;
 
-    /// <summary>Set once a rejected first inbound frame triggered the one bounded handshake resynchronization.
-    /// <para>首个入站帧被拒并触发唯一一次有界握手重同步后置位。</para>
-    /// </summary>
     private int _handshakeResyncUsed;
 
-    /// <summary>Bytes read during the handshake resynchronization scan that follow a located frame header, handed
-    /// out before the transport on the next reads so the tail of a frame crossing the scan boundary is never lost.
-    /// <para>握手重同步扫描中定位到帧头之后读到的字节；后续读取先于传输消费它们，使跨扫描边界的帧尾部不丢失。</para>
-    /// </summary>
     private byte[]? _pendingCarry;
 
-    /// <summary>Read offset inside <see cref="_pendingCarry"/>. <para><see cref="_pendingCarry"/> 内的读取偏移。</para></summary>
     private int _pendingCarryOffset;
 
-    /// <summary>Unconsumed byte count inside <see cref="_pendingCarry"/>. <para><see cref="_pendingCarry"/> 内未消费的字节数。</para></summary>
     private int _pendingCarryCount;
 
-    /// <summary>How long <see cref="Dispose"/> waits for the dispatch loop to observe the shutdown.
-    /// <para><see cref="Dispose"/> 等待分发循环观察到关停信号的时长。</para></summary>
     private static readonly TimeSpan MessageLoopJoinBudget = TimeSpan.FromSeconds(2);
 
     private readonly IReadOnlyList<AdbAuthentication> _authentications;
     private readonly AdbServerServices? _server;
     private readonly IAdbServerServiceSource? _serverChannel;
     private readonly ICommTransport? _transport;
-    /// <summary>Optional zero-length-packet writer of a USB ADB transport; null for other links.
-    /// <para>USB ADB 传输可选的零长度包写出能力；其他链路为 null。</para></summary>
     private readonly ICommTransportZeroLengthWrite? _zeroLengthWriter;
-    /// <summary>Outbound bulk endpoint packet size of the ADB interface, or zero when it is unknown or the
-    /// interface does not publish protocol 1. <para>ADB 接口出站批量端点的包大小；未知或接口未声明协议 1 时为零。</para></summary>
     private readonly int _zeroLengthPacketSize;
     private readonly Lock _lock = new();
     private readonly Dictionary<uint, AdbStream> _streams = [];
@@ -116,11 +71,6 @@ internal sealed class AdbConnection : IDisposable
 
     private int _authKeyIndex;
 
-    /// <summary>
-    /// Gets why the message loop stopped, or <c>null</c> while the loop is running.
-    /// <para>获取消息循环停止的原因；循环运行时为 <c>null</c>。</para>
-    /// </summary>
-    /// <value>The captured fault, or <c>null</c> before the loop stops. <para>捕获的故障；循环停止前为 <c>null</c>。</para></value>
     internal Exception? LoopFault => Volatile.Read(ref _loopFault);
 
     /// <summary>
@@ -212,9 +162,9 @@ internal sealed class AdbConnection : IDisposable
     /// <summary>
     /// Resolves whether this transport is an ADB USB interface (protocol 1) carrying the published zero-length-packet
     /// capability and a known outbound bulk packet size, so byte writes ending on a packet boundary can be terminated
-    /// with a zero-length packet as AOSP adb does.
+    /// with a zero-length packet.
     /// <para>判定该传输是否为带有已发布零长度包能力且已知出站批量包大小的 ADB USB 接口（协议 1），使落在包边界上的
-    /// 字节写入可以像 AOSP adb 一样以零长度包结束。</para>
+    /// 字节写入可以以零长度包结束。</para>
     /// </summary>
     /// <param name="transport">The connection transport. <para>连接传输。</para></param>
     /// <returns>The writer and packet size, or a null writer and zero size when the behavior does not apply.
@@ -629,19 +579,6 @@ internal sealed class AdbConnection : IDisposable
         return Volatile.Read(ref _peerReadyObserved) != 0;
     }
 
-    /// <summary>
-    /// Rethrows the message loop's captured failure in the handshake shape callers can act on: a plaintext
-    /// transport that needs TLS keeps its dedicated exception, an I/O failure stays an <see cref="IOException"/>
-    /// carrying the authorization hint for secure transports, and any other failure becomes a
-    /// <see cref="TimeoutException"/>.
-    /// <para>按调用方可处理的形式重新抛出消息循环捕获的故障：需要 TLS 的明文传输保留专用异常；I/O 故障保持
-    /// <see cref="IOException"/> 并为安全传输附带授权提示；其余故障转为 <see cref="TimeoutException"/>。</para>
-    /// </summary>
-    /// <exception cref="AdbTlsRequiredException">The peer requires TLS but the transport is plaintext.
-    /// <para>对端要求 TLS，但传输为明文。</para></exception>
-    /// <exception cref="IOException">The captured failure is an I/O failure. <para>捕获的故障是 I/O 故障。</para></exception>
-    /// <exception cref="TimeoutException">The captured failure is not an I/O failure.
-    /// <para>捕获的故障不是 I/O 故障。</para></exception>
     private string TransportTag => _transport?.GetType().Name ?? "transport";
 
     private void ThrowIfLoopFaulted()
@@ -1277,20 +1214,12 @@ internal sealed class AdbConnection : IDisposable
         return await ScanForHandshakeHeaderAsync(cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Bytes one resynchronization scan step reads from the transport at most.
-    /// <para>重同步扫描单步最多从传输读取的字节数。</para></summary>
     private const int ResyncScanChunkBytes = 512;
 
-    /// <summary>Total bytes one resynchronization scan may consume before giving up; large enough to cross the peer's
-    /// system identity plus one full CNXN repeat. <para>重同步扫描最多消费的总字节数；足够跨过对端系统身份与一次完整 CNXN 重发。</para></summary>
     private const int ResyncScanBudgetBytes = 8192;
 
-    /// <summary>Deadline for one scan step read; short enough to keep the whole scan bounded when the peer is silent.
-    /// <para>扫描单步读取的期限；对端静默时保证整段扫描有界。</para></summary>
     private const int ResyncScanReadDeadlineMs = 2000;
 
-    /// <summary>Wall-clock budget of one resynchronization scan; long enough to span the peer's CNXN resend cadence,
-    /// observed around one second on real devices. <para>重同步扫描的墙钟预算；覆盖真机上约一秒的对端 CNXN 重发节奏。</para></summary>
     private const int ResyncScanTotalDeadlineMs = 6000;
 
     /// <summary>
@@ -1449,30 +1378,16 @@ internal sealed class AdbConnection : IDisposable
         return totalRead + take;
     }
 
-    /// <summary>Bytes one frame-resynchronization scan step reads from the transport at most.
-    /// <para>帧重同步扫描单步最多从传输读取的字节数。</para></summary>
     private const int FrameResyncScanChunkBytes = 512;
 
-    /// <summary>Total bytes one frame-resynchronization scan may discard before giving up; one or two frames of a busy
-    /// streaming service fit inside it, so a single lost frame is recovered without hunting through megabytes.
-    /// <para>帧重同步扫描最多丢弃的总字节数；繁忙流服务的约一两帧即可容纳，单次丢帧无须翻遍成兆字节。</para></summary>
     private const int FrameResyncScanBudgetBytes = 8192;
 
-    /// <summary>Deadline for one frame-resynchronization scan step.
-    /// <para>帧重同步扫描单步的期限。</para></summary>
     private const int FrameResyncScanReadDeadlineMs = 1000;
 
-    /// <summary>Wall-clock budget of one frame-resynchronization scan.
-    /// <para>一次帧重同步扫描的墙钟预算。</para></summary>
     private const int FrameResyncScanTotalDeadlineMs = 3000;
 
-    /// <summary>How often one connection may resynchronize an established stream; a link that keeps jumping between
-    /// frames is dead rather than momentarily misaligned.
-    /// <para>单个连接在已建立的流上允许重同步的次数；反复在帧之间跳跃的链路是失效而不是暂时错位。</para></summary>
     private const int MaximumFrameResyncs = 8;
 
-    /// <summary>Resynchronizations performed on this connection so far.
-    /// <para>本连接已执行的重同步次数。</para></summary>
     private int _frameResyncs;
 
     /// <summary>
@@ -2017,12 +1932,12 @@ internal sealed class AdbConnection : IDisposable
     }
 
     /// <summary>
-    /// Handles the OKAY message from the peer. A READY whose local id or remote id is zero is ignored, matching AOSP.
+    /// Handles the OKAY message from the peer. A READY whose local id or remote id is zero is ignored.
     /// A known stream's first OKAY establishes the peer's remote id and opens the initial write window; later OKAYs
     /// carrying that same remote id acknowledge one outstanding WRTE and release one write permit, while a different
     /// remote id is ignored instead of being routed into the stream. An OKAY naming no known stream is answered with
     /// a CLSE for that pair.
-    /// <para>处理来自对端的 OKAY 消息。本地标识或远端标识为零的 READY 按 AOSP 忽略。已知流的首个 OKAY 确立对端
+    /// <para>处理来自对端的 OKAY 消息。本地标识或远端标识为零的 READY 忽略。已知流的首个 OKAY 确立对端
     /// 远端标识并打开初始写入窗口；随后携带同一远端标识的 OKAY 确认一个在途 WRTE 并释放一个写入许可，而不同远端
     /// 标识被忽略而不是路由进该流。指向未知流的 OKAY 会以该标识对回应 CLSE。</para>
     /// </summary>

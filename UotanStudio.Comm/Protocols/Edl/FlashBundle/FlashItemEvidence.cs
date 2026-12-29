@@ -14,8 +14,8 @@ public enum FlashBundleItemKind
     Program,
 
     /// <summary>
-    /// An &lt;erase&gt; request derived from a filename-less program entry.
-    /// <para>由无文件名 program 条目派生的 &lt;erase&gt; 请求。</para>
+    /// An explicit erase or an opted-in vendor placeholder erase.
+    /// <para>显式擦除或已启用厂商兼容选项的占位项擦除。</para>
     /// </summary>
     Erase,
 

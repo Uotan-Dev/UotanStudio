@@ -7,11 +7,6 @@ using UotanStudio.Comm.Transports.Usb.Core;
 
 namespace UotanStudio.Comm;
 
-/// <summary>
-/// Provides a unified entry point for USB discovery, device communication, and API registration
-/// through static and instance facades.
-/// <para>通过静态与实例门面统一提供 USB 发现、设备通信与 API 注册入口。</para>
-/// </summary>
 internal sealed class CommKit : ICommKit
 {
     private readonly UsbCommunicationLayer _usb;

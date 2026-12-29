@@ -2,11 +2,6 @@ using System.Security.Cryptography;
 
 namespace UotanStudio.Comm.Protocols.Tegra;
 
-/// <summary>
-/// Computes the AES-128 CMAC the Tegra boot ROM expects in an RCM message header, using the fixed 16-byte zero key
-/// the vendor tool passes for every host message.
-/// <para>计算 Tegra boot ROM 在 RCM 消息头部期望的 AES-128 CMAC；密钥为厂商工具对每条主机消息使用的固定 16 字节全零密钥。</para>
-/// </summary>
 internal static class TegraAesCmac
 {
     private const byte ReductionConstant = 0x87;

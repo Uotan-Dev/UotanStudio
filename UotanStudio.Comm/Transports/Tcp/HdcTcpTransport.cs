@@ -7,12 +7,6 @@ using UotanStudio.Comm.Transports.Abstractions;
 
 namespace UotanStudio.Comm.Transports.Tcp;
 
-/// <summary>
-/// HDC transport over a TCP connection to the device daemon, wrapping a direct
-/// <see cref="TcpClient"/> and returning the bytes that have arrived instead of waiting for an exact length.
-/// <para>基于 TCP 连接直连设备守护进程的 HDC 传输，封装 <see cref="TcpClient"/> 并返回已到达的字节，
-/// 而不是等待凑满精确长度。</para>
-/// </summary>
 internal sealed class HdcTcpTransport : ICommTransport
 {
     private const int DefaultReadTimeoutMs = 60_000;

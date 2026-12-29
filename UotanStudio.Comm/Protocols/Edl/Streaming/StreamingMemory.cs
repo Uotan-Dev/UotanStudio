@@ -31,36 +31,14 @@ public enum StreamingMemoryLinkMode
 /// <summary>Memory reads, peek and poke, and chipset identification for the streaming protocol. <para>流式协议的内存读取、peek/poke 与芯片组识别。</para></summary>
 public sealed partial class StreamingProtocol
 {
-    /// <summary>
-    /// The marker byte the chipset search blob stores at the front of its reply before the
-    /// chipset identifier; the blob writes it with <c>MOV R0, #0xAA</c> and <c>STRB R0, [R1]</c>.
-    /// <para>芯片搜索机器码写入应答最前面、位于芯片标识之前的标记字节；该机器码以
-    /// <c>MOV R0, #0xAA</c> 与 <c>STRB R0, [R1]</c> 写入它。</para>
-    /// </summary>
     private const byte ChipsetSearchMarker = 0xAA;
 
-    /// <summary>
-    /// The little-endian ARM blob the patched loader executes to dump memory: it stores the
-    /// <c>0x12</c> status word and then copies words from the requested address onward.
-    /// <para>打补丁 loader 用于转储内存的小端 ARM 机器码：先存 <c>0x12</c> 状态字，再从请求地址开始
-    /// 逐字复制。</para>
-    /// </summary>
     internal static readonly byte[] ReadBlob = Convert.FromHexString(
         "24309FE524409FE51200A0E3040081E4040083E0042093E4042081E4000053E1FBFFFF3A044084E21EFF2FE1");
 
-    /// <summary>
-    /// The little-endian ARM blob the patched loader executes to copy host-supplied words into
-    /// memory.
-    /// <para>打补丁 loader 用于把主机提供的字复制进内存的小端 ARM 机器码。</para>
-    /// </summary>
     internal static readonly byte[] WriteBlob = Convert.FromHexString(
         "380080E224309FE524409FE5044083E0042090E4042083E4040053E1FBFFFF3A1200A0E30000C1E50140A0E31EFF2FE1");
 
-    /// <summary>
-    /// The little-endian ARM blob that scans memory for the <c>0xDEADBEEF</c> marker to reveal the
-    /// chipset identifier.
-    /// <para>在内存中搜索 <c>0xDEADBEEF</c> 标记以揭示芯片标识的小端 ARM 机器码。</para>
-    /// </summary>
     internal static readonly byte[] SearchBlob = Convert.FromHexString(
         "04102DE50E00A0E10300C0E3FF3080E234109FE5042090E4010052E10300000A030050E1FAFFFF3A0000A0E3" +
         "000000EA000090E504109DE40100C1E5AA00A0E30000C1E50240A0E31EFF2FE1EFBEADDE");

@@ -1,32 +1,11 @@
 namespace UotanStudio.Comm.Transports.Usb.Backend.Windows;
 
-/// <summary>
-/// Remembers what one bounded, non-claiming descriptor probe read from a Windows USB interface — the iSerial serial and
-/// the device descriptor's <c>bcdUSB</c> release number — so a later enumeration that cannot open the interface again
-/// keeps the same identity and mode evidence instead of degrading the device to a <c>VID:PID</c> label or dropping the
-/// only discriminator a boot ROM has between its mask ROM and loader stages. Entries are scoped to the device instance
-/// id, which Windows changes when the device is re-plugged, so a stale value is never carried to another connection.
-/// <para>记住一次有界、不认领接口的描述符探测从 Windows USB 接口读到的内容——iSerial 序列号与设备描述符的
-/// <c>bcdUSB</c> 版本号——使之后无法再次打开该接口的枚举保持同一身份与模式证据，而不是降级成 <c>VID:PID</c>
-/// 标签或丢失 boot ROM 区分 mask ROM 与 loader 阶段的唯一依据。条目按设备实例 ID 限定；设备重新插入时 Windows
-/// 会改变该 ID，因此过期取值不会带到另一次连接上。</para>
-/// </summary>
 internal static class UsbSerialCache
 {
-    /// <summary>Upper bound of remembered interfaces; the oldest entry is dropped beyond it.
-    /// <para>记住的接口数量上限；超出后丢弃最旧的条目。</para>
-    /// </summary>
     private const int Capacity = 64;
 
-    /// <summary>How long a successfully read value stays usable for the same instance id.
-    /// <para>成功读到的取值在同一实例 ID 下可复用的时长。</para>
-    /// </summary>
     private static readonly TimeSpan Lifetime = TimeSpan.FromMinutes(30);
 
-    /// <summary>How long a failed read suppresses another attempt for the same instance id, so one scan does not
-    /// probe the same busy interface twice.
-    /// <para>读取失败后同一实例 ID 抑制再次尝试的时长，使一次扫描不会对同一个被占用的接口探测两次。</para>
-    /// </summary>
     private static readonly TimeSpan UnavailableLifetime = TimeSpan.FromSeconds(2);
 
     private static readonly Lock _sync = new();

@@ -1,14 +1,5 @@
 namespace UotanStudio.Comm.Protocols.Edl.FlashBundle;
 
-/// <summary>
-/// The mutable per-entry state every <see cref="UfsProvisionEntry"/> case carries: the slot number
-/// its <c>slot</c> attribute declared.
-/// <para>每个 <see cref="UfsProvisionEntry"/> 分支都携带的可变条目状态：其 <c>slot</c> 属性声明的槽位编号。</para>
-/// This base type exists only so the shared slot is declared once for all three cases; the closed
-/// case set is <see cref="UfsProvisionEntry"/> itself, not this type.
-/// <para>本基类型的存在只是为了让三个分支共用的槽位只声明一次；闭合的分支集合是
-/// <see cref="UfsProvisionEntry"/> 本身，而不是本类型。</para>
-/// </summary>
 internal abstract class UfsProvisionEntryState
 {
     /// <summary>
@@ -18,10 +9,6 @@ internal abstract class UfsProvisionEntryState
     public int Slot { get; set; }
 }
 
-/// <summary>
-/// Represents a common UFS provisioning entry with device-level configuration.
-/// <para>表示包含设备级配置的通用 UFS 配置条目。</para>
-/// </summary>
 internal sealed class UfsProvisionCommon : UfsProvisionEntryState
 {
     /// <summary>
@@ -79,10 +66,6 @@ internal sealed class UfsProvisionCommon : UfsProvisionEntryState
     public int BConfigDescrLock { get; set; }
 }
 
-/// <summary>
-/// Represents a per-LUN body entry in UFS provisioning.
-/// <para>表示 UFS 配置中每个 LUN 的 body 条目。</para>
-/// </summary>
 internal sealed class UfsProvisionBody : UfsProvisionEntryState
 {
     /// <summary>
@@ -91,7 +74,7 @@ internal sealed class UfsProvisionBody : UfsProvisionEntryState
     /// </summary>
     public int LUNum { get; set; }
 
-    /// <summary>Gets or sets a value indicating whether the LUN is enabled. LUN 是否启用。</summary>
+    /// <summary>Gets or sets a value indicating whether the LUN is enabled. <para>LUN 是否启用。</para></summary>
     public int BLUEnable { get; set; }
 
     /// <summary>
@@ -100,7 +83,7 @@ internal sealed class UfsProvisionBody : UfsProvisionEntryState
     /// </summary>
     public int BBootLUNID { get; set; }
 
-    /// <summary>Gets or sets the size of the LUN in kilobytes. LUN 大小（千字节）。</summary>
+    /// <summary>Gets or sets the size of the LUN in kilobytes. <para>LUN 大小（千字节）。</para></summary>
     public long SizeInKb { get; set; }
 
     /// <summary>
@@ -109,7 +92,7 @@ internal sealed class UfsProvisionBody : UfsProvisionEntryState
     /// </summary>
     public int BDataReliability { get; set; }
 
-    /// <summary>Gets or sets the LU write protect value. LU 写保护值。</summary>
+    /// <summary>Gets or sets the LU write protect value. <para>LU 写保护值。</para></summary>
     public int BLUWriteProtect { get; set; }
 
     /// <summary>
@@ -143,10 +126,6 @@ internal sealed class UfsProvisionBody : UfsProvisionEntryState
     public string Desc { get; set; } = string.Empty;
 }
 
-/// <summary>
-/// Represents the epilogue entry in UFS provisioning.
-/// <para>表示 UFS 配置中的 epilogue 条目。</para>
-/// </summary>
 internal sealed class UfsProvisionEpilogue : UfsProvisionEntryState
 {
     /// <summary>
@@ -162,36 +141,11 @@ internal sealed class UfsProvisionEpilogue : UfsProvisionEntryState
     public int Commit { get; set; }
 }
 
-/// <summary>
-/// A UFS provisioning entry parsed from a UFS provisioning XML file. The case set is exactly
-/// <see cref="UfsProvisionCommon"/>, <see cref="UfsProvisionBody"/> and
-/// <see cref="UfsProvisionEpilogue"/>, so a <c>switch</c> over the union is exhaustive and a case
-/// can only be introduced by changing this file.
-/// <para>从 UFS 配置 XML 文件解析出的 UFS 配置条目。分支集合恰为
-/// <see cref="UfsProvisionCommon"/>、<see cref="UfsProvisionBody"/> 与 <see cref="UfsProvisionEpilogue"/>，
-/// 因此对联合的 <c>switch</c> 已穷尽，新增分支只能通过修改本文件完成。</para>
-/// All three cases are reference types, so holding one boxes nothing. The default value carries no
-/// entry at all, which is why every read either pattern-matches the case or falls back explicitly.
-/// <para>三个分支都是引用类型，因此持有它们不会装箱。默认值不携带任何条目，
-/// 所以每次读取要么对分支做模式匹配，要么显式回退。</para>
-/// </summary>
 internal union UfsProvisionEntry(UfsProvisionCommon, UfsProvisionBody, UfsProvisionEpilogue)
 {
-    /// <summary>
-    /// Gets the slot number the entry's <c>slot</c> attribute declared, or zero when the held case
-    /// carries no slot state.
-    /// <para>获取条目 <c>slot</c> 属性声明的槽位编号；所持分支不带槽位状态时为零。</para>
-    /// </summary>
-    /// <value>The declared slot number, or zero when the case carries no slot state.
-    /// <para>声明的槽位编号；分支不带槽位状态时为零。</para></value>
     internal int Slot => Value is UfsProvisionEntryState state ? state.Slot : 0;
 }
 
-/// <summary>
-/// Represents the complete contents of a UFS provisioning XML file, containing an ordered
-/// list of common, body, and epilogue entries.
-/// <para>表示 UFS 配置 XML 文件的完整内容，包含有序的 common、body 和 epilogue 条目列表。</para>
-/// </summary>
 internal sealed class UfsProvisionFile
 {
     /// <summary>

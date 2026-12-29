@@ -2,22 +2,8 @@ using UotanStudio.Comm.Transports.Usb.Abstractions;
 
 namespace UotanStudio.Comm.Transports.Usb.Backend.Harmony;
 
-/// <summary>
-/// A USB device driven through whichever HarmonyOS surface the process owns.
-/// <para>经进程所持的鸿蒙接口层驱动的 USB 设备。</para>
-/// </summary>
-/// <remarks>
-/// Chunking, retries, timeouts and trace events all come from the shared <see cref="UsbDevice"/> base; this
-/// adapter only answers one bulk chunk and one control transfer per call, forwarding to the open session. The
-/// same type therefore serves both forms, because the form is a property of the surface and not of the device.
-/// <para>分块、重试、超时与跟踪事件均来自共享的 <see cref="UsbDevice"/> 基类；本适配器每次调用只回答一个批量块与一次控制
-/// 传输，转发给已打开的会话。因此同一类型同时服务两种形态，因为形态是接口层的属性而非设备的属性。</para>
-/// </remarks>
 internal sealed class HarmonyUsbDevice : UsbDevice
 {
-    /// <summary>The backend tag reported in transfer trace events.
-    /// <para>传输跟踪事件中报告的后端标签。</para>
-    /// </summary>
     private const string Tag = "harmony-usb";
 
     /// <summary>Gets the backend tag for the form in use, so a trace names the surface that served it.
@@ -28,29 +14,14 @@ internal sealed class HarmonyUsbDevice : UsbDevice
     /// <inheritdoc/>
     public override bool ResetReenumeratesDevice => true;
 
-    /// <summary>Gets or sets the platform record this device was projected from.
-    /// <para>获取或设置本设备投影自的平台记录。</para>
-    /// </summary>
     internal HarmonyUsbDeviceRecord? Record { get; set; }
 
-    /// <summary>Gets or sets the canonical protocol token the shared classifier resolved.
-    /// <para>获取或设置共享分类器解析出的规范协议标记。</para>
-    /// </summary>
     internal string? ProtocolName { get; set; }
 
-    /// <summary>Gets or sets the interface that carries the bulk endpoints.
-    /// <para>获取或设置承载批量端点的接口。</para>
-    /// </summary>
     internal byte InterfaceId { get; set; }
 
-    /// <summary>Gets or sets the endpoint record for bulk reads.
-    /// <para>获取或设置批量读取的端点记录。</para>
-    /// </summary>
     internal HarmonyUsbEndpointRecord ReadEndpoint { get; set; }
 
-    /// <summary>Gets or sets the endpoint record for bulk writes.
-    /// <para>获取或设置批量写入的端点记录。</para>
-    /// </summary>
     internal HarmonyUsbEndpointRecord WriteEndpoint { get; set; }
 
     /// <inheritdoc/>

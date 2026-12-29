@@ -178,11 +178,6 @@ public static class FirehoseErrorClassifier
     private const string PacketHashMismatchToken = "PACKET_HASH_MISMATCH";
     private const string StorageErrorToken = "ERROR";
 
-    /// <summary>
-    /// The literal every inspected vendor programmer emits when it refuses a command before authentication;
-    /// only a target that has not completed the signature exchange produces it.
-    /// <para>所有已核对的厂商 programmer 在认证前拒绝命令时都会输出的字面量；只有尚未完成签名交换的目标才会产生它。</para>
-    /// </summary>
     private const string VendorAuthenticationToken = "before authentication";
 
     /// <summary>Classifies one response.<para>对单个响应进行分类。</para></summary>

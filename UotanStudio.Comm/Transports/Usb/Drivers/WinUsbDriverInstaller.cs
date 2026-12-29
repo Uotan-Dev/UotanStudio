@@ -128,54 +128,28 @@ public sealed record WinUsbDriverOperationResult(WinUsbDriverOperationStatus Sta
 [SupportedOSPlatform("windows")]
 public sealed class WinUsbDriverInstaller
 {
-    /// <summary>The kernel service name of the in-box WinUSB driver the takeover package binds.
-    /// <para>接管包所绑定的系统内置 WinUSB 驱动内核服务名。</para></summary>
     private const string WinUsbService = "WinUSB";
 
-    /// <summary>The upper bound on the bytes read from one staged INF while checking its provider.
-    /// <para>检查暂存 INF 提供者时读取的字节上限。</para></summary>
     private const int MaximumInfBytes = 512 * 1024;
 
-    /// <summary>The upper bound on the lines parsed from one staged INF.
-    /// <para>单个暂存 INF 解析的行数上限。</para></summary>
     private const int MaximumInfLines = 64 * 1024;
 
-    /// <summary>The upper bound on the keys kept per INF section.
-    /// <para>每个 INF 段保留的键数上限。</para></summary>
     private const int MaximumInfKeys = 4096;
 
-    /// <summary>The upper bound the takeover install waits for the observed binding to switch.
-    /// <para>接管安装等待观测绑定切换的上界。</para></summary>
     private static readonly TimeSpan BindingWaitTimeout = TimeSpan.FromSeconds(30);
 
-    /// <summary>The interval between two binding observations during takeover.
-    /// <para>接管期间两次绑定观测之间的间隔。</para></summary>
     private static readonly TimeSpan BindingPollInterval = TimeSpan.FromMilliseconds(500);
 
-    /// <summary>The upper bound a takeover waits for a WinUSB-openable interface after the binding changes.
-    /// <para>绑定变化后，接管等待出现可由 WinUSB 打开的接口的上界。</para></summary>
     private static readonly TimeSpan InterfaceWaitTimeout = TimeSpan.FromSeconds(10);
 
-    /// <summary>The upper bound a release waits for the device to stop reporting the takeover binding.
-    /// <para>解除接管时等待设备不再上报接管绑定的上界。</para></summary>
     private static readonly TimeSpan ReleaseBindingTimeout = TimeSpan.FromSeconds(30);
 
-    /// <summary>The in-box USB device interface class, a last candidate when a WinUSB stack publishes no
-    /// node-level DeviceInterfaceGUIDs value.
-    /// <para>系统内置 USB 设备接口类；当 WinUSB 栈没有节点级 DeviceInterfaceGUIDs 值时作为最后候选。</para></summary>
     private static readonly Guid UsbDeviceInterfaceGuid = new("a5dcbf10-6530-11d2-901f-00c04fb951ed");
 
-    /// <summary>The cached invalid file-name characters used to reject devnode-reported INF names.
-    /// <para>缓存的非法文件名字符集，用于拒绝设备节点上报的 INF 名。</para></summary>
     private static readonly SearchValues<char> InvalidFileNameChars = SearchValues.Create(Path.GetInvalidFileNameChars());
 
-    /// <summary>The wait shared by the takeover and vendor package installs for the PnP installation queue
-    /// to drain before they queue their own work.
-    /// <para>接管与厂商包安装在排入自己的工作前，共享的 PnP 安装队列排空等待上限。</para></summary>
     internal static readonly TimeSpan PendingInstallWaitTimeout = TimeSpan.FromSeconds(15);
 
-    /// <summary>The cap on how many of this application's staged packages one release may remove.
-    /// <para>一次解除最多可移除的本应用暂存包数量上限。</para></summary>
     private const int MaximumOwnStagedRemovals = 64;
 
     /// <summary>

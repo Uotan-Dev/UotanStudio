@@ -2,13 +2,6 @@ using System.Runtime.Versioning;
 
 namespace UotanStudio.Comm.Protocols.Ftdi;
 
-/// <summary>
-/// The configuration-area transport backed by the managed vendor IOCTL protocol. It needs no vendor
-/// library: it opens the VCP interface with platform APIs and sends the same private I/O controls the
-/// vendor driver uses, so a chip bound to the vendor driver can be configured in place.
-/// <para>由托管厂商 IOCTL 协议承载的配置区传输。它不需要厂商库：用平台 API 打开 VCP 接口并发送厂商驱动所用
-/// 的同一组私有 I/O 控制码，因此绑定厂商驱动的芯片可以就地配置。</para>
-/// </summary>
 [SupportedOSPlatform("windows")]
 internal sealed class FtdiVendorTransport : IFtdiEepromTransport
 {

@@ -4,19 +4,6 @@ using UotanStudio.Comm.Transports.Usb.Abstractions;
 
 namespace UotanStudio.Comm.Transports.Abstractions;
 
-/// <summary>
-/// An <see cref="ICommTransport"/> adapter that wraps an <see cref="IUsbDeviceSession"/>,
-/// forwarding generic transport operations to the underlying USB session.
-/// <para>包装 <see cref="IUsbDeviceSession"/> 的 <see cref="ICommTransport"/> 适配器，
-/// 将通用传输操作转发到底层 USB 会话。</para>
-/// The transport does NOT own the session — callers remain responsible for the session lifetime.
-/// <para>传输不拥有会话——调用方仍负责会话的生命周期。</para>
-/// </summary>
-/// <remarks>
-/// Initializes a new <see cref="UsbDeviceTransport"/> over the specified session.
-/// <para>在指定会话上初始化新的 <see cref="UsbDeviceTransport"/>。</para>
-/// </remarks>
-/// <param name="session">The opened USB device session. <para>已打开的 USB 设备会话。</para></param>
 internal sealed class UsbDeviceTransport(IUsbDeviceSession session) : ICommTransport, ICommTransportCapabilities, ICommTransportUsbSession, ICommTransportZeroLengthWrite
 {
     /// <summary>

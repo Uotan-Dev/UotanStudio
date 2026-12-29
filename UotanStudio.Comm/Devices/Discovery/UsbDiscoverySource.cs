@@ -16,20 +16,8 @@ namespace UotanStudio.Comm.Devices.Discovery;
 /// </summary>
 public sealed class UsbDiscoverySource : IDeviceDiscoverySource
 {
-    /// <summary>
-    /// Upper bound on consecutive <c>getvar serialno</c> probe failures tolerated per physical
-    /// identity before probing that identity stops until the next successful value replaces it.
-    /// <para>每个物理身份可容忍的连续 <c>getvar serialno</c> 探测失败上限，达到上限后停止探测，
-    /// 直到下一个成功值将其替换。</para>
-    /// </summary>
     private const int MaxSerialProbeFailuresPerIdentity = 3;
 
-    /// <summary>
-    /// Upper bound on memoized fastboot-serial identities and failure counters; discovery stays
-    /// best-effort beyond the bound instead of growing the dictionaries with recycled topology churn.
-    /// <para>记忆化的 fastboot 序列号身份与失败计数器的上限；超出上限时发现保持尽力而为，
-    /// 不让字典随拓扑回收噪声无界增长。</para>
-    /// </summary>
     private const int MaxTrackedSerialIdentities = 128;
 
     private readonly ICommKit _kit;

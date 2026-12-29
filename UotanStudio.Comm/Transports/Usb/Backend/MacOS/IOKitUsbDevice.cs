@@ -5,30 +5,6 @@ using UotanStudio.Comm.Transports.Usb.Abstractions;
 
 namespace UotanStudio.Comm.Transports.Usb.Backend.MacOS;
 
-/// <summary>
-/// macOS USB device backed by the IOKit classic API. Opens the device via
-/// <c>IOCreatePlugInInterfaceForService</c> + <c>IOUSBDeviceInterface</c>
-/// COM-vtable, claims the target interface through
-/// <c>IOUSBInterfaceInterface</c>, and performs bulk I/O through
-/// <c>ReadPipeTO</c>/<c>WritePipeTO</c>.
-/// <para>基于 IOKit 经典 API 的 macOS USB 设备。通过
-/// <c>IOCreatePlugInInterfaceForService</c> + <c>IOUSBDeviceInterface</c>
-/// COM-vtable 打开设备，经 <c>IOUSBInterfaceInterface</c> 声明目标接口，并通过
-/// <c>ReadPipeTO</c>/<c>WritePipeTO</c> 执行批量 I/O。</para>
-/// </summary>
-/// <remarks>
-/// The calling shape follows Google adb / fastboot usb_osx.cc: the device-level
-/// <c>USBDeviceOpen</c> is deliberately NOT used — on current macOS it fails with
-/// <c>kIOReturnNoSpace</c> when the system has claimed the device. Only the
-/// interface-level <c>USBInterfaceOpen</c> is required for pipe I/O. All method
-/// pointers are read via <c>IOKitUsbAPI.GetDelegate</c> (double indirection,
-/// verified layout). See README "Platform Notes (macOS IOKit backend)".
-/// <para>调用形遵循谷歌 adb / fastboot usb_osx.cc：刻意不使用设备级
-/// <c>USBDeviceOpen</c>——当前 macOS 上系统已声明设备时它会以
-/// <c>kIOReturnNoSpace</c> 失败。管道 I/O 仅需接口级 <c>USBInterfaceOpen</c>。
-/// 所有方法指针经 <c>IOKitUsbAPI.GetDelegate</c> 读取（双重解引用，已验证布局）。
-/// 详见 README「平台注意事项（macOS IOKit 后端）」。</para>
-/// </remarks>
 internal class IOKitUsbDevice : UsbDevice
 {
     /// <summary>
@@ -39,12 +15,8 @@ internal class IOKitUsbDevice : UsbDevice
 
     private const int PlatformDefaultTimeoutMs = UsbTransferPolicies.DefaultTimeoutMs;
 
-    /// <summary>Bounded retries for a device whose previous user client is still being torn down.
-    /// <para>设备上一个用户客户端仍在拆除时的有界重试次数。</para></summary>
     private const int ExclusiveAccessRetryAttempts = 40;
 
-    /// <summary>Delay between exclusive-access retries, in milliseconds.
-    /// <para>独占访问重试之间的延迟（毫秒）。</para></summary>
     private const int ExclusiveAccessRetryDelayMs = 500;
 
     private IntPtr _pluginInterface = IntPtr.Zero;
@@ -56,7 +28,6 @@ internal class IOKitUsbDevice : UsbDevice
     private byte _bulkOut;
     private string? _lastInterfaceFailure;
 
-    /// <inheritdoc/>
     internal override bool IsHandleOpen => _deviceInterface != IntPtr.Zero;
 
     /// <inheritdoc/>

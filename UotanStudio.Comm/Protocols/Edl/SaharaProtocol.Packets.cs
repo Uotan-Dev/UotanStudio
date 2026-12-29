@@ -6,42 +6,14 @@ namespace UotanStudio.Comm.Protocols.Edl;
 
 public sealed partial class SaharaProtocol
 {
-    /// <summary>
-    /// Pause between two reads that returned nothing, so a transport that keeps answering a zero-length read
-    /// immediately cannot spin the budget away in a tight loop.
-    /// <para>两次零长度读之间的停顿，使立即返回零长度读的传输无法以紧循环耗掉预算。</para>
-    /// </summary>
     private const int ZeroLengthReadRetryDelayMs = 5;
 
-    /// <summary>
-    /// Width of the read handed to the transport for a packet prefix. A bootrom can queue more than one announcement
-    /// of the same handshake state, and a request narrower than the queued burst makes the host controller abort the
-    /// transfer as a babble, which the host surfaces as a transfer overflow and the transport then raises as a
-    /// failed transfer. 1 KiB covers a burst of the largest packet this protocol dispatches (a 48-byte HELLO) with
-    /// room to spare, so the queue never outruns the buffer.
-    /// <para>读取数据包前缀时交给传输的宽度。bootrom 可能排下不止一份同一握手状态的宣告，而比队列中的这一批更窄的请求
-    /// 会让主机以 babble 中止传输，主机将其呈现为传输溢出，传输层再把它抛成传输失败。
-    /// 1 KiB 足以覆盖本协议分发的最大数据包（48 字节 HELLO）的整批重复，并留有余量，队列因此不会超出缓冲区。</para>
-    /// </summary>
     private const int PacketBurstBufferBytes = 1024;
 
-    /// <summary>
-    /// Bytes a wide read returned beyond the packet it was asked for. A bootrom can queue several announcements of
-    /// the same handshake state, so one read has to be wider than the packet that starts it; everything past the
-    /// requested length belongs to the next packet and is carried here instead of being discarded.
-    /// <para>一次宽读在所求数据包之外多返回的字节。bootrom 可能排下多份同一握手状态的宣告，因此单次读取必须宽于
-    /// 起始它的数据包；超出请求长度的部分属于下一个数据包，保存在这里而不是被丢弃。</para>
-    /// </summary>
     private byte[]? _carryOver = new byte[PacketBurstBufferBytes];
 
-    /// <summary>The number of unread bytes held in <see cref="_carryOver"/>.
-    /// <para><see cref="_carryOver"/> 中尚未读取的字节数。</para>
-    /// </summary>
     private int _carryOverBytes;
 
-    /// <summary>The read offset inside <see cref="_carryOver"/>.
-    /// <para><see cref="_carryOver"/> 中的读取偏移。</para>
-    /// </summary>
     private int _carryOverPosition;
 
     /// <summary>
@@ -435,10 +407,6 @@ public sealed partial class SaharaProtocol
     }
 }
 
-/// <summary>
-/// Sahara packet header structure.
-/// <para>Sahara 包头结构。</para>
-/// </summary>
 [StructLayout(LayoutKind.Sequential, Pack = 1)]
 internal struct SaharaPacketHeader
 {
@@ -448,14 +416,6 @@ internal struct SaharaPacketHeader
     public uint Length;
 }
 
-/// <summary>
-/// Sahara HELLO packet structure (48 bytes: header + version fields + 6 reserved uints).
-/// <para>Sahara HELLO 包结构（48 字节：包头 + 版本字段 + 6 个保留 uint）。</para>
-/// Devices send Length=0x30; the trailing reserved words must be part of the struct or the
-/// extra 24 bytes stay in the pipe and desynchronize every following packet.
-/// <para>设备发送的 Length=0x30；保留字必须包含在结构体中，否则多出的 24 字节会留在管道
-/// 中并使后续所有包失步。</para>
-/// </summary>
 [StructLayout(LayoutKind.Sequential, Pack = 1)]
 internal struct SaharaHelloPacket
 {
@@ -486,10 +446,6 @@ internal struct SaharaHelloPacket
     public uint Reserved5;
 }
 
-/// <summary>
-/// Sahara HELLO_RESPONSE packet structure (48 bytes: header + response fields + 6 reserved uints).
-/// <para>Sahara HELLO_RESPONSE 包结构（48 字节：包头 + 响应字段 + 6 个保留 uint）。</para>
-/// </summary>
 [StructLayout(LayoutKind.Sequential, Pack = 1)]
 internal struct SaharaHelloResponsePacket
 {
@@ -521,10 +477,6 @@ internal struct SaharaHelloResponsePacket
     public uint Reserved5;
 }
 
-/// <summary>
-/// Sahara READ_DATA packet structure.
-/// <para>Sahara READ_DATA 包结构。</para>
-/// </summary>
 [StructLayout(LayoutKind.Sequential, Pack = 1)]
 internal struct SaharaReadDataPacket
 {
@@ -540,10 +492,6 @@ internal struct SaharaReadDataPacket
     public uint DataLength;
 }
 
-/// <summary>
-/// Sahara READ_DATA64 packet structure.
-/// <para>Sahara READ_DATA64 包结构。</para>
-/// </summary>
 [StructLayout(LayoutKind.Sequential, Pack = 1)]
 internal struct SaharaReadData64Packet
 {
@@ -559,10 +507,6 @@ internal struct SaharaReadData64Packet
     public ulong DataLength;
 }
 
-/// <summary>
-/// Sahara END_OF_IMAGE packet structure.
-/// <para>Sahara END_OF_IMAGE 包结构。</para>
-/// </summary>
 [StructLayout(LayoutKind.Sequential, Pack = 1)]
 internal struct SaharaEndOfImagePacket
 {
@@ -576,10 +520,6 @@ internal struct SaharaEndOfImagePacket
     public uint Status;
 }
 
-/// <summary>
-/// Sahara DONE packet structure.
-/// <para>Sahara DONE 包结构。</para>
-/// </summary>
 [StructLayout(LayoutKind.Sequential, Pack = 1)]
 internal struct SaharaDonePacket
 {
@@ -589,10 +529,6 @@ internal struct SaharaDonePacket
     public uint Length;
 }
 
-/// <summary>
-/// Sahara DONE_RESPONSE packet structure.
-/// <para>Sahara DONE_RESPONSE 包结构。</para>
-/// </summary>
 [StructLayout(LayoutKind.Sequential, Pack = 1)]
 internal struct SaharaDoneResponsePacket
 {
@@ -604,12 +540,6 @@ internal struct SaharaDoneResponsePacket
     public uint Status;
 }
 
-/// <summary>
-/// Sahara RESET packet structure (8 bytes), the host request that makes the target leave its current
-/// mode.
-/// <para>Sahara RESET 包结构（8 字节），即让目标离开当前模式的主机请求
-/// 。</para>
-/// </summary>
 [StructLayout(LayoutKind.Sequential, Pack = 1)]
 internal struct SaharaResetPacket
 {
@@ -619,10 +549,6 @@ internal struct SaharaResetPacket
     public uint Length;
 }
 
-/// <summary>
-/// Sahara RESET_RESPONSE packet structure.
-/// <para>Sahara RESET_RESPONSE 包结构。</para>
-/// </summary>
 [StructLayout(LayoutKind.Sequential, Pack = 1)]
 internal struct SaharaResetResponsePacket
 {
@@ -632,12 +558,6 @@ internal struct SaharaResetResponsePacket
     public uint Length;
 }
 
-/// <summary>
-/// Sahara MEMORY_DEBUG packet structure (16 bytes), carrying the address and length of the target's
-/// debug region table.
-/// <para>Sahara MEMORY_DEBUG 包结构（16 字节），携带目标调试区域表的地址与长度
-/// 。</para>
-/// </summary>
 [StructLayout(LayoutKind.Sequential, Pack = 1)]
 internal struct SaharaMemoryDebugPacket
 {
@@ -651,12 +571,6 @@ internal struct SaharaMemoryDebugPacket
     public uint MemoryTableLength;
 }
 
-/// <summary>
-/// Sahara MEMORY_DEBUG64 packet structure (24 bytes), the widened variant of
-/// <see cref="SaharaMemoryDebugPacket"/>.
-/// <para>Sahara MEMORY_DEBUG64 包结构（24 字节），即 <see cref="SaharaMemoryDebugPacket"/> 的拓宽变体
-/// 。</para>
-/// </summary>
 [StructLayout(LayoutKind.Sequential, Pack = 1)]
 internal struct SaharaMemoryDebug64Packet
 {
@@ -670,12 +584,6 @@ internal struct SaharaMemoryDebug64Packet
     public ulong MemoryTableLength;
 }
 
-/// <summary>
-/// Sahara MEMORY_READ packet structure (16 bytes), the host request that makes the target return the
-/// addressed bytes with no packet framing.
-/// <para>Sahara MEMORY_READ 包结构（16 字节），即让目标按地址回送裸字节且不再带包框的主机请求
-/// 。</para>
-/// </summary>
 [StructLayout(LayoutKind.Sequential, Pack = 1)]
 internal struct SaharaMemoryReadPacket
 {
@@ -689,12 +597,6 @@ internal struct SaharaMemoryReadPacket
     public uint MemoryLength;
 }
 
-/// <summary>
-/// Sahara MEMORY_READ64 packet structure (24 bytes), the widened variant of
-/// <see cref="SaharaMemoryReadPacket"/>.
-/// <para>Sahara MEMORY_READ64 包结构（24 字节），即 <see cref="SaharaMemoryReadPacket"/> 的拓宽变体
-/// 。</para>
-/// </summary>
 [StructLayout(LayoutKind.Sequential, Pack = 1)]
 internal struct SaharaMemoryRead64Packet
 {

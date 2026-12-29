@@ -2,10 +2,6 @@ using System.Runtime.InteropServices;
 
 namespace UotanStudio.Comm.Transports.Usb.Backend.Harmony;
 
-/// <summary>
-/// <c>OH_UsbManager_UsbEndpoint</c> from <c>BasicServicesKit/ohusb_manager.h</c>.
-/// <para><c>BasicServicesKit/ohusb_manager.h</c> 中的 <c>OH_UsbManager_UsbEndpoint</c>。</para>
-/// </summary>
 [StructLayout(LayoutKind.Sequential)]
 internal struct HarmonyUsbManagerUsbEndpoint
 {
@@ -25,10 +21,6 @@ internal struct HarmonyUsbManagerUsbEndpoint
     public byte InterfaceId;
 }
 
-/// <summary>
-/// <c>OH_UsbManager_UsbInterface</c> from <c>BasicServicesKit/ohusb_manager.h</c>.
-/// <para><c>BasicServicesKit/ohusb_manager.h</c> 中的 <c>OH_UsbManager_UsbInterface</c>。</para>
-/// </summary>
 [StructLayout(LayoutKind.Sequential)]
 internal struct HarmonyUsbManagerUsbInterface
 {
@@ -54,10 +46,6 @@ internal struct HarmonyUsbManagerUsbInterface
     public IntPtr Endpoints;
 }
 
-/// <summary>
-/// <c>OH_UsbManager_UsbConfig</c> from <c>BasicServicesKit/ohusb_manager.h</c>.
-/// <para><c>BasicServicesKit/ohusb_manager.h</c> 中的 <c>OH_UsbManager_UsbConfig</c>。</para>
-/// </summary>
 [StructLayout(LayoutKind.Sequential)]
 internal struct HarmonyUsbManagerUsbConfig
 {
@@ -86,10 +74,6 @@ internal struct HarmonyUsbManagerUsbConfig
     public IntPtr Interfaces;
 }
 
-/// <summary>
-/// <c>OH_UsbManager_UsbDevice</c> from <c>BasicServicesKit/ohusb_manager.h</c>.
-/// <para><c>BasicServicesKit/ohusb_manager.h</c> 中的 <c>OH_UsbManager_UsbDevice</c>。</para>
-/// </summary>
 [StructLayout(LayoutKind.Sequential)]
 internal struct HarmonyUsbManagerUsbDevice
 {

@@ -7,18 +7,6 @@ using UotanStudio.Comm.Transports.Usb.Core;
 
 namespace UotanStudio.Comm.Protocols.Sunxi;
 
-/// <summary>
-/// Declares that an Allwinner endpoint's FEL/FES bulk transports are carried by the vendor's legacy
-/// <c>USBDrv</c> (<c>usbUDisc</c>) function driver whenever no native backend can open the enumerated node, and
-/// opens that fallback on the policy's own behalf.
-/// <para>声明当原生后端无法打开已枚举节点时，全志端点的 FEL/FES 批量传输由厂商旧式 <c>USBDrv</c>
-/// （<c>usbUDisc</c>）功能驱动承载，并由该策略自行打开该回退。</para>
-/// </summary>
-/// <remarks>
-/// The shared transport opener carries no protocol branch. This policy owns the vendor fallback and keeps the
-/// driver dialect beside the wire code that depends on it.
-/// <para>共享传输开启器不含协议分支；该回退由本策略持有，驱动方言与依赖它的线路代码相邻。</para>
-/// </remarks>
 internal sealed class SunxiBringUpPolicy : IDeviceBringUpPolicy
 {
     /// <inheritdoc/>

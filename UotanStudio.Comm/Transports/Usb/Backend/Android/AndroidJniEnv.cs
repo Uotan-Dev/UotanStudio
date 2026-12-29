@@ -3,19 +3,6 @@ using System.Runtime.InteropServices;
 
 namespace UotanStudio.Comm.Transports.Usb.Backend.Android;
 
-/// <summary>
-/// One argument of a JNI call, laid out as the native <c>jvalue</c> union.
-/// <para>一次 JNI 调用的一个参数，按原生 <c>jvalue</c> 联合体布局。</para>
-/// </summary>
-/// <remarks>
-/// <c>jvalue</c> is an 8-byte union on every 64-bit ABI: object references and <c>jlong</c> occupy all eight
-/// bytes, while <c>jboolean</c>/<c>jint</c>/<c>jshort</c>/<c>jchar</c> occupy the low four. Writing the
-/// narrower values into a full-width field therefore produces the layout the callee reads on the
-/// little-endian ABIs Android ships (arm64, x86-64).
-/// <para>在所有 64 位 ABI 上 <c>jvalue</c> 都是 8 字节联合体：对象引用与 <c>jlong</c> 占满八字节，
-/// 而 <c>jboolean</c>/<c>jint</c>/<c>jshort</c>/<c>jchar</c> 占低四字节。因此把较窄的值写入整宽字段，
-/// 在 Android 出货的小端 ABI（arm64、x86-64）上产生的布局与被调方读取的布局一致。</para>
-/// </remarks>
 [StructLayout(LayoutKind.Sequential)]
 internal struct JniValue
 {
@@ -56,20 +43,6 @@ public sealed class AndroidJniException : Exception
     }
 }
 
-/// <summary>
-/// The <c>JNIEnv</c> function-table subset this backend uses, resolved lazily from the table published by the
-/// process Java VM.
-/// <para>本后端使用的 <c>JNIEnv</c> 函数表子集，由进程 Java VM 公布的表按需解析。</para>
-/// </summary>
-/// <remarks>
-/// Indices are the positions in <c>JNINativeInterface</c> from <c>jni.h</c> (four reserved slots, then
-/// <c>GetVersion</c>, and so on), verified against the header rather than assumed. Every call uses a
-/// <c>jvalue</c>-array variant (<c>...A</c>) rather than the <c>va_list</c> variant, because a managed caller
-/// cannot build a portable <c>va_list</c>.
-/// <para>下标是 <c>jni.h</c> 中 <c>JNINativeInterface</c> 的位置（四个保留槽位，随后是 <c>GetVersion</c>，依此类推），
-/// 且已对照头文件核实而非假定。每次调用都使用 <c>jvalue</c> 数组变体（<c>...A</c>）而不是 <c>va_list</c> 变体，
-/// 因为托管调用方无法构造跨平台的 <c>va_list</c>。</para>
-/// </remarks>
 internal static class AndroidJniEnv
 {
     private const int FindClassIndex = 6;
@@ -360,10 +333,6 @@ internal static class AndroidJniEnv
         return Resolve<NewObjectAFn>(env, NewObjectAIndex)(env, clazz, constructorId, argv.Pointer);
     }
 
-    /// <summary>
-    /// Native storage for one call's <c>jvalue</c> argument array.
-    /// <para>一次调用的 <c>jvalue</c> 参数数组的原生存储。</para>
-    /// </summary>
     private sealed class JniArgs : IDisposable
     {
         private IntPtr _storage;

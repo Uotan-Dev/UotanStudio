@@ -2,14 +2,6 @@ using UotanStudio.Comm.Transports.Usb.Abstractions;
 
 namespace UotanStudio.Comm.Transports.Usb;
 
-/// <summary>
-/// Centralizes shared USB transfer policy constants and timeout normalization logic.
-/// <para>集中管理共享的 USB 传输策略常量及超时规范化逻辑。</para>
-/// The class is public so external protocol layers (e.g. UotanStudio.Comm.EDL) can tune
-/// the process-wide retry policy and timeout normalization without forking the library.
-/// <para>此类公开，使外部协议层（如 UotanStudio.Comm.EDL）无需分叉本库即可调整进程级
-/// 重试策略与超时规范化。</para>
-/// </summary>
 internal static class UsbTransferPolicies
 {
     /// <summary>

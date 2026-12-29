@@ -2,13 +2,6 @@ using System.Runtime.InteropServices;
 
 namespace UotanStudio.Comm.Protocols.Ftdi;
 
-/// <summary>
-/// The minimum a configuration-area access path must provide: the identity of the chip it reached, and
-/// word-level reads, word-level writes and a whole-area erase. Both access paths implement it so the
-/// service above them is written once against the layout, never against a transport.
-/// <para>配置区访问路径必须提供的最小能力：所到达芯片的身份，以及按字读取、按字写入与整区擦除。两条访问路径
-/// 都实现它，使上层服务只针对布局编写一次，永不针对传输编写。</para>
-/// </summary>
 internal interface IFtdiEepromTransport : IDisposable
 {
     /// <summary>The chip family the transport reached. <para>传输所到达的芯片系列。</para></summary>
@@ -34,13 +27,6 @@ internal interface IFtdiEepromTransport : IDisposable
     void EraseAll();
 }
 
-/// <summary>
-/// The D2XX vendor library resolved at run time. Nothing links against it at build time: the module is
-/// loaded on first use and every entry point is resolved by name, so a host without the vendor driver
-/// simply reports the path unavailable instead of failing to start.
-/// <para>运行期解析的 D2XX 厂商库。构建期不链接它：首次使用时装载模块并按名解析每个入口，因此没有厂商驱动的
-/// 主机只会报告该路径不可用，而不会启动失败。</para>
-/// </summary>
 internal sealed class FtdiD2xxApi
 {
     private const int MaximumDevices = 128;

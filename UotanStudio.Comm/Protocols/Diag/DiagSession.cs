@@ -37,8 +37,6 @@ public sealed partial class DiagSession(ICommTransport transport, int? timeoutMs
     private readonly SemaphoreSlim _wireGate = new(1, 1);
     private bool _disposed;
 
-    /// <summary>Bound on bytes received without a single complete frame before the port is declared to not be
-    /// speaking the framed DIAG protocol. <para>收到无完整帧字节的上限；超过即判定端口未按封帧 DIAG 协议通信。</para></summary>
     private const int MaximumUnframedReceptionBytes = 256 * 1024;
 
     /// <summary>

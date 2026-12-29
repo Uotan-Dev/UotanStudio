@@ -37,16 +37,8 @@ public sealed class HdcSession : IProtocolSession, IHdcDeviceSession, IGracefulP
         _releaseLease = releaseLease;
     }
 
-    /// <summary>
-    /// Gets the host of the backing HDC server, or <see langword="null"/> for a direct session.
-    /// <para>获取承载本会话的 HDC server 主机；直连会话为 <see langword="null"/>。</para>
-    /// </summary>
     internal string? ServerHost => _serverHost;
 
-    /// <summary>
-    /// Gets the port of the backing HDC server, or <see langword="null"/> for a direct session.
-    /// <para>获取承载本会话的 HDC server 端口；直连会话为 <see langword="null"/>。</para>
-    /// </summary>
     internal int? ServerPort => _serverPort;
 
     /// <summary>Creates a non-owning view of an authenticated direct connection. The owner must outlive its leases.

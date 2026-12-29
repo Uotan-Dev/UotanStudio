@@ -7,10 +7,6 @@ using UotanStudio.Comm.Contracts;
 
 namespace UotanStudio.Comm.Transports.Usb.Backend;
 
-/// <summary>
-/// Walks a raw USB configuration descriptor and reports the interfaces it declares, each with its endpoints.
-/// <para>遍历原始 USB 配置描述符，报告其中声明的接口及其端点。</para>
-/// </summary>
 internal static class UsbConfigurationDescriptorParser
 {
     private const byte InterfaceDescriptorType = 4;

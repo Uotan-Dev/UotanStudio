@@ -2,91 +2,22 @@ using System.Diagnostics.CodeAnalysis;
 
 namespace UotanStudio.Comm.Transports.Usb.Backend.Windows;
 
-/// <summary>
-/// Remembers what the Windows enumeration learned per device instance, so the pass after the first one does
-/// not re-read the registry to reclassify interfaces it has already seen. Every pass still walks every present
-/// device class and every registered interface — a USB node can carry a vendor-renamed instance id, and
-/// narrowing the walk would drop it — but a warm pass answers the interface triple, the container id and the
-/// device-interface GUIDs from these records instead of opening the registry key again, and reuses the
-/// <c>Control\DeviceClasses</c> reverse map across passes. Records are scoped to the PnP instance id, which
-/// PnP rewrites when a device is re-plugged or changes mode, so a stale record never travels to another
-/// connection; a record is only ever an accelerator, because anything that fails to open falls back to the
-/// full detection sequence.
-/// <para>记住 Windows 枚举针对每个设备实例所学到的内容，使第一轮之后的各轮无需为了重新分类已见过的接口而重读注册表。
-/// 每一轮仍然遍历全部在位设备类与全部已注册接口——实例 ID 可能被厂商重命名，收窄遍历会把这类节点丢掉——但变暖后的一轮
-/// 由这些记录直接给出接口三元组、容器 ID 与设备接口 GUID，不再为它们打开注册表键，并跨轮复用
-/// <c>Control\DeviceClasses</c> 反向映射。记录按 PnP 实例 ID 限定，设备重新插入或切换模式时 PnP 会改写该 ID，
-/// 因此过期记录绝不会带到另一次连接；记录只是加速器，打开失败时一律回退到完整探测序列。</para>
-/// </summary>
 internal static class WinUsbInventoryCache
 {
-    /// <summary>
-    /// Upper bound on remembered instances; beyond it the oldest-inserted keys are dropped, so recycled
-    /// topology noise cannot grow the cache without limit.
-    /// <para>记住的实例数量上限；超出后丢弃最早插入的键，使被回收的拓扑噪声不会无限撑大缓存。</para>
-    /// </summary>
     private const int Capacity = 1024;
 
-    /// <summary>
-    /// How long the remembered <c>Control\DeviceClasses</c> reverse map stays usable. Device interfaces are
-    /// added and removed by driver installs and mode switches, which the hotplug monitor reports and
-    /// invalidates immediately; the bound only covers the polling fallback, where no event carries a path.
-    /// <para>记住的 <c>Control\DeviceClasses</c> 反向映射可复用的时长。设备接口的增删由驱动安装与模式切换产生，
-    /// 热插拔监视会立刻报告并使其失效；该时限只覆盖没有携带路径信息事件的轮询回退路径。</para>
-    /// </summary>
     private static readonly TimeSpan DeviceClassMapLifetime = TimeSpan.FromSeconds(60);
 
-    /// <summary>
-    /// How long one learned record stays usable even without a device-change event, so a driver rebind that
-    /// reported nothing cannot keep answering with a stale interface triple indefinitely.
-    /// <para>单条已学记录在没有设备变化事件时仍可使用的时长，使一次未上报的驱动重绑不会无限地用过期接口
-    /// 三元组作答。</para>
-    /// </summary>
     private static readonly TimeSpan RecordLifetime = TimeSpan.FromMinutes(10);
 
     private static readonly Lock Sync = new();
 
-    /// <summary>Remembered instances keyed by their PnP instance id.</summary>
     private static readonly Dictionary<string, Record> ByInstance = new(StringComparer.OrdinalIgnoreCase);
 
     private static Dictionary<string, List<Guid>>? _deviceClassGuidMap;
     private static long _deviceClassGuidMapTicks;
     private static bool _completedFullPass;
 
-    /// <summary>
-    /// What one pass learned about one device instance.
-    /// <para>一轮枚举针对一个设备实例所学到的内容。</para>
-    /// </summary>
-    /// <param name="VendorId">Vendor id parsed from the interface path.
-    /// <para>从接口路径解析的厂商 ID。</para></param>
-    /// <param name="ProductId">Product id parsed from the interface path.
-    /// <para>从接口路径解析的产品 ID。</para></param>
-    /// <param name="InterfaceClass">Interface class recovered from <c>CompatibleIDs</c>.
-    /// <para>从 <c>CompatibleIDs</c> 恢复的接口类。</para></param>
-    /// <param name="InterfaceSubClass">Interface subclass recovered from <c>CompatibleIDs</c>.
-    /// <para>从 <c>CompatibleIDs</c> 恢复的接口子类。</para></param>
-    /// <param name="InterfaceProtocol">Interface protocol recovered from <c>CompatibleIDs</c>.
-    /// <para>从 <c>CompatibleIDs</c> 恢复的接口协议。</para></param>
-    /// <param name="MetadataObserved"><see langword="true"/> when the triple was recovered,
-    /// <see langword="false"/> when the node was read and reported none, and <see langword="null"/> when no
-    /// pass has read it yet.
-    /// <para>三元组已恢复时为 <see langword="true"/>，节点已读取但未报告时为 <see langword="false"/>，
-    /// 尚未有任何一轮读取过时为 <see langword="null"/>。</para></param>
-    /// <param name="ContainerId">Container id read for the node, or <see langword="null"/> when the node
-    /// reports none or none was read.
-    /// <para>为该节点读到的容器 ID；节点未报告或尚未读取时为 <see langword="null"/>。</para></param>
-    /// <param name="ContainerRead">Whether a pass already read the container id, so a reported absence is
-    /// not mistaken for an unread one.
-    /// <para>是否已有一轮读取过容器 ID，使「确实没有」不被误认为「尚未读取」。</para></param>
-    /// <param name="BackendKind">Backend the interface was last opened through; empty when it was never
-    /// opened.
-    /// <para>上次打开该接口所用的后端；从未打开时为空。</para></param>
-    /// <param name="InterfaceGuids">Device interface GUIDs the node registers, or <see langword="null"/> when
-    /// no pass has read them yet.
-    /// <para>节点注册的设备接口 GUID；尚未有任何一轮读取过时为 <see langword="null"/>。</para></param>
-    /// <param name="Stamp">Monotonic tick count of the pass that last wrote this record, which bounds how
-    /// long it may answer without a device-change event.
-    /// <para>最后一次写入该记录的遍历单调计数，用于限制在没有设备变化事件时它还能作答多久。</para></param>
     internal sealed record Record(
         ushort VendorId,
         ushort ProductId,
@@ -100,13 +31,6 @@ internal static class WinUsbInventoryCache
         IReadOnlyList<Guid>? InterfaceGuids,
         long Stamp);
 
-    /// <summary>
-    /// Gets whether a complete pass has already been recorded, which lets every later pass run incrementally
-    /// until <see cref="Reset"/>.
-    /// <para>获取是否已记录过一次完整遍历；此后每轮都按增量执行，直到 <see cref="Reset"/>。</para>
-    /// </summary>
-    /// <value><see langword="true"/> once a full pass completed.
-    /// <para>一次全量遍历完成后为 <see langword="true"/>。</para></value>
     internal static bool HasCompletedFullPass
     {
         get
@@ -393,6 +317,7 @@ internal static class WinUsbInventoryCache
         }
     }
 
+    /// <summary>Updates the inventory entry for a device instance. <para>更新设备实例的清单项。</para></summary>
     /// <remarks>
     /// Dictionary insertion order is stable for keys that are never removed, so the first key
     /// is the oldest entry; evicting it bounds growth without a separate timestamp list.

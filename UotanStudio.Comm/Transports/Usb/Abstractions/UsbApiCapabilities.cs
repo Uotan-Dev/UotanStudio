@@ -6,10 +6,6 @@ using UotanStudio.Comm.Transports.Usb.Backend;
 
 namespace UotanStudio.Comm.Transports.Usb.Abstractions;
 
-/// <summary>
-/// Describes the observable capability profile of a USB backend.
-/// <para>描述 USB 后端可观察到的能力轮廓。</para>
-/// </summary>
 internal sealed class UsbApiCapabilities
 {
     /// <summary>
@@ -118,10 +114,6 @@ internal sealed class UsbApiCapabilities
     public IReadOnlyList<UsbBackendCapability>? Backends { get; set; }
 }
 
-/// <summary>
-/// Describes the capability of a single native backend within a multi-backend provider.
-/// <para>描述多后端提供器内部单个原生后端的能力。</para>
-/// </summary>
 internal sealed class UsbBackendCapability
 {
     /// <summary>
@@ -151,10 +143,6 @@ internal sealed class UsbBackendCapability
     public UsbHostForm HostForm { get; set; }
 }
 
-/// <summary>
-/// Provides an explicit capability description for a USB API provider.
-/// <para>为 USB API 提供器提供显式能力描述。</para>
-/// </summary>
 internal interface IUsbApiCapabilityProvider
 {
     /// <summary>

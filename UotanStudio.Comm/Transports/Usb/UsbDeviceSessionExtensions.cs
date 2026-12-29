@@ -3,10 +3,6 @@ using UotanStudio.Comm.Transports.Usb.Abstractions;
 
 namespace UotanStudio.Comm.Transports.Usb;
 
-/// <summary>
-/// Additional read/write helpers for USB sessions.
-/// <para>USB 会话的附加读写辅助方法。</para>
-/// </summary>
 internal static class UsbDeviceSessionExtensions
 {
     extension(IUsbDeviceSession session)

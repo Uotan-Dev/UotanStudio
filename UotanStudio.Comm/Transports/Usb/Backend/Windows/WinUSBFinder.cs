@@ -12,20 +12,12 @@ internal static partial class WinUSBFinder
 {
     private const string PreferWinUsbVidPid = "vid_18d1&pid_d00d";
 
-    /// <summary>Backend tag recorded for an interface opened through WinUSB.
-    /// <para>经 WinUSB 打开的接口所记录的后端标记。</para></summary>
     internal const string BackendWinUsb = "WinUSB";
 
-    /// <summary>Backend tag recorded for an interface served by <c>rockusb.sys</c>.
-    /// <para>由 <c>rockusb.sys</c> 服务的接口所记录的后端标记。</para></summary>
     internal const string BackendRockusb = "Rockusb";
 
-    /// <summary>Backend tag recorded for an interface opened through the legacy driver.
-    /// <para>经 legacy 驱动打开的接口所记录的后端标记。</para></summary>
     internal const string BackendLegacy = "Legacy";
 
-    /// <summary>Backend tag recorded for an interface served by <c>libusb0.sys</c> (the system USB driver-win32).
-    /// <para>由 <c>libusb0.sys</c>（系统 USB 驱动-win32）服务的接口所记录的后端标记。</para></summary>
     internal const string BackendLibusb0 = "Libusb0";
     private const int InterfaceDetailCbSizeX64 = 8;
     private const int InterfaceDetailCbSizeX86 = 6;
@@ -143,11 +135,6 @@ internal static partial class WinUSBFinder
         return devices;
     }
 
-    /// <summary>
-    /// One enumeration pass: whether it may answer from the inventory cache, and which instances it observed
-    /// so the cache can be pruned against reality at the end.
-    /// <para>一次枚举遍历：是否可以用清单缓存作答，以及观测到了哪些实例，以便结束时按真实现场裁剪缓存。</para>
-    /// </summary>
     internal sealed class ScanPass
     {
         private readonly HashSet<string> _observedInstanceIds = new(StringComparer.OrdinalIgnoreCase);
@@ -164,12 +151,8 @@ internal static partial class WinUSBFinder
             Incremental = Unfiltered && WinUsbInventoryCache.HasCompletedFullPass;
         }
 
-        /// <summary>Whether the pass searched the whole tree instead of one exact path.
-        /// <para>本轮是遍历整棵树，还是只查找一条精确路径。</para></summary>
         internal bool Unfiltered { get; }
 
-        /// <summary>Whether cached interface records may stand in for unread registry evidence.
-        /// <para>是否可由缓存的接口记录代替未读的注册表证据。</para></summary>
         internal bool Incremental { get; }
 
         /// <summary>Notes that this pass observed one instance.

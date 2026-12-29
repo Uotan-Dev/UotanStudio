@@ -7,39 +7,6 @@ using UotanStudio.Comm.Transports.Abstractions;
 
 namespace UotanStudio.Comm.Transports.Tcp;
 
-/// <summary>
-/// ADB transport to adbd's Android 11+ secure service (<c>_adb-tls-connect</c>). Constructing or
-/// reconnecting it only establishes the plaintext TCP connection and never writes on the wire, because the
-/// upgrade is driven by the ADB protocol layer in protocol order: the host sends its A_CNXN first, and only a
-/// device that answers with A_STLS gets the 24-byte STLS reply followed by the TLS 1.3 client handshake
-/// presenting the certificate registered during pairing. Plaintext devices therefore keep speaking CNXN/AUTH
-/// on an untouched wire. The device's self-signed server certificate is accepted without validation: adbd
-/// generates a random RSA key per process and rebuilds its certificate with the current time as
-/// <c>notBefore</c> on every handshake, so the certificate differs on each connection and the device, not the
-/// host, is the side that authenticates a key.
-/// <para>直连 adbd Android 11+ 安全服务（<c>_adb-tls-connect</c>）的 ADB 传输。构造或重连只建立明文 TCP
-/// 连接、不在线路上写任何字节，因为升级由 ADB 协议层按协议顺序驱动：主机先发 A_CNXN，只有以 A_STLS
-/// 应答的设备才会收到 24 字节 STLS 回复，随后出示配对阶段登记的证书完成 TLS 1.3 客户端握手。明文设备
-/// 因此在未被触碰的线路上继续使用 CNXN/AUTH。设备自签的服务端证书接受且不校验：adbd 每个进程
-/// 生成随机 RSA 密钥，并在每次握手时以当前时间作为 <c>notBefore</c> 重新生成证书，因此证书每次连接都会变化，
-/// 认证方向是设备校验主机密钥而不是主机校验设备。</para>
-/// <para>The handshake runs on the managed TLS stack on every platform, because the host identity certificate
-/// carries an ephemeral CNG private key on Windows, which the platform stack rejects. The managed stack never
-/// serializes a read against a write, so a read that stays pending while the connection waits for the next ADB
-/// frame does not block the frame the host sends on the same full-duplex link; reads and writes are native
-/// asynchronous operations, each limited by its own deadline. A TLS record layer cannot resume after an
-/// interrupted read, so a deadline is only honoured for a frame that already started arriving (the ADB
-/// connection waits for the next frame without a deadline) and an expired deadline marks the transport dead
-/// instead of leaving a corrupted stream in the pool; TCP keepalive is the liveness backstop for a peer that
-/// vanished while the link was idle. Disconnecting or disposing the transport sends the TLS close_notify alert,
-/// ignoring teardown failures so that releasing the transport never fails.</para>
-/// <para>所有平台都在托管 TLS 栈上完成握手，因为主机身份证书在 Windows 上携带临时 CNG 私钥，而平台栈会拒绝它。
-/// 托管栈从不把一次读取与一次写入串行化，因此当连接等待下一帧 ADB 数据时仍挂起的读取不会阻塞主机在同一全双工链路
-/// 上发出的帧；读写都是原生异步操作，各自受自己的期限限制。TLS 记录层在读取被打断后无法继续，因此期限只对已经
-/// 开始到达的帧生效（ADB 连接等待下一帧时不设期限），期限到达即把传输标记为失效，而不是把损坏的流留在池中；
-/// 链路空闲期间消失的对端由 TCP keepalive 兜底发现。断开或释放传输时发送 TLS close_notify 告警，并忽略拆除
-/// 阶段的失败，保证释放传输永不失败。</para>
-/// </summary>
 internal sealed class AdbTlsTransport : ICommTransport
 {
     private readonly X509Certificate2 _clientCertificate;
@@ -52,13 +19,6 @@ internal sealed class AdbTlsTransport : ICommTransport
     private bool _tlsActive;
     private bool _disposed;
 
-    /// <summary>
-    /// Set once a read or write failed on the established connection, or the TLS connection reported a
-    /// close or failure; <see cref="IsConnected"/> then reports the transport as dead so pooled sessions are
-    /// evicted instead of reused after the device dropped the connection.
-    /// <para>连接建立后读或写失败、或 TLS 连接报告关闭/失败时置位；此后 <see cref="IsConnected"/> 报告传输
-    /// 已失效，使池中的会话被淘汰而不是在设备断开后继续复用。</para>
-    /// </summary>
     private volatile bool _faulted;
 
     /// <summary>
@@ -82,12 +42,6 @@ internal sealed class AdbTlsTransport : ICommTransport
     /// </summary>
     public bool IsConnected => !_disposed && !_faulted && _client is not null;
 
-    /// <summary>
-    /// Gets whether the TLS handshake completed and application data now travels inside the encrypted stream.
-    /// <para>获取 TLS 握手是否已完成、应用数据是否已进入加密流。</para>
-    /// </summary>
-    /// <value><see langword="true"/> after <see cref="UpgradeToTls"/> succeeded.
-    /// <para><see cref="UpgradeToTls"/> 成功后为 <see langword="true"/>。</para></value>
     internal bool IsEncrypted => _tlsActive;
 
     /// <summary>Initializes a new TLS ADB transport and opens only the plaintext TCP connection; the A_STLS/TLS upgrade happens later, when the protocol layer receives the peer's A_STLS after its own A_CNXN.
@@ -597,13 +551,6 @@ internal sealed class AdbTlsTransport : ICommTransport
         }
     }
 
-    /// <summary>
-    /// Accepts whatever self-signed certificate the device presents. adbd regenerates its server certificate on
-    /// every handshake from a random per-process RSA key, so there is no stable identity to validate; the SPAKE2
-    /// pairing password or the registered host key is the actual trust anchor and the device checks the host.
-    /// <para>接受设备出示的任意自签证书。adbd 每次握手都用进程内随机 RSA 密钥重新生成服务端证书，因此没有可校验的
-    /// 稳定身份；真正的信任锚是 SPAKE2 配对密码或已登记的主机密钥，由设备校验主机。</para>
-    /// </summary>
     private sealed class AdbServerCertificateValidator : ICertificateValidator
     {
         /// <inheritdoc />

@@ -360,7 +360,7 @@ public sealed partial class FastbootSession
     /// Erases the specified partition.
     /// <para>擦除指定分区。</para>
     /// </summary>
-    /// <param name="partition">Partition name to erase; resolved against A/B slots like AOSP's <c>erase</c> command, so an explicit slot suffix is kept and a slot-capable name receives the current slot. <para>要擦除的分区名；像 AOSP 的 <c>erase</c> 命令一样按 A/B 槽位解析：显式槽位后缀保持不变，支持槽位的分区追加当前槽位。</para></param>
+    /// <param name="partition">Partition name to erase; resolved against A/B slots, so an explicit slot suffix is kept and a slot-capable name receives the current slot. <para>要擦除的分区名；按 A/B 槽位解析：显式槽位后缀保持不变，支持槽位的分区追加当前槽位。</para></param>
     /// <returns>The parsed erase response. <para>解析后的 erase 响应。</para></returns>
     /// <exception cref="FastbootException">The partition is slot-capable but the current slot cannot be determined. <para>分区支持槽位但无法确定当前槽位。</para></exception>
     /// <exception cref="ObjectDisposedException">The session has been disposed. <para>会话已释放。</para></exception>
@@ -478,7 +478,7 @@ public sealed partial class FastbootSession
     /// Sets the active A/B slot.
     /// <para>设置活跃的 A/B 槽位。</para>
     /// </summary>
-    /// <param name="slot">Slot identifier to activate (for example <c>a</c> or <c>b</c>); one leading underscore is stripped so a raw <c>current-slot</c> value such as <c>_a</c> becomes the single-letter wire form AOSP accepts. <para>要激活的槽位标识（如 <c>a</c> 或 <c>b</c>）；会去除一个前导下划线，使原始 <c>current-slot</c> 值（如 <c>_a</c>）变成 AOSP 接受的单字母线协议形式。</para></param>
+    /// <param name="slot">Slot identifier to activate (for example <c>a</c> or <c>b</c>); one leading underscore is stripped so a raw <c>current-slot</c> value such as <c>_a</c> becomes the single-letter wire form. <para>要激活的槽位标识（如 <c>a</c> 或 <c>b</c>）；会去除一个前导下划线，使原始 <c>current-slot</c> 值（如 <c>_a</c>）变成 单字母线协议形式。</para></param>
     /// <returns>The parsed set-active response. <para>解析后的 set-active 响应。</para></returns>
     public FastbootResponse SetActiveSlot(string slot)
     {

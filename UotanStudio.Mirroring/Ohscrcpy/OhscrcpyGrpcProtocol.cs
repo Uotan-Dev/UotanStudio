@@ -3,27 +3,8 @@ using System.Text;
 
 namespace UotanStudio.Mirroring;
 
-/// <summary>One parsed <c>ReplyMessage</c> from the device gRPC video stream.
-/// <para>设备 gRPC 视频流中解析出的一条 <c>ReplyMessage</c>。</para>
-/// </summary>
-/// <param name="Data">Diagnostic text carried in field 1, or <see langword="null"/>.
-/// <para>字段 1 携带的诊断文本；没有时为 <see langword="null"/>。</para></param>
-/// <param name="ReplyType">Numeric reply type carried in field 2. <para>字段 2 携带的数字回复类型。</para></param>
-/// <param name="VideoPayload">Bytes under the <c>data</c> map key, or <see langword="null"/> when absent.
-/// <para><c>data</c> 映射键下的字节；缺失时为 <see langword="null"/>。</para></param>
 internal sealed record OhscrcpyReply(string? Data, int ReplyType, byte[]? VideoPayload);
 
-/// <summary>
-/// Encodes and decodes the <c>scrcpy.proto</c> messages and gRPC message framing used by the pushed
-/// capture library. <para>编码与解码推送采集库使用的 <c>scrcpy.proto</c> 消息及 gRPC 消息分帧。</para>
-/// </summary>
-/// <remarks>
-/// The device serves a standard gRPC HTTP/2 endpoint. The contract is deliberately limited to what the
-/// extension publishes: an empty request, a server-streaming <c>ReplyMessage</c> whose <c>payload</c> map
-/// carries <c>data</c> bytes, and two unary <c>ReplyEndMessage</c> calls.
-/// <para>设备提供标准 gRPC HTTP/2 端点。契约仅覆盖扩展实际发布的内容：空请求、其 <c>payload</c> 映射携带
-/// <c>data</c> 字节的服务端流 <c>ReplyMessage</c>，以及两个一元 <c>ReplyEndMessage</c> 调用。</para>
-/// </remarks>
 internal static class OhscrcpyGrpcProtocol
 {
     private const int MaximumDiagnosticTextLength = 4096;

@@ -1,14 +1,5 @@
 namespace UotanStudio.Comm.Devices.Services;
 
-/// <summary>
-/// A monotonic generation counter for endpoint releases. Callers rejected with
-/// <see cref="DeviceEndpointBusyException"/> capture the current generation and wait for it to change; a release
-/// always advances the generation and completes every waiter, so a release can never be lost between the rejected
-/// open and the wait registration. No controller state is held while a waiter is blocked.
-/// <para>端点释放的单调代数计数器。被 <see cref="DeviceEndpointBusyException"/> 拒绝的调用方记录当前代数并等待
-/// 其变化；释放总会推进代数并完成所有等待方，因此拒绝开租约与注册等待之间的释放不会丢失。等待方阻塞期间不持有
-/// 控制器状态。</para>
-/// </summary>
 internal sealed class EndpointAvailability
 {
     private readonly Lock _gate = new();

@@ -4,12 +4,6 @@ using UotanStudio.Comm.Transports.Abstractions;
 
 namespace UotanStudio.Comm.Protocols.Fastboot.Transport;
 
-/// <summary>
-/// Fastboot over TCP transport, implementing the fastboot-over-TCP wire protocol
-/// ("FB01" handshake and 8-byte big-endian length-prefixed frames).
-/// <para>基于 TCP 的 Fastboot 传输，实现 fastboot-over-TCP 线协议
-/// （"FB01" 握手与 8 字节大端长度前缀帧）。</para>
-/// </summary>
 internal sealed class FastbootTcpTransport : ICommTransport, IRequestResponseCarrier, ICommTransportCapabilities
 {
     bool IRequestResponseCarrier.IsRequestResponse => false;
@@ -92,15 +86,6 @@ internal sealed class FastbootTcpTransport : ICommTransport, IRequestResponseCar
         }
     }
 
-    /// <summary>
-    /// Gets whether Nagle's algorithm is disabled on the underlying socket.
-    /// <para>获取底层套接字是否已禁用 Nagle 算法。</para>
-    /// </summary>
-    /// <value><see langword="true"/> while the socket sends every write immediately instead of coalescing
-    /// small writes. Fastboot frames write an 8-byte length prefix and its payload as two separate stream
-    /// writes, so a delayed second write costs one extra round trip per command.
-    /// <para>套接字立即发送每次写入而不是合并小写入时为 <see langword="true"/>。fastboot 帧把 8 字节长度
-    /// 前缀与其负载分两次流写入，因此第二次写入被延迟会让每条命令多付一次往返。</para></value>
     internal bool NoDelay => _client.NoDelay;
 
     /// <summary>

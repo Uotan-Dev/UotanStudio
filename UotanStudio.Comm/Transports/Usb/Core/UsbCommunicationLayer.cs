@@ -12,15 +12,6 @@ using UotanStudio.Comm.Transports.Usb.Providers;
 
 namespace UotanStudio.Comm.Transports.Usb.Core;
 
-/// <summary>
-/// Provides USB discovery and API registration operations.
-/// <para>提供 USB 发现与 API 注册能力。</para>
-/// </summary>
-/// <remarks>
-/// Initializes a new communication layer.
-/// <para>初始化新的通信层。</para>
-/// </remarks>
-/// <param name="registry">Optional registry to use. <para>可选注册表实例。</para></param>
 internal sealed class UsbCommunicationLayer(UsbApiRegistry? registry = null)
 {
     private readonly UsbApiRegistry _registry = registry ?? UsbApiRegistry.CreateDefault();

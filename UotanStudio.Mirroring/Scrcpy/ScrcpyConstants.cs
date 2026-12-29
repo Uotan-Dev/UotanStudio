@@ -1,8 +1,8 @@
 namespace UotanStudio.Mirroring;
 
 /// <summary>
-/// scrcpy wire-protocol constants for the 5.x server protocol.
-/// <para>面向 5.x 服务端协议的 scrcpy 线协议常量。</para>
+/// mirroring wire-protocol constants for the 5.x server protocol.
+/// <para>面向 5.x 服务端协议的 投屏 线协议常量。</para>
 /// </summary>
 /// <remarks>
 /// The client protocol is tightly coupled to the deployed server jar; these constants target the

@@ -4,24 +4,6 @@ using UotanStudio.Hash.RockchipCrc32;
 
 namespace UotanStudio.Comm.Protocols.Bootrom;
 
-/// <summary>
-/// Builds the RK28 ID block written at LBA 64, in both the four-header-sector layout and the head/data/code layout.
-/// <para>构建写入 LBA 64 的 RK28 ID block，既支持四个头部扇区的布局，也支持头部/数据/代码布局。</para>
-/// </summary>
-/// <remarks>
-/// The four-header-sector layout uses sectors 0 to 3 for the RK28 headers, loader data follows at sector 4 and
-/// loader code right after it. When the loader's <c>ucRc4Flag</c> is non-zero, loader data and code are
-/// RC4-encrypted first (whole 512-byte sectors only), then sectors 0, 2 and 3 are encrypted while sector 1 stays
-/// plaintext; each of the three CRC-16 values covers a still-plaintext header sector and the boot-code CRC covers the
-/// already encrypted data and code. The head/data/code layout stores the loader head sector range in front of data
-/// and code and has no headers: the same <c>ucRc4Flag</c> rule encrypts head, data and code, but nothing is
-/// checksummed there.
-/// <para>四头部扇区布局在扇区 0 到 3 承载 RK28 头部，loader 数据从扇区 4 开始，loader 代码紧随其后。
-/// loader 的 <c>ucRc4Flag</c> 非 0 时，loader 数据与代码先被 RC4 加密（只处理完整 512 字节扇区），随后加密扇区 0、2、3，
-/// 扇区 1 保持明文；三个 CRC-16 各自覆盖仍为明文的头部扇区，boot code CRC 覆盖已加密的数据与代码。新布局把 loader 头
-/// 头部/数据/代码布局把 loader 头扇区区间放在数据与代码之前且不含头部：同一条 <c>ucRc4Flag</c> 规则加密头部、数据与代码，
-/// 但不做任何校验和。</para>
-/// </remarks>
 internal static class Rk28IdBlock
 {
     /// <summary>

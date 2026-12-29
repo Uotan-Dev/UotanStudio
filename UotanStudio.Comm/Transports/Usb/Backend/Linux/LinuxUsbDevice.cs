@@ -9,61 +9,24 @@ internal class LinuxUsbDevice : UsbDevice
 {
     private const int PlatformDefaultTimeoutMs = UsbTransferPolicies.DefaultTimeoutMs;
 
-    /// <summary>
-    /// Sleep interval between REAPURBNDELAY attempts while confirming a discarded URB.
-    /// <para>确认被丢弃 URB 期间两次 REAPURBNDELAY 尝试之间的休眠间隔。</para>
-    /// </summary>
     private const int UrbDiscardConfirmIntervalMs = 1;
 
-    /// <summary>
-    /// Total budget for confirming a discarded URB; past it the pinned handles are intentionally
-    /// leaked instead of being freed while the kernel may still reference them.
-    /// <para>确认被丢弃 URB 的总时间预算；超过后有意泄漏固定句柄，而不是在内核仍可能引用时释放。</para>
-    /// </summary>
     private const int UrbDiscardConfirmTimeoutMs = 5000;
 
-    /// <summary>
-    /// Maximum duration of one poll slice, bounding how long a wait can block before it observes its own
-    /// completion (which another thread may have reaped and routed), a finite deadline, or cancellation.
-    /// <para>单个 poll 切片的最大时长，限制一次等待在观察自身完成（可能已被另一线程回收并路由）、有限期限或
-    /// 取消之前可以阻塞多久。</para>
-    /// </summary>
     private const int UrbPollSliceMs = 100;
 
     private readonly LinuxUsbFd _fd = new();
 
-    /// <summary>
-    /// Kernel completion of one URB: the status the kernel wrote back (0 = success, otherwise -errno) and the
-    /// number of bytes it transferred.
-    /// <para>单个 URB 的内核完成结果：内核写回的状态（0 表示成功，否则为 -errno）与其传输的字节数。</para>
-    /// </summary>
     private readonly record struct UrbOutcome(int Status, int ActualLength);
 
-    /// <summary>
-    /// Result of one bounded usbfs poll slice: the poll return value, the revents the kernel reported and the
-    /// errno captured when the poll failed.
-    /// <para>单个有界 usbfs poll 切片的结果：poll 返回值、内核报告的 revents，以及 poll 失败时捕获的 errno。</para>
-    /// </summary>
     private readonly record struct PollOutcome(int Result, short Revents, int Errno);
 
-    /// <summary>
-    /// Serializes the shared completion table. usbfs hands out whatever URB has completed on the file
-    /// descriptor, so a reader and a writer can each reap the other's URB; every completed URB is routed to
-    /// the transfer that submitted it instead of belonging to whichever thread reaped it.
-    /// <para>串行化共享的完成表。usbfs 会把该文件描述符上任意已完成的 URB 交出，因此读线程与写线程可能各自
-    /// 回收对方的 URB；每个完成的 URB 都按其提交者路由，而不是归回收它的线程所有。</para>
-    /// </summary>
     private readonly Lock _urbSync = new();
 
     private readonly Dictionary<IntPtr, UrbOutcome> _urbCompletions = [];
 
     private readonly Dictionary<IntPtr, TaskCompletionSource> _urbWaiters = [];
 
-    /// <summary>
-    /// Cached delegate for one full-slice URB poll, created once per device so the slice wait does not
-    /// allocate a fresh closure for every poll slice.
-    /// <para>单个完整 poll 切片使用的缓存委托；每个设备只创建一次，使逐片等待不必为每个切片分配新闭包。</para>
-    /// </summary>
     private readonly Func<PollOutcome> _pollUrbFullSlice;
 
     /// <summary>
@@ -649,7 +612,6 @@ internal class LinuxUsbDevice : UsbDevice
 
     protected override bool IsOpen => !_fd.IsInvalid;
 
-    /// <inheritdoc/>
     internal override bool IsHandleOpen => !_fd.IsInvalid;
 
     protected override bool IsDisconnectionError(int nativeError)
@@ -1169,6 +1131,7 @@ internal class LinuxUsbDevice : UsbDevice
         }
     }
 
+    /// <summary>Routes a completed USB request to its waiter. <para>将已完成的 USB 请求分派给等待方。</para></summary>
     /// <remarks>
     /// Only file the completion while a submitting call still waits for it. A late completion whose
     /// owner already walked away (quarantined handles) is dropped instead of growing the table forever.

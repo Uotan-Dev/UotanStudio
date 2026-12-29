@@ -1,19 +1,7 @@
 namespace UotanStudio.Comm.Routing;
 
-/// <summary>
-/// Event-triggered, bounded probe of the local adb/HDC server endpoints. It keeps the tri-state contract of
-/// <see cref="DebugBridgeRoute.TryProbeAsync"/>: only a refusal means the server is absent, while an unknown
-/// outcome is returned unchanged so the caller retains its last known state. Concurrent triggers share one
-/// in-flight pass instead of opening several sockets for the same event burst.
-/// <para>由事件触发、带时长上限的本机 adb/HDC server 端点探测。它保持
-/// <see cref="DebugBridgeRoute.TryProbeAsync"/> 的三态契约：只有连接被拒绝才表示 server 不存在；
-/// 无结论结果原样返回，由调用方保持上次已知状态。并发触发共享同一次在途轮次，
-/// 不会为同一批事件重复建立多个连接。</para>
-/// </summary>
 internal sealed class DebugBridgeEventProbe
 {
-    /// <summary>Default overall deadline of one event probe pass.
-    /// <para>一次事件探测轮次的默认总时限。</para></summary>
     internal static readonly TimeSpan DefaultDeadline = TimeSpan.FromMilliseconds(500);
 
     private readonly Func<int, CancellationToken, Task<DebugBridgeProbeOutcome>> _probe;
@@ -95,10 +83,6 @@ internal sealed class DebugBridgeEventProbe
     }
 }
 
-/// <summary>Tri-state outcomes of one event-triggered debug bridge probe pass.
-/// <para>一次事件触发的调试桥探测轮次的三态结果。</para></summary>
-/// <param name="Adb">Outcome of the default adb endpoint. <para>默认 adb 端点的结果。</para></param>
-/// <param name="Hdc">Outcome of the default HDC endpoint. <para>默认 HDC 端点的结果。</para></param>
 internal readonly record struct DebugBridgeEventProbeResult(
     DebugBridgeProbeOutcome Adb,
     DebugBridgeProbeOutcome Hdc);

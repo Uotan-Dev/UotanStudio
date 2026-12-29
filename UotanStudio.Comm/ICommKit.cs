@@ -9,11 +9,6 @@ using UotanStudio.Comm.Transports.Usb.Core;
 
 namespace UotanStudio.Comm;
 
-/// <summary>
-/// Exposes the entry points for device discovery, communication, and API registration.
-/// Implementations provide both USB transport access and a dedicated protocol layer.
-/// <para>暴露设备发现、通信与 API 注册的入口。实现类同时提供 USB 传输访问与专用协议层。</para>
-/// </summary>
 internal interface ICommKit
 {
     /// <summary>

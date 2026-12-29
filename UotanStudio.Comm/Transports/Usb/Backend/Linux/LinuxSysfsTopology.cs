@@ -7,118 +7,49 @@ using UotanStudio.Comm.Transports.Usb.Abstractions;
 
 namespace UotanStudio.Comm.Transports.Usb.Backend.Linux;
 
-/// <summary>
-/// The raw text read from one sysfs directory (a USB root hub, USB device, interface function or PCI host
-/// controller). Property names follow the sysfs file names and every value keeps the text found in the file
-/// until <see cref="LinuxSysfsTopology.Shape"/> parses it; attributes that cannot be read or parsed stay
-/// <see langword="null"/> instead of being invented.
-/// <para>一个 sysfs 目录（USB 根集线器、USB 设备、接口功能或 PCI 主机控制器）读到的原始文本。属性名沿用
-/// sysfs 文件名，取值保持文件里的文本形式，直到 <see cref="LinuxSysfsTopology.Shape"/> 才解析；读不到或
-/// 不可解析的属性一律保持 <see langword="null"/>，不伪造默认值。</para>
-/// </summary>
 internal sealed record LinuxSysfsEntry
 {
-    /// <summary>The sysfs path used as the stable node identity. <para>作为节点稳定标识的 sysfs 路径。</para></summary>
-    /// <value>The resolved sysfs path, or the enumerated path when it is not a link. <para>已解析的 sysfs 路径；条目不是链接时即为枚举到的路径。</para></value>
     internal required string InstanceId { get; init; }
 
-    /// <summary>The sysfs directory base name that carries the topology role. <para>承载拓扑角色的 sysfs 目录名。</para></summary>
-    /// <value>A name such as <c>usb1</c>, <c>1-2</c>, <c>1-2.3</c>, <c>1-2:1.0</c> or <c>0000:00:14.0</c>. <para>形如 <c>usb1</c>、<c>1-2</c>、<c>1-2.3</c>、<c>1-2:1.0</c> 或 <c>0000:00:14.0</c> 的目录名。</para></value>
     internal required string Name { get; init; }
 
-    /// <summary>The path as enumerated under the devices root. <para>设备根目录下枚举到的路径。</para></summary>
-    /// <value>The enumerated path, or <see langword="null"/> for an ancestor discovered through a real path. Only
-    /// reported as a location when it differs from <see cref="InstanceId"/>.
-    /// <para>枚举到的路径；经真实路径发现的祖先节点为 <see langword="null"/>。仅当与 <see cref="InstanceId"/>
-    /// 不同时才作为位置上报。</para></value>
     internal string? LinkPath { get; init; }
 
-    /// <summary>The parent node identity, attached once the whole directory set is known. <para>父节点标识；在整套目录已知后写入。</para></summary>
-    /// <value>The parent identity or <see langword="null"/> for a top-level node. <para>父标识；顶层节点为 <see langword="null"/>。</para></value>
     internal string? ParentInstanceId { get; init; }
 
-    /// <summary>The <c>idVendor</c> text, or <c>vendor</c> on a PCI function. <para><c>idVendor</c> 文本；PCI 功能节点上为 <c>vendor</c>。</para></summary>
-    /// <value>The hexadecimal attribute text or <see langword="null"/>. <para>十六进制属性文本或 <see langword="null"/>。</para></value>
     internal string? IdVendor { get; init; }
 
-    /// <summary>The <c>idProduct</c> text, or <c>device</c> on a PCI function. <para><c>idProduct</c> 文本；PCI 功能节点上为 <c>device</c>。</para></summary>
-    /// <value>The hexadecimal attribute text or <see langword="null"/>. <para>十六进制属性文本或 <see langword="null"/>。</para></value>
     internal string? IdProduct { get; init; }
 
-    /// <summary>The <c>bcdDevice</c> text. <para><c>bcdDevice</c> 文本。</para></summary>
-    /// <value>The release text as sysfs prints it or <see langword="null"/>. <para>sysfs 给出的版本文本或 <see langword="null"/>。</para></value>
     internal string? BcdDevice { get; init; }
 
-    /// <summary>The <c>serial</c> text. <para><c>serial</c> 文本。</para></summary>
-    /// <value>The serial number or <see langword="null"/>. <para>序列号或 <see langword="null"/>。</para></value>
     internal string? Serial { get; init; }
 
-    /// <summary>The <c>manufacturer</c> string descriptor. <para><c>manufacturer</c> 字符串描述符。</para></summary>
-    /// <value>The manufacturer text or <see langword="null"/>. <para>厂商文本或 <see langword="null"/>。</para></value>
     internal string? Manufacturer { get; init; }
 
-    /// <summary>The <c>product</c> string descriptor. <para><c>product</c> 字符串描述符。</para></summary>
-    /// <value>The product text or <see langword="null"/>. <para>产品文本或 <see langword="null"/>。</para></value>
     internal string? Product { get; init; }
 
-    /// <summary>The <c>speed</c> text in Mbps. <para><c>speed</c> 文本，单位为 Mbps。</para></summary>
-    /// <value>A decimal rate such as <c>480</c> or <c>1.5</c>, or <see langword="null"/>. <para>形如 <c>480</c> 或 <c>1.5</c> 的十进制速率或 <see langword="null"/>。</para></value>
     internal string? Speed { get; init; }
 
-    /// <summary>The <c>bDeviceClass</c> text, or <c>class</c> on a PCI function. <para><c>bDeviceClass</c> 文本；PCI 功能节点上为 <c>class</c>。</para></summary>
-    /// <value>The hexadecimal attribute text or <see langword="null"/>. <para>十六进制属性文本或 <see langword="null"/>。</para></value>
     internal string? BDeviceClass { get; init; }
 
-    /// <summary>The <c>busnum</c> text. <para><c>busnum</c> 文本。</para></summary>
-    /// <value>The decimal bus number or <see langword="null"/>. <para>十进制总线号或 <see langword="null"/>。</para></value>
     internal string? Busnum { get; init; }
 
-    /// <summary>The <c>devnum</c> text. <para><c>devnum</c> 文本。</para></summary>
-    /// <value>The decimal device address or <see langword="null"/>. <para>十进制设备地址或 <see langword="null"/>。</para></value>
     internal string? Devnum { get; init; }
 
-    /// <summary>The <c>bInterfaceClass</c> text of an interface directory. <para>接口目录的 <c>bInterfaceClass</c> 文本。</para></summary>
-    /// <value>The hexadecimal class text or <see langword="null"/>. <para>十六进制类文本或 <see langword="null"/>。</para></value>
     internal string? BInterfaceClass { get; init; }
 
-    /// <summary>The <c>bInterfaceSubClass</c> text of an interface directory. <para>接口目录的 <c>bInterfaceSubClass</c> 文本。</para></summary>
-    /// <value>The hexadecimal subclass text or <see langword="null"/>. <para>十六进制子类文本或 <see langword="null"/>。</para></value>
     internal string? BInterfaceSubClass { get; init; }
 
-    /// <summary>The <c>bInterfaceProtocol</c> text of an interface directory. <para>接口目录的 <c>bInterfaceProtocol</c> 文本。</para></summary>
-    /// <value>The hexadecimal protocol text or <see langword="null"/>. <para>十六进制协议文本或 <see langword="null"/>。</para></value>
     internal string? BInterfaceProtocol { get; init; }
 
-    /// <summary>The <c>interface</c> string descriptor of an interface directory. <para>接口目录的 <c>interface</c> 字符串描述符。</para></summary>
-    /// <value>The interface name text or <see langword="null"/>. <para>接口名文本或 <see langword="null"/>。</para></value>
     internal string? InterfaceDescription { get; init; }
 
-    /// <summary>The bound kernel module name resolved from the <c>driver</c> entry. <para>由 <c>driver</c> 条目解析出的已绑定内核模块名。</para></summary>
-    /// <value>The module name or <see langword="null"/> when no driver is bound. <para>模块名；未绑定驱动时为 <see langword="null"/>。</para></value>
     internal string? Driver { get; init; }
 }
 
-/// <summary>
-/// The sysfs directory to shared topology node read and shaping layer. The directory naming rules
-/// (<c>usbN</c> root hubs, <c>N-M</c> and <c>N-M.M</c> port-chain devices, <c>N-M:1.K</c> interface
-/// functions, <c>0000:00:14.0</c> PCI functions), attribute text parsing, the speed thresholds, driver
-/// binding and parentage resolution all live here, so a temp directory of regular files verifies it
-/// completely without a real <c>/sys</c>. This layer only reads attribute files: it never opens a device
-/// node, never issues an ioctl and never mounts anything, and a missing or unreadable attribute degrades
-/// to <see langword="null"/> instead of throwing. Vendor, product, release, the interface triple, the
-/// fallback role and protocol classification are still unified by <see cref="UsbTopologyNodes.Create"/>;
-/// this layer writes only the values it read and marks the role explicitly where sysfs already states it.
-/// <para>sysfs 目录到统一拓扑节点的读取与塑形层。目录名规则（<c>usbN</c> 根集线器、<c>N-M</c> 与
-/// <c>N-M.M</c> 端口链设备、<c>N-M:1.K</c> 接口功能、<c>0000:00:14.0</c> PCI 功能）、属性文本解析、速度阈值、
-/// 驱动绑定与父链推导都集中在这里，因此临时目录里的普通文件即可完整验证，无需真实 <c>/sys</c>。
-/// 本层只读属性文件：不打开设备节点、不执行 ioctl、不挂载任何文件系统；缺失或不可读的属性降级为
-/// <see langword="null"/> 而不抛异常。厂商/产品/版本/接口三元组、角色兜底与协议分类仍由
-/// <see cref="UsbTopologyNodes.Create"/> 统一补齐，本层只写自己读到的原始值并显式标注已确定的角色。</para>
-/// </summary>
 internal static class LinuxSysfsTopology
 {
-    /// <summary>The sysfs USB devices root the backend enumerates by default. <para>后端默认枚举的 sysfs USB 设备根目录。</para></summary>
-    /// <value>The absolute sysfs path. <para>sysfs 绝对路径。</para></value>
     internal const string DefaultDevicesRoot = "/sys/bus/usb/devices";
 
     private const int MaximumAttributeValueLength = 4096;

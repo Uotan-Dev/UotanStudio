@@ -3,13 +3,6 @@ using UotanStudio.Comm.Transports.Usb.Abstractions;
 
 namespace UotanStudio.Comm.Protocols.Sunxi;
 
-/// <summary>
-/// Byte-exact builders and parsers of the eFEX frames: the 32-byte bulk request header that wraps
-/// every FEL exchange, the 16-byte inner FEL request, the 20-byte FES transfer header, the 13-byte
-/// bulk response, and the fixed-size identity and verification payloads.
-/// <para>eFEX 帧的逐字节构造与解析：包裹每次 FEL 交互的 32 字节批量请求头、16 字节内层 FEL 请求、
-/// 20 字节 FES 传输头、13 字节批量响应，以及定长的身份与校验负载。</para>
-/// </summary>
 internal static class SunxiEfexFrames
 {
     /// <summary>Bulk request type byte of a host-to-device data stage. <para>主机到设备数据阶段的批量请求类型字节。</para></summary>
@@ -21,9 +14,9 @@ internal static class SunxiEfexFrames
     /// <summary>
     /// Writes the 32-byte bulk request header. The device reads the payload length from offset 8, the
     /// command-package length from offset 15 and the request type from the first command byte; the payload
-    /// length is repeated at offset 18 the way the vendor reference tool writes it.
+    /// length is repeated at offset 18.
     /// <para>写入 32 字节批量请求头。设备从偏移 8 读取负载长度、从偏移 15 读取命令包长度、从命令首字节读取
-    /// 请求类型；负载长度按厂商参考工具的写法在偏移 18 处重复一次。</para>
+    /// 请求类型；负载长度在偏移 18 处重复一次。</para>
     /// </summary>
     /// <param name="destination">Destination span of at least 32 bytes. <para>至少 32 字节的目标跨度。</para></param>
     /// <param name="request">Request type, <see cref="WriteRequest"/> or <see cref="ReadRequest"/>.
@@ -199,10 +192,6 @@ internal static class SunxiEfexFrames
     }
 }
 
-/// <summary>
-/// Minimal bulk transfer surface the eFEX sessions need, so the protocol is testable without a device.
-/// <para>eFEX 会话所需的最小批量传输面，使协议无需设备即可测试。</para>
-/// </summary>
 internal interface ISunxiEfexTransport
 {
     /// <summary>Writes one complete buffer to the OUT endpoint. <para>把一个完整缓冲区写入 OUT 端点。</para></summary>
@@ -222,10 +211,6 @@ internal interface ISunxiEfexTransport
     Task<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken, int? timeoutMilliseconds = null);
 }
 
-/// <summary>
-/// Adapter that runs the eFEX sessions over an opened USB device session.
-/// <para>把 eFEX 会话跑在已打开的 USB 设备会话之上的适配器。</para>
-/// </summary>
 internal sealed class SunxiEfexUsbTransport(IUsbDeviceSession session) : ISunxiEfexTransport
 {
     /// <summary>

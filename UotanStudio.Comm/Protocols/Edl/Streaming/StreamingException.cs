@@ -1,12 +1,5 @@
 namespace UotanStudio.Comm.Protocols.Edl.Streaming;
 
-/// <summary>
-/// Exception thrown when a Streaming DLOAD protocol operation fails: a malformed HDLC frame, an
-/// unexpected DIAG response identifier, a NAK-mapped status, or a violated address, length, or
-/// partition-table bound.
-/// <para>Streaming DLOAD（流式下载）协议操作失败时抛出的异常：HDLC 帧格式错误、DIAG 响应号不符、
-/// 映射为失败的 NAK 状态，或违反地址、长度、分区表边界。</para>
-/// </summary>
 internal sealed class StreamingException : EdlException
 {
     /// <summary>
