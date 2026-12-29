@@ -591,6 +591,9 @@ Author: 暮间雾
   <data name="Flash_DeviceStatusEmpty" xml:space="preserve">
     <value>No device status available</value>
   </data>
+  <data name="Flash_TargetConflict" xml:space="preserve">
+    <value>Conflicting device requirements</value>
+  </data>
   <data name="Flash_ModeMismatch" xml:space="preserve">
     <value>The selected device mode or its permissions do not support this package and operation.</value>
   </data>
@@ -611,6 +614,9 @@ Author: 暮间雾
   </data>
   <data name="Flash_EraseData" xml:space="preserve">
     <value>Wipe user data</value>
+  </data>
+  <data name="Flash_RebootAfterHint" xml:space="preserve">
+    <value>After a successful flash, Amlogic, UNISOC and Allwinner devices reboot if checked and power off otherwise.</value>
   </data>
   <data name="Flash_RebootAfter" xml:space="preserve">
     <value>Reboot after flashing</value>
@@ -763,7 +769,7 @@ Author: 暮间雾
     <value>Continue after a failed partition</value>
   </data>
   <data name="Flash_Mtk" xml:space="preserve">
-    <value>Mediatek</value>
+    <value>MediaTek</value>
   </data>
   <data name="Flash_MtkDaFile" xml:space="preserve">
     <value>Select DA/loader</value>
@@ -774,8 +780,20 @@ Author: 暮间雾
   <data name="Flash_MtkEntryIndex" xml:space="preserve">
     <value>Loader entry</value>
   </data>
+  <data name="Flash_MtkDuplicateResource" xml:space="preserve">
+    <value>More than one file or directory for the same MTK command.</value>
+  </data>
+  <data name="Flash_MtkResourceInvalid" xml:space="preserve">
+    <value>Invalid MTK file or directory.</value>
+  </data>
+  <data name="Flash_MtkResourcesChanged" xml:space="preserve">
+    <value>MTK resources changed. Select the files again.</value>
+  </data>
+  <data name="Flash_MtkResourceReady" xml:space="preserve">
+    <value>Ready</value>
+  </data>
   <data name="Flash_MtkProtocol" xml:space="preserve">
-    <value>Download agent</value>
+    <value>Protocol type</value>
   </data>
   <data name="Flash_MtkProtocolXFlash" xml:space="preserve">
     <value>XFlash (current chips)</value>
@@ -785,6 +803,24 @@ Author: 暮间雾
   </data>
   <data name="Flash_MtkProtocolXml" xml:space="preserve">
     <value>XML DA (region-named agent)</value>
+  </data>
+  <data name="Flash_MtkProtocolLegacyIoT" xml:space="preserve">
+    <value>Legacy IoT DA (NOR)</value>
+  </data>
+  <data name="Flash_MtkIoTUnsupported" xml:space="preserve">
+    <value>This operation is not supported for the selected Legacy IoT device.</value>
+  </data>
+  <data name="Flash_MtkIoTConfirm" xml:space="preserve">
+    <value>Send the IoT DA to the device and initialize NOR flash?</value>
+  </data>
+  <data name="Flash_MtkIoTBase" xml:space="preserve">
+    <value>NOR physical base</value>
+  </data>
+  <data name="Flash_MtkIoTCapacity" xml:space="preserve">
+    <value>NOR capacity</value>
+  </data>
+  <data name="Flash_MtkIoTFlashId" xml:space="preserve">
+    <value>NOR flash ID</value>
   </data>
   <data name="Flash_MtkStorageKind" xml:space="preserve">
     <value>Storage type</value>
@@ -871,7 +907,7 @@ Author: 暮间雾
     <value>The Legacy download agent only serves eMMC; choose XFlash or the XML agent for UFS.</value>
   </data>
   <data name="Flash_MtkLegacyGroup" xml:space="preserve">
-    <value>Legacy DA advanced settings</value>
+    <value>Legacy download-agent wire parameters</value>
   </data>
   <data name="Flash_MtkLegacyNorSelect" xml:space="preserve">
     <value>NOR chip select (hexadecimal)</value>
@@ -889,7 +925,7 @@ Author: 暮间雾
     <value>NAND BMT pool bytes</value>
   </data>
   <data name="Flash_MtkLegacyCompletion" xml:space="preserve">
-    <value>Transfer completion mode</value>
+    <value>Completion profile</value>
   </data>
   <data name="Flash_MtkLegacyAgentPacket" xml:space="preserve">
     <value>Agent packet length (bytes)</value>
@@ -934,7 +970,7 @@ Author: 暮间雾
     <value>Dumped {0}: {1} bytes, SHA-256 {2}</value>
   </data>
   <data name="Flash_EdlReadLun" xml:space="preserve">
-    <value>Back up entire LUN</value>
+    <value>Dump selected LUN to file</value>
   </data>
   <data name="Flash_EdlBootableValueHint" xml:space="preserve">
     <value>LUN (0-255)</value>
@@ -949,10 +985,10 @@ Author: 暮间雾
     <value>Partition name</value>
   </data>
   <data name="Flash_EdlPartitionDigest" xml:space="preserve">
-    <value>SHA-256 of one selected partition</value>
+    <value>Read SHA-256</value>
   </data>
   <data name="Flash_EdlDigestPartitionMissing" xml:space="preserve">
-    <value>Select exactly one valid partition.</value>
+    <value>Enter the partition whose digest should be read.</value>
   </data>
   <data name="Flash_EdlAllowStreamDload" xml:space="preserve">
     <value>Allow Streaming DLOAD for command-mode targets
@@ -990,56 +1026,11 @@ Author: 暮间雾
   <data name="Flash_EdlReadbackSelected" xml:space="preserve">
     <value>Read back selected partitions</value>
   </data>
-  <data name="Flash_EdlGenerateXml" xml:space="preserve">
-    <value>Generate rawprogram.xml on backup</value>
-  </data>
-  <data name="Flash_EdlGeneralizedXml" xml:space="preserve">
-    <value>Adapt XML to storage size</value>
-  </data>
-  <data name="Flash_EdlBootImageHint" xml:space="preserve">
-    <value>Bootloader control image (8192-byte misc image)</value>
-  </data>
-  <data name="Flash_EdlBootImageChoose" xml:space="preserve">
-    <value>Choose boot image</value>
-  </data>
-  <data name="Flash_EdlBootImageWritten" xml:space="preserve">
-    <value>Wrote the bootloader control block to misc (LUN {0}, sector {1}, {2} sector(s)).</value>
-  </data>
   <data name="Flash_EdlInfoDone" xml:space="preserve">
     <value>Read {0} device-information row(s).</value>
   </data>
   <data name="Flash_EdlInfoEmpty" xml:space="preserve">
     <value>The target returned no readable device information.</value>
-  </data>
-  <data name="Flash_EdlRebootTarget" xml:space="preserve">
-    <value>Reboot target mode</value>
-  </data>
-  <data name="Flash_EdlRebootTargetGo" xml:space="preserve">
-    <value>Reboot to mode</value>
-  </data>
-  <data name="Flash_EdlRebootTargetConfirm" xml:space="preserve">
-    <value>The device reboots into the selected target mode, and the current connection session ends with it. Continue?</value>
-  </data>
-  <data name="Flash_EdlRebootTargetDone" xml:space="preserve">
-    <value>Requested a reboot into the target mode.</value>
-  </data>
-  <data name="Flash_EdlRebootTargetMissingMisc" xml:space="preserve">
-    <value>The target mode needs a misc boot image, none was provided, so no command was sent.</value>
-  </data>
-  <data name="Flash_EdlRebootSystem" xml:space="preserve">
-    <value>System</value>
-  </data>
-  <data name="Flash_EdlRebootRecovery" xml:space="preserve">
-    <value>Recovery</value>
-  </data>
-  <data name="Flash_EdlRebootFastbootd" xml:space="preserve">
-    <value>Fastbootd</value>
-  </data>
-  <data name="Flash_EdlRebootEdl" xml:space="preserve">
-    <value>EDL</value>
-  </data>
-  <data name="Flash_EdlRebootPowerOff" xml:space="preserve">
-    <value>Power off</value>
   </data>
   <data name="Flash_EdlInfo_Protocol" xml:space="preserve">
     <value>Protocol state</value>
@@ -1117,7 +1108,7 @@ Author: 暮间雾
     <value>Auto</value>
   </data>
   <data name="Flash_EdlStorageType" xml:space="preserve">
-    <value>Storage type</value>
+    <value>Storage target</value>
   </data>
   <data name="Flash_EdlStorageTargetUfs" xml:space="preserve">
     <value>UFS</value>
@@ -1138,16 +1129,16 @@ Author: 暮间雾
     <value>Sector size</value>
   </data>
   <data name="Flash_EdlSlot" xml:space="preserve">
-    <value>Firehose programming slot</value>
+    <value>A/B slot</value>
   </data>
   <data name="Flash_EdlWipeFirst" xml:space="preserve">
-    <value>Leading sectors to zero per LUN</value>
+    <value>Leading wipe sectors</value>
   </data>
   <data name="Flash_EdlWipeFirstInvalid" xml:space="preserve">
     <value>Leading wipe sectors must be 0 or a positive integer.</value>
   </data>
   <data name="Flash_EdlMaxPayload" xml:space="preserve">
-    <value>Write chunk limit (bytes)</value>
+    <value>Write chunk limit</value>
   </data>
   <data name="Flash_EdlMaxPayloadInvalid" xml:space="preserve">
     <value>The write chunk limit must be a multiple of 512 between 512 and 16777216 bytes.</value>
@@ -1182,9 +1173,6 @@ Author: 暮间雾
   <data name="Flash_EdlGptEntrySizeInvalid" xml:space="preserve">
     <value>The partition entry size must be 0 to keep the header value, or a power of two from 128 through 4096.</value>
   </data>
-  <data name="Flash_EdlReset" xml:space="preserve">
-    <value>Reboot device</value>
-  </data>
   <data name="Flash_EdlErase" xml:space="preserve">
     <value>Erase selected partitions</value>
   </data>
@@ -1199,12 +1187,6 @@ Author: 暮间雾
   </data>
   <data name="Flash_VendorExtractOnly" xml:space="preserve">
     <value>This package supports extraction only. Save the selected images and flash them over Fastboot, or load an EDL rawprogram package.</value>
-  </data>
-  <data name="Flash_EdlResetConfirm" xml:space="preserve">
-    <value>The bootable storage is set on a best-effort basis, then the device is reset over firehose. Continue?</value>
-  </data>
-  <data name="Flash_EdlResetDone" xml:space="preserve">
-    <value>Device reset requested.</value>
   </data>
 
 
@@ -3295,6 +3277,21 @@ They cannot be imported into a sub-project unpacked from a container. Create a n
   <data name="UserError_Io" xml:space="preserve">
     <value>The read or write operation failed. Check the path, available storage, and device connection.</value>
   </data>
+  <data name="ErrorCode_comm_hisi_unconfirmed" xml:space="preserve">
+    <value>Confirm the Kirin VCOM download before sending the image.</value>
+  </data>
+  <data name="ErrorCode_comm_hisi_image_invalid" xml:space="preserve">
+    <value>The image size or SHA-256 digest does not match the expected value.</value>
+  </data>
+  <data name="ErrorCode_comm_hisi_write_failed" xml:space="preserve">
+    <value>The Kirin VCOM frame was not sent in full. Reconnect the device.</value>
+  </data>
+  <data name="ErrorCode_comm_hisi_timeout" xml:space="preserve">
+    <value>The Kirin VCOM device did not respond in time.</value>
+  </data>
+  <data name="ErrorCode_comm_hisi_ack_invalid" xml:space="preserve">
+    <value>The Kirin VCOM device returned an unexpected acknowledgement.</value>
+  </data>
   <data name="ErrorCode_comp_general_compress_failed" xml:space="preserve">
     <value>The compression step failed.</value>
   </data>
@@ -3818,9 +3815,6 @@ They cannot be imported into a sub-project unpacked from a container. Create a n
   <data name="Flash_EdlProgrammerTooLarge" xml:space="preserve">
     <value>Cannot accept {0}: the file is empty or exceeds the 256 MiB programmer ceiling.</value>
   </data>
-  <data name="Flash_EdlProgrammerPathHint" xml:space="preserve">
-    <value>Programmer file path</value>
-  </data>
   <data name="Flash_MtkDaHint" xml:space="preserve">
     <value>DA file path</value>
   </data>
@@ -3854,9 +3848,6 @@ They cannot be imported into a sub-project unpacked from a container. Create a n
   </data>
   <data name="Flash_EdlChooseSignature" xml:space="preserve">
     <value>Choose Signature</value>
-  </data>
-  <data name="Flash_EdlSignatureClear" xml:space="preserve">
-    <value>Clear</value>
   </data>
   <data name="Flash_EdlSignatureInvalid" xml:space="preserve">
     <value>Cannot accept {0}: the signature file must consist of 256-byte blocks and stay within 1 MiB.</value>
@@ -4263,9 +4254,6 @@ They cannot be imported into a sub-project unpacked from a container. Create a n
   <data name="Flash_AmlogicVerify" xml:space="preserve">
     <value>Verify after writing</value>
   </data>
-  <data name="Flash_AmlogicReboot" xml:space="preserve">
-    <value>Reboot when done</value>
-  </data>
   <data name="Flash_AmlogicEraseOn" xml:space="preserve">
     <value>yes</value>
   </data>
@@ -4321,7 +4309,7 @@ They cannot be imported into a sub-project unpacked from a container. Create a n
     <value>FEL is the USB boot ROM mode; FES is the U-Boot service mode. Flash an IMAGEWTY package once the device runs FES.</value>
   </data>
   <data name="Flash_SunxiHintFel" xml:space="preserve">
-    <value>The device is in FEL mode: the FEL memory tools and the FES service switch are available; package flashing and partition read-back need the FES service first.</value>
+    <value>Device in FEL mode. Select files for the FSE1 (or FES1) and UBOOT commands in the main table, then click Send Loader to start FES.</value>
   </data>
   <data name="Flash_SunxiHintFes" xml:space="preserve">
     <value>The device runs the FES service: the package flash and the partition read-back in the shared actions are ready.</value>
@@ -4366,7 +4354,7 @@ They cannot be imported into a sub-project unpacked from a container. Create a n
     <value>Uploads the FES1 loader and the service payload to the selected Allwinner device and executes them, so the device re-enumerates as FES. Uploaded code can leave the device in any state and this cannot be undone.</value>
   </data>
   <data name="Flash_SunxiFlashSourceHint" xml:space="preserve">
-    <value>The IMAGEWTY package is loaded through the file picker above and parsed into the partition list; tick rows for a partial flash, leave every row unticked to write all partitions.</value>
+    <value>Load the IMAGEWTY package above and select the partitions to write. An empty selection does not flash anything.</value>
   </data>
   <data name="Flash_SunxiFlash" xml:space="preserve">
     <value>Flash package</value>
@@ -4395,20 +4383,11 @@ They cannot be imported into a sub-project unpacked from a container. Create a n
   <data name="Flash_SunxiModeKeepData" xml:space="preserve">
     <value>Keep user data</value>
   </data>
-  <data name="Flash_SunxiPostAction" xml:space="preserve">
-    <value>After flashing</value>
-  </data>
-  <data name="Flash_SunxiPostReboot" xml:space="preserve">
-    <value>Reboot</value>
-  </data>
-  <data name="Flash_SunxiPostPowerOff" xml:space="preserve">
-    <value>Power off</value>
-  </data>
   <data name="Flash_SunxiFlashNeedsFes" xml:space="preserve">
-    <value>The flash action needs the FES service: start it from the Allwinner section first.</value>
+    <value>Flashing requires FES. Click Send Loader to start FES first.</value>
   </data>
   <data name="Flash_SunxiReadbackNeedsFes" xml:space="preserve">
-    <value>The read-back needs the FES service: start it from the Allwinner section first.</value>
+    <value>Read-back requires FES. Click Send Loader to start FES first.</value>
   </data>
   <data name="Flash_SunxiReadbackDone" xml:space="preserve">
     <value>Read back {0} → {1}</value>
@@ -4506,7 +4485,7 @@ They cannot be imported into a sub-project unpacked from a container. Create a n
     <value>Secure word</value>
   </data>
   <data name="Flash_Tegra" xml:space="preserve">
-    <value>NVIDIA Tegra</value>
+    <value>NVIDIA</value>
   </data>
   <data name="Flash_TegraInfo_Stage" xml:space="preserve">
     <value>Stage</value>
@@ -4516,9 +4495,6 @@ They cannot be imported into a sub-project unpacked from a container. Create a n
   </data>
   <data name="Flash_TegraStageRcm" xml:space="preserve">
     <value>RCM (APX)</value>
-  </data>
-  <data name="Flash_TegraRcmHint" xml:space="preserve">
-    <value>RCM does not support these reboot commands or generic storage operations.</value>
   </data>
   <data name="Flash_TegraRebootNeedsAdb" xml:space="preserve">
     <value>A Tegra reboot target needs a live Android endpoint; a download port cannot be asked to reboot.</value>
@@ -4533,7 +4509,7 @@ They cannot be imported into a sub-project unpacked from a container. Create a n
     <value>Reboot targets</value>
   </data>
   <data name="Flash_TegraEnterRcm" xml:space="preserve">
-    <value>Force recovery (RCM)</value>
+    <value>Enter RCM (APX)</value>
   </data>
   <data name="Flash_TegraRebootBootloader" xml:space="preserve">
     <value>Reboot to bootloader</value>
@@ -4545,7 +4521,7 @@ They cannot be imported into a sub-project unpacked from a container. Create a n
     <value>Force recovery</value>
   </data>
   <data name="Flash_Unisoc" xml:space="preserve">
-    <value>UNISOC (Spreadtrum)</value>
+    <value>UNISOC</value>
   </data>
   <data name="Flash_UnisocHint" xml:space="preserve">
     <value>Storage actions require FDL2; the loaded PAC package supplies the loaders that bring the link to that stage.</value>
@@ -4567,15 +4543,6 @@ They cannot be imported into a sub-project unpacked from a container. Create a n
   </data>
   <data name="Flash_UnisocModeFullErase" xml:space="preserve">
     <value>Erase every partition</value>
-  </data>
-  <data name="Flash_UnisocPostAction" xml:space="preserve">
-    <value>After flash</value>
-  </data>
-  <data name="Flash_UnisocPostReboot" xml:space="preserve">
-    <value>Reboot</value>
-  </data>
-  <data name="Flash_UnisocPostPowerOff" xml:space="preserve">
-    <value>Power off</value>
   </data>
   <data name="Flash_UnisocEraseConfirmTitle" xml:space="preserve">
     <value>Erase partition</value>
@@ -5325,7 +5292,7 @@ They cannot be imported into a sub-project unpacked from a container. Create a n
     <value>Generate flash plan</value>
   </data>
   <data name="Flash_GenerateFlashPlanTip" xml:space="preserve">
-    <value>Generate XML and corresponding configuration files</value>
+    <value>Generate a flash plan when loading a payload, or generalized rawprogram XML when reading back EDL partitions.</value>
   </data>
   <data name="Flash_FlashPlanGenerated" xml:space="preserve">
     <value>Flash plan generated: {0}</value>
@@ -5387,81 +5354,6 @@ They cannot be imported into a sub-project unpacked from a container. Create a n
   <data name="Toolbar_More" xml:space="preserve">
     <value>More actions</value>
   </data>
-  <data name="Flash_GroupStorage" xml:space="preserve">
-    <value>Storage</value>
-  </data>
-  <data name="Flash_GroupWrite" xml:space="preserve">
-    <value>Bundle write policy</value>
-  </data>
-  <data name="Flash_GroupRead" xml:space="preserve">
-    <value>Partition backup</value>
-  </data>
-  <data name="Flash_GroupPower" xml:space="preserve">
-    <value>Power and reboot</value>
-  </data>
-  <data name="Flash_GroupAuth" xml:space="preserve">
-    <value>Authentication and signatures</value>
-  </data>
-  <data name="Flash_GroupTransfer" xml:space="preserve">
-    <value>Advanced transfer settings</value>
-  </data>
-  <data name="Flash_GroupGpt" xml:space="preserve">
-    <value>GPT overrides</value>
-  </data>
-  <data name="Flash_GroupCompatibility" xml:space="preserve">
-    <value>Compatibility</value>
-  </data>
-  <data name="Flash_GroupDanger" xml:space="preserve">
-    <value>Destructive operations</value>
-  </data>
-  <data name="Flash_GroupDram" xml:space="preserve">
-    <value>DRAM initialization</value>
-  </data>
-  <data name="Flash_GroupXml" xml:space="preserve">
-    <value>XML DA tools</value>
-  </data>
-  <data name="Flash_GroupFel" xml:space="preserve">
-    <value>FEL bootstrap</value>
-  </data>
-  <data name="Flash_GroupBoard" xml:space="preserve">
-    <value>Additional boot resources</value>
-  </data>
-  <data name="Flash_GroupFes" xml:space="preserve">
-    <value>FES programming</value>
-  </data>
-  <data name="Flash_MoreWrite" xml:space="preserve">
-    <value>More writes: write by LBA</value>
-  </data>
-  <data name="Flash_MoreRead" xml:space="preserve">
-    <value>More reads: LUN backup, digest or LBA read</value>
-  </data>
-  <data name="Flash_MoreInfo" xml:space="preserve">
-    <value>More queries: storage, device test and sector map</value>
-  </data>
-  <data name="Flash_MoreErase" xml:space="preserve">
-    <value>Destructive operations: erase ranges and format</value>
-  </data>
-  <data name="Flash_FinishReboot" xml:space="preserve">
-    <value>Reboot after flash</value>
-  </data>
-  <data name="Flash_FinishOff" xml:space="preserve">
-    <value>Power off after flash</value>
-  </data>
-  <data name="Flash_StayConnected" xml:space="preserve">
-    <value>No automatic reboot</value>
-  </data>
-  <data name="Flash_VerifyAfter" xml:space="preserve">
-    <value>Verify writes</value>
-  </data>
-  <data name="Flash_VerifyAfterTip" xml:space="preserve">
-    <value>For EDL, MediaTek, Amlogic, SpacemiT and partition-based Rockchip writes. Not used for direct addressing.</value>
-  </data>
-  <data name="Flash_KeepSlot" xml:space="preserve">
-    <value>Keep device setting</value>
-  </data>
-  <data name="Flash_EdlMiscHint" xml:space="preserve">
-    <value>Recovery and Fastbootd write a matching 8192-byte control image to misc before rebooting.</value>
-  </data>
   <data name="Flash_EdlGptHint" xml:space="preserve">
     <value>Keep 0 to use the device GPT. Override only with a verified layout.</value>
   </data>
@@ -5487,7 +5379,7 @@ They cannot be imported into a sub-project unpacked from a container. Create a n
     <value>Available with Legacy DA only</value>
   </data>
   <data name="Flash_MtkInfoXFlashOnly" xml:space="preserve">
-    <value>This device query requires XFlash</value>
+    <value>Device information requires XFlash or a supported Legacy IoT device.</value>
   </data>
   <data name="Flash_MtkNoMatch" xml:space="preserve">
     <value>No unique usable DA entry</value>
@@ -5507,44 +5399,11 @@ They cannot be imported into a sub-project unpacked from a container. Create a n
   <data name="Flash_RkEraseDetail" xml:space="preserve">
     <value>Erase {1} sectors starting at LBA {0}. This cannot be undone.</value>
   </data>
-  <data name="Flash_Repartition" xml:space="preserve">
-    <value>Repartition storage</value>
-  </data>
-  <data name="Flash_RepartitionHint" xml:space="preserve">
-    <value>Select only a format confirmed for this FDL2. Repartitioning changes partition boundaries and may destroy all data.</value>
-  </data>
-  <data name="Flash_KeepLayout" xml:space="preserve">
-    <value>Keep current partition table</value>
-  </data>
-  <data name="Flash_DirectLayout" xml:space="preserve">
-    <value>Repartition: direct table (MiB)</value>
-  </data>
-  <data name="Flash_VendorLayout" xml:space="preserve">
-    <value>Repartition: vendor ExtTable</value>
-  </data>
-  <data name="Flash_RepartitionConfirm" xml:space="preserve">
-    <value>Package: {0} · Action: {1} · Rebuilding the partition table may destroy all existing data.</value>
-  </data>
-  <data name="Flash_RepartitionIncomplete" xml:space="preserve">
-    <value>Select all writable package images before repartitioning. Selection is never expanded automatically.</value>
-  </data>
-  <data name="Flash_TegraModes" xml:space="preserve">
-    <value>NVIDIA Tegra · Boot modes</value>
-  </data>
   <data name="Flash_EdlReadLunConfirm" xml:space="preserve">
     <value>Back up the entire LUN {1} from {0} to {2} (read-only on device). An existing file may be replaced.</value>
   </data>
   <data name="Flash_EdlSetBootableConfirm" xml:space="preserve">
     <value>Set the bootable storage of {0} to {1}. A wrong selection may prevent booting.</value>
-  </data>
-  <data name="Flash_EdlMiscInvalid" xml:space="preserve">
-    <value>Select an 8192-byte boot control image for this mode, without other commands or data.</value>
-  </data>
-  <data name="Flash_EdlMiscConfirm" xml:space="preserve">
-    <value>Write misc on {0}, LUN {1}, sectors {2}–{3} ({4} bytes), then reboot to {5}.</value>
-  </data>
-  <data name="Flash_EdlMiscUnsafe" xml:space="preserve">
-    <value>Cannot preserve misc contents or verify the partition range. Write stopped.</value>
   </data>
   <data name="Flash_EdlHazardTitle" xml:space="preserve">
     <value>Confirm physical storage changes</value>
@@ -5581,9 +5440,6 @@ They cannot be imported into a sub-project unpacked from a container. Create a n
   </data>
   <data name="Flash_NoPartitionSelected" xml:space="preserve">
     <value>Select a partition first.</value>
-  </data>
-  <data name="Flash_LoadRow" xml:space="preserve">
-    <value>Use loader from the list</value>
   </data>
   <data name="Flash_SunxiFullWarning" xml:space="preserve">
     <value>Erase the entire storage, including unselected partitions, then write selected images. All existing data will be lost.</value>

@@ -12,36 +12,15 @@ namespace UotanStudio.Services.Devices;
 
 public sealed partial class DeviceMonitorService
 {
-    /// <summary>
-    /// Total time a mirror start waits for another direct-USB or server lease on the same endpoint to finish.
-    /// <para>投屏启动等待同一端点上其它直连 USB 或 server 租约结束的总时长。</para>
-    /// </summary>
     private static readonly TimeSpan MirrorLeaseWaitTimeout = TimeSpan.FromSeconds(15);
 
-    /// <summary>First retry delay after a busy endpoint; it doubles up to the maximum below.
-    /// <para>端点占用后的首次重试间隔；此后按下方上限逐次翻倍。</para></summary>
     private const int MirrorLeaseFirstRetryDelayMs = 100;
 
-    /// <summary>Upper bound of one retry delay so a long wait never polls aggressively.
-    /// <para>单次重试间隔上限，使长时间等待不会高频轮询。</para></summary>
     private const int MirrorLeaseMaximumRetryDelayMs = 500;
 
-    /// <summary>
-    /// Mirror sessions this monitor started, keyed by the physical target they mirror. A device endpoint is
-    /// exclusive, so at most one of them can still hold it.
-    /// <para>本监视器启动过的投屏会话，按其所投屏的物理目标索引。设备端点独占，因此最多只有一个仍持有它。</para>
-    /// </summary>
     private readonly ConcurrentDictionary<string, MirrorSessionRegistration> _ownedMirrorSessions =
         new(StringComparer.Ordinal);
 
-    /// <summary>
-    /// One started mirror session with the identities it was registered under, so a later start on the same
-    /// physical device can find it whether that start resolves the ADB or the HDC interface of that device.
-    /// <para>一条已启动的投屏会话及其登记身份；同一物理设备的后续启动无论解析到 ADB 还是 HDC 接口都能找到它。</para>
-    /// </summary>
-    /// <param name="serial">Physical device serial. <para>物理设备序列号。</para></param>
-    /// <param name="key">Discovery key of the mirrored endpoint. <para>被投屏端点的发现键。</para></param>
-    /// <param name="session">The session owning the endpoint reservation. <para>持有端点占用的会话。</para></param>
     private sealed class MirrorSessionRegistration(string serial, string key, string? physicalId, IDisposable session)
     {
         public string Serial { get; } = serial;
@@ -144,13 +123,6 @@ public sealed partial class DeviceMonitorService
         return true;
     }
 
-    /// <summary>
-    /// Bounds one host-started background operation that borrows an exclusive device endpoint, so a mirror start
-    /// can preempt it instead of waiting for it to finish.
-    /// <para>为借用独占端点的一项宿主后台操作设定边界，使投屏启动可以抢占它，而不是等它结束。</para>
-    /// </summary>
-    /// <param name="device">The device whose endpoint the work borrows.
-    /// <para>该工作借用端点的设备。</para></param>
     internal sealed class BackgroundEndpointWork(DetectedDevice device) : IDisposable
     {
         private readonly CancellationTokenSource _cancellation = new();
@@ -302,16 +274,10 @@ public sealed partial class DeviceMonitorService
             string.Equals(physicalId, device.PhysicalId, StringComparison.Ordinal);
     }
 
-    /// <summary>
-    /// The registration scope handed to background endpoint work.
-    /// <para>交给后台端点工作的登记作用域。</para>
-    /// </summary>
     internal sealed class EndpointWorkScope(DeviceMonitorService owner, long id, BackgroundEndpointWork work) : IDisposable
     {
         private int _disposed;
 
-        /// <summary>Cancellation signalled when a mirror start needs the endpoint.
-        /// <para>投屏启动需要该端点时触发的取消。</para></summary>
         internal CancellationToken Token => work.Token;
 
         public void Dispose()
@@ -416,6 +382,8 @@ public sealed partial class DeviceMonitorService
         DeviceProtocolKind.Diagnostic => DeviceSessionKind.Diagnostic,
         DeviceProtocolKind.Sunxi => DeviceSessionKind.Sunxi,
         DeviceProtocolKind.Unisoc => DeviceSessionKind.Unisoc,
+        DeviceProtocolKind.Hisi => DeviceSessionKind.Hisi,
+        DeviceProtocolKind.Dfu => DeviceSessionKind.Dfu,
         DeviceProtocolKind.Tegra => DeviceSessionKind.Tegra,
         DeviceProtocolKind.Amlogic => DeviceSessionKind.Amlogic,
         DeviceProtocolKind.WindowsPhone => DeviceSessionKind.WindowsPhone,
@@ -467,6 +435,8 @@ public sealed partial class DeviceMonitorService
         DeviceProtocolKind.Diagnostic => "diag",
         DeviceProtocolKind.Sunxi => "sunxi",
         DeviceProtocolKind.Unisoc => "unisoc",
+        DeviceProtocolKind.Hisi => "hisi",
+        DeviceProtocolKind.Dfu => "dfu",
         DeviceProtocolKind.Tegra => "tegra",
         DeviceProtocolKind.Ftdi => "ftdi",
         DeviceProtocolKind.Amlogic => "amlogic",

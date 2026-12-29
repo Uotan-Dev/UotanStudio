@@ -159,9 +159,8 @@ public sealed partial class UsbTreeViewModel : ViewModelBase, IDisposable
         _initialized = true;
     }
 
-    /// <summary><para>是否存在可用的 USB 拓扑后端；为 <see langword="false"/> 时界面必须显示不支持而非空树。</para>
-    /// Whether any USB topology backend is available; when <see langword="false"/> the UI must state the
-    /// platform is unsupported instead of showing an empty tree.</summary>
+    /// <summary>Whether any USB topology backend is available; when <see langword="false"/> the UI must state the platform is unsupported instead of showing an empty tree.
+    /// <para>是否存在可用的 USB 拓扑后端；为 <see langword="false"/> 时界面必须显示不支持而非空树。</para></summary>
     public bool IsTopologySupported => DeviceMonitorService.IsUsbTopologySupported;
 
     /// <summary>The message shown when no backend is available. <para>不支持时的提示文本。</para></summary>
@@ -923,7 +922,7 @@ public sealed partial class UsbTreeViewModel : ViewModelBase, IDisposable
     /// <param name="node">The topology node to test. <para>要判定的拓扑节点。</para></param>
     /// <returns><see langword="true"/> when the node carries a recognized protocol.
     /// <para>节点带有已识别协议时为 <see langword="true"/>。</para></returns>
-    private static bool IsFilteredIn(UsbTopologyNode node) => node.Protocol is { Length: > 0 };
+    internal static bool IsFilteredIn(UsbTopologyNode node) => node.Protocol is { Length: > 0 };
 
     private static UsbTopologyBackendKind? DriverTopologyBackend =>
         OperatingSystem.IsWindows() ? UsbTopologyBackendKind.WindowsPnp
@@ -941,11 +940,12 @@ public sealed partial class UsbTreeViewModel : ViewModelBase, IDisposable
     /// <param name="node">The node being taken over.<para>要被接管的节点。</para></param>
     /// <returns>The description, or <see langword="null"/> when the mode is unknown.
     /// <para>设备描述；模式未知时为 <see langword="null"/>。</para></returns>
-    private static string? DescribeTakeoverDevice(UsbTopologyNode node) => node.Protocol switch
+    internal static string? DescribeTakeoverDevice(UsbTopologyNode node) => node.Protocol switch
     {
         "rkdl" => "UotanStudio WinUSB (Rockchip RKDL)",
         "mtk" => "UotanStudio WinUSB (MediaTek BROM)",
         "edl" => "UotanStudio WinUSB (Qualcomm EDL)",
+        "hisi" => "UotanStudio WinUSB (Kirin VCOM)",
         "fastboot" => "UotanStudio WinUSB (Fastboot)",
         "adb" => "UotanStudio WinUSB (ADB)",
         "hdc" => "UotanStudio WinUSB (HDC)",

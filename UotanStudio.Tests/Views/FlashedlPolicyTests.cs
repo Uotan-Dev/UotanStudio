@@ -1,15 +1,72 @@
 using System.Text;
 using UotanStudio.Comm.Protocols.Edl;
 using UotanStudio.Comm.Protocols.Edl.FlashBundle;
+using UotanStudio.Firmware.Formats.Gpt;
+using UotanStudio.Services.Devices;
 using UotanStudio.Services.Flash;
 using UotanStudio.Tests.TestInfrastructure;
 using UotanStudio.ViewModels.Flash;
+using UotanStudio.ViewModels.Shell.Devices;
 using Xunit;
 
 namespace UotanStudio.Tests.Views;
 
 public sealed class FlashedlPolicyTests
 {
+    [Theory]
+    [InlineData(EdlRebootTarget.Recovery, "boot-recovery")]
+    [InlineData(EdlRebootTarget.Fastbootd, "boot-fastboot")]
+    public void CreateControlImage_ModeMatchesOnlyItsOwnCommand(EdlRebootTarget target, string command)
+    {
+        var expected = new byte[8192];
+        Encoding.ASCII.GetBytes(command, expected);
+        var image = EdlModeSwitchPlanner.CreateControlImage(target);
+        Assert.Equal(expected, image);
+        Assert.True(EdlModeSwitchPlanner.MatchesTarget(image, target));
+        Assert.Throws<ArgumentOutOfRangeException>(() => EdlModeSwitchPlanner.CreateControlImage(EdlRebootTarget.System));
+    }
+
+    [Theory]
+    [InlineData(512, 16)]
+    [InlineData(4096, 2)]
+    public void TryGetControlRange_RequiresExactNameAndAlignedCapacity(int sectorSize, int expectedCount)
+    {
+        var geometry = new FirehoseStorageGeometry(3, sectorSize, 128);
+        var entry = new GptPartition(0, Guid.Empty, Guid.Empty, 32, 63, 0, "misc", 32L * sectorSize, 32L * sectorSize);
+        Assert.True(EdlModeSwitchPlanner.TryGetControlRange(geometry, entry, out var start, out var count));
+        Assert.Equal((32L, (long)expectedCount), (start, count));
+        Assert.False(EdlModeSwitchPlanner.TryGetControlRange(geometry, entry with { Name = "MISC" }, out _, out _));
+        Assert.False(EdlModeSwitchPlanner.TryGetControlRange(geometry, entry with { LastLba = 32 }, out _, out _));
+        Assert.False(EdlModeSwitchPlanner.TryGetControlRange(geometry, entry with { LastLba = 128 }, out _, out _));
+        Assert.False(EdlModeSwitchPlanner.TryGetControlRange(geometry, entry with { ByteLength = 8191 }, out _, out _));
+        Assert.False(EdlModeSwitchPlanner.TryGetControlRange(geometry, entry with { ByteOffset = 0 }, out _, out _));
+        Assert.False(EdlModeSwitchPlanner.TryGetControlRange(new FirehoseStorageGeometry(3, 3072, 128),
+            entry with { ByteOffset = 32 * 3072 }, out _, out _));
+    }
+
+    [Fact]
+    public void SupportsReboot_OnlyFirehoseEnablesEdlModeSwitches()
+    {
+        var info = new DeviceInfo(new DetectedDevice
+        {
+            Key = "edl:test",
+            Serial = "test",
+            Protocol = DeviceProtocolKind.Edl,
+            Transport = DeviceTransportKind.Usb
+        });
+        foreach (var stage in new[] { EdlProtocolState.Unknown, EdlProtocolState.Sahara, EdlProtocolState.Firehose,
+            EdlProtocolState.Streaming })
+        {
+            info.EdlProtocol = stage;
+            Assert.True(info.SupportsReboot("system"));
+            Assert.False(info.SupportsReboot("bootloader"));
+            foreach (var mode in new[] { "recovery", "fastbootd", "edl", "poweroff" })
+            {
+                Assert.Equal(stage == EdlProtocolState.Firehose, info.SupportsReboot(mode));
+            }
+        }
+    }
+
     [Theory]
     [InlineData(EdlRebootTarget.Recovery, "boot-recovery", false)]
     [InlineData(EdlRebootTarget.Fastbootd, "boot-fastboot", false)]

@@ -957,6 +957,15 @@
   <data name="Device_ModeRecovery" xml:space="preserve">
     <value>Recovery</value>
   </data>
+  <data name="Device_ModePowerOff" xml:space="preserve">
+    <value>关机</value>
+  </data>
+  <data name="Device_EdlMiscConfirm" xml:space="preserve">
+    <value>将 {0} 重启到 {1} 前，将修改 misc 的引导控制字段。LUN {2}，扇区 {3}–{4}，共 {5} 字节。写入错误可能导致设备无法启动，请输入 MISC 确认。</value>
+  </data>
+  <data name="Device_EdlMiscUnsafe" xml:space="preserve">
+    <value>无法安全更新 misc 引导控制字段，未执行复位。</value>
+  </data>
   <data name="Device_ModeEdl" xml:space="preserve">
     <value>EDL 模式</value>
   </data>

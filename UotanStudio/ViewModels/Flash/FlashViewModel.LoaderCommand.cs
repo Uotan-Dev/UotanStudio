@@ -1,6 +1,6 @@
 using System.Globalization;
-using Avalonia.Controls;
 using UotanStudio.Comm.Protocols.Edl.Programmer;
+using UotanStudio.Comm.Protocols.Mtk.Profile;
 using UotanStudio.Firmware.Formats.Qualcomm;
 using UotanStudio.Services.Devices;
 using UotanStudio.Services.Flash;
@@ -23,10 +23,6 @@ namespace UotanStudio.ViewModels.Flash;
 /// </remarks>
 public sealed partial class FlashViewModel
 {
-    /// <summary>
-    /// Which boot-image grammar the <c>loader</c> row is parsed with.
-    /// <para><c>loader</c> 行使用哪种引导镜像语法解析。</para>
-    /// </summary>
     internal enum LoaderTarget
     {
         /// <summary>Nothing bound the row to one grammar: every known grammar is tried, and the verdict that
@@ -59,18 +55,8 @@ public sealed partial class FlashViewModel
         _ => LoaderTarget.Any
     };
 
-    /// <summary>
-    /// The grammar the selected device imposes on the <c>loader</c> row right now.
-    /// <para>所选设备此刻对 <c>loader</c> 行施加的语法。</para>
-    /// </summary>
     private LoaderTarget CurrentLoaderTarget => ResolveLoaderTarget(SelectedDevice?.Protocol);
 
-    /// <summary>
-    /// The file the <c>loader</c> row carries, falling back to the Rockchip loader an earlier action applied, so
-    /// exporting a configuration keeps the row intact across a load-then-save round trip.
-    /// <para><c>loader</c> 行携带的文件；该行没有文件时回退为先前动作套用的瑞芯微 loader，使配置在“载入再保存”后
-    /// 仍保留该行。</para>
-    /// </summary>
     private string? LoaderRowPath
     {
         get
@@ -81,25 +67,11 @@ public sealed partial class FlashViewModel
         }
     }
 
-    /// <summary>
-    /// What one candidate loader file turned out to be: which grammar it matched, whether that grammar accepted it,
-    /// and the complaint to log when it did not.
-    /// <para>一个候选 loader 文件的实际结论：匹配了哪种语法、该语法是否接受它，以及不接受时要记录的说明。</para>
-    /// </summary>
-    /// <param name="Target">Grammar that recognized the file, or <see cref="LoaderTarget.Any"/> when none did.
-    /// <para>识别出该文件的语法；一种都没有识别出来时为 <see cref="LoaderTarget.Any"/>。</para></param>
-    /// <param name="Valid">Whether the grammar accepted the whole file.
-    /// <para>该语法是否接受了整个文件。</para></param>
-    /// <param name="Recognized">Whether the grammar identified the file as its own format and rejected it on a
-    /// deeper check, which keeps a damaged Rockchip loader from being reported as an unknown file.
-    /// <para>该语法是否已把文件识别为自己的格式、而在更深一层检查上拒绝它；这使损坏的瑞芯微 loader 不会被报告为
-    /// 未知文件。</para></param>
-    /// <param name="ProblemKey">Localization key of the failure to log, or <see langword="null"/> when accepted.
-    /// <para>失败时记录的本地化键；接受时为 <see langword="null"/>。</para></param>
-    /// <param name="Summary">What the grammar reported about the file, empty when it reported nothing.
-    /// <para>语法对该文件的说明；没有说明时为空。</para></param>
     internal readonly record struct LoaderFileVerdict(
-        LoaderTarget Target, bool Valid, bool Recognized, string? ProblemKey, string Summary);
+        LoaderTarget Target, bool Valid, bool Recognized, string? ProblemKey, string Summary)
+    {
+        internal MtkLoaderProfile? MtkProfile { get; init; }
+    }
 
     /// <summary>
     /// Re-checks the file of the <c>loader</c> row against the selected device and publishes the verdict on the row.
@@ -130,10 +102,27 @@ public sealed partial class FlashViewModel
         row.StatusText = _localizer.GetString("Flash_LoaderChecking");
         try
         {
-            var verdict = await CheckLoaderFileAsync(row.FilePath, CurrentLoaderTarget, CancellationToken.None)
+            var path = row.FilePath;
+            var verdict = await CheckLoaderFileAsync(path, LoaderTarget.Any, CancellationToken.None)
                 .ConfigureAwait(true);
+            if (row.FilePath != path || row.Command != LoaderCommand || !Partitions.Contains(row))
+            {
+                return;
+            }
+
+            row.LoaderVendor = verdict.Valid ? verdict.Target switch
+            {
+                LoaderTarget.Rockchip => FlashTarget.Rockchip,
+                LoaderTarget.EdlProgrammer => FlashTarget.Qualcomm,
+                LoaderTarget.MtkPreloader => FlashTarget.MediaTek,
+                _ => FlashTarget.Any
+            } : FlashTarget.Any;
+            RefreshFlashTarget();
             PublishLoaderStatus(row, verdict.Target, verdict.Valid);
-            await ApplyLoaderFileAsync(row.FilePath, verdict).ConfigureAwait(true);
+            if (_flashTarget != FlashTarget.Conflict)
+            {
+                ApplyLoaderFile(row, verdict);
+            }
         }
         catch (Exception ex)
         {
@@ -331,12 +320,13 @@ public sealed partial class FlashViewModel
     {
         try
         {
-            var entries = await MtkScatterPackage.ListUsableLoaderEntriesAsync(path, cancellationToken)
-                .ConfigureAwait(true);
+            var profile = await MtkLoaderProfile.FromFileAsync(path, cancellationToken).ConfigureAwait(true);
+            var entries = MtkScatterPackage.ListUsableLoaderEntries(profile, cancellationToken);
             return entries.Count > 0
                 ? new(LoaderTarget.MtkPreloader, true, true, null,
                     string.Format(CultureInfo.InvariantCulture, _localizer.GetString("Flash_MtkLoaderEntries"),
                         entries.Count))
+                { MtkProfile = profile }
                 : new(LoaderTarget.Any, false, false, "Flash_MtkLoaderNoEntries", string.Empty);
         }
         catch (Exception exception) when (exception is IOException or InvalidDataException or ArgumentException)
@@ -396,13 +386,11 @@ public sealed partial class FlashViewModel
     /// Hands an accepted loader file to the backend that consumes it, so checking the row also configures the flash.
     /// <para>把被接受的 loader 文件交给消费它的后端，使检查该行的同时完成刷写配置。</para>
     /// </summary>
-    /// <param name="path">Accepted file.<para>被接受的文件。</para></param>
-    /// <param name="verdict">Verdict naming the grammar that accepted it.
-    /// <para>说明由哪种语法接受的结论。</para></param>
-    /// <returns>A task that completes when the backend holds the path.
-    /// <para>后端已持有该路径时完成的任务。</para></returns>
-    private async Task ApplyLoaderFileAsync(string path, LoaderFileVerdict verdict)
+    /// <param name="row">Validated resource row. <para>已校验的资源行。</para></param>
+    /// <param name="verdict">File inspection result. <para>文件校验结果。</para></param>
+    private void ApplyLoaderFile(FlashPartitionEntry row, LoaderFileVerdict verdict)
     {
+        var path = row.FilePath;
         if (!verdict.Valid)
         {
             return;
@@ -417,7 +405,7 @@ public sealed partial class FlashViewModel
                 ApplyEdlLoaderPath(path);
                 break;
             case LoaderTarget.MtkPreloader:
-                await ApplyMtkLoaderFileAsync(path, CancellationToken.None).ConfigureAwait(true);
+                row.Command = "DA";
                 break;
         }
     }
@@ -437,31 +425,6 @@ public sealed partial class FlashViewModel
     }
 
     /// <summary>
-    /// Selects a usable DA file. The entry remains unknown until the USB session reports its identity.
-    /// <para>选择可用的 DA 文件；只有 USB 会话报告真实身份后才能确定匹配条目。</para>
-    /// </summary>
-    /// <param name="path">Accepted download agent.<para>被接受的下载代理。</para></param>
-    /// <param name="cancellationToken">Cancels the entry listing.<para>取消条目列举。</para></param>
-    /// <returns><see langword="true"/> when the file carries at least one usable entry, which is the same condition
-    /// the DA picker enforces.<para>文件至少含一个可用条目时返回 <see langword="true"/>，与 DA 选择器的条件一致。</para></returns>
-    private async Task<bool> ApplyMtkLoaderFileAsync(string path, CancellationToken cancellationToken)
-    {
-        var entries = await MtkScatterPackage.ListUsableLoaderEntriesAsync(path, cancellationToken)
-            .ConfigureAwait(true);
-        if (entries.Count == 0)
-        {
-            return false;
-        }
-
-        _mtkLoaderPath = path;
-        ClearMtkMatch();
-        var pathText = Field<TextBox>("MtkDaPathBox");
-        pathText.Text = Path.GetFileName(path);
-        ToolTip.SetTip(pathText, path);
-        return true;
-    }
-
-    /// <summary>
     /// Loads the <c>loader</c> row as the boot image of the selected device when it has one, so the load-boot button
     /// honours the row instead of asking for a file the row already names.
     /// <para>所选设备的 <c>loader</c> 行有文件时把它加载为引导镜像，使「加载引导」按钮遵循该行，而不是再索要该行
@@ -477,7 +440,7 @@ public sealed partial class FlashViewModel
             return false;
         }
 
-        var deviceKey = OperationDeviceKey;
+        var deviceKey = SelectedDevice?.Key;
         var target = CurrentLoaderTarget;
         var row = Partitions.FirstOrDefault(entry =>
             entry.Command == LoaderCommand && File.Exists(entry.FilePath));
@@ -493,14 +456,15 @@ public sealed partial class FlashViewModel
         {
             var path = loaderRow.FilePath;
             var verdict = await CheckLoaderFileAsync(path, target, cancellation.Token).ConfigureAwait(true);
-            if (deviceKey != OperationDeviceKey || CurrentLoaderTarget != target || !Partitions.Contains(loaderRow) ||
+            if (deviceKey != SelectedDevice?.Key || CurrentLoaderTarget != target || loaderRow.Command != LoaderCommand ||
+                !Partitions.Contains(loaderRow) ||
                 loaderRow.FilePath != path)
             {
                 return false;
             }
 
             PublishLoaderStatus(loaderRow, verdict.Target, verdict.Valid);
-            await ApplyLoaderFileAsync(loaderRow.FilePath, verdict).ConfigureAwait(true);
+            ApplyLoaderFile(loaderRow, verdict);
             return verdict.Valid;
         }
         catch (OperationCanceledException)

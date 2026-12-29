@@ -1,8 +1,10 @@
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.Input;
 using UotanStudio.Comm.Protocols.Adb.Pairing;
 using UotanStudio.Comm.Routing;
 using UotanStudio.Services;
 using UotanStudio.Services.Devices;
+using UotanStudio.Services.Flash;
 using UotanStudio.Services.Ui;
 using UotanStudio.UiAbstractions;
 
@@ -10,11 +12,6 @@ namespace UotanStudio.ViewModels.Shell.Devices;
 
 public partial class DeviceViewModel
 {
-    /// <summary>
-    /// Window service used by connection commands that open host dialogs; the composition root assigns
-    /// the desktop implementation when the shell starts.
-    /// <para>连接命令打开宿主对话框时使用的窗口服务；Shell 启动时由组合根赋予桌面实现。</para>
-    /// </summary>
     internal static IWindowService Windows { get; set; } = NullWindowService.Instance;
 
     private CancellationTokenSource? _connectionCancellation;
@@ -330,42 +327,20 @@ public partial class DeviceViewModel
         return outcome.Address;
     }
 
-    /// <summary>
-    /// Whether the selected device can reboot into fastbootd: ADB uses <c>reboot fastboot</c>,
-    /// Fastboot uses <c>reboot-fastboot</c>, while EDL/RKDL/HDC have no such mode.
-    /// <para>是否可重启选中设备到 fastbootd。ADB 走 <c>reboot fastboot</c>，Fastboot 走
-    /// <c>reboot-fastboot</c>；EDL/RKDL/HDC 没有该模式。</para>
-    /// </summary>
-    public bool CanRebootToFastbootd => SelectedDevice?.Protocol
-        is DeviceProtocolKind.Adb or DeviceProtocolKind.Fastboot;
+    /// <summary>Whether the active endpoint supports this reboot destination.
+    /// <para>当前端点是否支持此重启目标。</para></summary>
+    public bool CanRebootTo(string? mode) => SelectedDevice?.SupportsReboot(mode) == true;
 
-    /// <summary>
-    /// Whether the selected device can reboot into the given quick-reboot mode. RKDL devices only
-    /// support the plain DEVICE_RESET reboot to system; the other modes require ADB/Fastboot/HDC.
-    /// <para>选中设备能否重启到指定快捷重启模式。RKDL 设备仅支持经 DEVICE_RESET 重启到系统；
-    /// 其余模式需要 ADB/Fastboot/HDC。</para>
-    /// </summary>
-    /// <param name="mode">The quick-reboot mode (system/bootloader/fastbootd/recovery/edl).<para>快捷重启模式（system/bootloader/fastbootd/recovery/edl）。</para></param>
-    public bool CanRebootTo(string? mode) => mode switch
-    {
-        "system" => SelectedDevice is not null,
-        "bootloader" or "recovery" or "edl" => SelectedDevice?.Protocol
-            is DeviceProtocolKind.Adb or DeviceProtocolKind.Fastboot or DeviceProtocolKind.Hdc,
-        _ => false,
-    };
-
+    public bool CanRebootToFastbootd => CanRebootTo("fastbootd");
     public bool CanRebootToSystem => CanRebootTo("system");
     public bool CanRebootToBootloader => CanRebootTo("bootloader");
     public bool CanRebootToRecovery => CanRebootTo("recovery");
     public bool CanRebootToEdl => CanRebootTo("edl");
+    public bool CanPowerOffEdl => CanRebootTo("poweroff");
 
-    /// <summary>
-    /// Asynchronously reboots the selected device to the specified mode
-    /// (system/bootloader/fastbootd/recovery/edl).
-    /// <para>异步重启选中设备到指定模式（system/bootloader/fastbootd/recovery/edl）。</para>
-    /// </summary>
-    /// <param name="mode">重启模式（system/bootloader/fastbootd/recovery/edl）。</param>
-    [RelayCommand]
+    /// <summary>Confirms a device-specific reboot or power-off operation.
+    /// <para>确认当前设备的重启或关机操作。</para></summary>
+    [RelayCommand(CanExecute = nameof(CanRebootTo))]
     private async Task RebootAsync(string? mode)
     {
         var device = SelectedDevice;
@@ -381,39 +356,87 @@ public partial class DeviceViewModel
             "fastbootd" => _localizer.GetString("Device_ModeFastbootd"),
             "recovery" => _localizer.GetString("Device_ModeRecovery"),
             "edl" => _localizer.GetString("Device_ModeEdl"),
+            "poweroff" => _localizer.GetString("Device_ModePowerOff"),
             _ => mode
         };
 
         var owner = DialogService.GetOwnerWindow();
-        if (owner is null) return;
-        var confirmed = await DialogService.ConfirmAsync(owner,
-            _localizer.GetString("Device_RebootConfirmTitle"),
-            string.Format(_localizer.GetString("Device_RebootConfirmMessage"), modeDisplayName) + $"\n{device.Serial}");
-        if (!confirmed)
+        if (owner is null)
         {
             return;
         }
 
-        StatusText = $"{_localizer.GetString("Device_Reboot")} {device.Serial} -> {mode}...";
+        var endpoint = device.Device;
+        bool StillSelected() => SelectedDevice?.Device is { } current && current.Protocol == endpoint.Protocol &&
+            current.Key == endpoint.Key && current.PhysicalId == endpoint.PhysicalId && current.Serial == endpoint.Serial &&
+            CanRebootTo(mode);
+
+        var controlTarget = (endpoint.Protocol, mode) switch
+        {
+            (DeviceProtocolKind.Edl, "recovery") => EdlRebootTarget.Recovery,
+            (DeviceProtocolKind.Edl, "fastbootd") => EdlRebootTarget.Fastbootd,
+            _ => (EdlRebootTarget?)null
+        };
+        if (controlTarget is null)
+        {
+            var confirmed = await DialogService.ConfirmAsync(owner,
+                _localizer.GetString("Device_RebootConfirmTitle"),
+                string.Format(_localizer.GetString("Device_RebootConfirmMessage"), modeDisplayName) + $"\n{device.Serial}");
+            if (!confirmed || !StillSelected())
+            {
+                return;
+            }
+        }
+
+        async Task<bool> ConfirmMiscAsync(int lun, long start, long last) =>
+            await Dispatcher.UIThread.InvokeAsync(async () =>
+            {
+                if (!StillSelected())
+                {
+                    return false;
+                }
+
+                var confirmed = await DialogService.ConfirmDangerousAsync(owner, new DangerousConfirmRequest
+                {
+                    TabTitle = _localizer.GetString("Menu_DeviceManager"),
+                    Title = _localizer.GetString("Device_RebootConfirmTitle"),
+                    Detail = string.Format(_localizer.GetString("Device_EdlMiscConfirm"), device.ConfirmationIdentity,
+                        modeDisplayName, lun, start, last, EdlModeSwitchPlanner.ControlImageBytes),
+                    ConfirmWord = "MISC",
+                    DeviceIdentifier = device.ConfirmationIdentity
+                });
+                return confirmed && StillSelected();
+            });
+
+        var previousStatus = StatusText;
+        StatusText = $"{_localizer.GetString("Device_Reboot")} {endpoint.Serial} -> {mode}...";
         try
         {
-            var ok = await App.DeviceMonitor.RebootAsync(device.Device, mode).ConfigureAwait(true);
+            var result = controlTarget is { } target
+                ? await App.DeviceMonitor.RebootEdlWithControlAsync(endpoint, target, ConfirmMiscAsync).ConfigureAwait(true)
+                : await App.DeviceMonitor.RebootAsync(endpoint, mode).ConfigureAwait(true);
+            if (result is not { } ok)
+            {
+                StatusText = previousStatus;
+                return;
+            }
+
             StatusText = ok
-                ? $"{_localizer.GetString("Device_Reboot")} {device.Serial} -> {mode} OK"
-                : $"{_localizer.GetString("Device_Reboot")} {device.Serial} -> {mode} FAIL";
+                ? $"{_localizer.GetString("Device_Reboot")} {endpoint.Serial} -> {mode} OK"
+                : $"{_localizer.GetString("Device_Reboot")} {endpoint.Serial} -> {mode} FAIL";
             if (!ok)
             {
-                await _showDeviceError(StatusText);
+                await _showDeviceError(controlTarget is null ? StatusText : _localizer.GetString("Device_EdlMiscUnsafe"));
             }
             _log.Write(ok ? LogLevel.Info : LogLevel.Error, "DeviceManager",
-                $"Reboot {device.Serial} -> {mode}: {(ok ? "OK" : "FAIL")}");
+                $"Reboot {endpoint.Serial} -> {mode}: {(ok ? "OK" : "FAIL")}");
         }
         catch (Exception ex)
         {
-            StatusText = $"{_localizer.GetString("Device_Reboot")} {device.Serial} -> {mode} {_localizer.GetString("UserError_Failed")}";
+            StatusText = $"{_localizer.GetString("Device_Reboot")} {endpoint.Serial} -> {mode} {_localizer.GetString("UserError_Failed")}";
             await _showDeviceError(StatusText + "\n" + UserError.DescribeInner(ex));
             _log.Write(LogLevel.Error, "DeviceManager",
-                $"Reboot {device.Serial} -> {mode} failed: {ex.Message}");
+                $"Reboot {endpoint.Serial} -> {mode} failed: {ex.Message}");
         }
     }
 

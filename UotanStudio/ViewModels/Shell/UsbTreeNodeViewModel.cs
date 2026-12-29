@@ -19,8 +19,6 @@ public sealed partial class UsbTreeNodeViewModel : ObservableObject
 {
     private const string AdbProtocol = "adb";
 
-    /// <summary>The token the backend classifier emits for an Amlogic USB Burning endpoint.
-    /// <para>后端分类器为晶晨 Amlogic USB 烧录端点输出的协议标记。</para></summary>
     private const string AmlogicProtocolToken = "amlogic";
     private const string TextSeparator = " · ";
 
@@ -29,8 +27,8 @@ public sealed partial class UsbTreeNodeViewModel : ObservableObject
     private readonly Func<UsbTreeNodeViewModel, Task>? _configureDevice;
     private readonly Func<UsbTreeNodeViewModel, Task>? _unconfigureDevice;
 
-    /// <summary><para>节点是否展开，与 <c>TreeViewItem.IsExpanded</c> 双向绑定。</para>
-    /// Whether the node is expanded, bound two-way to <c>TreeViewItem.IsExpanded</c>.</summary>
+    /// <summary>Whether the node is expanded, bound two-way to <c>TreeViewItem.IsExpanded</c>.
+    /// <para>节点是否展开，与 <c>TreeViewItem.IsExpanded</c> 双向绑定。</para></summary>
     [ObservableProperty] private bool _isExpanded;
 
     /// <summary>
@@ -127,53 +125,47 @@ public sealed partial class UsbTreeNodeViewModel : ObservableObject
         OnPropertyChanged(nameof(CanUnconfigureDevice));
     }
 
-    /// <summary><para>底层扁平节点，供详情面板与文本导出读取原始字段。</para>
-    /// The underlying flat node, read by the detail panel and the text export.</summary>
+    /// <summary>The underlying flat node, read by the detail panel and the text export. <para>底层扁平节点，供详情面板与文本导出读取原始字段。</para></summary>
     public UsbTopologyNode Node { get; }
 
-    /// <summary><para>子节点视图模型集合，绑定到 <c>TreeDataTemplate.ItemsSource</c>。</para>
-    /// Child view models bound to <c>TreeDataTemplate.ItemsSource</c>.</summary>
+    /// <summary>Child view models bound to <c>TreeDataTemplate.ItemsSource</c>.
+    /// <para>子节点视图模型集合，绑定到 <c>TreeDataTemplate.ItemsSource</c>。</para></summary>
     public IReadOnlyList<UsbTreeNodeViewModel> Children { get; }
 
-    /// <summary><para>节点标题：描述 → 友好名 → 安装类 → 实例标识，取第一个非空值。</para>
-    /// The node title: description, then friendly name, then class, then instance id.</summary>
+    /// <summary>The node title: description, then friendly name, then class, then instance id.
+    /// <para>节点标题：描述 → 友好名 → 安装类 → 实例标识，取第一个非空值。</para></summary>
     public string DisplayText => FirstText(Node.Description, Node.FriendlyName, Node.ClassName, Node.InstanceId);
 
-    /// <summary><para>十六进制 <c>VID:PID</c>；节点不带厂商 ID 时为空。</para>
-    /// The hexadecimal <c>VID:PID</c>; empty when the node carries no vendor id.</summary>
+    /// <summary>The hexadecimal <c>VID:PID</c>; empty when the node carries no vendor id. <para>十六进制 <c>VID:PID</c>；节点不带厂商 ID 时为空。</para></summary>
     public string IdentityText => Node.VendorId is not ushort vendor
         ? string.Empty
         : Node.ProductId is ushort product ? $"{vendor:X4}:{product:X4}" : $"{vendor:X4}";
 
-    /// <summary><para>USB 序列号原文；未上报时为空。</para>
-    /// The raw USB serial number; empty when not reported.</summary>
+    /// <summary>The raw USB serial number; empty when not reported. <para>USB 序列号原文；未上报时为空。</para></summary>
     public string SerialText => Node.SerialNumber ?? string.Empty;
 
-    /// <summary><para>行内速度文本；后端未报告速度时为空，不写成「未知」以外的断言。</para>
-    /// The row speed text; empty when the backend reported no speed.</summary>
+    /// <summary>The row speed text; empty when the backend reported no speed. <para>行内速度文本；后端未报告速度时为空，不写成「未知」以外的断言。</para></summary>
     public string SpeedText => Node.Speed == UsbDeviceSpeed.Unknown ? string.Empty : Localize(Node.Speed);
 
-    /// <summary><para>详情面板的速度文本；未报告时显示本地化的「未知」。</para>
-    /// The detail-panel speed text, showing the localized "unknown" when nothing was reported.</summary>
+    /// <summary>The detail-panel speed text, showing the localized "unknown" when nothing was reported.
+    /// <para>详情面板的速度文本；未报告时显示本地化的「未知」。</para></summary>
     public string SpeedDetailText => Node.Speed == UsbDeviceSpeed.Unknown
         ? Localized("UsbTree_Speed_Unknown")
         : Localize(Node.Speed);
 
-    /// <summary><para>本节点与全部后代节点聚合出的协议名，复合设备因此显示其 adb 功能。</para>
-    /// The protocol names aggregated from this node and every descendant, so a composite device shows its
-    /// adb function.</summary>
+    /// <summary>The protocol names aggregated from this node and every descendant, so a composite device shows its adb function.
+    /// <para>本节点与全部后代节点聚合出的协议名，复合设备因此显示其 adb 功能。</para></summary>
     public string ProtocolText => string.Join("/", _protocols);
 
-    /// <summary><para>是否存在可显示的协议标记。</para>
-    /// Whether a protocol badge has anything to show.</summary>
+    /// <summary>Whether a protocol badge has anything to show. <para>是否存在可显示的协议标记。</para></summary>
     public bool HasProtocol => _protocols.Count > 0;
 
     /// <summary>
     /// Whether this node or any descendant was classified as an Amlogic USB Burning endpoint (<c>amlogic</c>).
     /// This lets the tree match a burning-status message reported by a device surface to its row; all protocol
-    /// badges now share one visual style, so the token no longer selects a distinct badge colour.
+    /// badges share one visual style.
     /// <para>本节点或其任一后代是否被分类为晶晨 Amlogic USB 烧录端点（<c>amlogic</c>）。据此把设备界面上报的烧录状态
-    /// 匹配到对应行；所有协议徽章现共用一种视觉样式，因此该标记不再决定单独的徽章颜色。</para>
+    /// 匹配到对应行；所有协议徽章共用一种样式。</para>
     /// </summary>
     public bool HasAmlogicProtocol => _protocols.Contains(AmlogicProtocolToken, StringComparer.OrdinalIgnoreCase);
 
@@ -215,8 +207,7 @@ public sealed partial class UsbTreeNodeViewModel : ObservableObject
         OnPropertyChanged(nameof(DetailRows));
     }
 
-    /// <summary><para>行内标识信息：VID:PID、序列号与速度。</para>
-    /// The row identity line: VID:PID, serial number and speed.</summary>
+    /// <summary>The row identity line: VID:PID, serial number and speed. <para>行内标识信息：VID:PID、序列号与速度。</para></summary>
     public string MetaText => JoinNonEmpty(IdentityText, SerialText, SpeedText, _amlogicStatusText);
 
     /// <summary>Whether the row identity line has anything to show. <para>行内是否存在标识信息。</para></summary>
@@ -234,8 +225,8 @@ public sealed partial class UsbTreeNodeViewModel : ObservableObject
         : JoinNonEmpty(Node.DriverService ?? string.Empty, Node.DriverInfPath ?? string.Empty) is
         { Length: > 0 } text ? text : Localized("UsbTree_None");
 
-    /// <summary><para>接口诊断文本，例如 <c>MI_01 ff/42/1</c>；节点无接口三元组时为空。</para>
-    /// The interface diagnostics, e.g. <c>MI_01 ff/42/1</c>; empty without an interface triple.</summary>
+    /// <summary>The interface diagnostics, e.g. <c>MI_01 ff/42/1</c>; empty without an interface triple.
+    /// <para>接口诊断文本，例如 <c>MI_01 ff/42/1</c>；节点无接口三元组时为空。</para></summary>
     public string InterfaceText
     {
         get
@@ -250,8 +241,7 @@ public sealed partial class UsbTreeNodeViewModel : ObservableObject
         }
     }
 
-    /// <summary><para>行内第二行文本：驱动与接口诊断。</para>
-    /// The second row line: driver and interface diagnostics.</summary>
+    /// <summary>The second row line: driver and interface diagnostics. <para>行内第二行文本：驱动与接口诊断。</para></summary>
     public string DiagnosticsText => JoinNonEmpty(DriverText, InterfaceText);
 
     /// <summary>Whether the second row line has anything to show. <para>行内第二行是否存在内容。</para></summary>
@@ -260,8 +250,7 @@ public sealed partial class UsbTreeNodeViewModel : ObservableObject
     /// <summary>The instance id text. <para>实例标识文本。</para></summary>
     public string InstanceIdText => Node.InstanceId;
 
-    /// <summary><para>父实例标识文本；顶层节点显示「无」。</para>
-    /// The parent instance id text; a root node shows "none".</summary>
+    /// <summary>The parent instance id text; a root node shows "none". <para>父实例标识文本；顶层节点显示「无」。</para></summary>
     public string ParentInstanceIdText => OrNone(Node.ParentInstanceId);
 
     /// <summary>The localized node role text. <para>本地化的节点角色文本。</para></summary>
@@ -275,8 +264,8 @@ public sealed partial class UsbTreeNodeViewModel : ObservableObject
         _ => "UsbTree_Kind_Unknown"
     });
 
-    /// <summary><para>厂商名，来自内置 USB 厂商 ID 表；未知厂商回退为十六进制 VID。</para>
-    /// The vendor name from the built-in vendor id table, falling back to the hexadecimal VID.</summary>
+    /// <summary>The vendor name from the built-in vendor id table, falling back to the hexadecimal VID.
+    /// <para>厂商名，来自内置 USB 厂商 ID 表；未知厂商回退为十六进制 VID。</para></summary>
     public string VendorText => Node.VendorId is not ushort vendor
         ? Localized("UsbTree_None")
         : UsbVendorTable.TryGetVendor(vendor) is { Length: > 0 } name ? name : $"{vendor:X4}";
@@ -284,30 +273,25 @@ public sealed partial class UsbTreeNodeViewModel : ObservableObject
     /// <summary>The installer class, gated by the driver capability. <para>安装类名，受驱动能力门控。</para></summary>
     public string ClassNameText => GateDriverInfo(Node.ClassName);
 
-    /// <summary><para>安装类 GUID，受类 GUID 能力门控。</para>
-    /// The installer class GUID, gated by the class-GUID capability.</summary>
+    /// <summary>The installer class GUID, gated by the class-GUID capability. <para>安装类 GUID，受类 GUID 能力门控。</para></summary>
     public string ClassGuidText => !_capabilities.SupportsClassGuid
         ? Localized("UsbTree_NotProvided")
         : Node.ClassGuid is Guid guid ? guid.ToString("D") : Localized("UsbTree_None");
 
-    /// <summary><para>内核驱动服务名，受驱动能力门控。</para>
-    /// The kernel driver service, gated by the driver capability.</summary>
+    /// <summary>The kernel driver service, gated by the driver capability. <para>内核驱动服务名，受驱动能力门控。</para></summary>
     public string DriverServiceText => GateDriverInfo(Node.DriverService);
 
-    /// <summary><para>驱动 INF 名，受驱动 INF 能力门控。</para>
-    /// The driver INF name, gated by the driver-INF capability.</summary>
+    /// <summary>The driver INF name, gated by the driver-INF capability. <para>驱动 INF 名，受驱动 INF 能力门控。</para></summary>
     public string DriverInfText => !_capabilities.SupportsDriverInfPath
         ? Localized("UsbTree_NotProvided")
         : OrNone(Node.DriverInfPath);
 
-    /// <summary><para>PnP 故障码文本，受故障码能力门控。</para>
-    /// The PnP problem code text, gated by the problem-code capability.</summary>
+    /// <summary>The PnP problem code text, gated by the problem-code capability. <para>PnP 故障码文本，受故障码能力门控。</para></summary>
     public string ProblemCodeText => !_capabilities.SupportsProblemCodes
         ? Localized("UsbTree_NotProvided")
         : Node.ProblemCode is uint code ? $"0x{code:X8}" : Localized("UsbTree_None");
 
-    /// <summary><para>容器 ID 文本，受容器 ID 能力门控。</para>
-    /// The container id text, gated by the container-id capability.</summary>
+    /// <summary>The container id text, gated by the container-id capability. <para>容器 ID 文本，受容器 ID 能力门控。</para></summary>
     public string ContainerIdText => !_capabilities.SupportsContainerId
         ? Localized("UsbTree_NotProvided")
         : Node.ContainerId is Guid container
@@ -320,8 +304,7 @@ public sealed partial class UsbTreeNodeViewModel : ObservableObject
     /// <summary>The hardware ids, one per line. <para>硬件 ID 列表，逐行展示。</para></summary>
     public string HardwareIdsText => JoinLines(Node.HardwareIds);
 
-    /// <summary><para>兼容 ID 列表，逐行展示，受兼容 ID 能力门控。</para>
-    /// The compatible ids, one per line, gated by the compatible-ids capability.</summary>
+    /// <summary>The compatible ids, one per line, gated by the compatible-ids capability. <para>兼容 ID 列表，逐行展示，受兼容 ID 能力门控。</para></summary>
     public string CompatibleIdsText => !_capabilities.SupportsCompatibleIds
         ? Localized("UsbTree_NotProvided")
         : JoinLines(Node.CompatibleIds);
@@ -495,7 +478,7 @@ public sealed partial class UsbTreeNodeViewModel : ObservableObject
     {
         if (name is { Length: > 0 } value && !protocols.Contains(value, StringComparer.OrdinalIgnoreCase))
         {
-            protocols.Add(value);
+            protocols.Add(value == "hisi" ? "Kirin VCOM" : value);
         }
     }
 

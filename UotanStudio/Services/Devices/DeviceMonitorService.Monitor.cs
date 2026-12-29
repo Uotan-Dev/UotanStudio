@@ -8,7 +8,6 @@ namespace UotanStudio.Services.Devices;
 
 public sealed partial class DeviceMonitorService
 {
-    /// <summary>Coordinates the 3s classification-plus-handshake path for every device-arrival signal.</summary>
     private readonly DeviceArrivalPipeline _arrivalPipeline;
 
     private readonly ConcurrentDictionary<string, WeakReference<DeviceLease>> _edlHandshakeLeases =
@@ -20,12 +19,6 @@ public sealed partial class DeviceMonitorService
     private volatile bool _disposed;
     private long _scanVersion;
 
-    /// <summary>
-    /// The version advanced by every change request. A refresh that already scanned at this value has covered the
-    /// pending debounced notification, so a second pass would only repeat the scan and the detail pull.
-    /// <para>每次变更请求推进的版本号。已在该版本上扫描过的刷新已经覆盖了待处理的去抖动通知，再来一轮只会重复
-    /// 扫描与详情拉取。</para>
-    /// </summary>
     internal long CurrentScanVersion => Interlocked.Read(ref _scanVersion);
 
     private volatile bool _started;
@@ -38,9 +31,16 @@ public sealed partial class DeviceMonitorService
     /// </summary>
     public event EventHandler? DevicesChanged;
 
-    private DeviceMonitorService()
+    private DeviceMonitorService() : this(DeviceControllerFactory.CreateDefault())
     {
-        _controller = Comm.Devices.Services.DeviceControllerFactory.CreateDefault();
+        RestorePairedNetworkTargets();
+    }
+
+    internal DeviceMonitorService(DeviceController controller,
+        Func<IReadOnlyList<Comm.Transports.Usb.Backend.Windows.FastBootPort>>? enumerateBootPorts = null)
+    {
+        _controller = controller;
+        _enumerateBootPorts = enumerateBootPorts ?? controller.EnumerateFastBootPorts;
         _arrivalPipeline = new DeviceArrivalPipeline(BuildArrivalWork, OnArrivalResult, OnArrivalFault,
             OnArrivalOperationReady);
         _mtkConnections = new MtkConnectionCache(
@@ -56,14 +56,16 @@ public sealed partial class DeviceMonitorService
             ScheduleChange,
             async (info, baudRate, token) =>
             {
-                var lease = await _controller.BringUpAsync(new Comm.Devices.BringUp.DeviceBringUpSignal
+                var signal = new Comm.Devices.BringUp.DeviceBringUpSignal
                 {
                     ProtocolToken = "mtk",
                     Kind = Comm.Devices.BringUp.DeviceArrivalKind.UsbDescriptors,
                     Address = info.DeviceKey,
                     Descriptors = info,
                     BaudRate = baudRate,
-                }, token).ConfigureAwait(false);
+                };
+                var lease = await OpenMtkPortAsync((intent, ct) =>
+                    _controller.BringUpAsync(signal with { Intent = intent }, ct), token).ConfigureAwait(false);
                 if (lease is not null)
                 {
                     _controller.SettleAndBorrow(lease, Comm.Contracts.DeviceSessionKind.Mtk);
@@ -111,7 +113,6 @@ public sealed partial class DeviceMonitorService
             return await _controller.WaitForUsbReconnectAsync(previous, Comm.Contracts.DeviceSessionKind.Edl,
                 policy, timeoutMs, cancellationToken).ConfigureAwait(false);
         };
-        RestorePairedNetworkTargets();
     }
 
     /// <summary>
@@ -207,6 +208,10 @@ public sealed partial class DeviceMonitorService
                 if (change.Kind == UsbDeviceChangeKind.Added)
                 {
                     ScheduleImmediateMtkHandshake(change.Device, observedAtUtc, observedTimestamp);
+                }
+                else if (change.Kind == UsbDeviceChangeKind.Removed && Classify(change.Device) == DeviceProtocolKind.Mtk)
+                {
+                    ReleaseRemovedMtkPort(change.Device);
                 }
             }
 
@@ -431,6 +436,7 @@ public sealed partial class DeviceMonitorService
 
         _comPortProbe?.Dispose();
         _comPortProbe = null;
+        ForgetMtkProbes(static _ => true);
         _mtkConnections.Dispose();
         _edlConnections.Dispose();
         _arrivalPipeline.Dispose();

@@ -12,6 +12,15 @@ namespace UotanStudio.ViewModels.Flash;
 /// </summary>
 public sealed partial class FlashViewModel
 {
+    /// <summary>Whether to show advanced flashing settings.<para>是否显示烧录高级设置。</para></summary>
+    [ObservableProperty]
+    private bool _flashExpertMode;
+
+    /// <summary>Requests a reboot after a successful flash. Amlogic, UNISOC and Allwinner power off when cleared.
+    /// <para>烧录成功后请求重启；取消勾选时，晶晨、紫光展锐和全志设备关机。</para></summary>
+    [ObservableProperty]
+    private bool _rebootAfterFlash;
+
     /// <summary>Gets the ordered protocol display preferences.<para>获取有序的协议显示偏好。</para></summary>
     [ObservableProperty]
     private IReadOnlyList<DisplayPreference> _flashProtocolDisplay = [];
@@ -32,7 +41,10 @@ public sealed partial class FlashViewModel
     internal void EndFlashProtocolDisplayUpdates() =>
         WeakReferenceMessenger.Default.Unregister<SettingsSaveCompletedMessage>(this);
 
-    private void LoadFlashProtocolDisplay() =>
-        FlashProtocolDisplay = FlashProtocolCatalog.Normalize(
-            SettingsPersistenceService.Instance.LoadSettings().FlashProtocolDisplay);
+    private void LoadFlashProtocolDisplay()
+    {
+        var settings = SettingsPersistenceService.Instance.LoadSettings();
+        FlashExpertMode = settings.FlashExpertMode;
+        FlashProtocolDisplay = FlashProtocolCatalog.Normalize(settings.FlashProtocolDisplay);
+    }
 }

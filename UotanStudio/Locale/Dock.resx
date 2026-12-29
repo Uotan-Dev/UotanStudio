@@ -999,6 +999,15 @@
   <data name="Device_ModeRecovery" xml:space="preserve">
     <value>recovery</value>
   </data>
+  <data name="Device_ModePowerOff" xml:space="preserve">
+    <value>Power off</value>
+  </data>
+  <data name="Device_EdlMiscConfirm" xml:space="preserve">
+    <value>Before rebooting {0} into {1}, the boot control fields in misc will be modified on LUN {2}, sectors {3}–{4} ({5} bytes). A failed write could prevent the device from booting. Type MISC to confirm.</value>
+  </data>
+  <data name="Device_EdlMiscUnsafe" xml:space="preserve">
+    <value>Could not safely update the boot control fields in misc. The device was not reset.</value>
+  </data>
   <data name="Device_ModeEdl" xml:space="preserve">
     <value>EDL mode</value>
   </data>

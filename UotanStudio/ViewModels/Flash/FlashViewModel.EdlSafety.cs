@@ -1,7 +1,5 @@
 using Avalonia.Controls;
 using Avalonia.Threading;
-using UotanStudio.Comm.Devices.Operations;
-using UotanStudio.Comm.Protocols.Edl;
 using UotanStudio.Comm.Protocols.Edl.FlashBundle;
 using UotanStudio.Services.Devices;
 using UotanStudio.Services.Flash;
@@ -11,6 +9,29 @@ namespace UotanStudio.ViewModels.Flash;
 
 public sealed partial class FlashViewModel
 {
+    internal static bool TrySelectBundleLabels(IReadOnlyList<(string Label, bool Selected)> rows, out string[]? labels)
+    {
+        labels = null;
+        if (!rows.Any(row => row.Selected))
+        {
+            return false;
+        }
+
+        if (rows.All(row => row.Selected))
+        {
+            return true;
+        }
+
+        var selected = rows.Where(row => row.Selected).Select(row => row.Label).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        if (selected.Any(string.IsNullOrWhiteSpace) || rows.Any(row => !row.Selected && selected.Contains(row.Label)))
+        {
+            return false;
+        }
+
+        labels = [.. selected];
+        return true;
+    }
+
     private bool IsCurrentEdlTarget(DetectedDevice device) =>
         SelectedDevice is { Protocol: DeviceProtocolKind.Edl } current && current.Key == device.Key &&
         current.PhysicalId == device.PhysicalId && current.Serial == device.Serial;
@@ -43,48 +64,6 @@ public sealed partial class FlashViewModel
         {
             _confirming = false;
         }
-    }
-
-    private async Task<EdlBootloaderControlResult?> ConfirmAndWriteEdlMiscAsync(DetectedDevice device,
-        EdlSession session, int lun, string targetLabel, EdlRebootTarget target, byte[] image, CancellationToken token)
-    {
-        var firehose = session.Firehose ?? throw new InvalidOperationException("Firehose was not initialized.");
-        var (snapshot, entry) = await EdlMaintenanceOperations.ResolvePartitionSnapshotAsync(firehose, "misc", lun, token)
-            .ConfigureAwait(false);
-        const int length = EdlModeSwitchPlanner.ControlImageBytes;
-        var size = snapshot.Geometry.SectorSize;
-        if (snapshot.Geometry.PhysicalPartitionNumber != lun || entry.ByteLength < length || length % size != 0)
-        {
-            return null;
-        }
-
-        var start = checked((long)entry.FirstLba);
-        var count = length / size;
-        var last = checked(start + count - 1);
-        var approved = await Dispatcher.UIThread.InvokeAsync(async () =>
-        {
-            token.ThrowIfCancellationRequested();
-            var detail = _localizer.GetString("Flash_EdlMiscConfirm", device.DisplayName, lun, start, last, length, targetLabel);
-            return lun == SelectedEdlLun && await ConfirmEdlActionAsync(device, "Flash_EdlRebootTarget", detail, "MISC")
-                && lun == SelectedEdlLun;
-        });
-        if (!approved)
-        {
-            throw new OperationCanceledException(token);
-        }
-
-        var existing = new byte[length];
-        using var output = new MemoryStream(existing, writable: true);
-        var read = await firehose.ReadPartitionToStreamAsync(output, start, count, "misc", lun,
-            cancellationToken: token).ConfigureAwait(false);
-        if (!read.DeviceAcknowledged || output.Position != length ||
-            !EdlModeSwitchPlanner.TryApplyControlFields(image, target, existing))
-        {
-            return null;
-        }
-
-        return await EdlMaintenanceOperations.WriteBootloaderControlAndResetAsync(session, existing, lun, token, snapshot)
-            .ConfigureAwait(false);
     }
 
     internal static bool IsEdlHazardAllowed(FlashBundleHazard hazard, EdlBundleTuning policy)

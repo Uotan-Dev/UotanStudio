@@ -8,49 +8,18 @@ namespace UotanStudio.ViewModels.Shell.Devices;
 
 public partial class DeviceViewModel
 {
-    /// <summary>
-    /// Cooperative bound for the MTK read-only identity query, so one scan is never held up by a device.
-    /// <para>MTK 只读身份查询的协作式时限；到点即放弃，不让一次扫描被设备拖住。</para>
-    /// </summary>
     private const int MtkIdentityTimeoutMs = 5000;
 
-    /// <summary>
-    /// Cooperative bound for the Rockchip read-only identity query, so one scan is never held up by a device.
-    /// <para>瑞芯微只读身份查询的协作式时限；到点即放弃，不让一次扫描被设备拖住。</para>
-    /// </summary>
     private const int RkdlIdentityTimeoutMs = 5000;
 
-    /// <summary>
-    /// Cooperative bound for the Allwinner read-only identity query, so one scan is never held up by a device.
-    /// <para>全志只读身份查询的协作式时限；到点即放弃，不让一次扫描被设备拖住。</para>
-    /// </summary>
     private const int SunxiIdentityTimeoutMs = 5000;
 
-    /// <summary>
-    /// Cooperative bound for the UNISOC read-only stage handshake, so one scan is never held up by a device.
-    /// <para>紫光展锐只读阶段握手的协作式时限；到点即放弃，不让一次扫描被设备拖住。</para>
-    /// </summary>
     private const int UnisocIdentityTimeoutMs = 5000;
 
-    /// <summary>
-    /// Per-variable bound for optional fastboot detail queries, so a bootloader that ignores a variable
-    /// cannot stall enrichment or leave the endpoint wedged for the following flash operation.
-    /// <para>可选 fastboot 详情查询的单变量时限，使忽略某变量的 bootloader 无法拖住设备补全，也不能让
-    /// 端点在后续刷写操作前卡住。</para>
-    /// </summary>
     private const int FastbootDetailQueryTimeoutMs = 1000;
 
-    /// <summary>
-    /// Cooperative bound for the whole ADB detail query, so a slow device cannot hold the exclusive direct-USB
-    /// endpoint long enough to block a mirror start.
-    /// <para>整段 ADB 详情查询的协作式时限，使响应慢的设备无法长时间占住独占直连 USB 端点而阻塞投屏启动。</para>
-    /// </summary>
     private const int AdbDetailTimeoutMs = 45_000;
 
-    /// <summary>
-    /// Per-command bound for one detail shell command; the query runs several of them inside the budget above.
-    /// <para>单条详情 shell 命令的时限；整段查询在上面的预算内执行多条命令。</para>
-    /// </summary>
     private const int AdbDetailCommandTimeoutMs = 30_000;
 
     /// <summary>
@@ -98,16 +67,8 @@ public partial class DeviceViewModel
         }
     }
 
-    /// <summary>
-    /// <para>仅对尚未识别过模式的全志端点做一次只读身份握手，把 FEL/FES 写进设备徽章；两种模式以相同的
-    /// VID/PID 枚举，发现阶段无法区分。握手只发送身份查询命令，不写内存、不切换模式；失败或超时仅留下
-    /// 调试日志，徽章保持普通 "Sunxi"，下次扫描重试。</para>
-    /// Performs one read-only identity handshake against Allwinner endpoints whose mode has not been
-    /// recognized yet, recording FEL or FES into the device badge; both modes enumerate with the same
-    /// VID/PID pair, so discovery cannot tell them apart. The handshake sends the identity query only and
-    /// neither writes memory nor switches modes; a failure or timeout leaves a debug log and keeps the badge
-    /// as plain "Sunxi" until the next scan retries.
-    /// </summary>
+    /// <summary>Performs one read-only identity handshake against Allwinner endpoints whose mode has not been recognized yet, recording FEL or FES into the device badge; both modes enumerate with the same VID/PID pair, so discovery cannot tell them apart. The handshake sends the identity query only and neither writes memory nor switches modes; a failure or timeout leaves a debug log and keeps the badge as plain "Sunxi" until the next scan retries.
+    /// <para>仅对尚未识别过模式的全志端点做一次只读身份握手，把 FEL/FES 写进设备徽章；两种模式以相同的 VID/PID 枚举，发现阶段无法区分。握手只发送身份查询命令，不写内存、不切换模式；失败或超时仅留下 调试日志，徽章保持普通 "Sunxi"，下次扫描重试。</para></summary>
     /// <param name="device">The device entry to enrich. <para>待丰富的设备条目。</para></param>
     /// <returns>A task completing after the query or its bounded failure. <para>查询或其受限失败后完成的任务。</para></returns>
     private async Task EnrichSunxiInfoAsync(DeviceInfo device)
@@ -136,25 +97,10 @@ public partial class DeviceViewModel
         }
     }
 
-    /// <summary>
-    /// Cooperative bound for one Amlogic identity read, so selecting a silent endpoint never holds the panel.
-    /// <para>单次 Amlogic 身份读取的协作式时限，使选中无应答端点时不会拖住面板。</para>
-    /// </summary>
     private const int AmlogicStatusTimeoutMs = 8000;
 
-    /// <summary>
-    /// Cooperative bound for the whole Windows Phone information read, so a quiet phone cannot hold the exclusive
-    /// direct-USB endpoint or the selected panel indefinitely.
-    /// <para>整段 Windows Phone 信息读取的协作式时限，使无应答的手机无法无限期占用独占直连 USB 端点或选中面板。</para>
-    /// </summary>
     private const int WindowsPhoneDetailTimeoutMs = 8000;
 
-    /// <summary>
-    /// Cooperative bound for the whole IpOverUsb MI_01 read, so a quiet Sirep/CoreCon probe cannot hold the
-    /// exclusive direct-USB endpoint or the selected panel indefinitely.
-    /// <para>整段 IpOverUsb MI_01 读取的协作式时限，使无应答的 Sirep/CoreCon 探测无法无限期占用独占直连 USB 端点
-    /// 或选中面板。</para>
-    /// </summary>
     private const int IpOverUsbDetailTimeoutMs = 12000;
 
     /// <summary>
@@ -310,14 +256,8 @@ public partial class DeviceViewModel
         }
     }
 
-    /// <summary>
-    /// <para>仅对 Boot ROM/Preloader 描述符状态的 MTK 目标做一次只读握手，取得硬件代码与安全位。
-    /// 握手阶段不喂狗、不写内存、不绕过认证、不复位；已查询过或状态不属于可安全握手的取值时直接跳过。</para>
-    /// Performs one read-only handshake against MTK targets whose descriptors report Boot ROM or
-    /// preloader state, recording the hardware code and security bits. The handshake feeds no
-    /// watchdog, writes no memory, bypasses no authentication and resets nothing; targets already
-    /// queried or in any other state are skipped.
-    /// </summary>
+    /// <summary>Performs one read-only handshake against MTK targets whose descriptors report Boot ROM or preloader state, recording the hardware code and security bits. The handshake feeds no watchdog, writes no memory, bypasses no authentication and resets nothing; targets already queried or in any other state are skipped.
+    /// <para>仅对 Boot ROM/Preloader 描述符状态的 MTK 目标做一次只读握手，取得硬件代码与安全位。 握手阶段不喂狗、不写内存、不绕过认证、不复位；已查询过或状态不属于可安全握手的取值时直接跳过。</para></summary>
     /// <param name="device">The device entry to enrich. <para>待丰富的设备条目。</para></param>
     /// <returns>A task completing after the query or its bounded failure. <para>查询或其受限失败后完成的任务。</para></returns>
     private async Task EnrichMtkInfoAsync(DeviceInfo device)
@@ -328,13 +268,13 @@ public partial class DeviceViewModel
             return;
         }
 
-        if (App.DeviceMonitor.GetMtkHandshakeInfo(endpoint) is { } handshaken)
+        if (endpoint.MtkIdentity is { } handshaken)
         {
             device.SetMtkInfo(handshaken);
             return;
         }
 
-        if (!ShouldQueryMtkIdentity(endpoint.State, hasMtkInfo: false))
+        if (endpoint.BoundSerialPort is not null || !ShouldQueryMtkIdentity(endpoint.State, hasMtkInfo: false))
         {
             return;
         }
@@ -357,28 +297,14 @@ public partial class DeviceViewModel
         }
     }
 
-    /// <summary>
-    /// <para>决定是否对一个 MTK 端点发起只读身份握手：仅限描述符状态为 Boot ROM 或 Preloader、
-    /// 且尚未查询过的目标；DA 运行态、日志态与 adb 态一律不发协议字节。</para>
-    /// Decides whether to run the read-only identity handshake for an MTK endpoint: only descriptor
-    /// states Boot ROM or preloader, and only before a successful query; DA-runtime, logging and adb
-    /// states never receive protocol bytes.
-    /// </summary>
+    /// <summary>Decides whether to run the read-only identity handshake for an MTK endpoint: only descriptor states Boot ROM or preloader, and only before a successful query; DA-runtime, logging and adb states never receive protocol bytes.
+    /// <para>决定是否对一个 MTK 端点发起只读身份握手：仅限描述符状态为 Boot ROM 或 Preloader、 且尚未查询过的目标；DA 运行态、日志态与 adb 态一律不发协议字节。</para></summary>
     /// <param name="state">The descriptor-derived state reported by discovery. <para>发现层给出的描述符状态。</para></param>
     /// <param name="hasMtkInfo">Whether identity info was already recorded. <para>身份信息是否已记录。</para></param>
     /// <returns><see langword="true"/> when the handshake may run. <para>可以握手时为 true。</para></returns>
     internal static bool ShouldQueryMtkIdentity(string state, bool hasMtkInfo)
         => !hasMtkInfo && state is "brom" or "preloader";
 
-    /// <summary>
-    /// Cooperative bound for the EDL wire-protocol probe, sized so the probe can write its bounded
-    /// RESET_STATE_MACHINE wake, read the re-announced HELLO and fall back to a Firehose NOP.
-    /// The probe publishes its verified state before collecting details, and a cancelled detail pass never
-    /// overwrites that state, so this budget decides only how long the refresh waits.
-    /// <para>EDL 线协议探测的协作式时限，容量足以让探测写出有界的 RESET_STATE_MACHINE 唤醒、读取重新宣告的
-    /// HELLO 并回退到 Firehose NOP。探测在采集详情之前就发布了已验证状态，且被取消的详情采集不会覆盖该
-    /// 状态，因此这个时限只决定刷新等待多久。</para>
-    /// </summary>
     private const int EdlProbeTimeoutMs = 10_000;
 
     private async Task EnrichEdlInfoAsync(DeviceInfo device)

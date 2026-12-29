@@ -99,7 +99,7 @@
     </UserControl.Resources>
 
     <Grid>
-    <ScrollViewer Name="PageScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+    <ScrollViewer Classes="smooth-scroll" Name="PageScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                  AllowAutoHide="True">
         <Grid Name="FlashLayout" Margin="12">
             <Border Name="PackageBar" Grid.Row="0" Grid.Column="0" Grid.ColumnSpan="5"
@@ -319,49 +319,29 @@
             <Border Name="ActionPane" Grid.Row="2" Grid.Column="4"
                     CornerRadius="8" BorderThickness="1"
                     Background="{DynamicResource CardBackground}" BorderBrush="{DynamicResource BorderBrush}">
-                <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+                <ScrollViewer Classes="smooth-scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                               AllowAutoHide="True">
                     <StackPanel Margin="12" Spacing="10">
                         <TextBlock Text="{DynamicResource Flash_GeneralOperations}" FontWeight="SemiBold" />
                         <StackPanel Spacing="8">
                             <Grid RowDefinitions="Auto,Auto,Auto,Auto" ColumnDefinitions="*,*"
                                   RowSpacing="6" ColumnSpacing="6" HorizontalAlignment="Stretch">
-                                <Grid Grid.Row="0" Grid.Column="0" ColumnDefinitions="*,Auto" ColumnSpacing="2">
-                                    <Button Name="LoadBootButton" Classes="pane-action"
-                                            Click="OnLoadBootClick"
-                                            ToolTip.Tip="{DynamicResource Flash_LoadBoot}"
-                                            AutomationProperties.Name="{DynamicResource Flash_LoadBoot}">
-                                        <TextBlock Name="LoaderCaption" Text="{DynamicResource Flash_LoadBoot}"
-                                                   FontSize="12" TextWrapping="Wrap" TextAlignment="Center"
-                                                   VerticalAlignment="Center" MaxLines="2" />
-                                    </Button>
-                                    <DropDownButton Grid.Column="1" Name="MoreLoaderButton" Classes="pane-action" Width="28" Padding="0"
-                                                    ToolTip.Tip="{DynamicResource Flash_LoadRow}" AutomationProperties.Name="{DynamicResource Flash_LoadRow}">
-                                        <DropDownButton.Flyout>
-                                            <MenuFlyout Placement="Bottom" Opening="OnOperationMenuOpening">
-                                                <MenuItem Header="{DynamicResource Flash_LoadRow}" Tag="LoaderRow" Click="OnOperationMenuClick" />
-                                            </MenuFlyout>
-                                        </DropDownButton.Flyout>
-                                    </DropDownButton>
-                                </Grid>
-                                <Grid Grid.Row="0" Grid.Column="1" ColumnDefinitions="*,Auto" ColumnSpacing="2">
-                                    <Button Name="FlashSelectedButton" Classes="pane-action"
-                                            Click="OnFlashSelectedClick"
-                                            ToolTip.Tip="{DynamicResource Flash_FlashSelected}"
-                                            AutomationProperties.Name="{DynamicResource Flash_FlashSelected}">
-                                        <TextBlock Text="{DynamicResource Flash_FlashSelected}"
-                                                   FontSize="12" TextWrapping="Wrap" TextAlignment="Center"
-                                                   VerticalAlignment="Center" MaxLines="2" />
-                                    </Button>
-                                    <DropDownButton Grid.Column="1" Name="MoreWriteButton" Classes="pane-action" Width="28" Padding="0"
-                                                    ToolTip.Tip="{DynamicResource Flash_MoreWrite}" AutomationProperties.Name="{DynamicResource Flash_MoreWrite}">
-                                        <DropDownButton.Flyout>
-                                            <MenuFlyout Placement="Bottom" Opening="OnOperationMenuOpening">
-                                                <MenuItem Header="{DynamicResource Flash_RkLbaWrite}" Tag="RkLbaWrite" Click="OnOperationMenuClick" />
-                                            </MenuFlyout>
-                                        </DropDownButton.Flyout>
-                                    </DropDownButton>
-                                </Grid>
+                                <Button Grid.Row="0" Grid.Column="0" Name="LoadBootButton" Classes="pane-action"
+                                        Click="OnLoadBootClick"
+                                        ToolTip.Tip="{DynamicResource Flash_LoadBoot}"
+                                        AutomationProperties.Name="{DynamicResource Flash_LoadBoot}">
+                                    <TextBlock Text="{DynamicResource Flash_LoadBoot}"
+                                               FontSize="12" TextWrapping="Wrap" TextAlignment="Center"
+                                               VerticalAlignment="Center" MaxLines="2" />
+                                </Button>
+                                <Button Grid.Row="0" Grid.Column="1" Name="FlashSelectedButton" Classes="pane-action"
+                                        Click="OnFlashSelectedClick"
+                                        ToolTip.Tip="{DynamicResource Flash_FlashSelected}"
+                                        AutomationProperties.Name="{DynamicResource Flash_FlashSelected}">
+                                    <TextBlock Text="{DynamicResource Flash_FlashSelected}"
+                                               FontSize="12" TextWrapping="Wrap" TextAlignment="Center"
+                                               VerticalAlignment="Center" MaxLines="2" />
+                                </Button>
                                 <Button Grid.Row="1" Grid.Column="0" Name="ReadPartitionTableButton" Classes="pane-action"
                                         Click="OnReadPartitionTableClick"
                                         ToolTip.Tip="{DynamicResource Flash_ReadPartitionTable}"
@@ -370,68 +350,30 @@
                                                FontSize="12" TextWrapping="Wrap" TextAlignment="Center"
                                                VerticalAlignment="Center" MaxLines="2" />
                                 </Button>
-                                <Grid Grid.Row="1" Grid.Column="1" ColumnDefinitions="*,Auto" ColumnSpacing="2">
-                                    <Button Name="ReadInfoButton" Classes="pane-action"
-                                            Click="OnReadInfoClick"
-                                            ToolTip.Tip="{DynamicResource Flash_ReadInfo}"
-                                            AutomationProperties.Name="{DynamicResource Flash_ReadInfo}">
-                                        <TextBlock Text="{DynamicResource Flash_ReadInfo}"
-                                                   FontSize="12" TextWrapping="Wrap" TextAlignment="Center"
-                                                   VerticalAlignment="Center" MaxLines="2" />
-                                    </Button>
-                                    <DropDownButton Grid.Column="1" Name="MoreInfoButton" Classes="pane-action" Width="28" Padding="0"
-                                                    ToolTip.Tip="{DynamicResource Flash_MoreInfo}" AutomationProperties.Name="{DynamicResource Flash_MoreInfo}">
-                                        <DropDownButton.Flyout>
-                                            <MenuFlyout Placement="Bottom" Opening="OnOperationMenuOpening">
-                                                <MenuItem Header="{DynamicResource Flash_RkGetStorage}" Tag="RkGetStorage" Click="OnOperationMenuClick" />
-                                                <MenuItem Header="{DynamicResource Flash_RkTestDevice}" Tag="RkTestDevice" Click="OnOperationMenuClick" />
-                                                <MenuItem Header="{DynamicResource Flash_RkUserSectorMap}" Tag="RkUserSectorMap" Click="OnOperationMenuClick" />
-                                            </MenuFlyout>
-                                        </DropDownButton.Flyout>
-                                    </DropDownButton>
-                                </Grid>
-                                <Grid Grid.Row="2" Grid.Column="0" ColumnDefinitions="*,Auto" ColumnSpacing="2">
-                                    <Button Name="ReadbackSelectedButton" Classes="pane-action"
-                                            Click="OnReadbackSelectedClick"
-                                            ToolTip.Tip="{DynamicResource Flash_ReadbackSelected}"
-                                            AutomationProperties.Name="{DynamicResource Flash_ReadbackSelected}">
-                                        <TextBlock Text="{DynamicResource Flash_ReadbackSelected}"
-                                                   FontSize="12" TextWrapping="Wrap" TextAlignment="Center"
-                                                   VerticalAlignment="Center" MaxLines="2" />
-                                    </Button>
-                                    <DropDownButton Grid.Column="1" Name="MoreReadButton" Classes="pane-action" Width="28" Padding="0"
-                                                    ToolTip.Tip="{DynamicResource Flash_MoreRead}" AutomationProperties.Name="{DynamicResource Flash_MoreRead}">
-                                        <DropDownButton.Flyout>
-                                            <MenuFlyout Placement="Bottom" Opening="OnOperationMenuOpening">
-                                                <MenuItem Header="{DynamicResource Flash_EdlReadLun}" Tag="EdlReadLun" Click="OnOperationMenuClick" />
-                                                <MenuItem Header="{DynamicResource Flash_EdlPartitionDigest}" Tag="EdlPartitionDigest" Click="OnOperationMenuClick" />
-                                                <MenuItem Header="{DynamicResource Flash_RkLbaRead}" Tag="RkLbaRead" Click="OnOperationMenuClick" />
-                                            </MenuFlyout>
-                                        </DropDownButton.Flyout>
-                                    </DropDownButton>
-                                </Grid>
-                                <Grid Grid.Row="2" Grid.Column="1" ColumnDefinitions="*,Auto" ColumnSpacing="2">
-                                    <Button Name="EraseSelectedButton" Classes="pane-action"
-                                            Click="OnEraseSelectedClick"
-                                            ToolTip.Tip="{DynamicResource Flash_EraseSelected}"
-                                            AutomationProperties.Name="{DynamicResource Flash_EraseSelected}">
-                                        <TextBlock Text="{DynamicResource Flash_EraseSelected}"
-                                                   FontSize="12" TextWrapping="Wrap" TextAlignment="Center"
-                                                   VerticalAlignment="Center" MaxLines="2" />
-                                    </Button>
-                                    <DropDownButton Grid.Column="1" Name="MoreEraseButton" Classes="pane-action" Width="28" Padding="0"
-                                                    ToolTip.Tip="{DynamicResource Flash_MoreErase}" AutomationProperties.Name="{DynamicResource Flash_MoreErase}">
-                                        <DropDownButton.Flyout>
-                                            <MenuFlyout Placement="Bottom" Opening="OnOperationMenuOpening">
-                                                <MenuItem Header="{DynamicResource Flash_RkEraseSectors}" Tag="RkEraseSectors" Click="OnOperationMenuClick" />
-                                                <MenuItem Header="{DynamicResource Flash_RkEraseUserData}" Tag="RkEraseUserData" Click="OnOperationMenuClick" />
-                                                <MenuItem Header="{DynamicResource Flash_RkEraseSystem}" Tag="RkEraseSystem" Click="OnOperationMenuClick" />
-                                                <MenuItem Header="{DynamicResource Flash_RkEraseFlash}" Tag="RkEraseFlash" Click="OnOperationMenuClick" />
-                                                <MenuItem Header="{DynamicResource Flash_RkLowerFormat}" Tag="RkLowerFormat" Click="OnOperationMenuClick" />
-                                            </MenuFlyout>
-                                        </DropDownButton.Flyout>
-                                    </DropDownButton>
-                                </Grid>
+                                <Button Grid.Row="1" Grid.Column="1" Name="ReadInfoButton" Classes="pane-action"
+                                        Click="OnReadInfoClick"
+                                        ToolTip.Tip="{DynamicResource Flash_ReadInfo}"
+                                        AutomationProperties.Name="{DynamicResource Flash_ReadInfo}">
+                                    <TextBlock Text="{DynamicResource Flash_ReadInfo}"
+                                               FontSize="12" TextWrapping="Wrap" TextAlignment="Center"
+                                               VerticalAlignment="Center" MaxLines="2" />
+                                </Button>
+                                <Button Grid.Row="2" Grid.Column="0" Name="ReadbackSelectedButton" Classes="pane-action"
+                                        Click="OnReadbackSelectedClick"
+                                        ToolTip.Tip="{DynamicResource Flash_ReadbackSelected}"
+                                        AutomationProperties.Name="{DynamicResource Flash_ReadbackSelected}">
+                                    <TextBlock Text="{DynamicResource Flash_ReadbackSelected}"
+                                               FontSize="12" TextWrapping="Wrap" TextAlignment="Center"
+                                               VerticalAlignment="Center" MaxLines="2" />
+                                </Button>
+                                <Button Grid.Row="2" Grid.Column="1" Name="EraseSelectedButton" Classes="pane-action"
+                                        Click="OnEraseSelectedClick"
+                                        ToolTip.Tip="{DynamicResource Flash_EraseSelected}"
+                                        AutomationProperties.Name="{DynamicResource Flash_EraseSelected}">
+                                    <TextBlock Text="{DynamicResource Flash_EraseSelected}"
+                                               FontSize="12" TextWrapping="Wrap" TextAlignment="Center"
+                                               VerticalAlignment="Center" MaxLines="2" />
+                                </Button>
                                 <DropDownButton Grid.Row="3" Grid.Column="0" Name="SwitchSlotButton" Classes="pane-action"
                                                 HorizontalAlignment="Stretch" HorizontalContentAlignment="Center"
                                                 ToolTip.Tip="{DynamicResource Flash_SwitchSlot}"
@@ -440,12 +382,12 @@
                                                FontSize="12" TextWrapping="Wrap" TextAlignment="Center"
                                                VerticalAlignment="Center" MaxLines="2" />
                                     <DropDownButton.Flyout>
-                                        <MenuFlyout Placement="Bottom" Opening="OnOperationMenuOpening">
-                                            <MenuItem Header="{DynamicResource Flash_SlotResetCurrent}" Tag="SlotResetCurrent" Click="OnOperationMenuClick"
+                                        <MenuFlyout Placement="Bottom">
+                                            <MenuItem Name="SlotResetCurrentItem" Header="{DynamicResource Flash_SlotResetCurrent}" Click="OnSlotResetCurrentClick"
                                                       HorizontalAlignment="Stretch" TextBlock.TextAlignment="Center" />
-                                            <MenuItem Header="{DynamicResource Flash_SlotSetA}" Tag="SlotSetA" Click="OnOperationMenuClick"
+                                            <MenuItem Header="{DynamicResource Flash_SlotSetA}" Click="OnSlotSetAClick"
                                                       HorizontalAlignment="Stretch" TextBlock.TextAlignment="Center" />
-                                            <MenuItem Header="{DynamicResource Flash_SlotSetB}" Tag="SlotSetB" Click="OnOperationMenuClick"
+                                            <MenuItem Header="{DynamicResource Flash_SlotSetB}" Click="OnSlotSetBClick"
                                                       HorizontalAlignment="Stretch" TextBlock.TextAlignment="Center" />
                                         </MenuFlyout>
                                     </DropDownButton.Flyout>
@@ -469,9 +411,10 @@
                                           Content="{DynamicResource Flash_AddRoot}" HorizontalAlignment="Left" />
                                 <CheckBox Grid.Row="1" Grid.Column="0" Name="EraseDataBox"
                                           Content="{DynamicResource Flash_EraseData}" HorizontalAlignment="Left" />
-                                <ComboBox Grid.Row="1" Grid.Column="1" Name="FinishActionBox" HorizontalAlignment="Stretch"
-                                          MinHeight="28" Padding="6,2" AutomationProperties.Name="{DynamicResource Flash_UnisocPostAction}"
-                                          ToolTip.Tip="{DynamicResource Flash_UnisocPostAction}" ItemTemplate="{StaticResource LocalizedOptionTemplate}" />
+                                <CheckBox Grid.Row="1" Grid.Column="1" Name="RebootAfterBox"
+                                          IsChecked="{Binding RebootAfterFlash, Mode=TwoWay}"
+                                          ToolTip.Tip="{DynamicResource Flash_RebootAfterHint}"
+                                          Content="{DynamicResource Flash_RebootAfter}" HorizontalAlignment="Left" />
                                 <CheckBox Grid.Row="2" Grid.Column="0" Name="ShowAllPartitionsBox"
                                           Content="{DynamicResource Flash_ShowAllPartitions}"
                                           HorizontalAlignment="Left"
@@ -480,11 +423,13 @@
                                           Content="{DynamicResource Flash_DeleteCow}"
                                           HorizontalAlignment="Left"
                                           AutomationProperties.Name="{DynamicResource Flash_DeleteCow}" />
-                                <CheckBox Grid.Row="3" Grid.Column="0" Name="VerifyAfterBox"
-                                          Content="{DynamicResource Flash_VerifyAfter}" HorizontalAlignment="Left"
-                                          ToolTip.Tip="{DynamicResource Flash_VerifyAfterTip}" />
+                                <CheckBox Grid.Row="3" Grid.Column="0" Name="SpacemiTVerifyBox"
+                                          IsChecked="{Binding VerifyAfterFlash, Mode=TwoWay}"
+                                          Content="{DynamicResource Flash_SpacemiTVerify}"
+                                          HorizontalAlignment="Left"
+                                          AutomationProperties.Name="{DynamicResource Flash_SpacemiTVerify}" />
                                 <CheckBox Grid.Row="3" Grid.Column="1" Name="GenerateFlashPlanBox"
-                                          IsChecked="{Binding GenerateFlashPlan}"
+                                          IsChecked="{Binding GenerateFlashPlan, Mode=TwoWay}"
                                           Content="{DynamicResource Flash_GenerateFlashPlan}"
                                           ToolTip.Tip="{DynamicResource Flash_GenerateFlashPlanTip}"
                                           HorizontalAlignment="Left"
@@ -563,7 +508,7 @@
                                                     <TextBlock Text="{Binding Value}" FontSize="13" Margin="6,2"
                                                                VerticalAlignment="Center" TextWrapping="Wrap">
                                                         <ToolTip.Tip>
-                                                            <ScrollViewer MaxWidth="480" MaxHeight="320"
+                                                            <ScrollViewer Classes="smooth-scroll" MaxWidth="480" MaxHeight="320"
                                                                           HorizontalScrollBarVisibility="Disabled"
                                                                           VerticalScrollBarVisibility="Auto">
                                                                 <TextBlock Text="{Binding Value}" TextWrapping="Wrap" />
@@ -589,401 +534,392 @@
                                           HorizontalAlignment="Stretch"
                                           SelectionChanged="OnEdlProgrammerPickChanged"
                                           AutomationProperties.Name="{DynamicResource Flash_EdlSelectProgrammer}" />
-                                <TextBox Name="EdlProgrammerPathBox" Height="32" VerticalContentAlignment="Center"
-                                         IsReadOnly="True" IsEnabled="False"
-                                         PlaceholderText="{DynamicResource Flash_EdlProgrammerPathHint}"
-                                         AutomationProperties.Name="{DynamicResource Flash_EdlSelectProgrammer}" />
-                                <Button Name="EdlChooseProgrammerButton" Classes="pane-action"
-                                        IsEnabled="False"
-                                        Click="OnEdlChooseProgrammerClick"
-                                        Content="{DynamicResource Flash_EdlChooseCustomProgrammer}"
-                                        AutomationProperties.Name="{DynamicResource Flash_EdlChooseCustomProgrammer}" />
-                                <TextBlock Text="{DynamicResource Flash_GroupStorage}" FontWeight="SemiBold" Margin="0,4,0,0" TextWrapping="Wrap" />
-                                <TextBlock Text="{DynamicResource Flash_EdlStorageType}"
-                                           VerticalAlignment="Center" FontSize="12" Opacity="0.8" TextWrapping="Wrap" />
-                                <ComboBox Name="EdlStorageTypeBox" Height="28"
-                                          HorizontalAlignment="Stretch"
-                                          ItemTemplate="{StaticResource LocalizedOptionTemplate}"
-                                          AutomationProperties.Name="{DynamicResource Flash_EdlStorageType}" />
+                                <TextBlock Text="{DynamicResource Flash_EdlSignatureFile}" FontSize="12" Opacity="0.8" />
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                    <TextBox Name="EdlSignaturePathBox" Grid.Column="0" Height="32"
+                                             VerticalContentAlignment="Center" IsReadOnly="True"
+                                             PlaceholderText="{DynamicResource Flash_EdlSignatureHint}"
+                                             AutomationProperties.Name="{DynamicResource Flash_EdlSignatureFile}" />
+                                    <Button Name="EdlChooseSignatureButton" Grid.Column="1" Classes="pane-action"
+                                            Click="OnEdlChooseSignatureClick"
+                                            Content="{DynamicResource Flash_EdlChooseSignature}"
+                                            AutomationProperties.Name="{DynamicResource Flash_EdlChooseSignature}" />
+                                </Grid>
+                                <Grid Name="EdlOptionGrid" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto" ColumnDefinitions="*,*"
+                                      ColumnSpacing="8" HorizontalAlignment="Stretch">
+                                    <CheckBox Grid.Row="0" Grid.Column="0" Name="SkipAbsentSourcesBox"
+                                              Content="{DynamicResource Flash_SkipAbsentSources}" HorizontalAlignment="Left" />
+                                    <CheckBox Grid.Row="0" Grid.Column="1" Name="ContinueOnFailureBox"
+                                              Content="{DynamicResource Flash_ContinueOnFailure}" HorizontalAlignment="Left" />
+                                    <TextBlock Margin="0,6,0,0" Grid.Row="1" Grid.Column="0" Text="{DynamicResource Flash_EdlStorageType}"
+                                               VerticalAlignment="Center" FontSize="12" Opacity="0.8" TextTrimming="CharacterEllipsis" />
+                                    <ComboBox Margin="0,6,0,0" Grid.Row="1" Grid.Column="1" Name="EdlStorageTypeBox" Height="28"
+                                              HorizontalAlignment="Stretch"
+                                              ItemTemplate="{StaticResource LocalizedOptionTemplate}"
+                                              AutomationProperties.Name="{DynamicResource Flash_EdlStorageType}" />
+                                    <TextBlock IsVisible="{Binding FlashExpertMode}" Margin="0,6,0,0" Grid.Row="2" Grid.Column="0" Text="{DynamicResource Flash_EdlSectorSize}"
+                                               VerticalAlignment="Center" FontSize="12" Opacity="0.8" TextTrimming="CharacterEllipsis" />
+                                    <ComboBox IsVisible="{Binding FlashExpertMode}" Margin="0,6,0,0" Grid.Row="2" Grid.Column="1" Name="EdlSectorSizeBox" Height="28"
+                                              HorizontalAlignment="Stretch"
+                                              ItemTemplate="{StaticResource LocalizedOptionTemplate}"
+                                              AutomationProperties.Name="{DynamicResource Flash_EdlSectorSize}" />
+                                    <TextBlock Margin="0,6,0,0" Grid.Row="3" Grid.Column="0" Text="{DynamicResource Flash_EdlSlot}"
+                                               VerticalAlignment="Center" FontSize="12" Opacity="0.8" TextTrimming="CharacterEllipsis" />
+                                    <ComboBox Margin="0,6,0,0" Grid.Row="3" Grid.Column="1" Name="EdlSlotBox" Height="28"
+                                              HorizontalAlignment="Stretch"
+                                              ItemTemplate="{StaticResource LocalizedOptionTemplate}"
+                                              AutomationProperties.Name="{DynamicResource Flash_EdlSlot}" />
+                                    <TextBlock IsVisible="{Binding FlashExpertMode}" Margin="0,6,0,0" Grid.Row="4" Grid.Column="0" Text="{DynamicResource Flash_EdlWipeFirst}"
+                                               VerticalAlignment="Center" FontSize="12" Opacity="0.8" TextTrimming="CharacterEllipsis" />
+                                    <TextBox IsVisible="{Binding FlashExpertMode}" Margin="0,6,0,0" Grid.Row="4" Grid.Column="1" Name="EdlWipeFirstBox" ToolTip.Tip="{DynamicResource Flash_EdlWipeHint}" Height="28"
+                                             HorizontalAlignment="Stretch" Text="0" PlaceholderText="0"
+                                             AutomationProperties.Name="{DynamicResource Flash_EdlWipeFirst}" />
+                                    <TextBlock IsVisible="{Binding FlashExpertMode}" Margin="0,6,0,0" Grid.Row="5" Grid.Column="0" Text="{DynamicResource Flash_EdlMaxPayload}"
+                                               VerticalAlignment="Center" FontSize="12" Opacity="0.8" TextTrimming="CharacterEllipsis" />
+                                    <TextBox IsVisible="{Binding FlashExpertMode}" Margin="0,6,0,0" Grid.Row="5" Grid.Column="1" Name="EdlMaxPayloadBox" Height="28"
+                                             HorizontalAlignment="Stretch" Text="1048576" PlaceholderText="1048576"
+                                             AutomationProperties.Name="{DynamicResource Flash_EdlMaxPayload}" />
+                                    <TextBlock IsVisible="{Binding FlashExpertMode}" Margin="0,6,0,0" Grid.Row="6" Grid.Column="0" Text="{DynamicResource Flash_EdlPagesPerBlock}"
+                                               VerticalAlignment="Center" FontSize="12" Opacity="0.8" TextTrimming="CharacterEllipsis" />
+                                    <TextBox IsVisible="{Binding FlashExpertMode}" Margin="0,6,0,0" Grid.Row="6" Grid.Column="1" Name="EdlPagesPerBlockBox" ToolTip.Tip="{DynamicResource Flash_EdlNandOnly}" Height="28"
+                                             HorizontalAlignment="Stretch" Text="0" PlaceholderText="0"
+                                             AutomationProperties.Name="{DynamicResource Flash_EdlPagesPerBlock}" />
+                                    <CheckBox IsVisible="{Binding FlashExpertMode}" Margin="0,6,0,0" Grid.Row="7" Grid.Column="0" Name="EdlWipeConfirmBox"
+                                              Content="{DynamicResource Flash_EdlWipeConfirm}"
+                                              VerticalAlignment="Center" FontSize="12"
+                                              AutomationProperties.Name="{DynamicResource Flash_EdlWipeConfirm}" />
+                                    <CheckBox IsVisible="{Binding FlashExpertMode}" Margin="0,6,0,0" Grid.Row="7" Grid.Column="1" Name="EdlWipeEntireBox"
+                                              Content="{DynamicResource Flash_EdlWipeEntire}"
+                                              VerticalAlignment="Center" FontSize="12"
+                                              AutomationProperties.Name="{DynamicResource Flash_EdlWipeEntire}" />
+                                    <TextBlock IsVisible="{Binding FlashExpertMode}" Margin="0,6,0,0" Grid.Row="8" Grid.Column="0" Name="EdlGptEntryLbaLabel"
+                                               Text="{DynamicResource Flash_EdlGptEntryLba}"
+                                               VerticalAlignment="Center" FontSize="12" Opacity="0.8" TextTrimming="CharacterEllipsis" />
+                                    <TextBox IsVisible="{Binding FlashExpertMode}" Margin="0,6,0,0" Grid.Row="8" Grid.Column="1" Name="EdlGptEntryLbaBox" ToolTip.Tip="{DynamicResource Flash_EdlGptHint}" Height="28"
+                                             HorizontalAlignment="Stretch" Text="0" PlaceholderText="0"
+                                             AutomationProperties.Name="{DynamicResource Flash_EdlGptEntryLba}" />
+                                </Grid>
+                                <Grid IsVisible="{Binding FlashExpertMode}" RowDefinitions="Auto,Auto" ColumnDefinitions="*,*"
+                                      RowSpacing="6" ColumnSpacing="8" HorizontalAlignment="Stretch">
+                                    <TextBlock Grid.Row="0" Grid.Column="0" Name="EdlGptEntryCountLabel"
+                                               Text="{DynamicResource Flash_EdlGptEntryCount}"
+                                               VerticalAlignment="Center" FontSize="12" Opacity="0.8" TextTrimming="CharacterEllipsis" />
+                                    <TextBox Grid.Row="0" Grid.Column="1" Name="EdlGptEntryCountBox" Height="28"
+                                             HorizontalAlignment="Stretch" Text="0" PlaceholderText="0"
+                                             AutomationProperties.Name="{DynamicResource Flash_EdlGptEntryCount}" />
+                                    <TextBlock Grid.Row="1" Grid.Column="0" Name="EdlGptEntrySizeLabel"
+                                               Text="{DynamicResource Flash_EdlGptEntrySize}"
+                                               VerticalAlignment="Center" FontSize="12" Opacity="0.8" TextTrimming="CharacterEllipsis" />
+                                    <TextBox Grid.Row="1" Grid.Column="1" Name="EdlGptEntrySizeBox" Height="28"
+                                             HorizontalAlignment="Stretch" Text="0" PlaceholderText="0"
+                                             AutomationProperties.Name="{DynamicResource Flash_EdlGptEntrySize}" />
+                                </Grid>
                                 <TextBlock Text="{DynamicResource Flash_EdlLun}" FontSize="12" Opacity="0.8" />
-                                <ComboBox Name="EdlLunBox" Height="32" VerticalContentAlignment="Center"
-                                          HorizontalAlignment="Stretch"
-                                          AutomationProperties.Name="{DynamicResource Flash_EdlLun}" />
-                                <TextBlock Text="{DynamicResource Flash_EdlSlot}"
-                                           VerticalAlignment="Center" FontSize="12" Opacity="0.8" TextWrapping="Wrap" />
-                                <ComboBox Name="EdlSlotBox" Height="28"
-                                          HorizontalAlignment="Stretch"
-                                          ItemTemplate="{StaticResource LocalizedOptionTemplate}"
-                                          AutomationProperties.Name="{DynamicResource Flash_EdlSlot}" />
-                                <TextBlock Text="{DynamicResource Flash_GroupWrite}" FontWeight="SemiBold" Margin="0,4,0,0" TextWrapping="Wrap" />
-                                <CheckBox Name="SkipAbsentSourcesBox"
-                                          Content="{DynamicResource Flash_SkipAbsentSources}" HorizontalAlignment="Left" />
-                                <CheckBox Name="ContinueOnFailureBox"
-                                          Content="{DynamicResource Flash_ContinueOnFailure}" HorizontalAlignment="Left" />
-                                <TextBlock Text="{DynamicResource Flash_GroupRead}" FontWeight="SemiBold" Margin="0,4,0,0" TextWrapping="Wrap" />
-                                <CheckBox Name="EdlGenerateXmlBox" Content="{DynamicResource Flash_EdlGenerateXml}"
+                                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                    <ComboBox Grid.Column="0" Name="EdlLunBox" Height="32" VerticalContentAlignment="Center"
+                                              HorizontalAlignment="Stretch"
+                                              AutomationProperties.Name="{DynamicResource Flash_EdlLun}" />
+                                    <Button Grid.Column="1" Name="EdlReadLunButton" Classes="pane-action" MinWidth="110"
+                                            Click="OnEdlReadLunClick"
+                                            ToolTip.Tip="{DynamicResource Flash_EdlReadLun}"
+                                            AutomationProperties.Name="{DynamicResource Flash_EdlReadLun}">
+                                        <TextBlock Text="{DynamicResource Flash_EdlReadLun}"
+                                                   FontSize="12" TextWrapping="Wrap" TextAlignment="Center"
+                                                   VerticalAlignment="Center" MaxLines="2" />
+                                    </Button>
+                                </Grid>
+                                <CheckBox IsVisible="{Binding FlashExpertMode}" Name="EdlQudRecoveryBox" Content="{DynamicResource Flash_EdlQudRecovery}"
                                           HorizontalAlignment="Left"
-                                          AutomationProperties.Name="{DynamicResource Flash_EdlGenerateXml}" />
-                                <CheckBox Name="EdlGeneralizedXmlBox" Margin="16,0,0,0" IsEnabled="{Binding IsChecked, ElementName=EdlGenerateXmlBox}" Content="{DynamicResource Flash_EdlGeneralizedXml}"
+                                          AutomationProperties.Name="{DynamicResource Flash_EdlQudRecovery}" />
+                                <CheckBox IsVisible="{Binding FlashExpertMode}" Name="EdlPendingCompletionBox"
+                                          Content="{DynamicResource Flash_EdlPendingCompletion}"
                                           HorizontalAlignment="Left"
-                                          AutomationProperties.Name="{DynamicResource Flash_EdlGeneralizedXml}" />
-                                <Expander Classes="protocol-expander" Header="{DynamicResource Flash_GroupPower}">
-                                    <StackPanel Spacing="6">
-                                        <TextBlock Text="{DynamicResource Flash_EdlMiscHint}" FontSize="12" Opacity="0.8" TextWrapping="Wrap" />
-                                        <TextBlock Text="{DynamicResource Flash_EdlRebootTarget}" FontSize="12"
-                                                   Opacity="0.8" />
-                                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                                            <ComboBox Name="EdlRebootTargetBox" Grid.Column="0" Height="32"
-                                                      VerticalContentAlignment="Center"
-                                                      AutomationProperties.Name="{DynamicResource Flash_EdlRebootTarget}" />
-                                            <Button Name="EdlRebootTargetButton" Grid.Column="1" Classes="pane-action"
-                                                    Click="OnEdlRebootTargetClick"
-                                                    ToolTip.Tip="{DynamicResource Flash_EdlRebootTarget}"
-                                                    AutomationProperties.Name="{DynamicResource Flash_EdlRebootTarget}">
-                                                <TextBlock Text="{DynamicResource Flash_EdlRebootTargetGo}"
-                                                           FontSize="12" TextWrapping="Wrap" TextAlignment="Center"
-                                                           VerticalAlignment="Center" MaxLines="2" />
-                                            </Button>
-                                        </Grid>
-                                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                                            <TextBox Name="EdlBootImageBox" Grid.Column="0" Height="28"
-                                                     VerticalContentAlignment="Center"
-                                                     PlaceholderText="{DynamicResource Flash_EdlBootImageHint}"
-                                                     AutomationProperties.Name="{DynamicResource Flash_EdlBootImageHint}" />
-                                            <Button Name="EdlBootImageButton" Grid.Column="1" Classes="pane-action"
-                                                    Click="OnEdlBootImageClick"
-                                                    Content="{DynamicResource Flash_EdlBootImageChoose}"
-                                                    AutomationProperties.Name="{DynamicResource Flash_EdlBootImageChoose}" />
-                                        </Grid>
-                                    </StackPanel>
-                                </Expander>
-                                <Expander Classes="protocol-expander" Header="{DynamicResource Flash_GroupAuth}">
-                                    <StackPanel Spacing="6">
-                                        <TextBlock Text="{DynamicResource Flash_EdlSignatureFile}" FontSize="12" Opacity="0.8" />
-                                        <TextBox Name="EdlSignaturePathBox" Height="32"
-                                                 VerticalContentAlignment="Center" IsReadOnly="True"
-                                                 PlaceholderText="{DynamicResource Flash_EdlSignatureHint}"
-                                                 AutomationProperties.Name="{DynamicResource Flash_EdlSignatureFile}" />
-                                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                                            <Button Name="EdlChooseSignatureButton" Classes="pane-action"
-                                                    Click="OnEdlChooseSignatureClick"
-                                                    Content="{DynamicResource Flash_EdlChooseSignature}"
-                                                    AutomationProperties.Name="{DynamicResource Flash_EdlChooseSignature}" />
-                                            <Button Name="EdlClearSignatureButton" Grid.Column="1" Classes="pane-action"
-                                                    Click="OnEdlClearSignatureClick"
-                                                    Content="{DynamicResource Flash_EdlSignatureClear}"
-                                                    AutomationProperties.Name="{DynamicResource Flash_EdlSignatureClear}" />
-                                        </Grid>
-                                    </StackPanel>
-                                </Expander>
-                                <Expander Classes="protocol-expander" Header="{DynamicResource Flash_GroupTransfer}">
-                                    <StackPanel Spacing="6">
-                                        <TextBlock Text="{DynamicResource Flash_EdlSectorSize}"
-                                                   VerticalAlignment="Center" FontSize="12" Opacity="0.8" TextWrapping="Wrap" />
-                                        <ComboBox Name="EdlSectorSizeBox" Height="28"
-                                                  HorizontalAlignment="Stretch"
-                                                  ItemTemplate="{StaticResource LocalizedOptionTemplate}"
-                                                  AutomationProperties.Name="{DynamicResource Flash_EdlSectorSize}" />
-                                        <TextBlock Text="{DynamicResource Flash_EdlMaxPayload}"
-                                                   VerticalAlignment="Center" FontSize="12" Opacity="0.8" TextWrapping="Wrap" />
-                                        <TextBox Name="EdlMaxPayloadBox" Height="28"
-                                                 HorizontalAlignment="Stretch" Text="1048576" PlaceholderText="1048576"
-                                                 AutomationProperties.Name="{DynamicResource Flash_EdlMaxPayload}" />
-                                        <TextBlock Text="{DynamicResource Flash_EdlPagesPerBlock}"
-                                                   VerticalAlignment="Center" FontSize="12" Opacity="0.8" TextWrapping="Wrap" />
-                                        <TextBox Name="EdlPagesPerBlockBox" Height="28"
-                                                  HorizontalAlignment="Stretch" Text="0" PlaceholderText="0"
-                                                  AutomationProperties.Name="{DynamicResource Flash_EdlPagesPerBlock}" />
-                                        <TextBlock Text="{DynamicResource Flash_EdlNandOnly}" FontSize="12" Opacity="0.8" TextWrapping="Wrap" />
-                                    </StackPanel>
-                                </Expander>
-                                <Expander Classes="protocol-expander" Header="{DynamicResource Flash_GroupGpt}">
-                                    <StackPanel Spacing="6">
-                                        <TextBlock Text="{DynamicResource Flash_EdlGptHint}" FontSize="12" Opacity="0.8" TextWrapping="Wrap" />
-                                        <TextBlock Name="EdlGptEntryLbaLabel"
-                                                   Text="{DynamicResource Flash_EdlGptEntryLba}"
-                                                   VerticalAlignment="Center" FontSize="12" Opacity="0.8" TextWrapping="Wrap" />
-                                        <TextBox Name="EdlGptEntryLbaBox" Height="28"
-                                                 HorizontalAlignment="Stretch" Text="0" PlaceholderText="0"
-                                                 AutomationProperties.Name="{DynamicResource Flash_EdlGptEntryLba}" />
-                                        <TextBlock Name="EdlGptEntryCountLabel"
-                                                   Text="{DynamicResource Flash_EdlGptEntryCount}"
-                                                   VerticalAlignment="Center" FontSize="12" Opacity="0.8" TextWrapping="Wrap" />
-                                        <TextBox Name="EdlGptEntryCountBox" Height="28"
-                                                 HorizontalAlignment="Stretch" Text="0" PlaceholderText="0"
-                                                 AutomationProperties.Name="{DynamicResource Flash_EdlGptEntryCount}" />
-                                        <TextBlock Name="EdlGptEntrySizeLabel"
-                                                   Text="{DynamicResource Flash_EdlGptEntrySize}"
-                                                   VerticalAlignment="Center" FontSize="12" Opacity="0.8" TextWrapping="Wrap" />
-                                        <TextBox Name="EdlGptEntrySizeBox" Height="28"
-                                                 HorizontalAlignment="Stretch" Text="0" PlaceholderText="0"
-                                                 AutomationProperties.Name="{DynamicResource Flash_EdlGptEntrySize}" />
-                                    </StackPanel>
-                                </Expander>
-                                <Expander Classes="protocol-expander" Header="{DynamicResource Flash_GroupCompatibility}">
-                                    <StackPanel Spacing="6">
-                                        <CheckBox Name="EdlQudRecoveryBox" Content="{DynamicResource Flash_EdlQudRecovery}"
-                                                  HorizontalAlignment="Left"
-                                                  AutomationProperties.Name="{DynamicResource Flash_EdlQudRecovery}" />
-                                        <CheckBox Name="EdlPendingCompletionBox"
-                                                  Content="{DynamicResource Flash_EdlPendingCompletion}"
-                                                  HorizontalAlignment="Left"
-                                                  AutomationProperties.Name="{DynamicResource Flash_EdlPendingCompletion}" />
-                                        <CheckBox Name="EdlAllowStreamDloadBox" Content="{DynamicResource Flash_EdlAllowStreamDload}"
-                                                  HorizontalAlignment="Left"
-                                                  AutomationProperties.Name="{DynamicResource Flash_EdlAllowStreamDload}" />
-                                        <CheckBox Name="EdlSkipResponseBox" Content="{DynamicResource Flash_EdlSkipResponse}"
-                                                  HorizontalAlignment="Left"
-                                                  AutomationProperties.Name="{DynamicResource Flash_EdlSkipResponse}" />
-                                    </StackPanel>
-                                </Expander>
-                                <Expander Classes="protocol-expander" Header="{DynamicResource Flash_GroupDanger}">
-                                    <StackPanel Spacing="6">
-                                        <TextBlock Text="{DynamicResource Flash_EdlWipeHint}" FontSize="12" Opacity="0.8" TextWrapping="Wrap" />
-                                        <TextBlock Text="{DynamicResource Flash_EdlWipeFirst}"
-                                                   VerticalAlignment="Center" FontSize="12" Opacity="0.8" TextWrapping="Wrap" />
-                                        <TextBox Name="EdlWipeFirstBox" Height="28"
-                                                 HorizontalAlignment="Stretch" Text="0" PlaceholderText="0"
-                                                 AutomationProperties.Name="{DynamicResource Flash_EdlWipeFirst}" />
-                                        <CheckBox Name="EdlWipeConfirmBox"
-                                                  Content="{DynamicResource Flash_EdlWipeConfirm}"
-                                                  VerticalAlignment="Center" FontSize="12"
-                                                  AutomationProperties.Name="{DynamicResource Flash_EdlWipeConfirm}" />
-                                        <CheckBox Name="EdlWipeEntireBox" Margin="12,0,0,0"
-                                                  Content="{DynamicResource Flash_EdlWipeEntire}"
-                                                  VerticalAlignment="Center" FontSize="12"
-                                                  AutomationProperties.Name="{DynamicResource Flash_EdlWipeEntire}" />
-                                        <TextBlock Text="{DynamicResource Flash_EdlBootableValueHint}" FontSize="12" Opacity="0.8" TextWrapping="Wrap" />
-                                        <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
-                                            <TextBox Name="EdlBootableValueBox" Grid.Column="0" MinHeight="32" Text="0"
-                                                     VerticalContentAlignment="Center"
-                                                     PlaceholderText="{DynamicResource Flash_EdlBootableValueHint}"
-                                                     AutomationProperties.Name="{DynamicResource Flash_EdlBootableValueHint}" />
-                                            <Button Name="EdlSetBootableButton" Grid.Column="1" Classes="pane-action"
-                                                    Click="OnEdlSetBootableClick"
-                                                    ToolTip.Tip="{DynamicResource Flash_EdlSetBootable}"
-                                                    AutomationProperties.Name="{DynamicResource Flash_EdlSetBootable}">
-                                                <TextBlock Text="{DynamicResource Flash_EdlSetBootable}"
-                                                           FontSize="12" TextWrapping="Wrap" TextAlignment="Center"
-                                                           VerticalAlignment="Center" MaxLines="2" />
-                                            </Button>
-                                        </Grid>
-                                    </StackPanel>
-                                </Expander>
+                                          AutomationProperties.Name="{DynamicResource Flash_EdlPendingCompletion}" />
+                                <CheckBox IsVisible="{Binding FlashExpertMode}" Name="EdlAllowStreamDloadBox" Content="{DynamicResource Flash_EdlAllowStreamDload}"
+                                          HorizontalAlignment="Left"
+                                          AutomationProperties.Name="{DynamicResource Flash_EdlAllowStreamDload}" />
+                                <CheckBox IsVisible="{Binding FlashExpertMode}" Name="EdlSkipResponseBox" Content="{DynamicResource Flash_EdlSkipResponse}"
+                                          HorizontalAlignment="Left"
+                                          AutomationProperties.Name="{DynamicResource Flash_EdlSkipResponse}" />
+                                <StackPanel Name="EdlRegionGroup" Spacing="8">
+                                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                        <TextBox Name="EdlBootableValueBox" Grid.Column="0" MinHeight="32" Text="0"
+                                                 VerticalContentAlignment="Center"
+                                                 PlaceholderText="{DynamicResource Flash_EdlBootableValueHint}"
+                                                 AutomationProperties.Name="{DynamicResource Flash_EdlBootableValueHint}" />
+                                        <Button Name="EdlSetBootableButton" Grid.Column="1" Classes="pane-action"
+                                                Click="OnEdlSetBootableClick"
+                                                ToolTip.Tip="{DynamicResource Flash_EdlSetBootable}"
+                                                AutomationProperties.Name="{DynamicResource Flash_EdlSetBootable}">
+                                            <TextBlock Text="{DynamicResource Flash_EdlSetBootable}"
+                                                       FontSize="12" TextWrapping="Wrap" TextAlignment="Center"
+                                                       VerticalAlignment="Center" MaxLines="2" />
+                                        </Button>
+                                    </Grid>
+                                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                        <TextBox Name="EdlDigestPartitionBox" Grid.Column="0" MinHeight="32"
+                                                 VerticalContentAlignment="Center"
+                                                 PlaceholderText="{DynamicResource Flash_EdlDigestPartitionHint}"
+                                                 AutomationProperties.Name="{DynamicResource Flash_EdlDigestPartitionHint}" />
+                                        <Button Name="EdlPartitionDigestButton" Grid.Column="1" Classes="pane-action"
+                                                Click="OnEdlPartitionDigestClick"
+                                                ToolTip.Tip="{DynamicResource Flash_EdlPartitionDigest}"
+                                                AutomationProperties.Name="{DynamicResource Flash_EdlPartitionDigest}">
+                                            <TextBlock Text="{DynamicResource Flash_EdlPartitionDigest}"
+                                                       FontSize="12" TextWrapping="Wrap" TextAlignment="Center"
+                                                       VerticalAlignment="Center" MaxLines="2" />
+                                        </Button>
+                                    </Grid>
+                                </StackPanel>
                             </StackPanel>
                         </Expander>
                         <Expander Name="MtkExpander" Classes="protocol-expander"
                                   Header="{DynamicResource Flash_Mtk}" IsExpanded="{Binding IsMtkSectionExpanded, Mode=TwoWay}">
-                            <StackPanel Name="MtkPane" Spacing="8">
+                            <StackPanel Spacing="8">
+                                <StackPanel Name="MtkPane" Spacing="8">
+                                <CheckBox Name="MtkAutoMatchBox" IsChecked="True" IsEnabled="False" Content="{DynamicResource Flash_MtkAutoMatch}"
+                                          HorizontalAlignment="Left"
+                                          AutomationProperties.Name="{DynamicResource Flash_MtkAutoMatch}" />
+                                <TextBlock Text="{DynamicResource Flash_MtkEntryIndex}" FontSize="12" Opacity="0.8" />
+                                <TextBlock Name="MtkMatchText" TextWrapping="Wrap" />
                                 <TextBlock Text="{DynamicResource Flash_MtkProtocol}" FontSize="12" Opacity="0.8" />
                                 <ComboBox Name="MtkProtocolBox" Height="32" VerticalContentAlignment="Center"
                                           HorizontalAlignment="Stretch"
                                           ItemTemplate="{StaticResource LocalizedOptionTemplate}"
                                           AutomationProperties.Name="{DynamicResource Flash_MtkProtocol}" />
-                                <TextBlock Text="{DynamicResource Flash_MtkDaFile}" FontSize="12" Opacity="0.8" TextWrapping="Wrap" />
-                                <TextBox Name="MtkDaPathBox" Height="32" VerticalContentAlignment="Center"
-                                         IsReadOnly="True" PlaceholderText="{DynamicResource Flash_MtkDaHint}"
-                                         AutomationProperties.Name="{DynamicResource Flash_MtkDaFile}" />
-                                <TextBlock Text="{DynamicResource Flash_MtkAutoMatch}" FontWeight="SemiBold" Margin="0,4,0,0" TextWrapping="Wrap" />
-                                <TextBlock Name="MtkMatchText" TextWrapping="Wrap" />
-                                <TextBlock Text="{DynamicResource Flash_MtkStage}" FontSize="12" Opacity="0.8" TextWrapping="Wrap" />
-                                <TextBlock Name="MtkDetectedStageText" TextWrapping="Wrap" />
                                 <TextBlock Text="{DynamicResource Flash_MtkStorageKind}" FontSize="12" Opacity="0.8" />
                                 <ComboBox Name="MtkStorageKindBox" PlaceholderText="{DynamicResource Flash_MtkSelectStorage}" Height="32" VerticalContentAlignment="Center"
                                           HorizontalAlignment="Stretch"
                                           AutomationProperties.Name="{DynamicResource Flash_MtkStorageKind}" />
-                                <TextBlock Text="{DynamicResource Flash_GroupDram}" FontWeight="SemiBold" Margin="0,4,0,0" TextWrapping="Wrap" />
-                                <TextBox Name="MtkEmiPathBox" Height="32" VerticalContentAlignment="Center"
-                                         IsReadOnly="True" PlaceholderText="{DynamicResource Flash_MtkEmiHint}"
-                                         AutomationProperties.Name="{DynamicResource Flash_MtkEmiFile}" />
-                                <Button Name="ChooseMtkEmiButton" Classes="pane-action"
-                                        Click="OnChooseMtkEmiClick"
-                                        Content="{DynamicResource Flash_MtkEmiFile}"
-                                        AutomationProperties.Name="{DynamicResource Flash_MtkEmiFile}" />
-                                <Expander Classes="protocol-expander" Header="{DynamicResource Flash_GroupAuth}">
-                                    <StackPanel Spacing="6">
-                                        <TextBlock Text="{DynamicResource Flash_MtkKeyDir}" FontSize="12" Opacity="0.8" TextWrapping="Wrap" />
-                                        <TextBox Name="MtkKeyDirBox" Height="32" VerticalContentAlignment="Center"
-                                                 IsReadOnly="True" PlaceholderText="{DynamicResource Flash_MtkKeyDirHint}"
-                                                 AutomationProperties.Name="{DynamicResource Flash_MtkKeyDir}" />
-                                        <Button Name="ChooseMtkKeyDirButton" Classes="pane-action"
-                                                Click="OnChooseMtkKeyDirClick"
-                                                Content="{DynamicResource Flash_MtkKeyDir}"
-                                                AutomationProperties.Name="{DynamicResource Flash_MtkKeyDir}" />
-                                        <TextBlock Text="{DynamicResource Flash_MtkAuthFile}" FontSize="12" Opacity="0.8" TextWrapping="Wrap" />
-                                        <TextBox Name="MtkAuthFileBox" Height="32" VerticalContentAlignment="Center"
-                                                 IsReadOnly="True" PlaceholderText="{DynamicResource Flash_MtkAuthFileHint}"
-                                                 AutomationProperties.Name="{DynamicResource Flash_MtkAuthFile}" />
-                                        <Button Name="ChooseMtkAuthFileButton" Classes="pane-action"
-                                                Click="OnChooseMtkAuthFileClick"
-                                                Content="{DynamicResource Flash_MtkAuthFile}"
-                                                AutomationProperties.Name="{DynamicResource Flash_MtkAuthFile}" />
-                                    </StackPanel>
-                                </Expander>
-                                <Expander Classes="protocol-expander" Header="{DynamicResource Flash_MtkLegacyGroup}" Name="MtkLegacyParamsGroup" ToolTip.Tip="{DynamicResource Flash_MtkLegacyOnly}">
-                                    <StackPanel Spacing="6">
-                                        <TextBlock Text="{DynamicResource Flash_MtkLegacyCompletion}" FontSize="12" Opacity="0.8" TextWrapping="Wrap" />
-                                        <ComboBox Name="MtkLegacyCompletionBox" ItemTemplate="{StaticResource LocalizedOptionTemplate}" Height="32"
-                                                  HorizontalAlignment="Stretch"
-                                                  VerticalContentAlignment="Center" SelectedIndex="0"
-                                                  AutomationProperties.Name="{DynamicResource Flash_MtkLegacyCompletion}" />
-                                        <TextBlock Text="{DynamicResource Flash_MtkLegacyAgentPacket}" FontSize="12" Opacity="0.8" TextWrapping="Wrap" />
-                                        <TextBox Name="MtkLegacyAgentPacketBox" Height="32" VerticalContentAlignment="Center"
-                                                 Text="4096" PlaceholderText="{DynamicResource Flash_MtkLegacyAgentPacket}"
-                                                 AutomationProperties.Name="{DynamicResource Flash_MtkLegacyAgentPacket}" />
-                                        <TextBlock Text="{DynamicResource Flash_MtkLegacyStoragePacket}" FontSize="12" Opacity="0.8" TextWrapping="Wrap" />
-                                        <TextBox Name="MtkLegacyStoragePacketBox" Height="32"
-                                                 VerticalContentAlignment="Center" Text="1048576"
-                                                 PlaceholderText="{DynamicResource Flash_MtkLegacyStoragePacket}"
-                                                 AutomationProperties.Name="{DynamicResource Flash_MtkLegacyStoragePacket}" />
-                                        <CheckBox Name="MtkLegacyForceChargeBox" Content="{DynamicResource Flash_MtkLegacyForceCharge}"
-                                                  HorizontalAlignment="Left"
-                                                  AutomationProperties.Name="{DynamicResource Flash_MtkLegacyForceCharge}" />
-                                    </StackPanel>
-                                </Expander>
-                                <Expander Classes="protocol-expander" Header="{DynamicResource Flash_GroupXml}">
-                                    <StackPanel Spacing="6">
-                                        <TextBlock Text="{DynamicResource Flash_MtkXmlProperty}" FontSize="12" Opacity="0.8" TextWrapping="Wrap" />
-                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                            <TextBox Name="MtkXmlPropertyBox" Height="32" VerticalContentAlignment="Center"
-                                                     PlaceholderText="{DynamicResource Flash_MtkXmlProperty}"
-                                                     AutomationProperties.Name="{DynamicResource Flash_MtkXmlProperty}" />
-                                            <Button Grid.Column="1" Name="MtkXmlPropertyQueryButton" Classes="pane-action"
-                                                    MinHeight="32"
-                                                    Click="OnMtkXmlPropertyQueryClick"
-                                                    ToolTip.Tip="{DynamicResource Flash_MtkXmlPropertyQuery}"
-                                                    AutomationProperties.Name="{DynamicResource Flash_MtkXmlPropertyQuery}">
-                                                <TextBlock Text="{DynamicResource Flash_MtkXmlPropertyQuery}"
-                                                           FontSize="12" TextWrapping="Wrap" TextAlignment="Center"
-                                                           VerticalAlignment="Center" MaxLines="2" />
-                                            </Button>
-                                        </Grid>
-                                    </StackPanel>
-                                </Expander>
+                                <TextBlock Text="{DynamicResource Flash_MtkStage}" FontSize="12" Opacity="0.8" />
+                                <TextBlock Name="MtkDetectedStageText" TextWrapping="Wrap" />
+                                <StackPanel Name="MtkLegacyParamsGroup" IsVisible="{Binding FlashExpertMode}"
+                                            ToolTip.Tip="{DynamicResource Flash_MtkLegacyOnly}" Spacing="8">
+                                <TextBlock Text="{DynamicResource Flash_MtkLegacyGroup}" FontSize="12"
+                                           FontWeight="SemiBold" Opacity="0.8" />
+                                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                    <TextBox Name="MtkLegacyNorSelectBox" Height="32" VerticalContentAlignment="Center"
+                                             Text="0008" PlaceholderText="{DynamicResource Flash_MtkLegacyNorSelect}"
+                                             AutomationProperties.Name="{DynamicResource Flash_MtkLegacyNorSelect}" />
+                                    <TextBox Grid.Column="1" Name="MtkLegacyNandChipSelectBox" Height="32"
+                                             VerticalContentAlignment="Center" Text="00"
+                                             PlaceholderText="{DynamicResource Flash_MtkLegacyNandChipSelect}"
+                                             AutomationProperties.Name="{DynamicResource Flash_MtkLegacyNandChipSelect}" />
+                                </Grid>
+                                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                    <TextBox Name="MtkLegacyNandTimingBox" Height="32" VerticalContentAlignment="Center"
+                                             Text="7007FFFF" PlaceholderText="{DynamicResource Flash_MtkLegacyNandTiming}"
+                                             AutomationProperties.Name="{DynamicResource Flash_MtkLegacyNandTiming}" />
+                                    <TextBox Grid.Column="1" Name="MtkLegacyBmtFlagBox" Height="32"
+                                             VerticalContentAlignment="Center" Text="01"
+                                             PlaceholderText="{DynamicResource Flash_MtkLegacyBmtFlag}"
+                                             AutomationProperties.Name="{DynamicResource Flash_MtkLegacyBmtFlag}" />
+                                </Grid>
+                                <Grid ColumnDefinitions="Auto,*">
+                                    <TextBox Name="MtkLegacyBmtPoolBox" Height="32" Width="110" Margin="0,0,8,0" VerticalContentAlignment="Center"
+                                             Text="0" PlaceholderText="{DynamicResource Flash_MtkLegacyBmtPool}"
+                                             AutomationProperties.Name="{DynamicResource Flash_MtkLegacyBmtPool}" />
+                                    <ComboBox Grid.Column="1" Name="MtkLegacyCompletionBox" ItemTemplate="{StaticResource LocalizedOptionTemplate}" Height="32"
+                                              HorizontalAlignment="Stretch"
+                                              VerticalContentAlignment="Center" SelectedIndex="0"
+                                              AutomationProperties.Name="{DynamicResource Flash_MtkLegacyCompletion}" />
+                                </Grid>
+                                <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                    <TextBox Name="MtkLegacyAgentPacketBox" Height="32" VerticalContentAlignment="Center"
+                                             Text="4096" PlaceholderText="{DynamicResource Flash_MtkLegacyAgentPacket}"
+                                             AutomationProperties.Name="{DynamicResource Flash_MtkLegacyAgentPacket}" />
+                                    <TextBox Grid.Column="1" Name="MtkLegacyStoragePacketBox" Height="32"
+                                             VerticalContentAlignment="Center" Text="1048576"
+                                             PlaceholderText="{DynamicResource Flash_MtkLegacyStoragePacket}"
+                                             AutomationProperties.Name="{DynamicResource Flash_MtkLegacyStoragePacket}" />
+                                </Grid>
+                                <CheckBox Name="MtkLegacyNand64BitBox" Content="{DynamicResource Flash_MtkLegacyNand64Bit}"
+                                          HorizontalAlignment="Left"
+                                          AutomationProperties.Name="{DynamicResource Flash_MtkLegacyNand64Bit}" />
+                                <CheckBox Name="MtkLegacyForceChargeBox" Content="{DynamicResource Flash_MtkLegacyForceCharge}"
+                                          HorizontalAlignment="Left"
+                                          AutomationProperties.Name="{DynamicResource Flash_MtkLegacyForceCharge}" />
+                                </StackPanel>
+                                <Grid IsVisible="{Binding FlashExpertMode}" ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                    <TextBox Name="MtkXmlPropertyBox" Height="32" VerticalContentAlignment="Center"
+                                             PlaceholderText="{DynamicResource Flash_MtkXmlProperty}"
+                                             AutomationProperties.Name="{DynamicResource Flash_MtkXmlProperty}" />
+                                    <Button Grid.Column="1" Name="MtkXmlPropertyQueryButton" Classes="pane-action"
+                                            MinHeight="32"
+                                            Click="OnMtkXmlPropertyQueryClick"
+                                            ToolTip.Tip="{DynamicResource Flash_MtkXmlPropertyQuery}"
+                                            AutomationProperties.Name="{DynamicResource Flash_MtkXmlPropertyQuery}">
+                                        <TextBlock Text="{DynamicResource Flash_MtkXmlPropertyQuery}"
+                                                   FontSize="12" TextWrapping="Wrap" TextAlignment="Center"
+                                                   VerticalAlignment="Center" MaxLines="2" />
+                                    </Button>
+                                </Grid>
+
+                            </StackPanel>
                             </StackPanel>
                         </Expander>
                         <Expander Name="RkExpander" Classes="protocol-expander"
                                   Header="{DynamicResource Flash_Rockchip}" IsExpanded="{Binding IsRockchipSectionExpanded, Mode=TwoWay}">
                             <StackPanel Name="RkPane" Spacing="8">
-                                <TextBlock Text="{DynamicResource Flash_RkDangerHint}" FontSize="12" Opacity="0.8" TextWrapping="Wrap" />
                                 <TextBlock Text="{DynamicResource Flash_RkSetStorageType}" FontSize="12" Opacity="0.8" />
                                 <ComboBox Name="RkStorageTypeBox" Height="32" VerticalContentAlignment="Center"
                                           HorizontalAlignment="Stretch"
                                           AutomationProperties.Name="{DynamicResource Flash_RkSetStorageType}" />
-                                <Button Name="RkSwitchStorageButton" Classes="pane-action"
-                                        MinWidth="110"
-                                        Click="OnRkSwitchStorageClick"
-                                        ToolTip.Tip="{DynamicResource Flash_RkSwitchStorage}"
-                                        AutomationProperties.Name="{DynamicResource Flash_RkSwitchStorage}">
-                                    <TextBlock Text="{DynamicResource Flash_RkSwitchStorage}"
-                                               FontSize="12" TextWrapping="Wrap" TextAlignment="Center"
-                                               VerticalAlignment="Center" MaxLines="2" />
-                                </Button>
-                                <Button Name="RkEnterMaskromButton" Classes="pane-action"
-                                        MinWidth="110"
-                                        Click="OnRkEnterMaskromClick"
-                                        ToolTip.Tip="{DynamicResource Flash_RkEnterMaskrom}"
-                                        AutomationProperties.Name="{DynamicResource Flash_RkEnterMaskrom}">
-                                    <TextBlock Text="{DynamicResource Flash_RkEnterMaskrom}"
-                                               FontSize="12" TextWrapping="Wrap" TextAlignment="Center"
-                                               VerticalAlignment="Center" MaxLines="2" />
-                                </Button>
-                                <Button Name="RkExportConfigButton" Classes="pane-action"
-                                        MinWidth="110"
-                                        Click="OnRkExportConfigClick"
-                                        ToolTip.Tip="{DynamicResource Flash_RkExportConfig}"
-                                        AutomationProperties.Name="{DynamicResource Flash_RkExportConfig}">
-                                    <TextBlock Text="{DynamicResource Flash_RkExportConfig}"
-                                               FontSize="12" TextWrapping="Wrap" TextAlignment="Center"
-                                               VerticalAlignment="Center" MaxLines="2" />
-                                </Button>
-                                <Expander Classes="protocol-expander" Header="{DynamicResource Flash_RkLbaGroup}">
-                                    <StackPanel Spacing="6">
-                                        <TextBlock Text="{DynamicResource Flash_RkLbaAddress}" FontSize="12" Opacity="0.8" TextWrapping="Wrap" />
-                                        <TextBox Name="RkLbaAddressBox" Height="32"
-                                                 VerticalContentAlignment="Center" Text="0"
-                                                 PlaceholderText="{DynamicResource Flash_RkLbaAddress}"
-                                                 AutomationProperties.Name="{DynamicResource Flash_RkLbaAddress}" />
-                                        <TextBlock Text="{DynamicResource Flash_RkLbaCount}" FontSize="12" Opacity="0.8" TextWrapping="Wrap" />
-                                        <TextBox Name="RkLbaCountBox" Height="32"
-                                                 VerticalContentAlignment="Center" Text="1"
-                                                 PlaceholderText="{DynamicResource Flash_RkLbaCount}"
-                                                 AutomationProperties.Name="{DynamicResource Flash_RkLbaCount}" />
-                                    </StackPanel>
-                                </Expander>
-                                <Expander Classes="protocol-expander" Header="{DynamicResource Flash_GroupDanger}">
-                                    <StackPanel Spacing="6">
-                                        <CheckBox Name="RkForceAddressBox"
+                                <WrapPanel ItemsAlignment="StretchAll" ItemSpacing="6" LineSpacing="6">
+                                    <Button Name="RkGetStorageButton" Classes="pane-action"
+                                            MinWidth="110"
+                                            Click="OnRkGetStorageClick"
+                                            ToolTip.Tip="{DynamicResource Flash_RkGetStorage}"
+                                            AutomationProperties.Name="{DynamicResource Flash_RkGetStorage}">
+                                        <TextBlock Text="{DynamicResource Flash_RkGetStorage}"
+                                                   FontSize="12" TextWrapping="Wrap" TextAlignment="Center"
+                                                   VerticalAlignment="Center" MaxLines="2" />
+                                    </Button>
+                                    <Button Name="RkSwitchStorageButton" Classes="pane-action"
+                                            MinWidth="110"
+                                            Click="OnRkSwitchStorageClick"
+                                            ToolTip.Tip="{DynamicResource Flash_RkSwitchStorage}"
+                                            AutomationProperties.Name="{DynamicResource Flash_RkSwitchStorage}">
+                                        <TextBlock Text="{DynamicResource Flash_RkSwitchStorage}"
+                                                   FontSize="12" TextWrapping="Wrap" TextAlignment="Center"
+                                                   VerticalAlignment="Center" MaxLines="2" />
+                                    </Button>
+                                </WrapPanel>
+                                <WrapPanel ItemsAlignment="StretchAll" ItemSpacing="6" LineSpacing="6">
+                                    <Button Name="RkTestDeviceButton" Classes="pane-action"
+                                            MinWidth="110"
+                                            Click="OnRkTestDeviceClick"
+                                            ToolTip.Tip="{DynamicResource Flash_RkTestDevice}"
+                                            AutomationProperties.Name="{DynamicResource Flash_RkTestDevice}">
+                                        <TextBlock Text="{DynamicResource Flash_RkTestDevice}"
+                                                   FontSize="12" TextWrapping="Wrap" TextAlignment="Center"
+                                                   VerticalAlignment="Center" MaxLines="2" />
+                                    </Button>
+                                    <Button Name="RkEnterMaskromButton" Classes="pane-action"
+                                            MinWidth="110"
+                                            Click="OnRkEnterMaskromClick"
+                                            ToolTip.Tip="{DynamicResource Flash_RkEnterMaskrom}"
+                                            AutomationProperties.Name="{DynamicResource Flash_RkEnterMaskrom}">
+                                        <TextBlock Text="{DynamicResource Flash_RkEnterMaskrom}"
+                                                   FontSize="12" TextWrapping="Wrap" TextAlignment="Center"
+                                                   VerticalAlignment="Center" MaxLines="2" />
+                                    </Button>
+                                    <Button Name="RkUserSectorMapButton" Classes="pane-action" IsVisible="{Binding FlashExpertMode}"
+                                            MinWidth="110"
+                                            Click="OnRkUserSectorMapClick"
+                                            ToolTip.Tip="{DynamicResource Flash_RkUserSectorMap}"
+                                            AutomationProperties.Name="{DynamicResource Flash_RkUserSectorMap}">
+                                        <TextBlock Text="{DynamicResource Flash_RkUserSectorMap}"
+                                                   FontSize="12" TextWrapping="Wrap" TextAlignment="Center"
+                                                   VerticalAlignment="Center" MaxLines="2" />
+                                    </Button>
+                                    <Button Name="RkEraseFlashButton" Classes="pane-action" IsVisible="{Binding FlashExpertMode}"
+                                            MinWidth="110"
+                                            Click="OnRkEraseFlashClick"
+                                            ToolTip.Tip="{DynamicResource Flash_RkEraseFlash}"
+                                            AutomationProperties.Name="{DynamicResource Flash_RkEraseFlash}">
+                                        <TextBlock Text="{DynamicResource Flash_RkEraseFlash}"
+                                                   FontSize="12" TextWrapping="Wrap" TextAlignment="Center"
+                                                   VerticalAlignment="Center" MaxLines="2" />
+                                    </Button>
+                                    <Button Name="RkEraseSystemButton" Classes="pane-action" IsVisible="{Binding FlashExpertMode}"
+                                            MinWidth="110"
+                                            Click="OnRkEraseSystemClick"
+                                            ToolTip.Tip="{DynamicResource Flash_RkEraseSystem}"
+                                            AutomationProperties.Name="{DynamicResource Flash_RkEraseSystem}">
+                                        <TextBlock Text="{DynamicResource Flash_RkEraseSystem}"
+                                                   FontSize="12" TextWrapping="Wrap" TextAlignment="Center"
+                                                   VerticalAlignment="Center" MaxLines="2" />
+                                    </Button>
+                                    <Button Name="RkLowerFormatButton" Classes="pane-action" IsVisible="{Binding FlashExpertMode}"
+                                            MinWidth="110"
+                                            Click="OnRkLowerFormatClick"
+                                            ToolTip.Tip="{DynamicResource Flash_RkLowerFormat}"
+                                            AutomationProperties.Name="{DynamicResource Flash_RkLowerFormat}">
+                                        <TextBlock Text="{DynamicResource Flash_RkLowerFormat}"
+                                                   FontSize="12" TextWrapping="Wrap" TextAlignment="Center"
+                                                   VerticalAlignment="Center" MaxLines="2" />
+                                    </Button>
+                                    <Button Name="RkEraseUserDataButton" Classes="pane-action" IsVisible="{Binding FlashExpertMode}"
+                                            MinWidth="110"
+                                            Click="OnRkEraseUserDataClick"
+                                            ToolTip.Tip="{DynamicResource Flash_RkEraseUserData}"
+                                            AutomationProperties.Name="{DynamicResource Flash_RkEraseUserData}">
+                                        <TextBlock Text="{DynamicResource Flash_RkEraseUserData}"
+                                                   FontSize="12" TextWrapping="Wrap" TextAlignment="Center"
+                                                   VerticalAlignment="Center" MaxLines="2" />
+                                    </Button>
+                                </WrapPanel>
+                                <StackPanel Name="RkLbaGroup" IsVisible="{Binding FlashExpertMode}" Spacing="8">
+                                    <Border Height="1" Background="{DynamicResource EditorPaneSplitterBackgroundBrush}"
+                                            Margin="0,2" />
+                                    <Grid ColumnDefinitions="*,Auto" Margin="0,0,0,2">
+                                        <TextBlock Grid.Column="0" Text="{DynamicResource Flash_RkLbaGroup}" FontSize="12"
+                                                   FontWeight="SemiBold" Opacity="0.8" VerticalAlignment="Center" />
+                                        <CheckBox Grid.Column="1" Name="RkForceAddressBox" ToolTip.Tip="{DynamicResource Flash_RkDangerHint}"
                                                   Content="{DynamicResource Flash_RkForceAddress}"
                                                   HorizontalAlignment="Right" VerticalAlignment="Center"
                                                   FontSize="12" MinHeight="0" Padding="4,0,0,0"
                                                   AutomationProperties.Name="{DynamicResource Flash_RkForceAddress}" />
-                                    </StackPanel>
-                                </Expander>
+                                    </Grid>
+                                    <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
+                                        <TextBox Grid.Column="0" Name="RkLbaAddressBox" Height="32"
+                                                 VerticalContentAlignment="Center" Text="0"
+                                                 PlaceholderText="{DynamicResource Flash_RkLbaAddress}"
+                                                 AutomationProperties.Name="{DynamicResource Flash_RkLbaAddress}" />
+                                        <TextBox Grid.Column="1" Name="RkLbaCountBox" Height="32"
+                                                 VerticalContentAlignment="Center" Text="1"
+                                                 PlaceholderText="{DynamicResource Flash_RkLbaCount}"
+                                                 AutomationProperties.Name="{DynamicResource Flash_RkLbaCount}" />
+                                    </Grid>
+                                    <WrapPanel ItemsAlignment="StretchAll" ItemSpacing="6" LineSpacing="6">
+                                        <Button Name="RkLbaReadButton" Classes="pane-action"
+                                                MinWidth="110"
+                                                Click="OnRkLbaReadClick"
+                                                ToolTip.Tip="{DynamicResource Flash_RkLbaRead}"
+                                                AutomationProperties.Name="{DynamicResource Flash_RkLbaRead}">
+                                            <TextBlock Text="{DynamicResource Flash_RkLbaRead}"
+                                                       FontSize="12" TextWrapping="Wrap" TextAlignment="Center"
+                                                       VerticalAlignment="Center" MaxLines="2" />
+                                        </Button>
+                                        <Button Name="RkLbaWriteButton" Classes="pane-action"
+                                                MinWidth="110"
+                                                Click="OnRkLbaWriteClick"
+                                                ToolTip.Tip="{DynamicResource Flash_RkLbaWrite}"
+                                                AutomationProperties.Name="{DynamicResource Flash_RkLbaWrite}">
+                                            <TextBlock Text="{DynamicResource Flash_RkLbaWrite}"
+                                                       FontSize="12" TextWrapping="Wrap" TextAlignment="Center"
+                                                       VerticalAlignment="Center" MaxLines="2" />
+                                        </Button>
+                                        <Button Name="RkEraseSectorsButton" Classes="pane-action"
+                                                MinWidth="110"
+                                                Click="OnRkEraseSectorsClick"
+                                                ToolTip.Tip="{DynamicResource Flash_RkEraseSectors}"
+                                                AutomationProperties.Name="{DynamicResource Flash_RkEraseSectors}">
+                                            <TextBlock Text="{DynamicResource Flash_RkEraseSectors}"
+                                                       FontSize="12" TextWrapping="Wrap" TextAlignment="Center"
+                                                       VerticalAlignment="Center" MaxLines="2" />
+                                        </Button>
+                                    </WrapPanel>
+                                </StackPanel>
+                                <Border Height="1" Background="{DynamicResource EditorPaneSplitterBackgroundBrush}"
+                                        Margin="0,2" />
+                                <WrapPanel ItemsAlignment="StretchAll" ItemSpacing="6" LineSpacing="6">
+                                    <Button Name="RkExportConfigButton" Classes="pane-action"
+                                            MinWidth="110"
+                                            Click="OnRkExportConfigClick"
+                                            ToolTip.Tip="{DynamicResource Flash_RkExportConfig}"
+                                            AutomationProperties.Name="{DynamicResource Flash_RkExportConfig}">
+                                        <TextBlock Text="{DynamicResource Flash_RkExportConfig}"
+                                                   FontSize="12" TextWrapping="Wrap" TextAlignment="Center"
+                                                   VerticalAlignment="Center" MaxLines="2" />
+                                    </Button>
+                                </WrapPanel>
                             </StackPanel>
                         </Expander>
                         <Expander Name="SunxiExpander" Classes="protocol-expander"
                                   Header="{DynamicResource Flash_Sunxi}" IsExpanded="{Binding IsSunxiSectionExpanded, Mode=TwoWay}">
                             <StackPanel Name="SunxiPane" Spacing="8">
-                                <TextBlock Text="{DynamicResource Flash_GroupFel}" FontWeight="SemiBold" Margin="0,4,0,0" TextWrapping="Wrap" />
-                                <TextBlock Text="{DynamicResource Flash_SunxiFes1}" FontSize="12" Opacity="0.8" />
-                                <TextBox Name="SunxiFes1Box" Height="32" VerticalContentAlignment="Center"
-                                         IsReadOnly="True" Text="{Binding SunxiFes1Path}"
-                                         AutomationProperties.Name="{DynamicResource Flash_SunxiChooseFes1}" />
-                                <Button Name="SunxiChooseFes1Button" Classes="pane-action"
-                                        Click="OnSunxiChooseFes1Click"
-                                        Content="{DynamicResource Flash_SunxiChooseFes1}"
-                                        AutomationProperties.Name="{DynamicResource Flash_SunxiChooseFes1}" />
-                                <TextBox Name="SunxiUbootBox" Height="32" VerticalContentAlignment="Center"
-                                         IsReadOnly="True" Text="{Binding SunxiUbootPath}"
-                                         AutomationProperties.Name="{DynamicResource Flash_SunxiChooseUboot}" />
-                                <Button Name="SunxiChooseUbootButton" Classes="pane-action"
-                                        MinWidth="110"
-                                        Click="OnSunxiChooseUbootClick"
-                                        ToolTip.Tip="{DynamicResource Flash_SunxiChooseUboot}"
-                                        AutomationProperties.Name="{DynamicResource Flash_SunxiChooseUboot}">
-                                    <TextBlock Text="{DynamicResource Flash_SunxiChooseUboot}"
-                                               FontSize="12" TextWrapping="Wrap" TextAlignment="Center"
-                                               VerticalAlignment="Center" MaxLines="2" />
-                                </Button>
-                                <Expander Classes="protocol-expander" Header="{DynamicResource Flash_GroupBoard}">
-                                    <StackPanel Spacing="6">
-                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                            <TextBox Grid.Column="0" Name="SunxiDtbBox" Height="32"
-                                                     VerticalContentAlignment="Center" IsReadOnly="True"
-                                                     Text="{Binding SunxiDtbPath}"
-                                                     PlaceholderText="{DynamicResource Flash_SunxiDtb}"
-                                                     AutomationProperties.Name="{DynamicResource Flash_SunxiDtb}" />
-                                            <Button Grid.Column="1" Name="SunxiChooseDtbButton" Classes="pane-action"
-                                                    Click="OnSunxiChooseDtbClick"
-                                                    Content="{DynamicResource Flash_SunxiChooseDtb}"
-                                                    AutomationProperties.Name="{DynamicResource Flash_SunxiChooseDtb}" />
-                                        </Grid>
-                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                            <TextBox Grid.Column="0" Name="SunxiSysConfigBox" Height="32"
-                                                     VerticalContentAlignment="Center" IsReadOnly="True"
-                                                     Text="{Binding SunxiSysConfigPath}"
-                                                     PlaceholderText="{DynamicResource Flash_SunxiSysConfig}"
-                                                     AutomationProperties.Name="{DynamicResource Flash_SunxiSysConfig}" />
-                                            <Button Grid.Column="1" Name="SunxiChooseSysConfigButton" Classes="pane-action"
-                                                    Click="OnSunxiChooseSysConfigClick"
-                                                    Content="{DynamicResource Flash_SunxiChooseSysConfig}"
-                                                    AutomationProperties.Name="{DynamicResource Flash_SunxiChooseSysConfig}" />
-                                        </Grid>
-                                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
-                                            <TextBox Grid.Column="0" Name="SunxiBoardConfigBox" Height="32"
-                                                     VerticalContentAlignment="Center" IsReadOnly="True"
-                                                     Text="{Binding SunxiBoardConfigPath}"
-                                                     PlaceholderText="{DynamicResource Flash_SunxiBoardConfig}"
-                                                     AutomationProperties.Name="{DynamicResource Flash_SunxiBoardConfig}" />
-                                            <Button Grid.Column="1" Name="SunxiChooseBoardConfigButton" Classes="pane-action"
-                                                    Click="OnSunxiChooseBoardConfigClick"
-                                                    Content="{DynamicResource Flash_SunxiChooseBoardConfig}"
-                                                    AutomationProperties.Name="{DynamicResource Flash_SunxiChooseBoardConfig}" />
-                                        </Grid>
-                                    </StackPanel>
-                                </Expander>
-                                <TextBlock Text="{DynamicResource Flash_GroupFes}" FontWeight="SemiBold" Margin="0,4,0,0" TextWrapping="Wrap" />
                                 <TextBlock Text="{DynamicResource Flash_SunxiFlashMode}" FontSize="12"
                                            Opacity="0.8" />
                                 <ComboBox Name="SunxiFlashModeBox" HorizontalAlignment="Stretch"
@@ -993,14 +929,6 @@
                                     <ComboBoxItem Content="{DynamicResource Flash_SunxiModePartition}" />
                                     <ComboBoxItem Content="{DynamicResource Flash_SunxiModeKeepData}" />
                                 </ComboBox>
-                            </StackPanel>
-                        </Expander>
-                        <Expander Name="AmlogicExpander" Classes="protocol-expander"
-                                  Header="{DynamicResource Flash_Amlogic}" IsExpanded="{Binding IsAmlogicSectionExpanded, Mode=TwoWay}">
-                            <StackPanel Name="AmlogicPane" Spacing="8">
-                                <CheckBox Name="AmlogicEraseBox"
-                                          Content="{DynamicResource Flash_AmlogicErase}"
-                                          IsChecked="{Binding AmlogicEraseBeforeFlash, Mode=TwoWay}" />
                             </StackPanel>
                         </Expander>
                         <Expander Name="UnisocExpander" Classes="protocol-expander"
@@ -1014,26 +942,11 @@
                                     <ComboBoxItem Content="{DynamicResource Flash_UnisocModePartitionErase}" />
                                     <ComboBoxItem Content="{DynamicResource Flash_UnisocModeFullErase}" />
                                 </ComboBox>
-                                <Expander Classes="protocol-expander" Header="{DynamicResource Flash_GroupDanger}">
-                                    <StackPanel Spacing="6">
-                                        <TextBlock Text="{DynamicResource Flash_RepartitionHint}" FontSize="12" Opacity="0.8" TextWrapping="Wrap" />
-                                        <ComboBox Name="UnisocLayoutBox" SelectedIndex="0" HorizontalAlignment="Stretch"
-                                                  AutomationProperties.Name="{DynamicResource Flash_Repartition}">
-                                            <ComboBoxItem Content="{DynamicResource Flash_KeepLayout}" />
-                                            <ComboBoxItem Content="{DynamicResource Flash_DirectLayout}" />
-                                            <ComboBoxItem Content="{DynamicResource Flash_VendorLayout}" />
-                                        </ComboBox>
-                                    </StackPanel>
-                                </Expander>
                             </StackPanel>
                         </Expander>
                         <Expander Name="NvidiaExpander" Classes="protocol-expander"
-                                  Header="{DynamicResource Flash_TegraModes}" IsExpanded="{Binding IsNvidiaSectionExpanded, Mode=TwoWay}">
+                                  Header="{DynamicResource Flash_Tegra}" IsExpanded="{Binding IsNvidiaSectionExpanded, Mode=TwoWay}">
                             <StackPanel Name="NvidiaPane" Spacing="8">
-                                <TextBlock Name="NvidiaRcmHint" Text="{DynamicResource Flash_TegraRcmHint}" FontSize="12"
-                                           Opacity="0.8" TextWrapping="Wrap" />
-                                <Border Height="1" Background="{DynamicResource EditorPaneSplitterBackgroundBrush}"
-                                        Margin="0,2" />
                                 <TextBlock Text="{DynamicResource Flash_TegraRebootTargets}" FontSize="12" Opacity="0.8" />
                                 <controls:JustifiedWrapPanel MinItemWidth="110" ItemSpacing="6" LineSpacing="6">
                                     <Button Name="NvidiaEnterRcmButton" Classes="pane-action"
@@ -1048,7 +961,24 @@
                                             Click="OnNvidiaRebootRecoveryClick"
                                             Content="{DynamicResource Flash_TegraRebootRecovery}"
                                             AutomationProperties.Name="{DynamicResource Flash_TegraRebootRecovery}" />
+                                    <Button Name="NvidiaRebootForcedRecoveryButton" Classes="pane-action"
+                                            Click="OnNvidiaRebootForcedRecoveryClick"
+                                            Content="{DynamicResource Flash_TegraRebootForcedRecovery}"
+                                            AutomationProperties.Name="{DynamicResource Flash_TegraRebootForcedRecovery}" />
                                 </controls:JustifiedWrapPanel>
+                            </StackPanel>
+                        </Expander>
+                        <Expander Name="AmlogicExpander" Classes="protocol-expander"
+                                  Header="{DynamicResource Flash_Amlogic}" IsExpanded="{Binding IsAmlogicSectionExpanded, Mode=TwoWay}">
+                            <StackPanel Name="AmlogicPane" Spacing="8">
+                                <WrapPanel ItemSpacing="12" LineSpacing="4">
+                                    <CheckBox Name="AmlogicEraseBox"
+                                              Content="{DynamicResource Flash_AmlogicErase}"
+                                              IsChecked="{Binding AmlogicEraseBeforeFlash, Mode=TwoWay}" />
+                                    <CheckBox Name="AmlogicVerifyBox"
+                                              Content="{DynamicResource Flash_AmlogicVerify}"
+                                              IsChecked="{Binding AmlogicVerifyAfterFlash, Mode=TwoWay}" />
+                                </WrapPanel>
                             </StackPanel>
                         </Expander>
                         </StackPanel>

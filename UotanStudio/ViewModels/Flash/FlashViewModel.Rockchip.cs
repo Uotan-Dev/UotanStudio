@@ -19,85 +19,24 @@ public sealed partial class FlashViewModel
 {
     private string? _rkLoaderPath;
 
-    /// <summary>
-    /// Command value of a row that supplies the loader instead of a partition image; the row can be selected, which
-    /// checks the file it points at, and it is never written as one of the selected partition rows.
-    /// <para>提供 loader 而非分区镜像的行所用的命令值；该行可以被勾选，勾选即检查它指向的文件，而它本身从不作为选中的
-    /// 分区行写入。</para>
-    /// </summary>
     internal const string LoaderCommand = "loader";
 
-    /// <summary>
-    /// Registration name of the format handler that owns Rockchip loader images; a detection result is accepted as a
-    /// loader only under this name, because the handler type itself is internal to the firmware library.
-    /// <para>拥有瑞芯微 loader 镜像的格式处理器注册名；只有该名字下的识别结果才算 loader，因为处理器类型本身是固件库内部类型。</para>
-    /// </summary>
     private const string LoaderFormatName = "Rockchip Loader Image";
 
-    /// <summary>
-    /// Budget of the device ready test: the page reports a verdict instead of holding the pane forever, so a device
-    /// that never answers ready is reported as failed.
-    /// <para>设备就绪测试的预算：始终不应答就绪的设备会被报告为失败，而不是无限占住面板。</para>
-    /// </summary>
     private const int RkTestDeviceTimeoutMs = 30_000;
 
-    /// <summary>
-    /// Command value of a row that supplies the partition table instead of a partition image; the flash path
-    /// resolves its addresses from that table, so the row itself is never written as an image.
-    /// <para>提供分区表而非分区镜像的行所用的命令值；刷写路径从该分区表解析地址，因此这一行本身从不作为镜像写入。</para>
-    /// </summary>
     internal const string ParameterCommand = "parameter";
     private byte[]? _rkConfigHeader;
 
-    /// <summary>
-    /// Every medium ordinal of the vendor storage table, the selector's option set until a device reports which
-    /// media it actually has.
-    /// <para>厂商存储表的全部介质序号；设备报告实际拥有的介质之前，选择框提供的正是这一组。</para>
-    /// </summary>
     private static readonly int[] AllRkStorageOrdinals = [.. Enumerable.Range(0, RkdlStorage.Names.Length)];
 
-    /// <summary>
-    /// Medium ordinals the storage selector currently offers, in display order; the selected index maps back
-    /// through this array, so the box never sends an ordinal from a medium it does not list.
-    /// <para>存储选择框当前提供的介质序号，按显示顺序排列；选中下标经该数组映射回介质，选择框绝不会把未列出
-    /// 介质的序号发出去。</para>
-    /// </summary>
     private int[] _rkStorageSelectorOrdinals = AllRkStorageOrdinals;
 
-    /// <summary>
-    /// The loader-row check started by the last selection or edit; a caller that needs the verdict awaits it, and the
-    /// page itself never blocks on it.
-    /// <para>最近一次勾选或编辑启动的 loader 行检查；需要结论的调用方等待它，页面本身从不因此阻塞。</para>
-    /// </summary>
     internal Task SpecialFileRowCheck { get; private set; } = Task.CompletedTask;
 
-    /// <summary>
-    /// Loader image a custom configuration points at; it is handed to the RKDL flash path so a maskrom device
-    /// can be booted into loader mode before the write.
-    /// <para>自定义配置指向的 loader 镜像；它被交给 RKDL 刷写路径，使 Maskrom 设备能在写入前启动到 loader 模式。</para>
-    /// </summary>
     internal string? EffectiveRkLoaderPath
         => _rkLoaderPath is { Length: > 0 } loader && File.Exists(loader) ? loader : null;
 
-    /// <summary>
-    /// The stage proven for the selected Rockchip endpoint: a device of another protocol reports
-    /// <see cref="RockchipStage.Unknown"/>, which no other mode consults. This is what makes the Rockchip flash
-    /// actions and the Rockchip section usable.
-    /// <para>所选瑞芯微端点被证实的阶段：其他协议的设备报告 <see cref="RockchipStage.Unknown"/>，其他模式都不读取它。
-    /// 这决定了瑞芯微刷写动作与瑞芯微分类是否可用。</para>
-    /// </summary>
-    /// <remarks>
-    /// Mask ROM answers only the information commands, so every storage command needs a running loader. The stage is
-    /// evidence rather than a guess: it comes from the stage label discovery derived and from the vendor
-    /// <c>ROCKCHIP</c> serial the boot download writes, and an endpoint neither of them settles stays
-    /// <see cref="RockchipStage.Unknown"/>, so only a stage proven to be mask ROM is refused. This value gates the
-    /// actions through the <see cref="FlashControlGate"/> each control carries and is
-    /// republished whenever the selected device changes.
-    /// <para>Mask ROM 只应答信息类命令，因此所有存储命令都需要已运行的 loader。阶段是证据而不是猜测：取自发现层得出的
-    /// 阶段标签与引导下载写入的厂商 <c>ROCKCHIP</c> 序列号，两者都无法确定的端点保持
-    /// <see cref="RockchipStage.Unknown"/>，使只有被证实为 mask ROM 的阶段才被拒绝。该值经每个控件自带的
-    /// <see cref="FlashControlGate"/> 门控这些动作，并在所选设备变化时重新发布。</para>
-    /// </remarks>
     private RockchipStage RkStage => SelectedDevice is { Protocol: DeviceProtocolKind.Rkdl } device
         ? StageOf(device)
         : RockchipStage.Unknown;
@@ -138,10 +77,23 @@ public sealed partial class FlashViewModel
     {
         RegisterGate("RkExpander", FlashControlGate.SectionHeader("RkExpander"));
         RegisterGate("RkPane", FlashControlGate.Section("RkPane", FlashDeviceMode.Rkdl, busyDisabled: true));
+        RegisterGate("RkGetStorageButton", FlashControlGate.Section("RkGetStorageButton", FlashDeviceMode.Rkdl));
         RegisterGate("RkSwitchStorageButton",
             FlashControlGate.Section("RkSwitchStorageButton", FlashDeviceMode.Rkdl));
         RegisterGate("RkEnterMaskromButton",
             FlashControlGate.Section("RkEnterMaskromButton", FlashDeviceMode.Rkdl));
+        RegisterGate("RkTestDeviceButton", FlashControlGate.Section("RkTestDeviceButton", FlashDeviceMode.Rkdl));
+        RegisterGate("RkEraseFlashButton", FlashControlGate.Section("RkEraseFlashButton", FlashDeviceMode.Rkdl));
+        RegisterGate("RkEraseSystemButton", FlashControlGate.Section("RkEraseSystemButton", FlashDeviceMode.Rkdl));
+        RegisterGate("RkLowerFormatButton", FlashControlGate.Section("RkLowerFormatButton", FlashDeviceMode.Rkdl));
+        RegisterGate("RkEraseUserDataButton",
+            FlashControlGate.Section("RkEraseUserDataButton", FlashDeviceMode.Rkdl));
+        RegisterGate("RkUserSectorMapButton",
+            FlashControlGate.Section("RkUserSectorMapButton", FlashDeviceMode.Rkdl));
+        RegisterGate("RkLbaReadButton", FlashControlGate.Section("RkLbaReadButton", FlashDeviceMode.Rkdl));
+        RegisterGate("RkLbaWriteButton", FlashControlGate.Section("RkLbaWriteButton", FlashDeviceMode.Rkdl));
+        RegisterGate("RkEraseSectorsButton",
+            FlashControlGate.Section("RkEraseSectorsButton", FlashDeviceMode.Rkdl));
         RegisterGate("RkExportConfigButton",
             FlashControlGate.Section("RkExportConfigButton", FlashDeviceMode.Rkdl));
     }
@@ -166,11 +118,6 @@ public sealed partial class FlashViewModel
         RefreshRockchipLoaderGate();
     }
 
-    /// <summary>
-    /// Suppresses the re-check a row property change would start while the in-row file picker writes the picked file
-    /// into the row, so that one pick runs one check and reports one verdict line.
-    /// <para>行内文件选择器把选中文件写入行期间抑制属性变化触发的重查，使一次选择只运行一次检查、只写一行结论。</para>
-    /// </summary>
     private bool _suppressSpecialFileRowCheck;
 
     /// <summary>
@@ -744,6 +691,7 @@ public sealed partial class FlashViewModel
         report.AddRange(lines);
         return medium.Partitions.Select(entry => new FlashPartitionEntry
         {
+            PackageTarget = FlashTarget.Rockchip,
             Name = entry.Name,
             Command = "flash",
             StorageMedium = label,
@@ -1074,11 +1022,6 @@ public sealed partial class FlashViewModel
             : long.TryParse(trimmed, NumberStyles.Integer, CultureInfo.InvariantCulture, out value);
     }
 
-    /// <summary>
-    /// Whether the forced-address switch is set; the switch makes the LBA actions skip the partition-table check
-    /// so writes can target addresses outside the declared partitions.
-    /// <para>是否勾选了“强制按地址写”；勾选后 LBA 动作跳过分区表检查，以便写入未声明区域。</para>
-    /// </summary>
     private bool RkForceAddress => _surface is not null && Field<CheckBox>("RkForceAddressBox").IsChecked == true;
 
     /// <summary>
@@ -1213,6 +1156,11 @@ public sealed partial class FlashViewModel
         {
             var (header, entries) = RockchipConfigFile.Load(path);
             _rkConfigHeader = header;
+            _sunxiPackage = false;
+            _unisocPackage = false;
+            _unisocExternalRows.Clear();
+            _spacemiTPackage = null;
+            ClearAmlogicPlan();
             ApplyRkLoaderPath(null);
             _payloadPath = null;
             _remotePayloadUrl = null;
@@ -1273,6 +1221,11 @@ public sealed partial class FlashViewModel
                 await LoadPackageAsync(existing[0].Path).ConfigureAwait(true);
                 if (Partitions.Count > 0)
                 {
+                    foreach (var row in Partitions)
+                    {
+                        row.PackageTarget = MergeTarget(row.PackageTarget, FlashTarget.Rockchip);
+                    }
+                    RefreshFlashTarget();
                     return;
                 }
             }
@@ -1312,6 +1265,7 @@ public sealed partial class FlashViewModel
             var operation = RockchipConfigFile.ClassifyOperation(entry.Name);
             rows.Add(new FlashPartitionEntry
             {
+                PackageTarget = FlashTarget.Rockchip,
                 Name = entry.Name.Length > 0 ? entry.Name : Path.GetFileNameWithoutExtension(entry.Path),
                 Command = operation switch
                 {
@@ -1382,7 +1336,8 @@ public sealed partial class FlashViewModel
     /// <returns><see langword="true"/> for a row a flash or erase action writes.
     /// <para>刷写或擦除动作会写入的行返回 <see langword="true"/>。</para></returns>
     internal static bool IsWritableEntry(FlashPartitionEntry entry)
-        => entry.Command is not (LoaderCommand or ParameterCommand);
+        => entry.Command is not (LoaderCommand or ParameterCommand) && SunxiBootCommand(entry.Command) is null
+            && MtkResourceCommand(entry.Command) is null;
 
     /// <summary>
     /// Writes the current rows, the loader and the loaded package as a Rockchip download-list configuration file.

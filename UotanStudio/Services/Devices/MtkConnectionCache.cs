@@ -1,24 +1,11 @@
 using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Devices.Services;
 using UotanStudio.Comm.Protocols.Mtk;
+using UotanStudio.Comm.Protocols.Mtk.Discovery;
 using UotanStudio.Comm.Transports.Serial;
 
 namespace UotanStudio.Services.Devices;
 
-/// <summary>
-/// Preserves MTK boot handshakes until the next operation on the same physical endpoint. A parked lease is
-/// reused only while its typed MTK session is live and its transport generation still matches, so a preloader
-/// port that accepts the complemented handshake for only a few seconds after enumeration keeps a completed
-/// identity instead of losing its window while the caller assembles an operation.
-/// <para>在同一物理端点的下一次操作之前保留 MTK boot 握手。仅当类型化 MTK 会话仍在线且传输代际仍然匹配时，
-/// 才会复用暂存的租约，使枚举后只在数秒内接受反码握手的 preloader 端口保留已完成的身份，
-/// 而不是在调用方组装操作期间丢失握手窗口。</para>
-/// </summary>
-/// <param name="open">Opens a fresh lease for the endpoint.<para>为该端点打开一个新的租约。</para></param>
-/// <param name="changed">Notifies about publishable state changes.<para>通知可发布的状态变化。</para></param>
-/// <param name="vcomOpen">Opens a lease directly over the VCOM port bound to a USB device, returning null when the path has no COM port.<para>在绑定到 USB 设备的 VCOM 端口上直接打开租约；路径没有 COM 口时返回 null。</para></param>
-/// <param name="leaseIsCurrent">Reports whether a parked lease's transport generation is still current.<para>报告暂存租约的传输代际是否仍然有效。</para></param>
-/// <param name="portResolver">Resolves the serial port name a USB endpoint is bound to without opening it; drives lease adoption. Returns null when the endpoint publishes no port or the platform cannot tell.<para>在不打开设备的情况下解析 USB 端点绑定的串口名；用于租约接管。端点不公布串口或平台无法判断时返回 null。</para></param>
 internal sealed class MtkConnectionCache(
     Func<DetectedDevice, CancellationToken, Task<DeviceLease>> open,
     Action changed,
@@ -30,14 +17,6 @@ internal sealed class MtkConnectionCache(
     private readonly Dictionary<string, Entry> _entries = new(StringComparer.Ordinal);
     private bool _disposed;
 
-    /// <summary>
-    /// Releases the device behind a lease: the owner returns the borrow and then drops custody, so the endpoint is
-    /// really free again. Without it the lease's own dispose only returns the borrow and the device stays settled.
-    /// <para>释放租约背后的设备：持有方先归还借用再撤销保管，使端点真正重新空闲。未设置时，租约自身的释放只归还借用，
-    /// 设备会继续留在稳定持有状态。</para>
-    /// </summary>
-    /// <value>The release delegate, or <c>null</c> to fall back to the lease's own disposal.
-    /// <para>释放委托；为 <c>null</c> 时回退到租约自身的释放。</para></value>
     internal Func<DeviceLease, Task>? ReleaseDevice { get; set; }
 
     private Task ReleaseAsync(DeviceLease lease)
@@ -59,32 +38,12 @@ internal sealed class MtkConnectionCache(
         lease.Dispose();
     }
 
-    /// <summary>Prefix of the synthetic cache keys that park a lease under the serial port name a watcher
-    /// reported, so device-keyed consumers can adopt it regardless of which arrival path opened it first.
-    /// <para>以监视器上报的串口名暂存租约的合成缓存键前缀，使按设备键消费的调用方无论哪条到达路径先打开
-    /// 都能接管它。</para></summary>
     private const string PortKeyPrefix = "port:";
 
-    /// <summary>Prefix of the synthetic cache keys that park a non-serial arrival lease under the arrival path.
-    /// Such a key never equals a scan device key, so retention must not read it as a vanished device.
-    /// <para>以到达路径暂存非串口到达租约的合成缓存键前缀。这种键永远不会等于扫描设备键，
-    /// 因此保留逻辑不得把它当作已消失的设备。</para></summary>
     private const string ArrivalKeyPrefix = "arrival:";
 
-    /// <summary>
-    /// How long an explicit handshake waits for one already running on the same endpoint before reporting the
-    /// state that run leaves behind; the window covers one full handshake without letting a pathological holder
-    /// block the caller, and the caller's token still bounds it.
-    /// <para>显式握手在同一端点上已有握手运行时最多等多久，之后回报那次运行留下的状态；该窗口覆盖一次完整
-    /// 握手，又不让异常持有者阻塞调用方；调用方自己的令牌仍是等待的真正上界。</para>
-    /// </summary>
     private const int HandshakeJoinBudgetMs = 8_000;
 
-    /// <summary>
-    /// Optional generation-liveness probe supplied after construction; the constructor delegate wins when both are
-    /// present. Without a probe, liveness relies on the session's own connection state.
-    /// <para>构造之后提供的可选代际判活探针；与构造参数同时存在时构造参数优先。没有探针时仅按会话自身的连接状态判活。</para>
-    /// </summary>
     internal Func<DeviceLease, bool>? LeaseCurrentProbe { get; set; }
 
     private sealed class Entry
@@ -166,11 +125,33 @@ internal sealed class MtkConnectionCache(
             }
             if (entry.Parked is null)
             {
-                var opened = await open(device, cancellationToken).ConfigureAwait(false);
-                Park(entry, opened);
-                await RequireSession(opened).InitializeAsync(cancellationToken).ConfigureAwait(false);
+                var initialized = await OpenInitializedAsync(device, usbInfo ?? device.Endpoint?.UsbInfo, null,
+                    cancellationToken).ConfigureAwait(false);
+                Park(entry, initialized);
                 Publish();
             }
+
+            if (entry.Parked is { } parkedLease && RequireSession(parkedLease).State == MtkSessionState.Created)
+            {
+                var session = RequireSession(parkedLease);
+                try
+                {
+                    await session.InitializeAsync(cancellationToken).ConfigureAwait(false);
+                }
+                catch (MtkProtocolException error)
+                    when (IsBootHandshakeNotSynchronized(error)
+                        && IsBootRom(parkedLease, usbInfo ?? device.Endpoint?.UsbInfo))
+                {
+                    ClearParked(entry);
+                    await ReleaseAsync(parkedLease).ConfigureAwait(false);
+                    var recovered = await OpenRelaxedOrAdoptCommandModeAsync(device,
+                        () => ObjectDisposedException.ThrowIf(entry.Removed, this),
+                        cancellationToken).ConfigureAwait(false);
+                    Park(entry, recovered);
+                    Publish();
+                }
+            }
+
             return entry.Parked
                 ?? throw new InvalidOperationException("MTK handshake did not obtain a lease.");
         }
@@ -186,6 +167,98 @@ internal sealed class MtkConnectionCache(
         }
     }
 
+    private static bool IsBootRomEndpoint(UsbDeviceInfo? usbInfo) =>
+        usbInfo is not null && MtkModeClassifier.Classify(usbInfo).Mode == MtkUsbMode.BootRom;
+
+    private static bool IsBootRom(DeviceLease lease, UsbDeviceInfo? usbInfo)
+    {
+        if (lease.TryGetSession<MtkSession>(out var session) && session.DiscoveredUsbMode is { } classification)
+        {
+            return classification.Mode == MtkUsbMode.BootRom;
+        }
+
+        return IsBootRomEndpoint(usbInfo);
+    }
+
+    private static bool IsBootHandshakeNotSynchronized(Exception error) =>
+        error is MtkProtocolException { FailureKind: MtkProtocolFailureKind.BootHandshakeNotSynchronized };
+
+    /// <summary>
+    /// Opens a fresh lease and runs its standard boot handshake. Only a Boot ROM endpoint whose handshake did not
+    /// synchronize retries with the relaxed handshake and then command-mode adoption; every failed attempt releases
+    /// its own lease before the next attempt starts, and only a successfully initialized lease is returned.
+    /// <para>打开新租约并运行标准 boot 握手。仅对握手未同步的 Boot ROM 端点先以宽松握手重试，再以命令模式接管重试；
+    /// 每次失败都在下一次尝试开始前释放自身租约，只返回成功初始化的租约。</para>
+    /// </summary>
+    private async Task<DeviceLease> OpenInitializedAsync(DetectedDevice device, UsbDeviceInfo? usbInfo,
+        Action? validateOpened, CancellationToken cancellationToken)
+    {
+        var lease = await open(device, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            validateOpened?.Invoke();
+            await RequireSession(lease).InitializeAsync(cancellationToken).ConfigureAwait(false);
+            return lease;
+        }
+        catch (MtkProtocolException error)
+            when (IsBootHandshakeNotSynchronized(error) && IsBootRom(lease, usbInfo))
+        {
+            await ReleaseAsync(lease).ConfigureAwait(false);
+        }
+        catch
+        {
+            await ReleaseAsync(lease).ConfigureAwait(false);
+            throw;
+        }
+
+        return await OpenRelaxedOrAdoptCommandModeAsync(device, validateOpened, cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Reopens a fresh lease for the relaxed boot handshake and, if that also fails to synchronize, releases it and
+    /// reopens once more to adopt an already-running command-mode session.
+    /// <para>为新租约重新打开设备以运行宽松 boot 握手；若仍未能同步，则释放它并再次重开，以接管已处于命令模式的会话。</para>
+    /// </summary>
+    private async Task<DeviceLease> OpenRelaxedOrAdoptCommandModeAsync(DetectedDevice device,
+        Action? validateOpened, CancellationToken cancellationToken)
+    {
+        var lease = await open(device, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            validateOpened?.Invoke();
+            var session = RequireSession(lease);
+            if (session.State == MtkSessionState.Created)
+            {
+                session.RequestRelaxedBootHandshake();
+            }
+
+            await session.InitializeAsync(cancellationToken).ConfigureAwait(false);
+            return lease;
+        }
+        catch (MtkProtocolException error) when (IsBootHandshakeNotSynchronized(error))
+        {
+            await ReleaseAsync(lease).ConfigureAwait(false);
+        }
+        catch
+        {
+            await ReleaseAsync(lease).ConfigureAwait(false);
+            throw;
+        }
+
+        var adopted = await open(device, cancellationToken).ConfigureAwait(false);
+        try
+        {
+            validateOpened?.Invoke();
+            await RequireSession(adopted).AdoptCommandModeAsync(cancellationToken).ConfigureAwait(false);
+            return adopted;
+        }
+        catch
+        {
+            await ReleaseAsync(adopted).ConfigureAwait(false);
+            throw;
+        }
+    }
+
     /// <summary>
     /// Handshakes a VCOM-bound preloader directly from its USB descriptors, parking the resulting lease for the
     /// next operation. This bypasses the USB inventory walk that a short-lived preloader cannot survive.
@@ -198,6 +271,12 @@ internal sealed class MtkConnectionCache(
         if (vcomOpen is null)
         {
             return null;
+        }
+
+        if (portResolver?.Invoke(info) is { } port)
+        {
+            return await HandshakePortAsync(port, ct => vcomOpen(info, baudRate, ct), cancellationToken)
+                .ConfigureAwait(false);
         }
 
         var entry = GetEntry(device);
@@ -476,13 +555,42 @@ internal sealed class MtkConnectionCache(
                 lease = null;
             }
             lease ??= await TryAdoptCoveringLeaseAsync(entry, device.Endpoint?.UsbInfo).ConfigureAwait(false);
-            lease ??= await open(device, cancellationToken).ConfigureAwait(false);
-            ObjectDisposedException.ThrowIf(entry.Removed, this);
-            var session = RequireSession(lease);
-            if (session.State == MtkSessionState.Created)
+            if (lease is not null)
             {
-                await session.InitializeAsync(cancellationToken).ConfigureAwait(false);
+                _ = TakeParked(entry);
             }
+
+            MtkSession session;
+            if (lease is not null)
+            {
+                ObjectDisposedException.ThrowIf(entry.Removed, this);
+                session = RequireSession(lease);
+                if (session.State == MtkSessionState.Created)
+                {
+                    try
+                    {
+                        await session.InitializeAsync(cancellationToken).ConfigureAwait(false);
+                    }
+                    catch (MtkProtocolException error)
+                        when (IsBootHandshakeNotSynchronized(error)
+                            && IsBootRom(lease, device.Endpoint?.UsbInfo))
+                    {
+                        await ReleaseAsync(lease).ConfigureAwait(false);
+                        lease = null;
+                        lease = await OpenRelaxedOrAdoptCommandModeAsync(device,
+                            () => ObjectDisposedException.ThrowIf(entry.Removed, this),
+                            cancellationToken).ConfigureAwait(false);
+                        session = RequireSession(lease);
+                    }
+                }
+            }
+            else
+            {
+                lease = await OpenInitializedAsync(device, device.Endpoint?.UsbInfo,
+                    () => ObjectDisposedException.ThrowIf(entry.Removed, this), cancellationToken).ConfigureAwait(false);
+                session = RequireSession(lease);
+            }
+
             var result = await operation(session).ConfigureAwait(false);
             succeeded = true;
             return result;
@@ -493,7 +601,8 @@ internal sealed class MtkConnectionCache(
             {
                 if (lease is not null)
                 {
-                    if (succeeded && !entry.Removed && RequireSession(lease).State == MtkSessionState.Bootloader
+                    if (succeeded && !entry.Removed
+                        && RequireSession(lease).State is MtkSessionState.Bootloader or MtkSessionState.LegacyIoTStorageReady
                         && LeaseIsLive(lease))
                     {
                         Park(entry, lease);
@@ -552,8 +661,8 @@ internal sealed class MtkConnectionCache(
     internal MtkDeviceInfo? GetParkedDeviceInfo(DetectedDevice device)
     {
         var info = device.Endpoint?.UsbInfo;
-        string? portName = null;
-        if (info is not null)
+        var portName = device.BoundSerialPort;
+        if (portName is null && info is not null)
         {
             try { portName = portResolver?.Invoke(info); }
             catch (Exception) { portName = null; }
@@ -621,6 +730,23 @@ internal sealed class MtkConnectionCache(
         finally
         {
             entry.Operation.Release();
+        }
+    }
+
+    internal void RemovePort(string port)
+    {
+        Entry? entry;
+        lock (_gate)
+        {
+            if (!_entries.Remove(PortKey(port), out entry))
+            {
+                return;
+            }
+            entry.Removed = true;
+        }
+        if (entry.Operation.Wait(0))
+        {
+            Release(entry);
         }
     }
 

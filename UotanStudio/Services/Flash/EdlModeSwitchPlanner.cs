@@ -1,4 +1,5 @@
 using UotanStudio.Comm.Protocols.Edl;
+using UotanStudio.Firmware.Formats.Gpt;
 
 namespace UotanStudio.Services.Flash;
 
@@ -9,23 +10,23 @@ namespace UotanStudio.Services.Flash;
 public enum EdlRebootTarget
 {
     /// <summary>Reboot into the installed Android system.
-    /// <para>重启进入已安装的 Android 系统。</summary>
+    /// <para>重启进入已安装的 Android 系统。</para></summary>
     System,
 
     /// <summary>Reboot into recovery.
-    /// <para>重启进入 recovery。</summary>
+    /// <para>重启进入 recovery。</para></summary>
     Recovery,
 
     /// <summary>Reboot into the userspace fastboot daemon.
-    /// <para>重启进入用户态 fastboot 守护进程。</summary>
+    /// <para>重启进入用户态 fastboot 守护进程。</para></summary>
     Fastbootd,
 
     /// <summary>Reset back into EDL emergency-download mode.
-    /// <para>复位回 EDL 紧急下载模式。</summary>
+    /// <para>复位回 EDL 紧急下载模式。</para></summary>
     Edl,
 
     /// <summary>Power the device off.
-    /// <para>关闭设备电源。</summary>
+    /// <para>关闭设备电源。</para></summary>
     PowerOff,
 }
 
@@ -66,6 +67,41 @@ public static class EdlModeSwitchPlanner
     private const int CommandLength = 32;
     private const int RecoveryOffset = 64;
     private const int RecoveryLength = 768;
+
+    internal static bool TryGetControlRange(FirehoseStorageGeometry geometry, GptPartition entry,
+        out long start, out long count)
+    {
+        start = count = 0;
+        if (entry.Name != "misc" || entry.ByteLength < ControlImageBytes || ControlImageBytes % geometry.SectorSize != 0 ||
+            entry.FirstLba == 0 || entry.LastLba >= (ulong)geometry.SectorCount || entry.LastLba < entry.FirstLba)
+        {
+            return false;
+        }
+
+        var sectors = ControlImageBytes / geometry.SectorSize;
+        if ((ulong)sectors > entry.LastLba - entry.FirstLba + 1 ||
+            entry.ByteOffset != checked((long)entry.FirstLba * geometry.SectorSize))
+        {
+            return false;
+        }
+
+        start = (long)entry.FirstLba;
+        count = sectors;
+        return true;
+    }
+
+    internal static byte[] CreateControlImage(EdlRebootTarget target)
+    {
+        ReadOnlySpan<byte> command = target switch
+        {
+            EdlRebootTarget.Recovery => "boot-recovery"u8,
+            EdlRebootTarget.Fastbootd => "boot-fastboot"u8,
+            _ => throw new ArgumentOutOfRangeException(nameof(target))
+        };
+        var image = new byte[ControlImageBytes];
+        command.CopyTo(image);
+        return image;
+    }
 
     internal static async Task<byte[]?> ReadControlImageAsync(string path, EdlRebootTarget target,
         CancellationToken cancellationToken)

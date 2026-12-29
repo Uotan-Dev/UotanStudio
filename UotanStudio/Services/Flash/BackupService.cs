@@ -167,18 +167,39 @@ public static class BackupService
         }
 
         Report(progress, partition, 10, FlashLogText.Format("Flash_Progress_Fetching", partition, size));
-        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outPath)) ?? string.Empty);
-        using var fs = File.Create(outPath);
-        var byteProgress = new Progress<long>(read =>
-            Report(progress, partition, (int)Math.Min(100, read * 100L / size), FlashLogText.Get("Flash_Progress_FetchingPartition")));
-        var response = session.FetchToStream(partition, fs, 0, size, byteProgress, ct);
-        response.ThrowIfFailed();
+        ct.ThrowIfCancellationRequested();
+        var fullPath = Path.GetFullPath(outPath);
+        Directory.CreateDirectory(Path.GetDirectoryName(fullPath)!);
+        var stagingPath = TempFileHelper.CreateAdjacentPath(fullPath);
+        var staging = new FileStream(stagingPath, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        try
+        {
+            using (staging)
+            {
+                var byteProgress = new Progress<long>(read =>
+                    Report(progress, partition, (int)Math.Min(99, read * 100d / size), FlashLogText.Get("Flash_Progress_FetchingPartition")));
+                session.FetchToStream(partition, staging, 0, size, byteProgress, ct).ThrowIfFailed();
+                if (staging.Length != size)
+                {
+                    throw new EndOfStreamException(FlashLogText.Format("Flash_Exception_ReadNotAcknowledged", partition));
+                }
+            }
+
+            ct.ThrowIfCancellationRequested();
+        }
+        catch
+        {
+            TryDeleteStaging(stagingPath);
+            throw;
+        }
+
+        AtomicPublish.Publish(stagingPath, fullPath);
         Report(progress, partition, 100, FlashLogText.Format("Flash_Progress_BackupDone", partition));
         return new BackupResult
         {
             Success = true,
-            Summary = FlashLogText.Format("Flash_Result_BackedUpViaFastboot", partition, fs.Length),
-            Bytes = fs.Length
+            Summary = FlashLogText.Format("Flash_Result_BackedUpViaFastboot", partition, size),
+            Bytes = size
         };
     }
 
@@ -507,13 +528,6 @@ public static class BackupService
         }
     }
 
-    /// <summary>
-    /// Bridges byte-level read progress into the backup percentage progress model.
-    /// <para>把字节级读取进度桥接为备份百分比进度。</para>
-    /// </summary>
-    /// <param name="displayName">Partition name shown in progress. <para>进度展示用分区名。</para></param>
-    /// <param name="totalBytes">Total byte count for the percentage calculation. <para>用于百分比计算的总字节数。</para></param>
-    /// <param name="progress">The backup progress reporter. <para>备份进度报告器。</para></param>
     private sealed class PartitionByteProgress(string displayName, long totalBytes,
         IProgress<BackupProgress>? progress) : IProgress<long>
     {
@@ -553,10 +567,6 @@ public static class BackupService
         return new BackupResult { Success = result.Success, Summary = result.Summary };
     }
 
-    /// <summary>
-    /// Last reported progress per partition, used for 100 ms throttling.
-    /// <para>按分区记录的上次进度上报，用于 100ms 节流去重。</para>
-    /// </summary>
     private static readonly PartitionProgressThrottle ProgressThrottle = new();
 
     /// <summary>

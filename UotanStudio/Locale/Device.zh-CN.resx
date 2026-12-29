@@ -261,14 +261,59 @@
   <data name="Device_MtkInfo" xml:space="preserve">
     <value>MediaTek 模式信息</value>
   </data>
+  <data name="Device_MtkCurrentMode" xml:space="preserve">
+    <value>当前模式</value>
+  </data>
+  <data name="Device_MtkChipModels" xml:space="preserve">
+    <value>芯片型号（候选）</value>
+  </data>
+  <data name="Device_MtkExpectedDa" xml:space="preserve">
+    <value>预计 DA 协议</value>
+  </data>
+  <data name="Device_MtkDaCode" xml:space="preserve">
+    <value>映射 DA 硬件码</value>
+  </data>
+  <data name="Device_MtkTargetConfig" xml:space="preserve">
+    <value>目标配置字</value>
+  </data>
+  <data name="Device_MtkEpp" xml:space="preserve">
+    <value>EPP 参数标记</value>
+  </data>
+  <data name="Device_MtkReadAuth" xml:space="preserve">
+    <value>内存读取认证</value>
+  </data>
+  <data name="Device_MtkWriteAuth" xml:space="preserve">
+    <value>内存写入认证</value>
+  </data>
+  <data name="Device_MtkC8Blocked" xml:space="preserve">
+    <value>禁用命令 0xC8</value>
+  </data>
   <data name="Device_MtkHardware" xml:space="preserve">
-    <value>硬件代码</value>
+    <value>硬件码 / 子码</value>
   </data>
   <data name="Device_MtkFirmware" xml:space="preserve">
-    <value>软硬件版本</value>
+    <value>硬件 / 软件版本</value>
   </data>
   <data name="Device_MtkSecurityBits" xml:space="preserve">
     <value>安全位 SBC/SLA/DAA/CERT</value>
+  </data>
+  <data name="Device_MtkSbc" xml:space="preserve">
+    <value>安全启动检查</value>
+  </data>
+  <data name="Device_MtkSla" xml:space="preserve">
+    <value>串行链路认证</value>
+  </data>
+  <data name="Device_MtkDaa" xml:space="preserve">
+    <value>下载代理认证</value>
+  </data>
+  <data name="Device_MtkCert" xml:space="preserve">
+    <value>证书要求</value>
+  </data>
+  <data name="Device_Enabled" xml:space="preserve">
+    <value>启用</value>
+  </data>
+  <data name="Device_Disabled" xml:space="preserve">
+    <value>禁用</value>
   </data>
   <data name="Device_MtkBootLoaderVersion" xml:space="preserve">
     <value>bootloader 版本</value>
@@ -283,7 +328,7 @@
     <value>SOCID</value>
   </data>
   <data name="Device_MtkInfoUnknown" xml:space="preserve">
-    <value>尚未取得 Boot ROM 身份信息。</value>
+    <value>尚未取得设备身份信息。</value>
   </data>
   <data name="Device_AmlogicInfo" xml:space="preserve">
     <value>Amlogic 模式信息</value>

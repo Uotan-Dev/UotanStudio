@@ -1,4 +1,8 @@
 using System.Xml.Linq;
+using UotanStudio.Comm.Protocols.Amlogic;
+using UotanStudio.Comm.Protocols.Sunxi;
+using UotanStudio.Comm.Protocols.Unisoc;
+using UotanStudio.Services.Flash;
 using UotanStudio.Tests.Architecture;
 using UotanStudio.ViewModels.Flash;
 using Xunit;
@@ -7,70 +11,133 @@ namespace UotanStudio.Tests.Views;
 
 public sealed class FlashSharedActionTests
 {
+    [Fact]
+    public void ReadbackManifest_Generalized_UsesEachLunBoundary()
+    {
+        var first = new EdlReadbackManifestEntry
+        {
+            PartitionName = "tail",
+            StartSector = 96,
+            SectorCount = 4,
+            PhysicalPartitionNumber = 0,
+            NumDiskSectors = 100,
+            FileName = "tail.img"
+        };
+        var second = first with { PhysicalPartitionNumber = 1, NumDiskSectors = 200 };
+        var xml = EdlReadbackManifestWriter.Generate([first, second], 4096, numDiskSectors: 0, generalized: true);
+        var entries = XDocument.Parse(xml).Descendants("program").ToArray();
+        Assert.Equal("NUM_DISK_SECTORS-4.", entries.Single(e => (int?)e.Attribute("physical_partition_number") == 0).Attribute("start_sector")?.Value);
+        Assert.Equal("96", entries.Single(e => (int?)e.Attribute("physical_partition_number") == 1).Attribute("start_sector")?.Value);
+    }
+
     private static FlashGateContext Edl => new(FlashDeviceMode.Edl, FlashDeviceKind.Unknown, RockchipStage.Unknown, false, false);
 
     [Fact]
-    public void GeneralActions_AreUniqueAndDoNotIncreaseDefaultScope()
+    public void RebootAfterFlash_SharedSwitch_SelectsRebootOrPowerOffForAllThreeProtocols()
+    {
+        var model = new FlashViewModel();
+        Assert.False(model.RebootAfterFlash);
+        Assert.Equal(AmlogicRebootMode.PowerOff, model.AmlogicCompletion);
+        Assert.Equal(UnisocCompletionMode.PowerOff, model.UnisocCompletion);
+        Assert.Equal(SunxiToolMode.PowerOff, model.SunxiCompletion);
+
+        model.RebootAfterFlash = true;
+        Assert.Equal(AmlogicRebootMode.Reboot, model.AmlogicCompletion);
+        Assert.Equal(UnisocCompletionMode.Reboot, model.UnisocCompletion);
+        Assert.Equal(SunxiToolMode.Reboot, model.SunxiCompletion);
+
+        model.RebootAfterFlash = false;
+        Assert.Equal(AmlogicRebootMode.PowerOff, model.AmlogicCompletion);
+        Assert.Equal(UnisocCompletionMode.PowerOff, model.UnisocCompletion);
+        Assert.Equal(SunxiToolMode.PowerOff, model.SunxiCompletion);
+    }
+
+    [Fact]
+    public void FlashPage_SharesRebootControlAndKeepsProtocolActions()
     {
         var doc = XDocument.Load(Path.Combine(RepositoryLayout.LocateRoot(), "UotanStudio", "Views", "Flash", "FlashView.axaml"));
         var elements = doc.Descendants().ToArray();
-        var names = elements.Attributes("Name").Select(a => a.Value).ToArray();
-        Assert.Equal(names.Length, names.Distinct().Count());
-        foreach (var name in new[] { "LoadBootButton", "FlashSelectedButton", "ReadbackSelectedButton",
-            "EraseSelectedButton", "ReadInfoButton", "SwitchSlotButton", "FinishActionBox", "VerifyAfterBox" })
+        var named = elements.Where(x => x.Attribute("Name") is not null).ToDictionary(x => x.Attribute("Name")!.Value);
+        Assert.DoesNotContain(elements, x => (string?)x.Attribute("Click") == "OnOperationMenuClick");
+        foreach (var name in new[] { "RebootAfterBox", "SpacemiTVerifyBox", "EdlDigestPartitionBox",
+            "AmlogicVerifyBox", "AmlogicEraseBox", "SunxiFlashModeBox", "UnisocFlashModeBox" })
         {
-            Assert.Contains(name, names);
+            Assert.True(named.ContainsKey(name), name);
         }
 
-        foreach (var removed in new[] { "ChooseMtkDaButton", "MtkStageBox", "MtkAutoMatchBox", "MtkEntryIndexBox",
-            "SunxiBootFesButton", "EdlResetButton", "EdlDigestPartitionBox", "EdlReadLunButton", "AmlogicVerifyBox",
-            "AmlogicRebootBox", "SunxiPostActionBox", "UnisocPostActionBox", "NvidiaRebootForcedRecoveryButton" })
+        foreach (var (pane, button, handler) in new[]
         {
-            Assert.DoesNotContain(removed, names);
+            ("EdlPane", "EdlReadLunButton", "OnEdlReadLunClick"),
+            ("EdlPane", "EdlPartitionDigestButton", "OnEdlPartitionDigestClick"),
+            ("RkPane", "RkLbaWriteButton", "OnRkLbaWriteClick"),
+            ("RkPane", "RkEraseSectorsButton", "OnRkEraseSectorsClick"),
+            ("ActionPane", "LoadBootButton", "OnLoadBootClick")
+        })
+        {
+            Assert.Contains(named[pane], named[button].Ancestors());
+            Assert.Equal(handler, named[button].Attribute("Click")?.Value);
+        }
+        foreach (var name in new[] { "RkUserSectorMapButton", "RkEraseFlashButton", "RkEraseSystemButton",
+            "RkLowerFormatButton", "RkEraseUserDataButton", "RkLbaGroup" })
+        {
+            Assert.Equal("{Binding FlashExpertMode}", named[name].Attribute("IsVisible")?.Value);
+        }
+        Assert.Null(named["RkEnterMaskromButton"].Attribute("IsVisible"));
+        Assert.Same(named["RkUserSectorMapButton"], named["RkEnterMaskromButton"].ElementsAfterSelf().First());
+        foreach (var name in new[] { "RkForceAddressBox", "RkLbaAddressBox", "RkLbaCountBox",
+            "RkLbaReadButton", "RkLbaWriteButton", "RkEraseSectorsButton" })
+        {
+            Assert.Contains(named["RkLbaGroup"], named[name].Ancestors());
+        }
+        Assert.DoesNotContain(named["RkLbaGroup"], named["RkExportConfigButton"].Ancestors());
+        Assert.Same(named["EdlLunBox"].Parent, named["EdlReadLunButton"].Parent);
+        Assert.Equal("0", named["EdlLunBox"].Attribute("Grid.Column")?.Value);
+        Assert.Equal("1", named["EdlReadLunButton"].Attribute("Grid.Column")?.Value);
+        Assert.Equal("OnEdlProgrammerPickChanged", named["EdlProgrammerPickBox"].Attribute("SelectionChanged")?.Value);
+        Assert.False(named.ContainsKey("EdlGenerateXmlBox"));
+        Assert.Equal("{Binding GenerateFlashPlan, Mode=TwoWay}", named["GenerateFlashPlanBox"].Attribute("IsChecked")?.Value);
+        Assert.False(named.ContainsKey("EdlGeneralizedXmlBox"));
+        foreach (var name in new[] { "EdlProgrammerPathBox", "EdlChooseProgrammerButton", "EdlClearSignatureButton",
+            "EdlResetButton", "EdlRebootTargetBox", "EdlRebootTargetButton", "EdlBootImageBox", "EdlBootImageButton" })
+        {
+            Assert.False(named.ContainsKey(name), name);
         }
 
-        var menus = elements.Where(x => (string?)x.Attribute("Opening") == "OnOperationMenuOpening").ToArray();
-        Assert.Equal(6, menus.Length);
-        var items = menus.SelectMany(x => x.Elements()).ToArray();
-        Assert.Equal(16, items.Length);
-        Assert.All(items, item => Assert.Equal("OnOperationMenuClick", (string?)item.Attribute("Click")));
-        var tags = items.Attributes("Tag").Select(a => a.Value).ToArray();
-        Assert.Equal(items.Length, tags.Distinct().Count());
-        var rk = Edl with { Mode = FlashDeviceMode.Rkdl, Stage = RockchipStage.Loader };
-        var fastboot = Edl with { Mode = FlashDeviceMode.Fastboot, Kind = FlashDeviceKind.Fastboot };
-        foreach (var action in tags)
+        foreach (var name in new[] { "EdlQudRecoveryBox", "EdlPendingCompletionBox", "EdlSkipResponseBox" })
         {
-            Assert.True(new[] { Edl, rk, fastboot }.Any(c => FlashViewModel.AllowsExtra(action, c, true, true)), action);
-            Assert.False(FlashViewModel.AllowsExtra(action, default, false, false));
+            Assert.Equal("{Binding FlashExpertMode}", named[name].Attribute("IsVisible")?.Value);
+        }
+
+        Assert.Equal("{Binding FlashExpertMode}", named["MtkLegacyParamsGroup"].Attribute("IsVisible")?.Value);
+        foreach (var name in new[] { "MtkLegacyCompletionBox", "MtkLegacyAgentPacketBox", "MtkLegacyStoragePacketBox", "MtkLegacyForceChargeBox" })
+        {
+            Assert.Contains(named["MtkLegacyParamsGroup"], named[name].Ancestors());
+        }
+        Assert.DoesNotContain(named["MtkPane"].Descendants(), x => ((string?)x.Attribute("Name"))?.StartsWith("ChooseMtk", StringComparison.Ordinal) == true);
+        Assert.DoesNotContain(named["SunxiPane"].Descendants(), x => x.Name.LocalName is "Button" or "TextBox");
+        Assert.Equal("{Binding RebootAfterFlash, Mode=TwoWay}", named["RebootAfterBox"].Attribute("IsChecked")?.Value);
+        foreach (var obsolete in new[] { "AmlogicRebootBox", "SunxiPostActionBox", "UnisocPostActionBox" })
+        {
+            Assert.False(named.ContainsKey(obsolete), obsolete);
+        }
+        foreach (var pane in new[] { "SunxiPane", "UnisocPane" })
+        {
+            Assert.Single(named[pane].Descendants(), x => x.Name.LocalName == "ComboBox");
         }
     }
 
     [Fact]
-    public void EdlMenus_LunBackupIndependentOfSelection_DigestNeedsOneAndResetCurrentNeverMeansA()
-    {
-        Assert.False(FlashViewModel.AllowsExtra("EdlReadLun", Edl, false, true));
-        Assert.True(FlashViewModel.AllowsExtra("EdlReadLun", Edl, true, false));
-        Assert.False(FlashViewModel.AllowsExtra("EdlPartitionDigest", Edl, true, false));
-        Assert.True(FlashViewModel.AllowsExtra("EdlPartitionDigest", Edl, true, true));
-        Assert.False(FlashViewModel.AllowsExtra("SlotResetCurrent", Edl, true, true));
-        Assert.True(FlashViewModel.AllowsExtra("SlotSetB", Edl, true, false));
-        Assert.False(FlashViewModel.AllowsExtra("RkEraseFlash", Edl, true, true));
-    }
-
-    [Theory]
-    [InlineData("RkEraseSectors")]
-    [InlineData("RkLbaWrite")]
-    [InlineData("RkLowerFormat")]
-    public void RockchipMenus_MaskromCannotWriteStorage(string action)
+    public void RockchipStorage_MaskromCannotWriteStorage()
     {
         var rk = Edl with { Mode = FlashDeviceMode.Rkdl, Stage = RockchipStage.Maskrom };
-        Assert.False(FlashViewModel.AllowsExtra(action, rk, false, true));
-        Assert.True(FlashViewModel.AllowsExtra(action, rk with { Stage = RockchipStage.Loader }, false, false));
+        var gate = FlashControlGate.Section("RkLbaWriteButton", FlashDeviceMode.Rkdl);
+        Assert.False(gate.IsOffered(rk));
+        Assert.True(gate.IsOffered(rk with { Stage = RockchipStage.Loader }));
         Assert.False(FlashControlGate.EraseSelected("erase").IsOffered(rk with { Stage = RockchipStage.Loader }));
     }
 
     [Fact]
-    public void BootAndReadback_UseOppositeSunxiStages_AndTegraRebootRequiresAdb()
+    public void SunxiBoot_RequiresFelAndReadbackRequiresFes()
     {
         var fel = Edl with { Mode = FlashDeviceMode.Sunxi, Kind = FlashDeviceKind.Sunxi };
         var fes = fel with { IsSunxiFes = true };
@@ -83,6 +150,38 @@ public sealed class FlashSharedActionTests
         Assert.False(FlashControlGate.Tegra("rcm").IsOffered(apx));
         Assert.False(FlashControlGate.SharedFlash("write").IsOffered(apx));
         Assert.True(FlashControlGate.Tegra("rcm").IsOffered(Edl with { Mode = FlashDeviceMode.Shared, Kind = FlashDeviceKind.Adb }));
+    }
+
+    [Fact]
+    public void SunxiBootFiles_CommandRowsResolveByRoleAndRejectMissingOrDuplicateInputs()
+    {
+        var first = Path.GetTempFileName();
+        var second = Path.GetTempFileName();
+        try
+        {
+            var fes = new FlashPartitionEntry { Command = "FSE1", FilePath = first };
+            var uboot = new FlashPartitionEntry { Command = "uboot", FilePath = second };
+            var dtb = new FlashPartitionEntry { Command = "DTB", FilePath = first };
+            var partition = new FlashPartitionEntry { Name = "uboot", Command = "flash" };
+            Assert.Null(FlashViewModel.ResolveSunxiBootFiles([fes, partition]));
+            Assert.Null(FlashViewModel.ResolveSunxiBootFiles([uboot]));
+            Assert.Equal(new FlashViewModel.SunxiBootFiles(first, second, null, null, null),
+                FlashViewModel.ResolveSunxiBootFiles([uboot, partition, fes]));
+            Assert.Null(FlashViewModel.ResolveSunxiBootFiles([fes, uboot, new() { Command = "FES1", FilePath = second }]));
+            Assert.False(FlashViewModel.IsWritableEntry(fes));
+            Assert.True(FlashViewModel.IsWritableEntry(partition));
+            fes.Command = "fes1";
+            Assert.Equal(new FlashViewModel.SunxiBootFiles(first, second, first, second, first),
+                FlashViewModel.ResolveSunxiBootFiles([dtb, uboot, fes, new() { Command = "SYS_CONFIG", FilePath = second },
+                    new() { Command = "BOARD_CONFIG", FilePath = first }]));
+            dtb.FilePath = string.Empty;
+            Assert.Null(FlashViewModel.ResolveSunxiBootFiles([fes, uboot, dtb]));
+        }
+        finally
+        {
+            File.Delete(first);
+            File.Delete(second);
+        }
     }
 
     [Fact]
@@ -99,25 +198,81 @@ public sealed class FlashSharedActionTests
     }
 
     [Fact]
-    public void UnisocRepartition_RequiresAllImages_NotLoaderRowsOrEraseOnlyRows()
+    public void FlashMenuTitles_UseVendorNamesOnly()
     {
-        var loader = new FlashPartitionEntry { IsSelected = true, IsScriptStep = true };
-        var erase = new FlashPartitionEntry { IsDestructiveErase = true };
-        var image = new FlashPartitionEntry { Name = "boot" };
-        Assert.False(FlashViewModel.CanRepartition([loader, erase]));
-        Assert.False(FlashViewModel.CanRepartition([loader, erase, image]));
-        image.IsSelected = true;
-        Assert.True(FlashViewModel.CanRepartition([loader, erase, image]));
-        Assert.False(FlashViewModel.CanRepartition([image, new FlashPartitionEntry { Name = "system" }]));
+        var zh = LoadResources("Common.zh-CN.resx");
+        var en = LoadResources("Common.resx");
+        var expectedZh = new Dictionary<string, string>
+        {
+            ["Flash_Edl"] = "高通",
+            ["Flash_Mtk"] = "联发科",
+            ["Flash_Rockchip"] = "瑞芯微",
+            ["Flash_Sunxi"] = "全志",
+            ["Flash_Unisoc"] = "紫光展锐",
+            ["Flash_Tegra"] = "英伟达",
+            ["Flash_Amlogic"] = "晶晨",
+            ["Flash_Image"] = "镜像操作"
+        };
+        var expectedEn = new Dictionary<string, string>
+        {
+            ["Flash_Edl"] = "Qualcomm",
+            ["Flash_Mtk"] = "MediaTek",
+            ["Flash_Rockchip"] = "Rockchip",
+            ["Flash_Sunxi"] = "Allwinner",
+            ["Flash_Unisoc"] = "UNISOC",
+            ["Flash_Tegra"] = "NVIDIA",
+            ["Flash_Amlogic"] = "Amlogic",
+            ["Flash_Image"] = "Image actions"
+        };
+
+        foreach (var (key, value) in expectedZh)
+        {
+            Assert.Equal(value, zh[key]);
+        }
+
+        foreach (var (key, value) in expectedEn)
+        {
+            Assert.Equal(value, en[key]);
+        }
+
+        foreach (var key in new[]
+        {
+            "Flash_Edl", "Flash_Mtk", "Flash_Rockchip", "Flash_Sunxi",
+            "Flash_Unisoc", "Flash_Tegra", "Flash_Amlogic", "Flash_Image"
+        })
+        {
+            Assert.DoesNotMatch("[A-Za-z]", zh[key]);
+        }
     }
 
     [Fact]
-    public void Completion_PowerOffOnlyOfferedOnSupportedProtocols()
+    public void FlashPage_ProtocolHints_AreRemoved()
     {
-        Assert.True(FlashViewModel.HasPowerChoice(FlashDeviceMode.Unisoc));
-        Assert.True(FlashViewModel.HasPowerChoice(FlashDeviceMode.Amlogic));
-        Assert.True(FlashViewModel.HasPowerChoice(FlashDeviceMode.Sunxi));
-        Assert.False(FlashViewModel.HasPowerChoice(FlashDeviceMode.Fastboot));
-        Assert.False(FlashViewModel.HasPowerChoice(FlashDeviceMode.Edl));
+        var doc = XDocument.Load(Path.Combine(RepositoryLayout.LocateRoot(), "UotanStudio", "Views", "Flash", "FlashView.axaml"));
+        var text = doc.ToString();
+        var resources = new[]
+        {
+            LoadResources("Common.resx"),
+            LoadResources("Common.zh-CN.resx")
+        };
+
+        foreach (var key in new[] { "Flash_AmlogicHint", "Flash_TegraHint", "Flash_TegraRcmHint" })
+        {
+            Assert.DoesNotContain(key, text, StringComparison.Ordinal);
+            foreach (var bundle in resources)
+            {
+                Assert.False(bundle.ContainsKey(key), key);
+            }
+        }
+
+        Assert.DoesNotContain("NvidiaRcmHint", text, StringComparison.Ordinal);
+    }
+
+    private static Dictionary<string, string> LoadResources(string fileName)
+    {
+        var doc = XDocument.Load(Path.Combine(RepositoryLayout.LocateRoot(), "UotanStudio", "Locale", fileName));
+        return doc.Root!.Elements("data").ToDictionary(
+            data => (string)data.Attribute("name")!,
+            data => (string)data.Element("value")!);
     }
 }

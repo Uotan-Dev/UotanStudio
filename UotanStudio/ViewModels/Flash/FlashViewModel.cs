@@ -41,7 +41,7 @@ public enum FlashRowState
 /// </summary>
 public enum FlashTxtMode
 {
-    /// <summary>Bootloader fastboot. <para>Bootloader fastboot。</para></summary>
+    /// <summary>Bootloader fastboot. <para>引导加载程序中的 fastboot 模式。</para></summary>
     Fastboot,
 
     /// <summary>Userspace fastbootd. <para>用户空间 fastbootd。</para></summary>
@@ -54,6 +54,10 @@ public enum FlashTxtMode
 /// </summary>
 public sealed partial class FlashPartitionEntry : ObservableObject
 {
+    internal FlashTarget PackageTarget { get; set; }
+    internal FlashTarget LoaderVendor { get; set; }
+    internal bool RequiresNativeTransport { get; init; }
+
     /// <summary>The explicit operation represented by an imported script row, if any.
     /// <para>导入脚本行所表示的显式操作；没有则为空。</para>
     /// </summary>
@@ -106,11 +110,21 @@ public sealed partial class FlashPartitionEntry : ObservableObject
         }
     }
 
-    partial void OnCommandChanged(string value)
+    partial void OnCommandChanged(string? oldValue, string newValue)
     {
+        if (FlashViewModel.MtkResourceCommand(oldValue) is not null && FlashViewModel.MtkResourceCommand(newValue) is null)
+        {
+            FilePath = string.Empty;
+            FileName = string.Empty;
+            Size = string.Empty;
+            if (Step is { } previous)
+            {
+                Step = previous with { ImagePath = string.Empty, ImageLength = 0 };
+            }
+        }
         if (Step is { } step)
         {
-            Step = step with { Command = value };
+            Step = step with { Command = newValue };
         }
     }
 
@@ -194,12 +208,13 @@ public sealed partial class FlashPartitionEntry : ObservableObject
     /// <returns><see langword="true"/> when the row takes part in select-all.
     /// <para>该行参与全选时为 <see langword="true"/>。</para></returns>
     internal static bool TakesSelectAll(FlashPartitionEntry entry) =>
-        !entry.IsScriptStep && !entry.IsDestructiveErase;
+        !entry.IsScriptStep && !entry.IsDestructiveErase && FlashViewModel.MtkResourceCommand(entry.Command) is null;
 
     internal static bool CommandTakesFile(string? command) =>
         string.IsNullOrWhiteSpace(command) ||
         command.Equals("flash", StringComparison.OrdinalIgnoreCase) ||
-        command.Equals("wipe_super", StringComparison.OrdinalIgnoreCase);
+        command.Equals("wipe_super", StringComparison.OrdinalIgnoreCase) ||
+        FlashViewModel.MtkResourceCommand(command) is not null;
 
     partial void OnFileNameChanged(string value)
     {
@@ -253,79 +268,30 @@ public sealed partial class FlashPartitionEntry : ObservableObject
 /// </remarks>
 public sealed partial class FlashViewModel : ObservableObject
 {
-    /// <summary>
-    /// Maximum pending lines per publish; <see cref="LogText"/> is rebuilt only at this threshold so a single
-    /// appended line never reallocates the whole string and re-lays out the log box.
-    /// <para>一次发布的最大挂起行数：达到阈值才重建 <see cref="LogText"/>，避免每追加一行就重分配整串并
-    /// 重排整个日志框。</para>
-    /// </summary>
     private const int LogFlushLineThreshold = 32;
 
-    /// <summary>
-    /// Maximum pending characters per publish; whichever threshold is reached first triggers the publish, so
-    /// very long single lines still appear promptly.
-    /// <para>一次发布的最大挂起字符数，与行数阈值取先到的一个，保证超长单行也能及时发布。</para>
-    /// </summary>
     private const int LogFlushCharacterThreshold = 4096;
 
-    /// <summary>
-    /// Guards the selection changes this view model makes itself while confirming a destructive erase, so reverting or
-    /// restoring the tick does not start a second confirmation.
-    /// <para>在确认破坏性擦除期间，保护本视图模型自身做出的勾选变更，使撤销与恢复勾选都不会再触发一次确认。</para>
-    /// </summary>
     private bool _suppressDestructiveEraseCheck;
 
-    /// <summary>
-    /// Tail window kept in <see cref="LogText"/>; beyond it only the prefix is dropped and the buffer shrinks
-    /// with it, so a long flash run never grows unbounded.
-    /// <para><see cref="LogText"/> 保留的末尾字符数；超出部分只丢前缀，缓冲区随之收缩，长日志不会无界增长。</para>
-    /// </summary>
     private const int LogRetainedCharacterLimit = 200_000;
 
     private bool _updatingSelectAll;
 
-    /// <summary>
-    /// Log line buffer; appending writes here and only a publish builds the full string.
-    /// <para>日志行缓冲：追加只写这里，发布时才生成整串。</para>
-    /// </summary>
     private readonly StringBuilder _logBuffer = new();
 
-    /// <summary>
-    /// Count of unpublished pending lines; also decides whether the flush timer has to run.
-    /// <para>未发布的挂起行数，同时是定时器是否需要运行的依据。</para>
-    /// </summary>
     private int _pendingLogLines;
 
-    /// <summary>
-    /// Characters appended since the last publish; counting only that increment keeps a long log from
-    /// publishing on every line once the buffer itself passes the threshold.
-    /// <para>自上次发布以来追加的字符数；只看增量，长日志才不会因缓冲区总长度而每行都发布一次。</para>
-    /// </summary>
     private int _pendingLogCharacters;
 
-    /// <summary>
-    /// Batch publish timer: drains lines below the threshold within 100 ms so a lone notice is never delayed,
-    /// and stops while nothing is pending so an idle page costs no periodic wakeups.
-    /// <para>批量发布定时器：100ms 内补发未达阈值的行，使单条提示不会因为合批而延迟显示；无挂起行时停止，
-    /// 页面空闲不产生周期唤醒。</para>
-    /// </summary>
     private DispatcherTimer? _logFlushTimer;
 
-    /// <summary>
-    /// Entries currently subscribed to <see cref="FlashPartitionEntry.PropertyChanged"/>; a Reset notification
-    /// replaces the item collection, so this record keeps the entries that still need unsubscribing.
-    /// <para>已订阅 <see cref="FlashPartitionEntry.PropertyChanged"/> 的条目；集合发出 Reset 通知时会替换条目集合，
-    /// 必须靠这份记录退订，避免残留订阅。</para>
-    /// </summary>
     private readonly HashSet<FlashPartitionEntry> _subscribedEntries = [];
 
-    /// <summary>The flash backend used by every device-facing action on the page. <para>页面所有面向设备动作使用的刷写后端。</para></summary>
     private readonly IFlashService _flashService;
 
-    /// <summary>Localized string lookup supplied by the composition root. <para>由组合根提供的本地化字符串查询。</para></summary>
     private readonly ILocalizer _localizer;
 
-    /// <summary>Unified log sink supplied by the composition root. <para>由组合根提供的统一日志接收端。</para></summary>
     private readonly IUnifiedLog _log;
 
     /// <summary>Creates the view model and hooks list changes and the batched log publish. <para>构造视图模型并挂接列表变更与日志批量发布。</para></summary>
@@ -433,11 +399,8 @@ public sealed partial class FlashViewModel : ObservableObject
     private bool _verifyAfterFlash;
 
     /// <summary>
-    /// Whether loading a payload package also generates its flash plan beside it: the rawprogram and patch XML plus
-    /// the manifest files a wired EDL package carries, built from the listed partitions and written next to the
-    /// payload; bound to the option check box.
-    /// <para>加载载荷包时是否在其旁边一并生成烧录方案：由列出的分区构建连线 EDL 包所携带的 rawprogram 与 patch
-    /// XML 及清单文件，写入载荷所在目录；绑定到选项复选框。</para>
+    /// Whether to generate a flash plan when loading a payload or a rawprogram XML manifest when reading back EDL partitions.
+    /// <para>是否在加载载荷包时生成烧录方案，或在回读 EDL 分区时生成 rawprogram XML 清单。</para>
     /// </summary>
     [ObservableProperty]
     private bool _generateFlashPlan;
@@ -641,8 +604,11 @@ public sealed partial class FlashViewModel : ObservableObject
             }
         }
 
+        RefreshFlashTarget();
+        RefreshMtkResources();
         RefreshVisiblePartitions();
         RefreshRootPartitionOptions();
+        UpdateSunxiBootButton();
     }
 
     private void OnEntryPropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -664,7 +630,25 @@ public sealed partial class FlashViewModel : ObservableObject
         else if (e.PropertyName is nameof(FlashPartitionEntry.Command) or nameof(FlashPartitionEntry.FilePath) &&
             sender is FlashPartitionEntry edited)
         {
-            UpdateRowValidityText(edited);
+            edited.LoaderVendor = FlashTarget.Any;
+            RefreshFlashTarget();
+            if (MtkResourceCommand(edited.Command) is not null)
+            {
+                _mtkRows.Remove(edited);
+                _mtkPartitions.Remove(edited);
+                edited.AcceptsFile = true;
+            }
+            else
+            {
+                UpdateRowValidityText(edited);
+            }
+            RefreshMtkResources();
+            UpdateSunxiBootButton();
+            RefreshDeviceUiGate();
+        }
+        else if (e.PropertyName == nameof(FlashPartitionEntry.Name))
+        {
+            RefreshDeviceUiGate();
         }
     }
 

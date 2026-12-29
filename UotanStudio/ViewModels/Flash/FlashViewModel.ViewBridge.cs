@@ -1,5 +1,6 @@
 using Avalonia.Controls;
 using UotanStudio.Services.Flash;
+using UotanStudio.ViewModels.Shell;
 using UotanStudio.ViewModels.Shell.Devices;
 
 namespace UotanStudio.ViewModels.Flash;
@@ -16,10 +17,6 @@ public sealed partial class FlashViewModel
 
     private Control? _surface;
 
-    /// <summary>
-    /// The attached page control; every named control is resolved from its name scope.
-    /// <para>已附加的页面控件；所有具名控件都从它的名称域解析。</para>
-    /// </summary>
     private Control Surface => _surface ?? throw new InvalidOperationException(
         "The flash view model is not attached to a page. 烧录视图模型尚未附加到页面。");
 
@@ -54,11 +51,15 @@ public sealed partial class FlashViewModel
 
     private void InitializeSurface()
     {
+        Field<ComboBox>("AvbDisableCommandBox").ItemsSource = AvbToolViewModel.AvailableDisableCommands[..3];
+        Field<ComboBox>("AvbDisableCommandBox").SelectedIndex = 0;
         Field<ComboBox>("RootFileSourceBox").ItemsSource = _rootFileSourceOptions.Options;
         Field<ComboBox>("RootFileSourceBox").SelectedIndex = 0;
         Field<ComboBox>("RootVersionBox").ItemsSource = _rootVersionLabels;
         Field<ComboBox>("RootVersionBox").SelectionChanged += OnRootVersionChanged;
         Field<CheckBox>("AddRootBox").IsCheckedChanged += (_, _) => UpdateRootControlsState();
+        Field<CheckBox>("EraseDataBox").IsCheckedChanged += (_, _) => RefreshDeviceUiGate();
+        Field<CheckBox>("DeleteCowBox").IsCheckedChanged += (_, _) => RefreshDeviceUiGate();
         RefreshRootPartitionOptions();
         UpdateRootControlsState();
 
@@ -72,7 +73,9 @@ public sealed partial class FlashViewModel
         Field<ComboBox>("EdlLunBox").ItemsSource = Enumerable
             .Range(0, EdlGptPartitionService.ScannedLunCount).ToArray();
         Field<ComboBox>("EdlLunBox").SelectedIndex = 0;
-        InitializeSharedActions();
+        Field<ComboBox>("EdlStorageTypeBox").SelectionChanged += (_, _) => UpdateEdlDependencies();
+        Field<CheckBox>("EdlWipeConfirmBox").IsCheckedChanged += (_, _) => UpdateEdlDependencies();
+        UpdateEdlDependencies();
         SetRkStorageOptions(AllRkStorageOrdinals);
         UpdateEdlProgrammerPickOptions();
         RefreshEdlSignatureUi();
@@ -99,6 +102,7 @@ public sealed partial class FlashViewModel
 
         _lastObservedDevice = SelectedDevice;
         BeginFlashProtocolDisplayUpdates();
+        RefreshFlashTarget(publish: true);
         CollapseAllSections();
         UpdateObservedDeviceInfo();
         UpdateEdlButton();

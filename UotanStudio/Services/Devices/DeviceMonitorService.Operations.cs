@@ -238,10 +238,10 @@ public sealed partial class DeviceMonitorService
     }
 
     /// <summary>
-    /// Probes whether the device lets its shell identity inject input, which scrcpy's touch and key control needs.
+    /// Probes whether the device lets its shell identity inject input, which screen mirroring touch and key control needs.
     /// The device dump is read through the routed ADB session (the shared direct session while a mirror owns it, or
     /// a server session otherwise), so the probe adds no second transport.
-    /// <para>探测设备是否允许其 shell 身份注入输入——scrcpy 的触摸与按键控制依赖它。转储经已路由的 ADB 会话读取
+    /// <para>探测设备是否允许其 shell 身份注入输入——投屏的触摸与按键控制依赖它。转储经已路由的 ADB 会话读取
     /// （投屏占用时复用共享直连会话，否则用 server 会话），因此探测不会另开传输。</para>
     /// </summary>
     /// <param name="device">The ADB target to probe. <para>要探测的 ADB 目标。</para></param>
@@ -274,16 +274,16 @@ public sealed partial class DeviceMonitorService
     }
 
     /// <summary>
-    /// Starts the scrcpy server on the shared direct-USB ADB session, so the log capture, property queries and
+    /// Starts the mirroring server on the shared direct-USB ADB session, so the log capture, property queries and
     /// shell commands keep running over the same connection instead of losing the endpoint to the mirror.
-    /// <para>在共享的直连 USB ADB 会话上启动 scrcpy 服务端，使日志抓取、属性查询与 shell 命令继续复用同一连接，
+    /// <para>在共享的直连 USB ADB 会话上启动 投屏服务端，使日志抓取、属性查询与 shell 命令继续复用同一连接，
     /// 而不是被投屏抢走端点。</para>
     /// </summary>
     /// <param name="device">The direct-USB ADB target to mirror. <para>要投屏的直连 USB ADB 目标。</para></param>
-    /// <param name="jarPath">Local path of the scrcpy server jar. <para>scrcpy 服务端 jar 的本地路径。</para></param>
+    /// <param name="jarPath">Local path of the mirroring server jar. <para>投屏服务端 jar 的本地路径。</para></param>
     /// <param name="options">Server launch options. <para>服务端启动选项。</para></param>
-    /// <returns>The session owning the scrcpy streams and one borrow of the shared ADB session.
-    /// <para>持有 scrcpy 流与共享 ADB 会话一次借用的会话。</para></returns>
+    /// <returns>The session owning the mirroring streams and one borrow of the shared ADB session.
+    /// <para>持有 投屏流与共享 ADB 会话一次借用的会话。</para></returns>
     private ManagedMirrorSession StartMirrorOverSharedSession(DetectedDevice device, string jarPath,
         ScrcpyServerOptions options)
     {
@@ -521,6 +521,11 @@ public sealed partial class DeviceMonitorService
     /// <returns><see langword="true"/> when a routed session handled the request.<para>有路由会话处理了该请求时为 <see langword="true"/>。</para></returns>
     public async Task<bool> RebootAsync(DetectedDevice device, string mode, CancellationToken cancellationToken = default)
     {
+        if (mode == "poweroff" && device.Protocol != DeviceProtocolKind.Edl)
+        {
+            return false;
+        }
+
         var adbTarget = mode switch
         {
             "bootloader" => "bootloader",
@@ -679,13 +684,8 @@ public sealed partial class DeviceMonitorService
     /// 已在运行 programmer 的目标接受请求模式对应的 firehose power 命令。</para>
     /// </summary>
     /// <remarks>
-    /// A target that never reached Firehose can only boot the system, because the bootrom reset names no mode; the
-    /// other targets need a bootloader control block written to misc, which this entry point carries no image for.
-    /// Those cases report an unhandled request instead of resetting into the system, and so does a target already
-    /// handed to the streaming downloader, where no Sahara exchange is left to end.
-    /// <para>从未进入 Firehose 的目标只能启动系统，因为 bootrom 复位无法指定模式；其余目标需要把引导控制块写入
-    /// misc，而本入口没有对应镜像。这些情况都报告请求未被处理，而不是静默复位进系统；已交给流式下载器的目标同理，
-    /// 那里已不存在可结束的 Sahara 交换。</para>
+    /// This entry does not authorize storage writes. Recovery and Fastbootd require a separate confirmed path.
+    /// <para>此入口不授权任何存储写入。Recovery 和 Fastbootd 必须单独确认。</para>
     /// </remarks>
     /// <param name="device">The EDL endpoint to reboot. <para>要重启的 EDL 端点。</para></param>
     /// <param name="mode">The requested boot destination. <para>请求的启动目的地。</para></param>
@@ -698,6 +698,7 @@ public sealed partial class DeviceMonitorService
         {
             "system" => RebootOption.Reset,
             "edl" => RebootOption.ResetToEdl,
+            "poweroff" => RebootOption.PowerOff,
             _ => (RebootOption?)null
         };
         if (target is not { } option)
@@ -708,6 +709,111 @@ public sealed partial class DeviceMonitorService
         return await RunEdlAsync(device,
             session => EdlMaintenanceOperations.RebootTargetAsync(session, option, cancellationToken),
             cancellationToken).ConfigureAwait(false);
+    }
+
+    /// <summary>
+    /// Switches a configured EDL endpoint to Recovery or Fastbootd. The caller approves the exact LUN and
+    /// inclusive sector range; the normal reboot API never authorizes writes.
+    /// <para>将已配置的 EDL 端点切换到 Recovery 或 Fastbootd。调用方必须确认确切的 LUN 和起止扇区；常规重启接口不授权写入。</para>
+    /// </summary>
+    /// <returns>Null for cancellation, false for an unsafe precondition, true for an acknowledged reset.
+    /// <para>取消返回空值；不符合安全条件返回假；复位收到确认返回真。</para></returns>
+    internal async Task<bool?> RebootEdlWithControlAsync(DetectedDevice device, EdlRebootTarget target,
+        Func<int, long, long, Task<bool>> confirm, CancellationToken cancellationToken = default)
+    {
+        if (device.Protocol != DeviceProtocolKind.Edl || device.EdlProtocol != EdlProtocolState.Firehose ||
+            target is not (EdlRebootTarget.Recovery or EdlRebootTarget.Fastbootd))
+        {
+            return false;
+        }
+
+        var attempted = false;
+        var result = await RunEdlAsync<bool?>(device, async session =>
+        {
+            if (attempted)
+            {
+                throw new IOException("Refusing to replay an EDL boot-control operation after a reconnect.");
+            }
+
+            if (!session.IsConfigured || session.Backend != EdlDownloadBackend.Firehose ||
+                session.ProtocolState != EdlProtocolState.Firehose || session.VendorAuthenticationRequired ||
+                session.Firehose is not { } firehose || session.Capabilities is not { RequiresReconnect: false } capabilities)
+            {
+                return false;
+            }
+
+            attempted = true;
+            IReadOnlyList<FirehoseGptSnapshot> snapshots;
+            if (capabilities.StorageType == FirehoseStorageType.Emmc)
+            {
+                snapshots = [await firehose.ReadGptAsync(0, cancellationToken).ConfigureAwait(false)];
+            }
+            else if (capabilities.StorageType == FirehoseStorageType.Ufs)
+            {
+                var scan = await EdlMaintenanceOperations.ScanLunsAsync(session, null, null, cancellationToken)
+                    .ConfigureAwait(false);
+                if (scan.Stopped || scan.Skipped.Count != 0)
+                {
+                    return false;
+                }
+
+                snapshots = scan.Snapshots;
+            }
+            else
+            {
+                return false;
+            }
+
+            var matches = snapshots.SelectMany(snapshot => snapshot.Table.Partitions,
+                (snapshot, entry) => (Snapshot: snapshot, Entry: entry))
+                .Where(item => string.Equals(item.Entry.Name, "misc", StringComparison.OrdinalIgnoreCase))
+                .Take(2).ToArray();
+            if (matches.Length != 1)
+            {
+                return false;
+            }
+
+            var (snapshot, entry) = matches[0];
+            var geometry = snapshot.Geometry;
+            var lun = geometry.PhysicalPartitionNumber;
+            const int length = EdlModeSwitchPlanner.ControlImageBytes;
+            if (!EdlModeSwitchPlanner.TryGetControlRange(geometry, entry, out var start, out var count))
+            {
+                return false;
+            }
+
+            var last = checked(start + count - 1);
+            var existing = new byte[length];
+            using var output = new MemoryStream(existing, writable: true);
+            var read = await firehose.ReadPartitionToStreamAsync(output, start, count, "misc", lun,
+                cancellationToken: cancellationToken).ConfigureAwait(false);
+            if (!read.DeviceAcknowledged || read.BytesWritten != length || output.Position != length ||
+                !EdlModeSwitchPlanner.TryApplyControlFields(EdlModeSwitchPlanner.CreateControlImage(target), target, existing))
+            {
+                return false;
+            }
+
+            if (!await confirm(lun, start, last).ConfigureAwait(false))
+            {
+                return null;
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            var written = await EdlMaintenanceOperations.WriteBootloaderControlAndResetAsync(session, existing, lun,
+                cancellationToken, snapshot).ConfigureAwait(false);
+            if (!written.ResetAcknowledged)
+            {
+                throw new IOException($"EDL misc written, reset not acknowledged: {written.PowerStatus}.");
+            }
+
+            return true;
+        }, cancellationToken).ConfigureAwait(false);
+        if (result == true)
+        {
+            RefreshAfterModeSwitch();
+        }
+
+        return result;
     }
 
     /// <summary>

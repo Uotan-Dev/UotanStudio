@@ -104,6 +104,7 @@
             <Border DockPanel.Dock="Top" Padding="20,6"
                     BorderBrush="{StaticResource DeviceCardBorderBrush}" BorderThickness="0,0,0,1">
                 <ScrollViewer x:Name="DeviceToolbarScrollViewer"
+                              Classes="smooth-scroll"
                               HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Disabled">
                     <Grid x:Name="DeviceToolbarGrid" ColumnDefinitions="*,Auto"
                           ColumnSpacing="16">
@@ -148,6 +149,13 @@
                                     IsEnabled="{Binding CanRebootToEdl}"
                                     ToolTip.Tip="{DynamicResource Device_RebootEdl}">
                                 <avalonia:Download Width="16" Height="16" />
+                            </Button>
+                            <Button Classes="DeviceIconButton"
+                                    Command="{Binding RebootCommand}"
+                                    CommandParameter="poweroff"
+                                    IsVisible="{Binding CanPowerOffEdl}"
+                                    ToolTip.Tip="{DynamicResource Device_ModePowerOff}">
+                                <avalonia:Poweroff Width="16" Height="16" />
                             </Button>
                             <Border Classes="ToolbarDivider" />
                             <Button Classes="DeviceIconButton"
@@ -261,10 +269,11 @@
                                                 <MenuItem Header="{DynamicResource Device_Disconnect}" IsEnabled="{Binding CanManageConnection}" Click="OnDisconnectMenuClick" />
                                                 <Separator />
                                                 <MenuItem Header="{DynamicResource Device_RebootSystem}" Click="OnRebootMenuClick" CommandParameter="system" />
-                                                <MenuItem Header="{DynamicResource Device_RebootBootloader}" Click="OnRebootMenuClick" CommandParameter="bootloader" />
+                                                <MenuItem Header="{DynamicResource Device_RebootBootloader}" IsVisible="{Binding !IsEdl}" Click="OnRebootMenuClick" CommandParameter="bootloader" />
                                                 <MenuItem Header="{DynamicResource Device_RebootFastbootd}" IsVisible="{Binding SupportsFastbootd}" Click="OnRebootMenuClick" CommandParameter="fastbootd" />
-                                                <MenuItem Header="{DynamicResource Device_RebootRecovery}" Click="OnRebootMenuClick" CommandParameter="recovery" />
-                                                <MenuItem Header="{DynamicResource Device_RebootEdl}" Click="OnRebootMenuClick" CommandParameter="edl" />
+                                                <MenuItem Header="{DynamicResource Device_RebootRecovery}" IsEnabled="{Binding SupportsRecoveryAndEdl}" Click="OnRebootMenuClick" CommandParameter="recovery" />
+                                                <MenuItem Header="{DynamicResource Device_RebootEdl}" IsEnabled="{Binding SupportsRecoveryAndEdl}" Click="OnRebootMenuClick" CommandParameter="edl" />
+                                                <MenuItem Header="{DynamicResource Device_ModePowerOff}" IsVisible="{Binding IsEdlFirehose}" Click="OnRebootMenuClick" CommandParameter="poweroff" />
                                                 <Separator />
                                                 <MenuItem Header="{DynamicResource Device_OpenAdbShell}" Click="OnOpenAdbShellMenuClick" />
                                                 <MenuItem Header="{DynamicResource Device_HdcSend}" IsVisible="{Binding IsHdc}" Click="OnHdcOperationMenuClick" CommandParameter="Send" />
@@ -285,11 +294,7 @@
                                                            ToolTip.Tip="{Binding ListTitle}" />
                                                 <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="4">
                                                     <Border Classes="ModeChip" Background="{DynamicResource SemiColorPrimary}"
-                                                            IsVisible="{Binding ListHasSystemInfo}">
-                                                        <TextBlock Text="{Binding ListMode}" FontSize="10" Foreground="{DynamicResource AccentHoverForeground}" />
-                                                    </Border>
-                                                    <Border Classes="ModeChip" Background="{DynamicResource SemiColorPrimary}"
-                                                            IsVisible="{Binding ListIsWindowsPhone}">
+                                                            IsVisible="{Binding ListShowsModeBadge}">
                                                         <TextBlock Text="{Binding ListMode}" FontSize="10" Foreground="{DynamicResource AccentHoverForeground}" />
                                                     </Border>
                                                     <Border Classes="ModeChip" Background="{DynamicResource SemiColorPrimary}"
@@ -349,9 +354,10 @@
                                    Opacity="0.5" HorizontalAlignment="Center" />
                     </StackPanel>
 
-                    <ScrollViewer IsVisible="{Binding SelectedDevice, Converter={x:Static ObjectConverters.IsNotNull}}"
+                    <ScrollViewer Classes="smooth-scroll" IsVisible="{Binding SelectedDevice, Converter={x:Static ObjectConverters.IsNotNull}}"
                                   HorizontalScrollBarVisibility="Disabled"
                                   VerticalScrollBarVisibility="Auto" AllowAutoHide="True">
+                        <Grid>
                         <StackPanel Margin="0,0,16,0" Spacing="12" MaxWidth="720" HorizontalAlignment="Stretch">
                             <TextBlock Text="{DynamicResource Device_Detail}" FontWeight="SemiBold" />
 
@@ -363,11 +369,7 @@
                                                    TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding ListTitle}" />
                                         <StackPanel Orientation="Horizontal" Spacing="6">
                                             <Border Classes="ModeChip" Background="{DynamicResource SemiColorPrimary}"
-                                                    IsVisible="{Binding HasSystemInfo}">
-                                                <TextBlock Text="{Binding Mode}" FontSize="11" Foreground="{DynamicResource AccentHoverForeground}" />
-                                            </Border>
-                                            <Border Classes="ModeChip" Background="{DynamicResource SemiColorPrimary}"
-                                                    IsVisible="{Binding IsWindowsPhone}">
+                                                    IsVisible="{Binding ShowsModeBadge}">
                                                 <TextBlock Text="{Binding Mode}" FontSize="11" Foreground="{DynamicResource AccentHoverForeground}" />
                                             </Border>
                                             <Border Classes="ModeChip" Background="{DynamicResource SemiColorPrimary}"
@@ -932,50 +934,87 @@
                             <Border Classes="InfoCard" IsVisible="{Binding IsMtk}">
                                 <StackPanel>
                                     <TextBlock Classes="CardCaption" Text="{DynamicResource Device_MtkInfo}" />
-                                    <Grid ColumnDefinitions="150,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto"
+                                    <Grid ColumnDefinitions="150,*" RowDefinitions="Auto"
+                                          RowSpacing="8" Margin="0,0,0,8">
+                                        <TextBlock Grid.Row="0" Grid.Column="0" Classes="CardLabel" TextWrapping="Wrap"
+                                                   Text="{DynamicResource Device_MtkCurrentMode}" />
+                                        <SelectableTextBlock Grid.Row="0" Grid.Column="1" Classes="CardValue" TextWrapping="Wrap"
+                                                             Text="{Binding MtkCurrentMode}" />
+                                    </Grid>
+                                    <Grid ColumnDefinitions="150,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto,Auto"
                                           RowSpacing="8" IsVisible="{Binding HasMtkInfo}">
-                                        <TextBlock Grid.Row="0" Grid.Column="0" Classes="CardLabel"
+                                        <TextBlock Grid.Row="0" Grid.Column="0" Classes="CardLabel" TextWrapping="Wrap"
+                                                   Text="{DynamicResource Device_MtkChipModels}" />
+                                        <SelectableTextBlock Grid.Row="0" Grid.Column="1" Classes="CardValue" TextWrapping="Wrap"
+                                                             Text="{Binding MtkChipModels}" />
+                                        <TextBlock Grid.Row="1" Grid.Column="0" Classes="CardLabel" TextWrapping="Wrap"
+                                                   Text="{DynamicResource Device_MtkExpectedDa}" />
+                                        <SelectableTextBlock Grid.Row="1" Grid.Column="1" Classes="CardValue" TextWrapping="Wrap"
+                                                             Text="{Binding MtkExpectedDa}" />
+                                        <TextBlock Grid.Row="2" Grid.Column="0" Classes="CardLabel" TextWrapping="Wrap"
                                                    Text="{DynamicResource Device_MtkHardware}" />
-                                        <TextBlock Grid.Row="0" Grid.Column="1" Classes="CardValue"
-                                                   Text="{Binding MtkHardware}" />
-
-                                        <TextBlock Grid.Row="1" Grid.Column="0" Classes="CardLabel"
+                                        <SelectableTextBlock Grid.Row="2" Grid.Column="1" Classes="CardValue" TextWrapping="Wrap"
+                                                             Text="{Binding MtkHardware}" />
+                                        <TextBlock Grid.Row="3" Grid.Column="0" Classes="CardLabel" TextWrapping="Wrap"
+                                                   Text="{DynamicResource Device_MtkDaCode}" IsVisible="{Binding MtkDaCode, Converter={StaticResource StringNotNullOrEmptyConverter}}" />
+                                        <SelectableTextBlock Grid.Row="3" Grid.Column="1" Classes="CardValue" TextWrapping="Wrap"
+                                                             Text="{Binding MtkDaCode}" IsVisible="{Binding MtkDaCode, Converter={StaticResource StringNotNullOrEmptyConverter}}" />
+                                        <TextBlock Grid.Row="4" Grid.Column="0" Classes="CardLabel" TextWrapping="Wrap"
                                                    Text="{DynamicResource Device_MtkFirmware}" />
-                                        <TextBlock Grid.Row="1" Grid.Column="1" Classes="CardValue"
-                                                   Text="{Binding MtkFirmware}" />
-
-                                        <TextBlock Grid.Row="2" Grid.Column="0" Classes="CardLabel"
-                                                   Text="{DynamicResource Device_MtkSecurityBits}" />
-                                        <TextBlock Grid.Row="2" Grid.Column="1" Classes="CardValue"
-                                                   Text="{Binding MtkSecurityBits}" />
-
-                                        <TextBlock Grid.Row="3" Grid.Column="0" Classes="CardLabel"
-                                                   Text="{DynamicResource Device_MtkBootLoaderVersion}"
-                                                   IsVisible="{Binding MtkBootLoaderVersion, Converter={StaticResource StringNotNullOrEmptyConverter}}" />
-                                        <TextBlock Grid.Row="3" Grid.Column="1" Classes="CardValue"
-                                                   Text="{Binding MtkBootLoaderVersion}"
-                                                   IsVisible="{Binding MtkBootLoaderVersion, Converter={StaticResource StringNotNullOrEmptyConverter}}" />
-
-                                        <TextBlock Grid.Row="4" Grid.Column="0" Classes="CardLabel"
-                                                   Text="{DynamicResource Device_MtkBootRomVersion}"
-                                                   IsVisible="{Binding MtkBootRomVersion, Converter={StaticResource StringNotNullOrEmptyConverter}}" />
-                                        <TextBlock Grid.Row="4" Grid.Column="1" Classes="CardValue"
-                                                   Text="{Binding MtkBootRomVersion}"
-                                                   IsVisible="{Binding MtkBootRomVersion, Converter={StaticResource StringNotNullOrEmptyConverter}}" />
-
-                                        <TextBlock Grid.Row="5" Grid.Column="0" Classes="CardLabel"
-                                                   Text="{DynamicResource Device_MtkMeid}"
-                                                   IsVisible="{Binding MtkMeidHex, Converter={StaticResource StringNotNullOrEmptyConverter}}" />
-                                        <TextBlock Grid.Row="5" Grid.Column="1" Classes="CardValue"
-                                                   Text="{Binding MtkMeidHex}"
-                                                   IsVisible="{Binding MtkMeidHex, Converter={StaticResource StringNotNullOrEmptyConverter}}" />
-
-                                        <TextBlock Grid.Row="6" Grid.Column="0" Classes="CardLabel"
-                                                   Text="{DynamicResource Device_MtkSocid}"
-                                                   IsVisible="{Binding MtkSocidHex, Converter={StaticResource StringNotNullOrEmptyConverter}}" />
-                                        <TextBlock Grid.Row="6" Grid.Column="1" Classes="CardValue"
-                                                   Text="{Binding MtkSocidHex}"
-                                                   IsVisible="{Binding MtkSocidHex, Converter={StaticResource StringNotNullOrEmptyConverter}}" />
+                                        <SelectableTextBlock Grid.Row="4" Grid.Column="1" Classes="CardValue" TextWrapping="Wrap"
+                                                             Text="{Binding MtkFirmware}" />
+                                        <TextBlock Grid.Row="5" Grid.Column="0" Classes="CardLabel" TextWrapping="Wrap"
+                                                   Text="{DynamicResource Device_MtkBootLoaderVersion}" IsVisible="{Binding MtkBootLoaderVersion, Converter={StaticResource StringNotNullOrEmptyConverter}}" />
+                                        <SelectableTextBlock Grid.Row="5" Grid.Column="1" Classes="CardValue" TextWrapping="Wrap"
+                                                             Text="{Binding MtkBootLoaderVersion}" IsVisible="{Binding MtkBootLoaderVersion, Converter={StaticResource StringNotNullOrEmptyConverter}}" />
+                                        <TextBlock Grid.Row="6" Grid.Column="0" Classes="CardLabel" TextWrapping="Wrap"
+                                                   Text="{DynamicResource Device_MtkBootRomVersion}" IsVisible="{Binding MtkBootRomVersion, Converter={StaticResource StringNotNullOrEmptyConverter}}" />
+                                        <SelectableTextBlock Grid.Row="6" Grid.Column="1" Classes="CardValue" TextWrapping="Wrap"
+                                                             Text="{Binding MtkBootRomVersion}" IsVisible="{Binding MtkBootRomVersion, Converter={StaticResource StringNotNullOrEmptyConverter}}" />
+                                        <TextBlock Grid.Row="7" Grid.Column="0" Classes="CardLabel" TextWrapping="Wrap"
+                                                   Text="{DynamicResource Device_MtkTargetConfig}" />
+                                        <SelectableTextBlock Grid.Row="7" Grid.Column="1" Classes="CardValue" TextWrapping="Wrap"
+                                                             Text="{Binding MtkTargetConfig}" />
+                                        <TextBlock Grid.Row="8" Grid.Column="0" Classes="CardLabel" TextWrapping="Wrap"
+                                                   Text="{DynamicResource Device_MtkSbc}" />
+                                        <SelectableTextBlock Grid.Row="8" Grid.Column="1" Classes="CardValue" TextWrapping="Wrap"
+                                                             Text="{Binding MtkSbc}" />
+                                        <TextBlock Grid.Row="9" Grid.Column="0" Classes="CardLabel" TextWrapping="Wrap"
+                                                   Text="{DynamicResource Device_MtkSla}" />
+                                        <SelectableTextBlock Grid.Row="9" Grid.Column="1" Classes="CardValue" TextWrapping="Wrap"
+                                                             Text="{Binding MtkSla}" />
+                                        <TextBlock Grid.Row="10" Grid.Column="0" Classes="CardLabel" TextWrapping="Wrap"
+                                                   Text="{DynamicResource Device_MtkDaa}" />
+                                        <SelectableTextBlock Grid.Row="10" Grid.Column="1" Classes="CardValue" TextWrapping="Wrap"
+                                                             Text="{Binding MtkDaa}" />
+                                        <TextBlock Grid.Row="11" Grid.Column="0" Classes="CardLabel" TextWrapping="Wrap"
+                                                   Text="{DynamicResource Device_MtkCert}" />
+                                        <SelectableTextBlock Grid.Row="11" Grid.Column="1" Classes="CardValue" TextWrapping="Wrap"
+                                                             Text="{Binding MtkCert}" />
+                                        <TextBlock Grid.Row="12" Grid.Column="0" Classes="CardLabel" TextWrapping="Wrap"
+                                                   Text="{DynamicResource Device_MtkEpp}" />
+                                        <SelectableTextBlock Grid.Row="12" Grid.Column="1" Classes="CardValue" TextWrapping="Wrap"
+                                                             Text="{Binding MtkEpp}" />
+                                        <TextBlock Grid.Row="13" Grid.Column="0" Classes="CardLabel" TextWrapping="Wrap"
+                                                   Text="{DynamicResource Device_MtkReadAuth}" />
+                                        <SelectableTextBlock Grid.Row="13" Grid.Column="1" Classes="CardValue" TextWrapping="Wrap"
+                                                             Text="{Binding MtkReadAuth}" />
+                                        <TextBlock Grid.Row="14" Grid.Column="0" Classes="CardLabel" TextWrapping="Wrap"
+                                                   Text="{DynamicResource Device_MtkWriteAuth}" />
+                                        <SelectableTextBlock Grid.Row="14" Grid.Column="1" Classes="CardValue" TextWrapping="Wrap"
+                                                             Text="{Binding MtkWriteAuth}" />
+                                        <TextBlock Grid.Row="15" Grid.Column="0" Classes="CardLabel" TextWrapping="Wrap"
+                                                   Text="{DynamicResource Device_MtkC8Blocked}" />
+                                        <SelectableTextBlock Grid.Row="15" Grid.Column="1" Classes="CardValue" TextWrapping="Wrap"
+                                                             Text="{Binding MtkC8Blocked}" />
+                                        <TextBlock Grid.Row="16" Grid.Column="0" Classes="CardLabel" TextWrapping="Wrap"
+                                                   Text="{DynamicResource Device_MtkMeid}" IsVisible="{Binding MtkMeidHex, Converter={StaticResource StringNotNullOrEmptyConverter}}" />
+                                        <SelectableTextBlock Grid.Row="16" Grid.Column="1" Classes="CardValue" TextWrapping="Wrap"
+                                                             Text="{Binding MtkMeidHex}" IsVisible="{Binding MtkMeidHex, Converter={StaticResource StringNotNullOrEmptyConverter}}" />
+                                        <TextBlock Grid.Row="17" Grid.Column="0" Classes="CardLabel" TextWrapping="Wrap"
+                                                   Text="{DynamicResource Device_MtkSocid}" IsVisible="{Binding MtkSocidHex, Converter={StaticResource StringNotNullOrEmptyConverter}}" />
+                                        <SelectableTextBlock Grid.Row="17" Grid.Column="1" Classes="CardValue" TextWrapping="Wrap"
+                                                             Text="{Binding MtkSocidHex}" IsVisible="{Binding MtkSocidHex, Converter={StaticResource StringNotNullOrEmptyConverter}}" />
                                     </Grid>
                                     <TextBlock Classes="CardValue" Text="{DynamicResource Device_MtkInfoUnknown}"
                                                IsVisible="{Binding !HasMtkInfo}" />
@@ -984,6 +1023,7 @@
                             </StackPanel>
 
                         </StackPanel>
+                        </Grid>
                     </ScrollViewer>
                 </Grid>
             </Grid>

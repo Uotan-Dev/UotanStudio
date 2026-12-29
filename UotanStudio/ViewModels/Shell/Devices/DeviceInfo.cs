@@ -4,6 +4,7 @@ using UotanStudio.Comm.Protocols.Amlogic;
 using UotanStudio.Comm.Protocols.Edl;
 using UotanStudio.Comm.Protocols.Ftdi;
 using UotanStudio.Comm.Protocols.Mtk;
+using UotanStudio.Comm.Protocols.Mtk.Profile;
 using UotanStudio.Comm.Protocols.SpacemiT;
 using UotanStudio.Comm.Protocols.WindowsPhone;
 using UotanStudio.Models;
@@ -107,9 +108,14 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
             IpSirepStatus = string.Empty;
             IpCoreConStatus = string.Empty;
             IpOsVersion = string.Empty;
+            MtkSnapshot = null;
             MtkHardware = string.Empty;
             MtkFirmware = string.Empty;
             MtkSecurityBits = string.Empty;
+            MtkSbc = string.Empty;
+            MtkSla = string.Empty;
+            MtkDaa = string.Empty;
+            MtkCert = string.Empty;
             MtkBootLoaderVersion = string.Empty;
             MtkBootRomVersion = string.Empty;
             MtkMeidHex = string.Empty;
@@ -146,6 +152,7 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
                 nameof(Device), nameof(SelectedConnection), nameof(Serial), nameof(SerialDisplay), nameof(State), nameof(StateLabel),
                 nameof(Mode), nameof(Protocol), nameof(Transport), nameof(DisplayName),
                 nameof(ListTitle), nameof(ListSubtitle), nameof(ListMode), nameof(ListTransport),
+                nameof(ListShowsModeBadge), nameof(ShowsModeBadge),
                 nameof(ListHasSystemInfo), nameof(ListIsWindowsPhone), nameof(ListIsFastboot), nameof(ListFastbootBadge),
                 nameof(ListIsEdl), nameof(ListEdlBadge), nameof(ListIsRkdl), nameof(ListRkdlBadge),
                 nameof(ListHasDiagnosticConnection), nameof(ListDiagnosticBadge),
@@ -153,7 +160,7 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
                 nameof(ListIsMtk), nameof(ListMtkBadge), nameof(LinkPort), nameof(UsbIds),
                 nameof(VendorName), nameof(HasDistinctVendorName), nameof(IsAdb), nameof(IsHdc), nameof(HasSystemInfo),
                 nameof(IsFastboot), nameof(SupportsFastbootd), nameof(FastbootStage), nameof(FastbootBadge),
-                nameof(IsEdl), nameof(IsRkdl), nameof(RkdlBadge),
+                nameof(IsEdl), nameof(IsEdlFirehose), nameof(SupportsRecoveryAndEdl), nameof(IsRkdl), nameof(RkdlBadge),
                 nameof(IsDiagnostic), nameof(HasDiagnosticConnection), nameof(DiagnosticBadge), nameof(DiagPortPath),
                 nameof(DiagTransport), nameof(DiagState), nameof(DiagSerial), nameof(DiagUsbIds), nameof(DiagEndpointKey),
                 nameof(DiagBasebandSummary), nameof(DiagNvSummary), nameof(DiagEfsSummary), nameof(DiagLogSummary),
@@ -177,8 +184,10 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
                 nameof(EdlProgrammer), nameof(EdlStorageType), nameof(EdlStorageSerial),
                 nameof(EdlStorageFirmware), nameof(EdlStorageManufacturer), nameof(EdlPageSize),
                 nameof(EdlSectorSize), nameof(EdlCapacity), nameof(EdlMaxPayload),
+                nameof(MtkCurrentMode),
                 nameof(IsMtk), nameof(MtkBadge), nameof(HasMtkInfo), nameof(MtkHardware), nameof(MtkFirmware),
-                nameof(MtkSecurityBits), nameof(MtkBootLoaderVersion), nameof(MtkBootRomVersion),
+                nameof(MtkSecurityBits), nameof(MtkSbc), nameof(MtkSla), nameof(MtkDaa), nameof(MtkCert),
+                nameof(MtkBootLoaderVersion), nameof(MtkBootRomVersion),
                 nameof(MtkMeidHex), nameof(MtkSocidHex), nameof(RkdlChipName), nameof(HasRkdlInfo)
             })
                 OnPropertyChanged(property);
@@ -186,29 +195,10 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
         }
     }
 
-    /// <summary>
-    /// System-information readings kept per endpoint, so switching connections shows the endpoint that was actually
-    /// read instead of an empty panel and instead of the previous protocol's model and version readings.
-    /// <para>按端点保留的系统信息读数，使切换连接时显示真正读过的那一端的读数，既不显示空面板，也不显示上一协议
-    /// 读到的型号与版本。</para>
-    /// </summary>
     private readonly Dictionary<string, SystemDetails> _systemDetailsByEndpoint = new(StringComparer.Ordinal);
 
-    /// <summary>
-    /// Protocol-stage readings kept per endpoint for the left device list, so switching the selected connection in
-    /// the detail pane never changes how the physical device's row is displayed.
-    /// <para>为左侧设备列表按端点保留的协议阶段读数，使在详情面板切换所选连接时，物理设备所在行的显示保持不变。</para>
-    /// </summary>
     private readonly Dictionary<string, BadgeDetails> _badgeDetailsByEndpoint = new(StringComparer.Ordinal);
 
-    /// <summary>
-    /// Protocol-stage readings that can enrich a list badge.
-    /// <para>可用于丰富列表徽章的协议阶段读数。</para>
-    /// </summary>
-    /// <param name="SunxiMode">Allwinner handshake mode. <para>全志模式。</para></param>
-    /// <param name="UnisocStage">UNISOC loader stage. <para>紫光展锐加载阶段。</para></param>
-    /// <param name="AmlogicStage">Amlogic boot stage. <para>晶晨启动阶段。</para></param>
-    /// <param name="AmlogicUsbMode">Amlogic USB identity shape. <para>晶晨 USB 身份形态。</para></param>
     private sealed record BadgeDetails(string SunxiMode, string UnisocStage, string AmlogicStage, string AmlogicUsbMode)
     {
         /// <summary>An endpoint with no stage readings yet.
@@ -225,35 +215,6 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     private void RememberEndpointBadges(DetectedDevice endpoint)
         => _badgeDetailsByEndpoint[endpoint.Key] = new BadgeDetails(SunxiMode, UnisocStage, AmlogicStage, AmlogicUsbMode);
 
-    /// <summary>
-    /// One endpoint's system-information readings.
-    /// <para>单个端点的系统信息读数。</para>
-    /// </summary>
-    /// <param name="Model">Device model. <para>设备型号。</para></param>
-    /// <param name="Brand">Vendor brand. <para>厂商品牌。</para></param>
-    /// <param name="SystemVersion">System or Android release version. <para>系统或 Android 发行版本。</para></param>
-    /// <param name="SdkVersion">SDK level. <para>SDK 级别。</para></param>
-    /// <param name="CodeName">Build code name. <para>编译代号。</para></param>
-    /// <param name="CpuAbi">CPU ABI. <para>CPU ABI 标识。</para></param>
-    /// <param name="CpuCode">CPU part name. <para>CPU 型号。</para></param>
-    /// <param name="Kernel">Kernel version. <para>内核版本。</para></param>
-    /// <param name="Resolution">Screen resolution. <para>屏幕分辨率。</para></param>
-    /// <param name="Density">Screen density. <para>屏幕密度。</para></param>
-    /// <param name="BoardId">Board identifier. <para>单板标识。</para></param>
-    /// <param name="BlStatus">Bootloader lock status. <para>引导锁状态。</para></param>
-    /// <param name="Slot">Active slot. <para>当前槽位。</para></param>
-    /// <param name="CompileVersion">Build fingerprint or compile version. <para>编译版本或指纹。</para></param>
-    /// <param name="VndkVersion">VNDK version. <para>VNDK 版本。</para></param>
-    /// <param name="PowerOnTime">Uptime reading. <para>开机时长读数。</para></param>
-    /// <param name="BatteryLevel">Battery percentage. <para>电池百分比。</para></param>
-    /// <param name="BatteryText">Battery detail text. <para>电池详情文本。</para></param>
-    /// <param name="MemLevel">Memory percentage. <para>内存百分比。</para></param>
-    /// <param name="MemText">Memory detail text. <para>内存详情文本。</para></param>
-    /// <param name="DiskLevel">Storage percentage. <para>存储百分比。</para></param>
-    /// <param name="DiskText">Storage detail text. <para>存储详情文本。</para></param>
-    /// <param name="HasSu">Whether root was resolved. <para>是否已解析出 root。</para></param>
-    /// <param name="DiskType">Storage type reported by fastboot. <para>fastboot 上报的存储类型。</para></param>
-    /// <param name="IsUserspace">Userspace stage reported by fastboot. <para>fastboot 上报的用户态阶段。</para></param>
     private sealed record SystemDetails(
         string Model,
         string Brand,
@@ -292,9 +253,14 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
         internal string AmlogicChipId { get; init; } = string.Empty;
         internal string AmlogicUsbMode { get; init; } = string.Empty;
         internal bool AmlogicRequiresPassword { get; init; }
+        internal MtkDeviceInfo? MtkSnapshot { get; init; }
         internal string MtkHardware { get; init; } = string.Empty;
         internal string MtkFirmware { get; init; } = string.Empty;
         internal string MtkSecurityBits { get; init; } = string.Empty;
+        internal string MtkSbc { get; init; } = string.Empty;
+        internal string MtkSla { get; init; } = string.Empty;
+        internal string MtkDaa { get; init; } = string.Empty;
+        internal string MtkCert { get; init; } = string.Empty;
         internal string MtkBootLoaderVersion { get; init; } = string.Empty;
         internal string MtkBootRomVersion { get; init; } = string.Empty;
         internal string MtkMeidHex { get; init; } = string.Empty;
@@ -391,9 +357,14 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
         AmlogicChipId = AmlogicChipId,
         AmlogicUsbMode = AmlogicUsbMode,
         AmlogicRequiresPassword = AmlogicRequiresPassword,
+        MtkSnapshot = MtkSnapshot,
         MtkHardware = MtkHardware,
         MtkFirmware = MtkFirmware,
         MtkSecurityBits = MtkSecurityBits,
+        MtkSbc = MtkSbc,
+        MtkSla = MtkSla,
+        MtkDaa = MtkDaa,
+        MtkCert = MtkCert,
         MtkBootLoaderVersion = MtkBootLoaderVersion,
         MtkBootRomVersion = MtkBootRomVersion,
         MtkMeidHex = MtkMeidHex,
@@ -458,9 +429,14 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
         AmlogicChipId = details.AmlogicChipId;
         AmlogicUsbMode = details.AmlogicUsbMode;
         AmlogicRequiresPassword = details.AmlogicRequiresPassword;
+        MtkSnapshot = details.MtkSnapshot;
         MtkHardware = details.MtkHardware;
         MtkFirmware = details.MtkFirmware;
         MtkSecurityBits = details.MtkSecurityBits;
+        MtkSbc = details.MtkSbc;
+        MtkSla = details.MtkSla;
+        MtkDaa = details.MtkDaa;
+        MtkCert = details.MtkCert;
         MtkBootLoaderVersion = details.MtkBootLoaderVersion;
         MtkBootRomVersion = details.MtkBootRomVersion;
         MtkMeidHex = details.MtkMeidHex;
@@ -583,6 +559,7 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
                 current.State != next.State || current.Protocol != next.Protocol ||
                 current.Transport != next.Transport || current.EdlProtocol != next.EdlProtocol ||
                 current.FastbootStage != next.FastbootStage || current.BoundSerialPort != next.BoundSerialPort ||
+                !ReferenceEquals(current.MtkIdentity, next.MtkIdentity) ||
                 current.ServerUsb?.DevicePath != next.ServerUsb?.DevicePath)
                 return false;
         }
@@ -656,6 +633,9 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(ListSubtitle));
                 OnPropertyChanged(nameof(ListRkdlBadge));
+                OnPropertyChanged(nameof(MtkCurrentMode));
+                OnPropertyChanged(nameof(MtkBadge));
+                OnPropertyChanged(nameof(ListMtkBadge));
                 OnPropertyChanged(nameof(ListAmlogicBadge));
                 OnPropertyChanged(nameof(IsFastbootd));
                 OnPropertyChanged(nameof(StateLabel));
@@ -781,13 +761,6 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     /// </summary>
     public string DisplayName => $"{DisplayIdentity} ({StateLabel})";
 
-    /// <summary>
-    /// Identity in front of the state: the protocol-reported model when known, otherwise the USB topology
-    /// name (never for an FTDI bridge, which falls back to its serial), otherwise the hardware serial, and
-    /// for a DNS-SD instance without a name or model the dialable address or the shortened instance name.
-    /// <para>状态前显示的标识：已知时优先协议上报的型号，其次 USB 拓扑名称（FTDI 桥接芯片不采用拓扑名称而回退序列号），
-    /// 再其次硬件序列号；无名称与型号的 DNS-SD 实例用可拨号地址或缩短后的实例名。</para>
-    /// </summary>
     private string DisplayIdentity
     {
         get
@@ -883,11 +856,6 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
            string.Equals(state, "devices", StringComparison.OrdinalIgnoreCase) ||
            string.Equals(state, "fastboot", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>
-    /// Whether a usable protocol-reported model name exists for display; the placeholder text stays
-    /// undisclosed and falls back to the serial.
-    /// <para>是否存在可用于显示的协议上报型号名；占位文本不显示并回退序列号。</para>
-    /// </summary>
     private bool HasModelName => !string.IsNullOrWhiteSpace(Model) && !string.Equals(Model, "--", StringComparison.Ordinal);
 
     /// <summary>
@@ -901,17 +869,8 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
         : ListUsesUsbDeviceName ? UsbDeviceName
         : PrimarySerialDisplay;
 
-    /// <summary>
-    /// Whether the list title takes the USB topology device name: only an Amlogic endpoint whose topology name was
-    /// resolved, so other protocols keep their serial-based title.
-    /// <para>列表标题是否采用 USB 拓扑设备名：仅限已解析出拓扑名称的 Amlogic 端点，其它协议保持基于序列号的标题。</para>
-    /// </summary>
     private bool ListUsesUsbDeviceName => PrimaryIsAmlogic && UsbDeviceName.Length > 0;
 
-    /// <summary>
-    /// Whether the primary endpoint is an Amlogic burning endpoint.
-    /// <para>主导端点是否为 Amlogic 烧录端点。</para>
-    /// </summary>
     private bool PrimaryIsAmlogic => PrimaryDevice.Protocol == DeviceProtocolKind.Amlogic;
 
     /// <summary>
@@ -922,8 +881,6 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     public string ListSubtitle => !HasPrimaryModelName ? PrimaryDevice.State
         : string.IsNullOrEmpty(PrimaryDevice.State) ? PrimarySerialDisplay : $"{PrimarySerialDisplay} · {PrimaryDevice.State}";
 
-    /// <summary>The primary endpoint of this physical device: the fixed connection the left list describes.
-    /// <para>本物理设备的主导端点：左侧列表所描述的固定连接。</para></summary>
     private DetectedDevice PrimaryDevice => Connections[0];
 
     private bool IsPrimarySelected => ReferenceEquals(Device, PrimaryDevice);
@@ -961,6 +918,13 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     /// <para>主导端点是否提供系统信息（ADB 或 HDC）。</para>
     /// </summary>
     public bool ListHasSystemInfo => PrimaryDevice.Protocol is DeviceProtocolKind.Adb or DeviceProtocolKind.Hdc;
+
+    /// <summary>Show the standard protocol badge in the list.<para>在列表显示通用协议徽章。</para></summary>
+    public bool ListShowsModeBadge => ListHasSystemInfo || ListIsWindowsPhone ||
+        PrimaryDevice.Protocol == DeviceProtocolKind.Hisi;
+
+    /// <summary>Show the selected connection’s protocol badge.<para>显示所选连接的通用协议徽章。</para></summary>
+    public bool ShowsModeBadge => HasSystemInfo || IsWindowsPhone || Device.Protocol == DeviceProtocolKind.Hisi;
 
     /// <summary>Whether the primary endpoint is a Windows Phone (Nokia Lumia) phone in normal mode.
     /// <para>主导端点是否为正常模式下的 Windows Phone（诺基亚 Lumia）手机。</para>
@@ -1066,7 +1030,7 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     /// <summary>MediaTek badge text of the left device row.
     /// <para>左侧设备行显示的 MediaTek 徽章文本。</para>
     /// </summary>
-    public string ListMtkBadge => "MediaTek";
+    public string ListMtkBadge => MtkStageBadge(PrimaryDevice.State);
 
     /// <summary>Transport label of the left device row, fixed to the primary endpoint.
     /// <para>左侧设备行显示的传输标签，固定取自主导端点。</para>
@@ -1075,6 +1039,9 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     {
         DeviceTransportKind.Tcp or DeviceTransportKind.Udp => "Network",
         DeviceTransportKind.Serial => "Serial",
+        DeviceTransportKind.Usb when PrimaryDevice.Protocol is DeviceProtocolKind.Hisi or DeviceProtocolKind.Mtk &&
+            PrimaryDevice.BoundSerialPort is { Length: > 0 } port =>
+            $"{Services.LanguageService.Instance.GetString("Device_TransportSerial")} ({port})",
         DeviceTransportKind.Usb when IsPrimarySelected && EdlSerialPort.Length > 0 =>
             $"{Services.LanguageService.Instance.GetString("Device_TransportSerial")} ({EdlSerialPort})",
         DeviceTransportKind.Usb => "USB",
@@ -1100,6 +1067,8 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     {
         DeviceTransportKind.Tcp or DeviceTransportKind.Udp => LinkSource.NetworkAlias ?? LinkSource.Serial,
         DeviceTransportKind.Serial => LinkSource.Key,
+        DeviceTransportKind.Usb when LinkSource.Protocol is DeviceProtocolKind.Hisi or DeviceProtocolKind.Mtk &&
+            LinkSource.BoundSerialPort is { Length: > 0 } port => port,
         DeviceTransportKind.Usb when ReferenceEquals(LinkSource, Device) && EdlSerialPort.Length > 0 => EdlSerialPort,
         DeviceTransportKind.Usb when LinkSource.IsQualcommComposite => LinkSource.BoundSerialPort ?? UsbDevicePath(),
         DeviceTransportKind.Usb => AppendDiagPath(UsbDevicePath()),
@@ -1161,11 +1130,6 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
         return "USB";
     }
 
-    /// <summary>
-    /// The endpoint that carries link evidence: the selected one when it reports a transport, otherwise the
-    /// first sibling endpoint of the same physical device that does.
-    /// <para>携带链路证据的端点：所选端点报告了传输类型时用所选端点，否则用同一物理设备中首个报告了传输类型的端点。</para>
-    /// </summary>
     private DetectedDevice LinkSource => Device.Transport != DeviceTransportKind.Unknown
         ? Device
         : Connections.FirstOrDefault(connection => connection.Transport != DeviceTransportKind.Unknown) ?? Device;
@@ -1230,10 +1194,6 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     public bool IsSpacemiTFastboot =>
         IsFastboot && Device.VendorId == SpacemiTConstants.UsbVendorId && Device.ProductId == SpacemiTConstants.UsbProductId;
 
-    /// <summary>
-    /// Serial the Rockchip loader stage switch writes into the USB descriptor, marking the device as past mask ROM.
-    /// <para>瑞芯微 loader 阶段切换写入 USB 描述符的序列号，标记设备已脱离 Mask ROM。</para>
-    /// </summary>
     private const string RockchipLoaderSerialMarker = "ROCKCHIP";
 
     /// <summary>
@@ -1346,11 +1306,26 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
          string.Equals(IsUserspace, "yes", StringComparison.OrdinalIgnoreCase) ||
          string.Equals(State, "fastbootd", StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>
-    /// Whether rebooting into fastbootd is supported (ADB or Fastboot protocol).
-    /// <para>是否支持重启到 fastbootd（ADB 或 Fastboot 协议）。</para>
-    /// </summary>
-    public bool SupportsFastbootd => IsAdb || IsFastboot;
+    /// <summary>Whether ADB, Fastboot or a verified EDL Firehose session can enter fastbootd.
+    /// <para>当前 ADB、Fastboot 或已确认的 EDL Firehose 会话是否可进入 fastbootd。</para></summary>
+    public bool SupportsFastbootd => IsAdb || IsFastboot || IsEdlFirehose;
+
+    /// <summary>Whether this endpoint has entered Firehose. <para>此端点是否已进入 Firehose。</para></summary>
+    public bool IsEdlFirehose => IsEdl && EdlProtocol == EdlProtocolState.Firehose;
+
+    /// <summary>Whether the endpoint supports Recovery and EDL reboot targets.
+    /// <para>当前端点是否支持重启到 Recovery 和 EDL。</para></summary>
+    public bool SupportsRecoveryAndEdl => IsAdb || IsFastboot || IsHdc || IsEdlFirehose;
+
+    internal bool SupportsReboot(string? mode) => mode switch
+    {
+        "system" => true,
+        "bootloader" => IsAdb || IsFastboot || IsHdc,
+        "fastbootd" => SupportsFastbootd,
+        "recovery" or "edl" => SupportsRecoveryAndEdl,
+        "poweroff" => IsEdlFirehose,
+        _ => false
+    };
 
     /// <summary>
     /// Whether the device is in EDL mode.
@@ -1371,6 +1346,9 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
                 Device.EdlProtocol = value;
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(HasEdlProtocol));
+                OnPropertyChanged(nameof(IsEdlFirehose));
+                OnPropertyChanged(nameof(SupportsRecoveryAndEdl));
+                OnPropertyChanged(nameof(SupportsFastbootd));
                 OnPropertyChanged(nameof(EdlBadge));
                 OnPropertyChanged(nameof(ListEdlBadge));
             }
@@ -1718,7 +1696,17 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     /// MediaTek badge text shown for an MTK endpoint.
     /// <para>MTK 端点显示的 MediaTek 徽章文本。</para>
     /// </summary>
-    public string MtkBadge => "MediaTek";
+    public string MtkBadge => MtkStageBadge(State);
+
+    private static string MtkStageBadge(string state) => MtkStageName(state) is { } name ? $"MediaTek · {name}" : "MediaTek";
+
+    private static string? MtkStageName(string state) => state switch
+    {
+        "brom" => "BootROM",
+        "preloader" => "Preloader",
+        "da" => "DA",
+        _ => null,
+    };
 
     /// <summary>
     /// Whether this entry belongs to an FTDI bridge whose per-channel behaviour is configurable. Such a
@@ -2072,11 +2060,6 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
         }
     }
 
-    /// <summary>
-    /// The boot stage shown for this endpoint: the one the session reported, otherwise the one a discovered state
-    /// token names, otherwise empty.
-    /// <para>该端点显示用的启动阶段：优先会话上报的阶段，其次发现状态标记所命名的阶段，都没有时为空。</para>
-    /// </summary>
     private string AmlogicStageText => AmlogicStage.Length > 0 ? AmlogicStage : DescribeAmlogicState(State);
 
     /// <summary>
@@ -2414,6 +2397,88 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     private static string WindowsPhoneStateLabel(string state)
         => string.Equals(state, "connected", StringComparison.OrdinalIgnoreCase) ? "Connected" : state;
 
+    private static string MtkUnknown => Services.LanguageService.Instance.GetString("Device_ProtocolUnknown");
+
+    /// <summary>Gets the current boot stage, distinct from the expected DA family.
+    /// <para>获取当前启动阶段，与预计 DA 协议族分开显示。</para></summary>
+    public string MtkCurrentMode => MtkStageName(State) ?? MtkUnknown;
+
+    private MtkDeviceInfo? MtkSnapshot
+    {
+        get;
+        set
+        {
+            if (!SetProperty(ref field, value))
+            {
+                return;
+            }
+            OnPropertyChanged(nameof(MtkChipModels));
+            OnPropertyChanged(nameof(MtkExpectedDa));
+            OnPropertyChanged(nameof(MtkDaCode));
+            OnPropertyChanged(nameof(MtkTargetConfig));
+            OnPropertyChanged(nameof(MtkEpp));
+            OnPropertyChanged(nameof(MtkReadAuth));
+            OnPropertyChanged(nameof(MtkWriteAuth));
+            OnPropertyChanged(nameof(MtkC8Blocked));
+        }
+    }
+
+    /// <summary>Chip model(s) for the selected endpoint. <para>当前端点的芯片型号（候选）。</para></summary>
+    public string MtkChipModels => MtkSnapshot is { } identity
+        ? MtkChipCatalog.Lookup(identity.HardwareCode).Models ?? MtkUnknown
+        : string.Empty;
+
+    /// <summary>Expected DA protocol for the selected endpoint. <para>当前端点的预计 DA 协议。</para></summary>
+    public string MtkExpectedDa => MtkSnapshot is { } identity
+        ? MtkChipCatalog.Lookup(identity.HardwareCode).ExpectedProtocol switch
+        {
+            MtkDaProtocolHint.Legacy => "Legacy",
+            MtkDaProtocolHint.LegacyIoT => "Legacy (IoT)",
+            MtkDaProtocolHint.XFlash => "XFlash",
+            MtkDaProtocolHint.Xml => "XML",
+            _ => MtkUnknown,
+        }
+        : string.Empty;
+
+    /// <summary>Mapped DA code for the selected endpoint. <para>当前端点的映射 DA 硬件码。</para></summary>
+    public string MtkDaCode
+    {
+        get
+        {
+            if (MtkSnapshot is not { } identity)
+            {
+                return string.Empty;
+            }
+            var code = MtkBromDaHardwareMap.ResolveDaHardwareCode(identity.HardwareCode);
+            return code != identity.HardwareCode ? $"0x{code:X4}" : string.Empty;
+        }
+    }
+
+    /// <summary>Target configuration for the selected endpoint. <para>当前端点的目标配置字。</para></summary>
+    public string MtkTargetConfig => MtkSnapshot is { } identity
+        ? $"0x{identity.TargetConfiguration:X8}"
+        : string.Empty;
+
+    /// <summary>EPP parameter flag for the selected endpoint. <para>当前端点的EPP 参数标记。</para></summary>
+    public string MtkEpp => MtkSnapshot is { } identity
+        ? FormatMtkSecurityFlag(identity.EppParameterPresent)
+        : string.Empty;
+
+    /// <summary>Memory read auth for the selected endpoint. <para>当前端点的内存读取认证。</para></summary>
+    public string MtkReadAuth => MtkSnapshot is { } identity
+        ? FormatMtkSecurityFlag(identity.MemoryReadAuthenticationRequired)
+        : string.Empty;
+
+    /// <summary>Memory write auth for the selected endpoint. <para>当前端点的内存写入认证。</para></summary>
+    public string MtkWriteAuth => MtkSnapshot is { } identity
+        ? FormatMtkSecurityFlag(identity.MemoryWriteAuthenticationRequired)
+        : string.Empty;
+
+    /// <summary>Block command C8 for the selected endpoint. <para>当前端点的禁用命令 0xC8。</para></summary>
+    public string MtkC8Blocked => MtkSnapshot is { } identity
+        ? FormatMtkSecurityFlag(identity.CommandC8Blocked)
+        : string.Empty;
+
     /// <summary>
     /// The MediaTek hardware code and subcode (<c>0x8A00 / 0x0001</c>); empty until queried.
     /// <para>MTK 硬件代码与子代码（<c>0x8A00 / 0x0001</c>），未查询时为空。</para>
@@ -2431,6 +2496,18 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     /// <para>MTK 目标安全位（<c>SBC/SLA/DAA/CERT</c> 置位情况），未查询时为空。</para>
     /// </summary>
     public string MtkSecurityBits { get; set => SetProperty(ref field, value); } = string.Empty;
+
+    /// <summary>The MediaTek secure boot bit; empty until queried.<para>MTK 安全启动位，未查询时为空。</para></summary>
+    public string MtkSbc { get; set => SetProperty(ref field, value); } = string.Empty;
+
+    /// <summary>The MediaTek serial link authentication bit; empty until queried.<para>MTK 串行链路认证位，未查询时为空。</para></summary>
+    public string MtkSla { get; set => SetProperty(ref field, value); } = string.Empty;
+
+    /// <summary>The MediaTek download-agent authentication bit; empty until queried.<para>MTK 下载代理认证位，未查询时为空。</para></summary>
+    public string MtkDaa { get; set => SetProperty(ref field, value); } = string.Empty;
+
+    /// <summary>The MediaTek root certificate requirement bit; empty until queried.<para>MTK 根证书要求位，未查询时为空。</para></summary>
+    public string MtkCert { get; set => SetProperty(ref field, value); } = string.Empty;
 
     /// <summary>
     /// The MediaTek bootloader version byte (<c>0x1D</c>); empty when the handshake reported none.
@@ -2501,15 +2578,14 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
         Brand = "瑞芯微/RockChip";
     }
 
-    /// <summary>
-    /// <para>写入一次只读 Boot ROM 握手得到的 MTK 身份与安全位；值本身是技术串，标签由视图本地化。</para>
-    /// Records the MediaTek identity and security bits obtained from one read-only Boot ROM
-    /// handshake; the values themselves are technical strings and the labels come from the view.
-    /// </summary>
+    /// <summary>Records the MediaTek identity and security bits obtained from one read-only Boot ROM handshake; the values themselves are technical strings and the labels come from the view.
+    /// <para>写入一次只读 Boot ROM 握手得到的 MTK 身份与安全位；值本身是技术串，标签由视图本地化。</para></summary>
     /// <param name="info">The identity reported by the target. <para>目标上报的身份。</para></param>
     internal void SetMtkInfo(MtkDeviceInfo info)
     {
         ArgumentNullException.ThrowIfNull(info);
+        Device.MtkIdentity = info;
+        MtkSnapshot = info;
         MtkHardware = string.Create(System.Globalization.CultureInfo.InvariantCulture,
             $"0x{info.HardwareCode:X4} / 0x{info.HardwareSubCode:X4}");
         MtkFirmware = string.Create(System.Globalization.CultureInfo.InvariantCulture,
@@ -2517,6 +2593,10 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
         MtkSecurityBits = string.Create(System.Globalization.CultureInfo.InvariantCulture,
             $"SBC={(info.SecureBootEnabled ? 1 : 0)} SLA={(info.SerialLinkAuthenticationRequired ? 1 : 0)} " +
             $"DAA={(info.DownloadAgentAuthenticationRequired ? 1 : 0)} CERT={(info.RootCertificateRequired ? 1 : 0)}");
+        MtkSbc = FormatMtkSecurityFlag(info.SecureBootEnabled);
+        MtkSla = FormatMtkSecurityFlag(info.SerialLinkAuthenticationRequired);
+        MtkDaa = FormatMtkSecurityFlag(info.DownloadAgentAuthenticationRequired);
+        MtkCert = FormatMtkSecurityFlag(info.RootCertificateRequired);
         MtkBootLoaderVersion = info.BlVersion is { } blVersion
             ? string.Create(System.Globalization.CultureInfo.InvariantCulture, $"0x{blVersion:X2}")
             : string.Empty;
@@ -2527,6 +2607,10 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
         MtkSocidHex = info.Socid is { } socid ? Convert.ToHexStringLower(socid) : string.Empty;
         OnPropertyChanged(nameof(HasMtkInfo));
     }
+
+    /// <summary>Formats an MTK security flag using the current UI language.<para>使用当前界面语言格式化 MTK 安全位。</para></summary>
+    private static string FormatMtkSecurityFlag(bool enabled)
+        => Services.LanguageService.Instance.GetString(enabled ? "Device_Enabled" : "Device_Disabled");
 
     /// <summary>
     /// Whether the device is connected over USB.
@@ -2555,11 +2639,6 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     /// </summary>
     public bool IsSerial => Device.Transport == DeviceTransportKind.Serial;
 
-    /// <summary>
-    /// The brand shown for an FTDI bridge. These chips expose no download protocol, so the brand cannot
-    /// come from a protocol handshake and the card supplies the vendor name itself.
-    /// <para>FTDI 桥接芯片显示的品牌。这类芯片不提供下载协议，品牌无法由协议握手上报，因此由卡片自行给出厂商名。</para>
-    /// </summary>
     private const string FtdiBrandName = "FTDI";
 
     /// <summary>

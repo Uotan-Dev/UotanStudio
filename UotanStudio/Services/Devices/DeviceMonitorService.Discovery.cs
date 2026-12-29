@@ -21,22 +21,11 @@ public sealed partial class DeviceMonitorService
     private const int SlowScanMilliseconds = 120;
     private const int AutomaticEdlProbeTimeoutSeconds = 20;
 
-    /// <summary>Background budget for one automatic MTK boot handshake. <para>一次自动 MTK boot 握手的后台预算。</para></summary>
     private const int AutomaticMtkHandshakeTimeoutSeconds = 8;
 
-    /// <summary>The baud rate of the MTK preloader VCOM port. <para>MTK preloader VCOM 端口的波特率。</para></summary>
     private const int AutomaticMtkBaudRate = 115200;
 
-    /// <summary>Line speed used by the automatic Unisoc arrival-path handshake; the vendor download default.
-    /// <para>紫光自动到达路径握手使用的线路速度；厂商下载默认值。</para></summary>
     private const int AutomaticUnisocBaudRate = 115200;
-    /// <summary>
-    /// How long a caller waits for the single scan slot before answering from the last published result. The window is
-    /// longer than any healthy scan, so a caller waits instead of reporting a device list that was never observed, while
-    /// a caller behind one genuinely slow scan still gets an answer instead of blocking indefinitely.
-    /// <para>调用方在按上次已发布结果作答之前等待唯一扫描槽位的时长。该窗口长于任何健康扫描，因此调用方会等待，
-    /// 而不是报告一份从未观测到的设备列表；同时，排在真正缓慢的扫描之后的调用方仍能得到答复，而不是无限阻塞。</para>
-    /// </summary>
     private static readonly TimeSpan ScanLockWait = TimeSpan.FromSeconds(3);
 
     private static readonly TimeSpan ScanLockRetryInterval = TimeSpan.FromMilliseconds(50);
@@ -48,7 +37,7 @@ public sealed partial class DeviceMonitorService
     private readonly Lock _scheduledEdlProbesGate = new();
     private readonly HashSet<string> _scheduledEdlProbes = new(StringComparer.Ordinal);
     private readonly Lock _scheduledMtkHandshakesGate = new();
-    private readonly HashSet<string> _scheduledMtkHandshakes = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, MtkProbe> _scheduledMtkHandshakes = new(StringComparer.Ordinal);
     private volatile IReadOnlyList<DetectedDevice>? _lastScan;
     /// <summary>
     /// Full scan of the direct-USB endpoints plus the adb and HDC server targets, cached until the
@@ -284,13 +273,13 @@ public sealed partial class DeviceMonitorService
             var serial = IsUsableSerial(info.SerialNumber) ? info.SerialNumber : UsbSerialOf(usbEndpoint);
             if (protocol == DeviceProtocolKind.Rkdl && !IsUsableSerial(serial))
                 serial = ReadRkdlSerial(info);
-            devices.Add(new DetectedDevice
+            var device = new DetectedDevice
             {
                 Key = info.DeviceKey,
                 Serial = serial ?? $"{info.VendorId:X4}:{info.ProductId:X4}",
                 PhysicalId = PhysicalIdFor(info, serial),
                 Endpoint = usbEndpoint,
-                BoundSerialPort = protocol == DeviceProtocolKind.Diagnostic &&
+                BoundSerialPort = protocol is DeviceProtocolKind.Hisi or DeviceProtocolKind.Mtk || protocol == DeviceProtocolKind.Diagnostic &&
                     UsbProtocolClassifier.IsQualcommComposite(info.VendorId, info.ProductId)
                     ? _controller.ResolveBoundSerialPort(info) : null,
                 Protocol = protocol.Value,
@@ -306,6 +295,8 @@ public sealed partial class DeviceMonitorService
                     DeviceProtocolKind.Diagnostic => "diag",
                     DeviceProtocolKind.Sunxi => "sunxi",
                     DeviceProtocolKind.Unisoc => "connected",
+                    DeviceProtocolKind.Hisi => "connected",
+                    DeviceProtocolKind.Dfu => "connected",
                     DeviceProtocolKind.Ftdi => "bridge",
                     DeviceProtocolKind.Amlogic => "connected",
                     DeviceProtocolKind.WindowsPhone => "connected",
@@ -319,9 +310,16 @@ public sealed partial class DeviceMonitorService
                 FastbootStage = protocol == DeviceProtocolKind.Fastboot
                     ? SpacemiTBootStageClassifier.FromIdentity(info.VendorId, info.ProductId, serial)
                     : SpacemiTBootStage.Unknown,
-            });
+            };
+            if (protocol == DeviceProtocolKind.Mtk)
+            {
+                EnsureMtkLivenessProbe();
+                ApplyMtkHandshake(device, _mtkConnections.GetParkedDeviceInfo(device));
+            }
+            devices.Add(device);
         }
 
+        AddHisiSerialPorts(devices);
         foreach (var target in hdcTargets)
         {
             if (HdcDevice(target, usbInfos) is { } device)
@@ -574,6 +572,8 @@ public sealed partial class DeviceMonitorService
         DeviceProtocolKind.Mtk => "mtk",
         DeviceProtocolKind.Sunxi => "sunxi",
         DeviceProtocolKind.Unisoc => "unisoc",
+        DeviceProtocolKind.Hisi => "hisi",
+        DeviceProtocolKind.Dfu => "dfu",
         DeviceProtocolKind.Tegra => "tegra",
         DeviceProtocolKind.Diagnostic => "diag",
         DeviceProtocolKind.Ftdi => "ftdi",
@@ -598,6 +598,8 @@ public sealed partial class DeviceMonitorService
         "mtk" => DeviceProtocolKind.Mtk,
         "sunxi" => DeviceProtocolKind.Sunxi,
         "unisoc" => DeviceProtocolKind.Unisoc,
+        "hisi" => DeviceProtocolKind.Hisi,
+        "dfu" => DeviceProtocolKind.Dfu,
         "tegra" => DeviceProtocolKind.Tegra,
         "diag" => DeviceProtocolKind.Diagnostic,
         "ftdi" => DeviceProtocolKind.Ftdi,
@@ -807,6 +809,7 @@ public sealed partial class DeviceMonitorService
     public Task ForceRefreshAsync()
     {
         LogService.Instance.Write(LogLevel.Info, "DeviceMonitor", "Manual device refresh requested.");
+        ForgetMtkProbes(static pair => pair.Value.Completed);
         ScheduleChange();
         return Task.CompletedTask;
     }
@@ -820,6 +823,7 @@ public sealed partial class DeviceMonitorService
     internal void InvalidateDeviceInformationCaches()
     {
         InvalidateEdlDetails();
+        ForgetMtkProbes(static pair => pair.Value.Completed);
         _controller.ClearCachedProperties();
     }
 
@@ -870,24 +874,7 @@ public sealed partial class DeviceMonitorService
     /// <param name="info">The USB device information to classify. <para>要分类的 USB 设备信息。</para></param>
     /// <returns>The protocol kind, or <see langword="null"/> when unclassified. <para>协议类型；无法分类时为 <see langword="null"/>。</para></returns>
     private static DeviceProtocolKind? Classify(UsbDeviceInfo info)
-        => UsbProtocolClassifier.Classify(info) switch
-        {
-            "adb" => DeviceProtocolKind.Adb,
-            "hdc" => DeviceProtocolKind.Hdc,
-            "fastboot" => DeviceProtocolKind.Fastboot,
-            "edl" => DeviceProtocolKind.Edl,
-            "rkdl" => DeviceProtocolKind.Rkdl,
-            "mtk" => DeviceProtocolKind.Mtk,
-            "diag" => DeviceProtocolKind.Diagnostic,
-            "sunxi" => DeviceProtocolKind.Sunxi,
-            "unisoc" => DeviceProtocolKind.Unisoc,
-            "tegra" => DeviceProtocolKind.Tegra,
-            "ftdi" => DeviceProtocolKind.Ftdi,
-            "amlogic" => DeviceProtocolKind.Amlogic,
-            "windowsphone" => DeviceProtocolKind.WindowsPhone,
-            "ipoverusb" => DeviceProtocolKind.IpOverUsb,
-            _ => null
-        };
+        => ProtocolKindFromToken(UsbProtocolClassifier.Classify(info));
 
     /// <summary>
     /// Labels the Rockchip stage from the device descriptor's <c>bcdUSB</c> bit using the vendor wiki's terms:

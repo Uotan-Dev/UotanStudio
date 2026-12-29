@@ -10,11 +10,6 @@ namespace UotanStudio.ViewModels.Flash;
 
 public sealed partial class FlashViewModel
 {
-    /// <summary>
-    /// Pick-time ceiling for an EDL signature file: enough room for many 256-byte blocks without letting a
-    /// mistaken selection pull a large file into memory.
-    /// <para>EDL 签名文件的选择期上限：足以容纳许多 256 字节块，同时避免误选把大文件读进内存。</para>
-    /// </summary>
     private const int MaximumSignatureFileBytes = 1024 * 1024;
 
     private string? _edlSignaturePath;
@@ -48,7 +43,6 @@ public sealed partial class FlashViewModel
         var pathBox = Field<TextBox>("EdlSignaturePathBox");
         pathBox.Text = _edlSignaturePath ?? string.Empty;
         ToolTip.SetTip(pathBox, _edlSignaturePath ?? string.Empty);
-        SetControlEnabled("EdlClearSignatureButton", !string.IsNullOrWhiteSpace(_edlSignaturePath));
     }
 
     /// <summary>
@@ -88,20 +82,6 @@ public sealed partial class FlashViewModel
         UpdateEdlSignatureUiState();
         AppendLog(string.Format(CultureInfo.InvariantCulture, _localizer.GetString("Flash_EdlSignatureChosen"),
             Path.GetFileName(path), bytes.Length / FirehoseProtocol.VendorSignatureLength));
-    }
-
-    /// <summary>
-    /// Clears the selected signature file from the page state and from the persisted settings.
-    /// <para>从页面状态与持久化设置中清除已选签名文件。</para>
-    /// </summary>
-    /// <param name="sender">The clicked button. <para>被点击的按钮。</para></param>
-    /// <param name="e">The click arguments. <para>点击参数。</para></param>
-    internal void OnEdlClearSignatureClick(object? sender, RoutedEventArgs e)
-    {
-        _edlSignaturePath = null;
-        _edlSignatureBytes = null;
-        SettingsPersistenceService.Instance.UpdateEdlSignaturePath(string.Empty);
-        UpdateEdlSignatureUiState();
     }
 
     /// <summary>

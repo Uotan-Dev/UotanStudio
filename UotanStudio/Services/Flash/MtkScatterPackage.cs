@@ -15,7 +15,10 @@ namespace UotanStudio.Services.Flash;
 /// <param name="Rows">Resolvable downloadable rows in scatter order, bounded by the plan-step limit.
 /// <para>按 scatter 顺序的可解析下载条目，受计划步数上限约束。</para></param>
 public sealed record MtkScatterPackageResolution(MtkScatterStorage Storage, string StorageLabel,
-    IReadOnlyList<MtkScatterPackageRow> Rows);
+    IReadOnlyList<MtkScatterPackageRow> Rows)
+{
+    internal string? Platform { get; init; }
+}
 
 /// <summary>A scatter partition whose declared image was found on disk inside the scatter directory.
 /// <para>位于 scatter 目录内且声明镜像已在磁盘找到的 scatter 分区。</para></summary>
@@ -143,7 +146,7 @@ public static class MtkScatterPackage
             throw new InvalidDataException(
                 $"Too many downloadable scatter partitions in layout '{selected!.Name}'; the host prepares at most {MaxPlanSteps} plan steps.");
         }
-        return new MtkScatterPackageResolution(selected!, selected!.Name, selectedRows);
+        return new MtkScatterPackageResolution(selected!, selected!.Name, selectedRows) { Platform = document.Platform };
     }
 
     /// <summary>Builds the explicit scatter flash step for one resolved row.
@@ -210,6 +213,12 @@ public static class MtkScatterPackage
         CancellationToken cancellationToken = default)
     {
         var profile = await MtkLoaderProfile.FromFileAsync(loaderPath, cancellationToken).ConfigureAwait(false);
+        return ListUsableLoaderEntries(profile, cancellationToken);
+    }
+
+    internal static IReadOnlyList<MtkLoaderEntryInfo> ListUsableLoaderEntries(MtkLoaderProfile profile,
+        CancellationToken cancellationToken = default)
+    {
         var entries = profile.Entries ?? throw new InvalidDataException("The loader profile exposes no entry directory.");
         var containerEntries = profile.Container?.Entries
             ?? throw new InvalidDataException("The loader profile exposes no container directory.");
@@ -295,8 +304,16 @@ public static class MtkScatterPackage
         {
             "EMMC" => partition.Storage == "HW_STORAGE_EMMC" && partition.Region == "EMMC_USER",
             "UFS" => partition.Storage == "HW_STORAGE_UFS" && partition.Region == "UFS_LU2",
+            "NOR" or "HW_STORAGE_NOR" => IsIoTNorRegion(partition),
             _ => false
         };
+
+    internal static bool IsIoTNor(MtkScatterStorage storage) => storage.Name is "NOR" or "HW_STORAGE_NOR";
+
+    internal static bool IsIoTNorRegion(MtkScatterPartition partition) =>
+        partition.Storage == "HW_STORAGE_NOR" && partition.Region is "NOR" or "NOR_USER"
+        && partition.Type == "NORMAL_ROM" && partition.OperationType == "UPDATE"
+        && partition.LinearStartAddress == partition.PhysicalStartAddress && MatchesErasePolicy(partition);
 
     /// <summary>Keeps an entry eligible only when every literal scatter policy field would be accepted.
     /// <para>仅当每个字面 scatter 策略字段都会被接受时，才让条目保持可选。</para></summary>

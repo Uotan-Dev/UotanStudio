@@ -19,28 +19,15 @@ namespace UotanStudio.ViewModels.Flash;
 /// </remarks>
 public sealed partial class FlashViewModel
 {
-    /// <summary>Reboot target that returns the device to its bootloader (fastboot).
-    /// <para>把设备带回 bootloader（fastboot）的重启目标。</para></summary>
     internal const string TegraBootloaderTarget = "bootloader";
 
-    /// <summary>Reboot target that boots the recovery image.
-    /// <para>启动 recovery 镜像的重启目标。</para></summary>
     internal const string TegraRecoveryTarget = "recovery";
 
-    /// <summary>Reboot target that forces recovery even when a system update is pending.
-    /// <para>即使有待处理的系统更新也强制进入 recovery 的重启目标。</para></summary>
     internal const string TegraForcedRecoveryTarget = "forced-recovery";
 
-    /// <summary>The three reboot targets the Tegra kernel implements, in the order the section presents them.
-    /// <para>Tegra 内核实现的重启目标，按分类呈现的顺序排列。</para></summary>
     internal static IReadOnlyList<string> TegraRebootTargets { get; } =
         [TegraBootloaderTarget, TegraRecoveryTarget, TegraForcedRecoveryTarget];
 
-    /// <summary>
-    /// The only reboot target that stops the device in RCM: the boot ROM reads the forced-recovery bit as a request
-    /// not to boot an image, so this is the software entry into the download mode.
-    /// <para>唯一让设备停在 RCM 的重启目标：boot ROM 把强制恢复位读作"不启动镜像"的请求，因此这就是下载模式的软件入口。</para>
-    /// </summary>
     internal const string TegraRcmEntryTarget = TegraForcedRecoveryTarget;
 
     /// <summary>
@@ -53,6 +40,7 @@ public sealed partial class FlashViewModel
         RegisterGate("NvidiaPane", FlashControlGate.BusyOnly("NvidiaPane"));
         RegisterGate("NvidiaRebootBootloaderButton", FlashControlGate.Tegra("NvidiaRebootBootloaderButton"));
         RegisterGate("NvidiaRebootRecoveryButton", FlashControlGate.Tegra("NvidiaRebootRecoveryButton"));
+        RegisterGate("NvidiaRebootForcedRecoveryButton", FlashControlGate.Tegra("NvidiaRebootForcedRecoveryButton"));
         RegisterGate("NvidiaEnterRcmButton", FlashControlGate.Tegra("NvidiaEnterRcmButton"));
     }
 
@@ -117,6 +105,11 @@ public sealed partial class FlashViewModel
     /// <summary>Reboots the selected Tegra device to recovery. <para>把所选 Tegra 设备重启到 recovery。</para></summary>
     internal void OnNvidiaRebootRecoveryClick(object? sender, RoutedEventArgs e) =>
         RunTegraReboot(TegraRecoveryTarget);
+
+    /// <summary>Reboots the selected Tegra device with the forced-recovery target.
+    /// <para>用 forced-recovery 目标重启所选 Tegra 设备。</para></summary>
+    internal void OnNvidiaRebootForcedRecoveryClick(object? sender, RoutedEventArgs e) =>
+        RunTegraReboot(TegraForcedRecoveryTarget);
 
     /// <summary>
     /// Steers a running Android endpoint into RCM, which is what makes the download chain reachable at all: the

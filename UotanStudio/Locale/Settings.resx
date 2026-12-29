@@ -81,6 +81,12 @@
   <data name="Settings_FlashDescription" xml:space="preserve">
     <value>Configure readback skips and protocol section visibility.</value>
   </data>
+  <data name="Settings_FlashExpertMode" xml:space="preserve">
+    <value>Professional mode</value>
+  </data>
+  <data name="Settings_FlashExpertModeHint" xml:space="preserve">
+    <value>Show advanced settings on the flash page.</value>
+  </data>
   <data name="Settings_ReadbackSkipPartitions" xml:space="preserve">
     <value>Skip partitions during readback</value>
   </data>

@@ -38,7 +38,7 @@
                     IsVisible="{Binding ResultText, Converter={StaticResource StringNotNullOrEmptyConverter}}">
                 <TextBlock Text="{Binding ResultText}" TextWrapping="Wrap" VerticalAlignment="Center" Opacity="0.85" />
             </Border>
-            <ScrollViewer HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding IsRecognized}" Margin="16,8,16,16">
+            <ScrollViewer Classes="smooth-scroll" HorizontalScrollBarVisibility="Disabled" IsVisible="{Binding IsRecognized}" Margin="16,8,16,16">
                 <ItemsControl ItemsSource="{Binding Fields}" Margin="4,8">
                     <ItemsControl.ItemTemplate>
                         <DataTemplate x:DataType="vm:PreloaderFieldRow">

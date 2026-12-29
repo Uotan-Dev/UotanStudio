@@ -2,10 +2,6 @@ using UotanStudio.Comm.Protocols.SpacemiT;
 
 namespace UotanStudio.ViewModels.Flash;
 
-/// <summary>
-/// The device and page facts a control's own availability condition is evaluated against.
-/// <para>控件自身可用性条件的判定依据，包含设备与页面事实。</para>
-/// </summary>
 internal readonly record struct FlashGateContext(
     FlashDeviceMode Mode,
     FlashDeviceKind Kind,
@@ -20,21 +16,6 @@ internal readonly record struct FlashGateContext(
     bool HasUnisocPackage = false,
     bool HasAmlogicPackage = false);
 
-/// <summary>
-/// One control's own availability condition: the control holds this object, and the page asks that control whether
-/// the selected device offers it.
-/// <para>单个控件自身的可用性条件：控件持有该对象，页面直接询问该控件是否被所选设备提供。</para>
-/// </summary>
-/// <remarks>
-/// Each factory below states one policy in the place the control is declared, so a control's requirement travels with
-/// the control rather than with a name-keyed table. The condition receives only the device snapshot, which keeps it
-/// independent of the page state that owns the enable intent. A gate never hides its control: a device that does not
-/// offer an action leaves that action visible and disabled, so every entry stays discoverable and only the section a
-/// device actually owns reports usable controls.
-/// <para>下面的每个工厂都在声明控件的地方给出对应策略，使控件的要求随控件本身而不是随按名称索引的表走。条件只接收设备快照，
-/// 因此与持有启用意图的页面状态保持独立。门控从不隐藏控件：设备不提供某个动作时，该动作保持可见并置灰，使每个入口都能被
-/// 发现，只有设备真正拥有的分类才呈现可用控件。</para>
-/// </remarks>
 internal sealed class FlashControlGate
 {
     private FlashControlGate(string name, Func<FlashGateContext, bool> isOffered, bool busyDisabled)
@@ -44,13 +25,10 @@ internal sealed class FlashControlGate
         BusyDisabled = busyDisabled;
     }
 
-    /// <summary>Name of the XAML control this gate belongs to. <para>该门控所属的 XAML 控件名。</para></summary>
     internal string Name { get; }
 
-    /// <summary>The condition the selected device has to satisfy. <para>所选设备必须满足的条件。</para></summary>
     internal Func<FlashGateContext, bool> IsOffered { get; }
 
-    /// <summary>Whether the page operation turns this control off. <para>页面操作运行期间是否关闭该控件。</para></summary>
     internal bool BusyDisabled { get; }
 
     /// <summary>
@@ -197,17 +175,13 @@ internal sealed class FlashControlGate
             (context.Mode == FlashDeviceMode.Fastboot && !context.IsSpacemiTFastboot), busyDisabled);
 
     /// <summary>
-    /// The boot-loader download: offered to the modes whose devices can load one, plus the SpacemiT gadget while it is
-    /// still in the BootROM download mode. Once that gadget runs the U-Boot stage there is no boot chain left to send —
-    /// the staging actions would be skipped — so the entry closes and the shared flash action opens.
-    /// No other transport accepts it.
-    /// <para>引导下载：提供给设备可加载引导的模式，外加仍处于 BootROM 下载模式的进迭时空 gadget。该 gadget 进入 U-Boot 阶段后
-    /// 已没有引导链可发（暂存动作会被跳过），因此该入口关闭、通用烧录动作打开。其余传输不接受该动作。</para>
+    /// Offers loader download to EDL, MTK, Rockchip, Allwinner FEL and pre-U-Boot SpacemiT devices.
+    /// <para>引导下载适用于高通、联发科、瑞芯微、全志 FEL 和尚未进入 U-Boot 的进迭时空设备。</para>
     /// </summary>
     internal static FlashControlGate LoaderOnly(string name, bool busyDisabled = false) => new(name,
         static context => ((context.Mode is FlashDeviceMode.Edl or FlashDeviceMode.Mtk or FlashDeviceMode.Rkdl) &&
                 context.Kind == FlashDeviceKind.Unknown) ||
-            (context.Mode == FlashDeviceMode.Sunxi && !context.IsSunxiFes) ||
+            (context.Mode == FlashDeviceMode.Sunxi && context.Kind == FlashDeviceKind.Sunxi && !context.IsSunxiFes) ||
             (context.Kind == FlashDeviceKind.Fastboot && context.IsSpacemiTFastboot &&
                 context.FastbootStage != SpacemiTBootStage.Uboot),
         busyDisabled);
@@ -226,16 +200,6 @@ internal sealed class FlashControlGate
                 (owner == FlashDeviceMode.Amlogic && context.Kind == FlashDeviceKind.Amlogic)) &&
             (owner != FlashDeviceMode.Rkdl || context.Stage != RockchipStage.Maskrom),
             busyDisabled);
-
-    /// <summary>
-    /// The Allwinner section and its controls: offered only to an Allwinner endpoint, which owns the only action set
-    /// that endpoint currently has.
-    /// <para>全志分类及其控件：只提供给全志端点，该端点当前拥有的动作集合仅此一处。</para>
-    /// </summary>
-    internal static FlashControlGate Sunxi(string name, bool busyDisabled = false) => new(name,
-        static context => context.Mode == FlashDeviceMode.Sunxi &&
-            context.Kind is FlashDeviceKind.Unknown or FlashDeviceKind.Sunxi,
-        busyDisabled);
 
     /// <summary>
     /// The UNISOC section and its controls: offered only to a UNISOC endpoint, which owns the action set that

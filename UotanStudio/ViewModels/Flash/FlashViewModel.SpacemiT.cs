@@ -15,23 +15,10 @@ namespace UotanStudio.ViewModels.Flash;
 /// </summary>
 public sealed partial class FlashViewModel
 {
-    /// <summary>The loaded SpacemiT package whose script drives both actions; <see langword="null"/> until a package
-    /// folder validates. <para>两个动作所依据的已加载进迭时空烧录包；包目录校验通过前为 <see langword="null"/>。</para></summary>
     private SpacemiTFlashPackage? _spacemiTPackage;
 
-    /// <summary>Whether a SpacemiT package is loaded, so the shared flash action knows it has a script to run.
-    /// <para>是否已加载进迭时空烧录包，使通用烧录动作知道有脚本可执行。</para></summary>
     internal bool HasSpacemiTPackage => _spacemiTPackage is not null;
 
-    /// <summary>
-    /// Whether the running section has no measurable overall fraction: the boot-chain section only stages two files into
-    /// RAM and hands over, so its transfers share no denominator and a percentage would restart from zero at each staged
-    /// file. Both overall bars scroll for the whole run instead of jumping, and the caption keeps the section's own
-    /// wording rather than the transport's diagnostic lines.
-    /// <para>本次运行的段落是否没有可度量的整体比例：引导链段落只把两个文件暂存进内存并移交，各次传输没有共同的分母，
-    /// 百分比会在每个暂存文件上从零重新开始。运行时两条总进度条持续滚动而不是来回跳动，说明文本保持该段落自己的措辞，
-    /// 而不是传输层的诊断行。</para>
-    /// </summary>
     private bool _overallScrolls;
 
     /// <summary>
@@ -171,8 +158,7 @@ public sealed partial class FlashViewModel
             FlashConfirmation = scope == SpacemiTFlashScope.BootChain
                 ? string.Empty
                 : SpacemiTFlashOptions.RequiredConfirmation,
-            RebootAfterFlash = scope == SpacemiTFlashScope.Storage &&
-                RebootRequested,
+            RebootAfterFlash = scope == SpacemiTFlashScope.Storage && this.RebootAfterFlash,
             VerifyAfterFlash = scope == SpacemiTFlashScope.Storage && this.VerifyAfterFlash
         };
         if (scope == SpacemiTFlashScope.Storage)

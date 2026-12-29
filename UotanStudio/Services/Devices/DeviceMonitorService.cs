@@ -2,6 +2,7 @@ using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Devices.Services;
 using UotanStudio.Comm.Knowledge.Ports;
 using UotanStudio.Comm.Protocols.Edl;
+using UotanStudio.Comm.Protocols.Mtk;
 using UotanStudio.Comm.Protocols.SpacemiT;
 
 namespace UotanStudio.Services.Devices;
@@ -73,6 +74,10 @@ public enum DeviceProtocolKind
     IpOverUsb,
     /// <summary>FTDI EEPROM-backed bridge chip; it carries no download protocol but exposes an editable configuration area.<para>FTDI EEPROM 型桥接芯片；不承载下载协议，但提供可编辑的配置区。</para></summary>
     Ftdi,
+    /// <summary>Huawei Kirin VCOM download endpoint.<para>华为麒麟 VCOM 下载端点。</para></summary>
+    Hisi,
+    /// <summary>USB Device Firmware Upgrade class endpoint.<para>USB 设备固件升级类端点。</para></summary>
+    Dfu,
 }
 
 /// <summary>
@@ -148,6 +153,7 @@ public sealed class DetectedDevice
     /// <summary>USB product ID, zero for non-USB endpoints.<para>USB 产品 ID，非 USB 端点为 0。</para></summary>
     /// <value>The USB product identifier.<para>USB 产品标识。</para></value>
     public ushort ProductId { get; init; }
+    internal MtkDeviceInfo? MtkIdentity { get; set; }
     internal string? BoundSerialPort { get; init; }
     internal UsbDeviceInfo? ServerUsb { get; init; }
     internal UsbDeviceInfo? UsbInfo => ServerUsb ?? Endpoint?.UsbInfo;
@@ -192,6 +198,8 @@ public sealed class DetectedDevice
         DeviceProtocolKind.WindowsPhone => "Windows Phone",
         DeviceProtocolKind.IpOverUsb => "IpOverUsb",
         DeviceProtocolKind.Ftdi => "FTDI",
+        DeviceProtocolKind.Hisi => "Kirin VCOM",
+        DeviceProtocolKind.Dfu => "DFU",
         _ => throw new ArgumentOutOfRangeException(nameof(Protocol), Protocol, "Unexpected protocol kind.")
     };
 }
@@ -213,11 +221,6 @@ public sealed partial class DeviceMonitorService : IDisposable
 
     private readonly DeviceController _controller;
 
-    /// <summary>
-    /// The controller that owns every device handle, exposed to the device collaborators in this assembly so none of
-    /// them has to keep a lease of its own. <para>持有全部设备句柄的控制器，供本程序集内的设备协作者使用，使它们无需各自
-    /// 持有租约。</para>
-    /// </summary>
     internal DeviceController Controller => _controller;
 
     /// <summary>Reads the device information of a selected DIAG endpoint with bounded read-only requests: the baseband

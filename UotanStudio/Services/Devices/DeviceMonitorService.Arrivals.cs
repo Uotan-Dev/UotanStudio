@@ -1,8 +1,6 @@
 using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Devices.BringUp;
-using UotanStudio.Comm.Devices.Services;
 using UotanStudio.Comm.Devices.Services.HandshakeEvidence;
-using UotanStudio.Comm.Protocols.Mtk;
 
 
 
@@ -12,12 +10,6 @@ namespace UotanStudio.Services.Devices;
 
 public sealed partial class DeviceMonitorService
 {
-    /// <summary>
-    /// Quality of each arrival signal; a later, more precise descriptor supersedes a coarser path signal for the
-    /// same physical device instead of starting a second handshake on the same short-lived port.
-    /// <para>各到达信号的质量；同一物理设备后续更精确的描述符会抢占较粗的路径信号，而不是在同一短暂端口上
-    /// 发起第二次握手。</para>
-    /// </summary>
     private static class ArrivalQuality
     {
         public const int ArrivalPath = 1;
@@ -60,26 +52,28 @@ public sealed partial class DeviceMonitorService
         {
             if (arrival.FallbackKey is { } fallback)
             {
-                var lease = await _controller.BringUpAsync(new DeviceBringUpSignal
+                var isPort = LooksLikeComPort(fallback);
+                var signal = new DeviceBringUpSignal
                 {
                     ProtocolToken = "mtk",
-                    Kind = LooksLikeComPort(fallback)
-                        ? DeviceArrivalKind.SerialPort
-                        : DeviceArrivalKind.UsbDevicePath,
+                    Kind = isPort ? DeviceArrivalKind.SerialPort : DeviceArrivalKind.UsbDevicePath,
                     Address = fallback,
                     BaudRate = AutomaticMtkBaudRate,
-                }, token).ConfigureAwait(false);
+                };
+                var port = isPort ? fallback : _controller.ResolveBoundSerialPort(new UsbDeviceInfo { DevicePath = fallback });
+                var lease = port is not null
+                    ? await _mtkConnections.HandshakePortAsync(port, ct => OpenMtkPortAsync((intent, openToken) =>
+                        _controller.BringUpAsync(signal with { Intent = intent }, openToken), ct), token)
+                        .ConfigureAwait(false)
+                    : await _controller.BringUpAsync(signal, token).ConfigureAwait(false);
                 if (lease is not null)
                 {
                     facts = facts.Union(HandshakeEvidenceAdapters.FromLease(lease));
-                    RememberMtkIdentity(arrival.StableKey, lease);
-                    if (!LooksLikeComPort(fallback))
+                    if (port is null)
                     {
                         await _mtkConnections.ParkArrivalLeaseAsync(lease, fallback, token).ConfigureAwait(false);
                     }
-                    return;
                 }
-
                 return;
             }
 
@@ -91,34 +85,30 @@ public sealed partial class DeviceMonitorService
                 Transport = DeviceTransportKind.Usb,
             };
 
-            var info = FindUsbInfoByKey(arrival.StableKey);
-            if (info is not null)
+            var info = arrival.UsbDescriptor ?? FindUsbInfoByKey(arrival.StableKey);
+            if (info is null || !ShouldHandshakeArrival(info))
             {
-                var vcom = await _mtkConnections.HandshakeVcomAsync(info, device, AutomaticMtkBaudRate, token)
-                    .ConfigureAwait(false);
-                if (vcom is not null)
-                {
-                    facts = facts.Union(HandshakeEvidenceAdapters.FromLease(vcom));
-                    RememberMtkIdentity(arrival.StableKey, vcom);
-                    return;
-                }
+                return;
+            }
+
+            var vcom = await _mtkConnections.HandshakeVcomAsync(info, device, AutomaticMtkBaudRate, token)
+                .ConfigureAwait(false);
+            if (vcom is not null)
+            {
+                facts = facts.Union(HandshakeEvidenceAdapters.FromLease(vcom));
+                return;
+            }
+            if (_controller.ResolveBoundSerialPort(info) is not null)
+            {
+                return;
             }
 
             var handshaken = await _mtkConnections.HandshakeAsync(device, token, info).ConfigureAwait(false);
             facts = facts.Union(HandshakeEvidenceAdapters.FromLease(handshaken));
-            RememberMtkIdentity(arrival.StableKey, handshaken);
         }
 
         return new DeviceArrivalWork(HandshakeAsync, _ => RefreshDeviceListAsync(), ResolveProfile(arrival),
             () => ProtocolHandshakeEvidence.FromFacts(facts));
-    }
-
-    private void RememberMtkIdentity(string stableKey, DeviceLease lease)
-    {
-        if (lease.TryGetSession<MtkSession>(out var session) && session.DeviceInfo is { } identity)
-        {
-            _mtkHandshakeIdentities[stableKey] = identity;
-        }
     }
 
     private DeviceArrivalWork BuildUnisocArrivalWork(DeviceArrival arrival)
@@ -254,11 +244,11 @@ public sealed partial class DeviceMonitorService
                 || key.StartsWith("adb:", StringComparison.Ordinal)
                 || key.StartsWith("hdc:", StringComparison.Ordinal));
 
-    /// <summary>Submits a USB arrival carrying full descriptors to the pipeline.</summary>
-    /// <param name="info">The USB descriptors carried by the arrival event.</param>
-    /// <param name="quality">Evidence quality of this arrival signal.</param>
-    /// <param name="observedAtUtc">Wall-clock instant the original USB event was received.</param>
-    /// <param name="observedTimestamp">Pipeline-clock instant the original USB event was received.</param>
+    /// <summary>Submits a USB arrival carrying full descriptors to the pipeline. <para>向流水线提交带有完整描述符的 USB 接入事件。</para></summary>
+    /// <param name="info">The USB descriptors carried by the arrival event. <para>接入事件携带的 USB 描述符。</para></param>
+    /// <param name="quality">Evidence quality of this arrival signal. <para>接入信号的证据质量。</para></param>
+    /// <param name="observedAtUtc">Wall-clock instant the original USB event was received. <para>收到原始 USB 事件时的系统时间。</para></param>
+    /// <param name="observedTimestamp">Pipeline-clock instant the original USB event was received. <para>收到原始 USB 事件时的流水线时钟读数。</para></param>
     internal void OnDeviceArrived(UsbDeviceInfo info, int quality,
         DateTimeOffset? observedAtUtc = null, long? observedTimestamp = null)
     {
@@ -268,17 +258,24 @@ public sealed partial class DeviceMonitorService
             return;
         }
 
-        _ = _arrivalPipeline.Submit(new DeviceArrival(
-            info.DeviceKey,
-            protocol,
-            quality,
-            NeedsHandshake(protocol.Value),
-            null,
-            ObservedAtUtc: observedAtUtc ?? DateTimeOffset.UtcNow,
-            ObservedTimestamp: observedTimestamp ?? DeviceArrival.CaptureTimestamp()));
+        _ = _arrivalPipeline.Submit(DescriptorArrival(info, protocol.Value, quality, observedAtUtc, observedTimestamp));
     }
 
-    /// <summary>Submits an OS arrival path to the pipeline using the canonical VID/PID classification.</summary>
+    internal static DeviceArrival DescriptorArrival(UsbDeviceInfo info, DeviceProtocolKind protocol, int quality,
+        DateTimeOffset? observedAtUtc = null, long? observedTimestamp = null) =>
+        new(info.DeviceKey,
+            protocol,
+            quality,
+            NeedsHandshake(protocol),
+            null,
+            ObservedAtUtc: observedAtUtc ?? DateTimeOffset.UtcNow,
+            ObservedTimestamp: observedTimestamp ?? DeviceArrival.CaptureTimestamp())
+        {
+            UsbDescriptor = info
+        };
+
+    /// <summary>Submits an OS arrival path to the pipeline using the canonical VID/PID classification.
+    /// <para>按统一的 VID/PID 分类向流水线提交系统接入路径。</para></summary>
     internal void OnArrivalPathArrived(string devicePath)
     {
         var observedAtUtc = DateTimeOffset.UtcNow;
@@ -301,7 +298,8 @@ public sealed partial class DeviceMonitorService
             observedTimestamp));
     }
 
-    /// <summary>Submits a bare COM port arrival using the canonical PnP hardware-id classification.</summary>
+    /// <summary>Submits a bare COM port arrival using the canonical PnP hardware-id classification.
+    /// <para>按即插即用硬件标识分类提交仅带 COM 端口的接入事件。</para></summary>
     internal void OnComPortArrivedForPipeline(string port)
     {
         var observedAtUtc = DateTimeOffset.UtcNow;
@@ -313,6 +311,16 @@ public sealed partial class DeviceMonitorService
         }
 
         var protocol = ProtocolKindFromToken(token);
+        if (protocol == DeviceProtocolKind.Mtk)
+        {
+            ScheduleChange();
+        }
+        if (protocol == DeviceProtocolKind.Hisi)
+        {
+            ScheduleChange();
+            return;
+        }
+
         if (protocol is null || !NeedsHandshake(protocol.Value))
         {
             return;

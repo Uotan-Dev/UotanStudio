@@ -1,7 +1,9 @@
 using System.ComponentModel;
+using System.Diagnostics;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Threading;
@@ -9,7 +11,7 @@ using Avalonia.VisualTree;
 using AvaloniaEdit.Document;
 using AvaloniaEdit.Rendering;
 using UotanStudio.ViewModels.Flash;
-using UotanStudio.ViewModels.Shell;
+using UotanStudio.Views.Behaviors;
 using UotanStudio.Views.Controls;
 
 namespace UotanStudio.Views.Flash;
@@ -25,54 +27,19 @@ namespace UotanStudio.Views.Flash;
 /// </remarks>
 public partial class FlashView : UserControl
 {
-    /// <summary>
-    /// Page inset on both sides; kept in sync with the <c>FlashLayout</c> margin.
-    /// <para>页面左右留白，与 <c>FlashLayout</c> 的 Margin 保持一致。</para>
-    /// </summary>
     private const double PageMargin = 12;
-    /// <summary>The gap between panes. <para>栏位之间的间距。</para></summary>
     private const double PaneGap = 12;
-    /// <summary>
-    /// Fixed action-pane width, sized so the widest check-box pair still fits on one line with the two-column grid;
-    /// resizing narrows the log and the list instead of this pane.
-    /// <para>操作栏固定宽度：按「最宽的两个复选框同行」取值（复选框网格因此保持两列对齐），
-    /// 窗口变窄时不再压缩它，只压缩日志和列表。</para>
-    /// </summary>
     private const double ActionPaneWidth = 320;
     private const double MinimumLogWidth = 340;
     private const double MinimumListWidth = 360;
-    /// <summary>
-    /// Width ratio between the log and the partition list on wide screens; the middle list gets the larger share and
-    /// both shrink proportionally before the fixed action pane does.
-    /// <para>宽屏时日志与分区列表的宽度比；中间列表分得更多，日志与列表按此比例先被压缩。</para>
-    /// </summary>
     private const double WideLogShare = 1;
     private const double WideListShare = 2.5;
 
-    /// <summary>
-    /// Minimum page width for the three-column layout with the log on the left; below it the log moves under the
-    /// list. The threshold is derived from the log's minimum width so both stay in step.
-    /// <para>使用「日志在左」三栏布局所需的最小页面宽度；低于该宽度时日志移到分区列表下方。
-    /// 阈值由日志的最小宽度反推，日志最小宽度一变，切换点随之变化，不会出现三栏比窄屏更挤的情况。</para>
-    /// </summary>
     private const double WideMinimumWidth =
         ((MinimumLogWidth * (WideLogShare + WideListShare)) / WideLogShare) +
         (PaneGap * 2) + ActionPaneWidth + (PageMargin * 2);
-    /// <summary>
-    /// Height ratio between the list area and the log area in the stacked layout: the list's row capacity comes first.
-    /// <para>窄屏时列表区域与日志区域的高度比例：优先保证列表能显示的行数，日志只占下方较小一段。</para>
-    /// </summary>
-    /// <summary>
-    /// Fixed height of the partition table area in the stacked layout: 700 px.
-    /// <para>堆叠布局中分区表格区域的固定高度：700 px。</para>
-    /// </summary>
     private const double StackedListHeight = 700;
     private const double StackedLogMinimumHeight = 400;
-    /// <summary>
-    /// Wrap threshold for the package bar: below this width the buttons move under the path box so the box keeps
-    /// a usable width.
-    /// <para>刷机包一行放不下时的换行阈值：低于该宽度时按钮移到路径框下方，避免路径框被压成窄条。</para>
-    /// </summary>
     private const double MinimumPackageRowWidth = 630;
 
     private readonly FlashViewModel _model = new();
@@ -93,8 +60,6 @@ public partial class FlashView : UserControl
         LogBox.TextArea.SelectionChanged += OnLogBoxSelectionChanged;
         LogBox.Document.Text = _model.LogText;
         _model.PropertyChanged += OnModelPropertyChanged;
-        AvbDisableCommandBox.ItemsSource = AvbToolViewModel.AvailableDisableCommands[..3];
-        AvbDisableCommandBox.SelectedIndex = 0;
         DataContext = _model;
         _model.Attach(this);
         AttachedToVisualTree += (_, _) => _model.OnAttached();
@@ -102,9 +67,90 @@ public partial class FlashView : UserControl
         SizeChanged += (_, _) => UpdateResponsiveLayout();
         UpdateResponsiveLayout();
 
+        PartitionGrid.TemplateApplied += (_, e) =>
+        {
+            StopPartitionScroll();
+            _partitionRows = e.NameScope.Find<DataGridRowsPresenter>("PART_RowsPresenter");
+            _partitionScrollBar = e.NameScope.Find<ScrollBar>("PART_VerticalScrollbar");
+        };
+        PartitionGrid.AddHandler(PointerWheelChangedEvent, OnPartitionWheel, RoutingStrategies.Tunnel);
+        PartitionGrid.AddHandler(PointerPressedEvent, (_, _) => StopPartitionScroll(), RoutingStrategies.Tunnel);
+        PartitionGrid.AddHandler(KeyDownEvent, (_, _) => StopPartitionScroll(), RoutingStrategies.Tunnel);
+        PartitionGrid.DetachedFromVisualTree += (_, _) => StopPartitionScroll();
+
         PartitionGrid.AddHandler(RequestBringIntoViewEvent, static (_, e) => e.Handled = true);
         PartitionPane.AddHandler(RequestBringIntoViewEvent, static (_, e) => e.Handled = true);
         PageScroll.AddHandler(RequestBringIntoViewEvent, static (_, e) => e.Handled = true, RoutingStrategies.Tunnel);
+    }
+
+    private readonly EditorSmoothScrollBehavior.SmoothScrollState _partitionScroll = new();
+    private DataGridRowsPresenter? _partitionRows;
+    private ScrollBar? _partitionScrollBar;
+    private long _partitionScrollTick;
+    private int _partitionGestureId;
+    private bool _partitionFramePending;
+
+    private void StopPartitionScroll() => _partitionScrollTick = 0;
+
+    private void OnPartitionWheel(object? sender, PointerWheelEventArgs e)
+    {
+        var delta = e.Delta;
+        if (e.KeyModifiers != KeyModifiers.None || delta.X != 0 || delta.Y == 0 ||
+            Math.Abs(delta.Y - Math.Truncate(delta.Y)) > 0.000001 || _partitionRows is null ||
+            _partitionScrollBar is not { IsVisible: true, Maximum: > 0 } bar ||
+            (delta.Y > 0 ? bar.Value <= 0 : bar.Value >= bar.Maximum) ||
+            TopLevel.GetTopLevel(PartitionGrid) is not { } topLevel)
+        {
+            StopPartitionScroll();
+            return;
+        }
+
+        if (_partitionScrollTick == 0)
+        {
+            _partitionScroll.Reset(new Vector(0, bar.Value));
+            _partitionGestureId = ScrollGestureEventArgs.GetNextFreeId();
+            _partitionScrollTick = Stopwatch.GetTimestamp();
+            if (!_partitionFramePending)
+            {
+                _partitionFramePending = true;
+                topLevel.RequestAnimationFrame(AdvancePartitionScroll);
+            }
+        }
+
+        _partitionScroll.AddWheelDelta(delta, new Vector(0, bar.Maximum));
+        e.Handled = true;
+    }
+
+    private void AdvancePartitionScroll(TimeSpan _)
+    {
+        _partitionFramePending = false;
+        if (_partitionScrollTick == 0 || _partitionRows is null ||
+            _partitionScrollBar is not { IsVisible: true, Maximum: > 0 } bar ||
+            TopLevel.GetTopLevel(PartitionGrid) is not { } topLevel)
+        {
+            StopPartitionScroll();
+            return;
+        }
+
+        var now = Stopwatch.GetTimestamp();
+        var elapsed = Stopwatch.GetElapsedTime(_partitionScrollTick, now).TotalSeconds;
+        _partitionScrollTick = now;
+        _partitionScroll.ClampTarget(new Vector(0, bar.Maximum));
+        var current = new Vector(0, bar.Value);
+        _partitionScroll.Offset = current;
+        var next = _partitionScroll.Advance(elapsed, out var active);
+
+        var gesture = new ScrollGestureEventArgs(_partitionGestureId, next - current);
+        _partitionRows.RaiseEvent(gesture);
+        if (active && gesture.Handled && _partitionScrollTick != 0)
+        {
+            _partitionFramePending = true;
+            topLevel.RequestAnimationFrame(AdvancePartitionScroll);
+        }
+        else
+        {
+            StopPartitionScroll();
+        }
     }
 
     private void UpdateResponsiveLayout()
@@ -372,79 +418,45 @@ public partial class FlashView : UserControl
     private void OnReadInfoClick(object? sender, RoutedEventArgs e) => _model.OnReadInfoClick(sender, e);
     private void OnReadPartitionTableClick(object? sender, RoutedEventArgs e) =>
         _model.OnReadPartitionTableClick(sender, e);
-    private string? _operationDevice;
-
-    private void OnOperationMenuOpening(object? sender, EventArgs e)
-    {
-        if (sender is not MenuFlyout menu)
-        {
-            return;
-        }
-
-        _operationDevice = _model.OperationDeviceKey;
-        foreach (var item in menu.Items.OfType<MenuItem>())
-        {
-            item.IsEnabled = item.Tag is string action && _model.CanRunExtra(action, _operationDevice);
-        }
-    }
-
-    private async void OnOperationMenuClick(object? sender, RoutedEventArgs e)
-    {
-        if (sender is not MenuItem { Tag: string action } || !_model.CanRunExtra(action, _operationDevice))
-        {
-            return;
-        }
-
-        switch (action)
-        {
-            case "LoaderRow": await _model.TryLoadBootFromLoaderRowAsync(); break;
-            case "SlotSetA": _model.OnSlotSetAClick(sender, e); break;
-            case "SlotSetB": _model.OnSlotSetBClick(sender, e); break;
-            case "SlotResetCurrent": _model.OnSlotResetCurrentClick(sender, e); break;
-            case "RkLbaWrite": _model.OnRkLbaWriteClick(sender, e); break;
-            case "RkGetStorage": _model.OnRkGetStorageClick(sender, e); break;
-            case "RkTestDevice": _model.OnRkTestDeviceClick(sender, e); break;
-            case "RkUserSectorMap": _model.OnRkUserSectorMapClick(sender, e); break;
-            case "EdlReadLun": _model.OnEdlReadLunClick(sender, e); break;
-            case "EdlPartitionDigest": _model.OnEdlPartitionDigestClick(sender, e); break;
-            case "RkLbaRead": _model.OnRkLbaReadClick(sender, e); break;
-            case "RkEraseSectors": _model.OnRkEraseSectorsClick(sender, e); break;
-            case "RkEraseUserData": _model.OnRkEraseUserDataClick(sender, e); break;
-            case "RkEraseSystem": _model.OnRkEraseSystemClick(sender, e); break;
-            case "RkEraseFlash": _model.OnRkEraseFlashClick(sender, e); break;
-            case "RkLowerFormat": _model.OnRkLowerFormatClick(sender, e); break;
-        }
-    }
-
     private void OnFlashSelectedClick(object? sender, RoutedEventArgs e) => _model.OnFlashSelectedClick(sender, e);
+    private void OnFlashEdlBundleClick(object? sender, RoutedEventArgs e) => _model.OnFlashEdlBundleClick(sender, e);
     private void OnEraseSelectedClick(object? sender, RoutedEventArgs e) => _model.OnEraseSelectedClick(sender, e);
 
+    private void OnSlotSetBClick(object? sender, RoutedEventArgs e) => _model.OnSlotSetBClick(sender, e);
     private void OnCancelFlashClick(object? sender, RoutedEventArgs e) => _model.OnCancelFlashClick(sender, e);
     private void OnRootFileSourceChanged(object? sender, SelectionChangedEventArgs e) => _model.OnRootFileSourceChanged(sender, e);
     private void OnReadbackSelectedClick(object? sender, RoutedEventArgs e) => _model.OnReadbackSelectedClick(sender, e);
     private void OnChooseRootPackageClick(object? sender, RoutedEventArgs e) => _model.OnChooseRootPackageClick(sender, e);
-    private void OnChooseMtkEmiClick(object? sender, RoutedEventArgs e) => _model.OnChooseMtkEmiClick(sender, e);
-    private void OnChooseMtkKeyDirClick(object? sender, RoutedEventArgs e) => _model.OnChooseMtkKeyDirClick(sender, e);
-    private void OnChooseMtkAuthFileClick(object? sender, RoutedEventArgs e) => _model.OnChooseMtkAuthFileClick(sender, e);
+    private void OnMtkFlashClick(object? sender, RoutedEventArgs e) => _model.OnMtkFlashClick(sender, e);
+    private void OnMtkReadbackClick(object? sender, RoutedEventArgs e) => _model.OnMtkReadbackClick(sender, e);
+    private void OnMtkEraseClick(object? sender, RoutedEventArgs e) => _model.OnMtkEraseClick(sender, e);
+    private void OnMtkSetSpeedClick(object? sender, RoutedEventArgs e) => _model.OnMtkSetSpeedClick(sender, e);
+    private void OnMtkRebootClick(object? sender, RoutedEventArgs e) => _model.OnMtkRebootClick(sender, e);
     private void OnMtkXmlPropertyQueryClick(object? sender, RoutedEventArgs e) => _model.OnMtkXmlPropertyQueryClick(sender, e);
-    private void OnEdlChooseProgrammerClick(object? sender, RoutedEventArgs e) => _model.OnEdlChooseProgrammerClick(sender, e);
     private void OnEdlChooseSignatureClick(object? sender, RoutedEventArgs e) => _model.OnEdlChooseSignatureClick(sender, e);
-    private void OnEdlClearSignatureClick(object? sender, RoutedEventArgs e) => _model.OnEdlClearSignatureClick(sender, e);
     private void OnEdlProgrammerPickChanged(object? sender, SelectionChangedEventArgs e) => _model.OnEdlProgrammerPickChanged(sender, e);
+    private void OnEdlReadLunClick(object? sender, RoutedEventArgs e) => _model.OnEdlReadLunClick(sender, e);
     private void OnEdlSetBootableClick(object? sender, RoutedEventArgs e) => _model.OnEdlSetBootableClick(sender, e);
-    private void OnEdlRebootTargetClick(object? sender, RoutedEventArgs e) => _model.OnEdlRebootTargetClick(sender, e);
-    private void OnEdlBootImageClick(object? sender, RoutedEventArgs e) => _model.OnEdlBootImageClick(sender, e);
+    private void OnEdlPartitionDigestClick(object? sender, RoutedEventArgs e) => _model.OnEdlPartitionDigestClick(sender, e);
     private void OnExtractSelectedClick(object? sender, RoutedEventArgs e) => _model.OnExtractSelectedClick(sender, e);
     private void OnBuildWiredPackageClick(object? sender, RoutedEventArgs e) => _model.OnBuildWiredPackageClick(sender, e);
+    private void OnSlotResetCurrentClick(object? sender, RoutedEventArgs e) => _model.OnSlotResetCurrentClick(sender, e);
+    private void OnSlotSetAClick(object? sender, RoutedEventArgs e) => _model.OnSlotSetAClick(sender, e);
     private void OnRkEnterMaskromClick(object? sender, RoutedEventArgs e) => _model.OnRkEnterMaskromClick(sender, e);
     private void OnRkExportConfigClick(object? sender, RoutedEventArgs e) => _model.OnRkExportConfigClick(sender, e);
+    private void OnRkTestDeviceClick(object? sender, RoutedEventArgs e) => _model.OnRkTestDeviceClick(sender, e);
+    private void OnRkGetStorageClick(object? sender, RoutedEventArgs e) => _model.OnRkGetStorageClick(sender, e);
     private void OnRkSwitchStorageClick(object? sender, RoutedEventArgs e) => _model.OnRkSwitchStorageClick(sender, e);
-    private void OnSunxiChooseFes1Click(object? sender, RoutedEventArgs e) => _model.OnSunxiChooseFes1Click(sender, e);
-    private void OnSunxiChooseUbootClick(object? sender, RoutedEventArgs e) => _model.OnSunxiChooseUbootClick(sender, e);
-    private void OnSunxiChooseDtbClick(object? sender, RoutedEventArgs e) => _model.OnSunxiChooseDtbClick(sender, e);
-    private void OnSunxiChooseSysConfigClick(object? sender, RoutedEventArgs e) => _model.OnSunxiChooseSysConfigClick(sender, e);
-    private void OnSunxiChooseBoardConfigClick(object? sender, RoutedEventArgs e) => _model.OnSunxiChooseBoardConfigClick(sender, e);
+    private void OnRkEraseFlashClick(object? sender, RoutedEventArgs e) => _model.OnRkEraseFlashClick(sender, e);
+    private void OnRkEraseSystemClick(object? sender, RoutedEventArgs e) => _model.OnRkEraseSystemClick(sender, e);
+    private void OnRkLowerFormatClick(object? sender, RoutedEventArgs e) => _model.OnRkLowerFormatClick(sender, e);
+    private void OnRkEraseUserDataClick(object? sender, RoutedEventArgs e) => _model.OnRkEraseUserDataClick(sender, e);
+    private void OnRkUserSectorMapClick(object? sender, RoutedEventArgs e) => _model.OnRkUserSectorMapClick(sender, e);
+    private void OnRkLbaReadClick(object? sender, RoutedEventArgs e) => _model.OnRkLbaReadClick(sender, e);
+    private void OnRkLbaWriteClick(object? sender, RoutedEventArgs e) => _model.OnRkLbaWriteClick(sender, e);
+    private void OnRkEraseSectorsClick(object? sender, RoutedEventArgs e) => _model.OnRkEraseSectorsClick(sender, e);
     private void OnNvidiaRebootBootloaderClick(object? sender, RoutedEventArgs e) => _model.OnNvidiaRebootBootloaderClick(sender, e);
     private void OnNvidiaRebootRecoveryClick(object? sender, RoutedEventArgs e) => _model.OnNvidiaRebootRecoveryClick(sender, e);
+    private void OnNvidiaRebootForcedRecoveryClick(object? sender, RoutedEventArgs e) => _model.OnNvidiaRebootForcedRecoveryClick(sender, e);
     private void OnNvidiaEnterRcmClick(object? sender, RoutedEventArgs e) => _model.OnNvidiaEnterRcmClick(sender, e);
 }

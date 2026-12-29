@@ -20,23 +20,14 @@ namespace UotanStudio.ViewModels.Flash;
 /// </summary>
 public sealed partial class FlashViewModel
 {
-    /// <summary>Cooperative bound for one UNISOC status query, matching the monitor's own bound.
-    /// <para>单次紫光展锐状态查询的协作式时限，与监视服务自身的时限一致。</para></summary>
     private const int UnisocStatusTimeoutMs = 5000;
 
-    /// <summary>Byte offset of the PAC magic word inside the package header.
-    /// <para>包头内 PAC 魔数字的偏移。</para></summary>
     private const int UnisocPacMagicOffset = 2116;
 
-    /// <summary>Header bytes a PAC probe must read to reach the magic word.
-    /// <para>PAC 探测必须读取以到达魔数字的头部长度。</para></summary>
     private const int UnisocPacProbeLength = 2124;
 
-    /// <summary>Grid command of every PAC step that writes a payload. <para>每个写入负载的 PAC 步骤的网格命令。</para></summary>
     private const string UnisocFlashCommand = "flash";
 
-    /// <summary>Grid command of every PAC step that erases without a payload.
-    /// <para>每个不含负载的擦除 PAC 步骤的网格命令。</para></summary>
     private const string UnisocEraseCommand = "erase";
 
     /// <summary>Status line of the Unisoc section; the stage readout and every operation write it.
@@ -54,28 +45,14 @@ public sealed partial class FlashViewModel
     [ObservableProperty]
     private int _unisocFlashModeIndex = 1;
 
-    internal static bool CanRepartition(IEnumerable<FlashPartitionEntry> rows)
-    {
-        var images = rows.Where(row => !row.IsScriptStep && !row.IsDestructiveErase);
-        return images.Any() && images.All(row => row.IsSelected && !string.IsNullOrWhiteSpace(row.Name));
-    }
+    internal UnisocCompletionMode UnisocCompletion => RebootAfterFlash ? UnisocCompletionMode.Reboot : UnisocCompletionMode.PowerOff;
 
-    /// <summary>Whether the loaded package is a UNISOC PAC whose plan owns the grid rows.
-    /// <para>已加载的包是否为其计划拥有网格行的紫光展锐 PAC。</para></summary>
     private bool _unisocPackage;
 
-    /// <summary>The PAC rows the user pointed at an external image file, so the run writes that file instead of the
-    /// packaged payload; cleared whenever the package is reloaded.
-    /// <para>用户指向外部镜像文件的 PAC 行，运行时就写入该文件而不是包内负载；包重新加载时清空。</para></summary>
     private readonly HashSet<FlashPartitionEntry> _unisocExternalRows = [];
 
-    /// <summary>Whether the selected endpoint answers as FDL2, which the storage actions require.
-    /// <para>所选端点是否以 FDL2 应答；存储动作都要求该阶段。</para></summary>
     private bool _unisocIsFdl2;
 
-    /// <summary>Status the selected endpoint answered most recently, kept per device key so re-selecting the same
-    /// endpoint republishes it without another handshake.
-    /// <para>所选端点最近一次应答的状态，按设备键保存，使重新选中同一端点时直接重发而无需再次握手。</para></summary>
     private (string Key, UnisocDeviceStatus Status)? _unisocStatusCache;
 
     /// <summary>
@@ -150,7 +127,7 @@ public sealed partial class FlashViewModel
     /// <summary>
     /// Reports whether the file is a UNISOC PAC package: the <c>.pac</c> extension is accepted without opening the
     /// file, any other name must carry the package magic word at the fixed header offset.
-    /// <para>判断文件是否为紫光展锐 PAC 包：<c>.pac</code> 扩展名不经打开文件即接受，其他名称必须在固定头部偏移处
+    /// <para>判断文件是否为紫光展锐 PAC 包：<c>.pac</c> 扩展名不经打开文件即接受，其他名称必须在固定头部偏移处
     /// 携带包魔数字。</para>
     /// </summary>
     private static async Task<bool> IsUnisocPackageFileAsync(string path, CancellationToken cancellationToken)
@@ -302,6 +279,8 @@ public sealed partial class FlashViewModel
             {
                 IsScriptStep = false,
                 IsDestructiveErase = image.EraseOnly,
+                PackageTarget = FlashTarget.Unisoc,
+                RequiresNativeTransport = true,
                 Name = image.Name,
                 StorageMedium = DescribeUnisocStorageMedium(image.FlashType),
                 Command = image.EraseOnly ? UnisocEraseCommand : UnisocFlashCommand,
@@ -336,6 +315,8 @@ public sealed partial class FlashViewModel
             IsSelected = true,
             Name = command,
             StorageMedium = string.Empty,
+            PackageTarget = FlashTarget.Unisoc,
+            RequiresNativeTransport = true,
             Command = command,
             Offset = string.Format(CultureInfo.InvariantCulture, "0x{0:X8}", address),
             Size = FormatByteSize(entry.Length),
@@ -351,7 +332,7 @@ public sealed partial class FlashViewModel
     /// <para>给出包声明的存储介质：按包内 XML 头注释，scheme 的 <c>FlashTypeID</c> 为 <c>1</c> 表示 Nand flash、
     /// <c>0</c> 表示 Nor flash，其它取值按原样上报，绝不把未知介质错标为这两种之一。</para>
     /// </summary>
-    /// <param name="flashType">The declared <c>FlashTypeID</c>. <para>声明的 <c>FlashTypeID</c>。</param>
+    /// <param name="flashType">The declared <c>FlashTypeID</c>. <para>声明的 <c>FlashTypeID</c>。</para></param>
     /// <returns>The medium label. <para>介质标签。</para></returns>
     private static string DescribeUnisocStorageMedium(int flashType) => flashType switch
     {
@@ -409,7 +390,7 @@ public sealed partial class FlashViewModel
     /// <para>按产品列表的呈现方式把 scheme 的 <c>Block/Base</c> 格式化为十六进制字面量。</para>
     /// </summary>
     /// <param name="offset">The declared base. <para>声明的基址。</para></param>
-    /// <returns>The hexadecimal text. <para>十六进制文本。</returns>
+    /// <returns>The hexadecimal text. <para>十六进制文本。</para></returns>
     private static string FormatUnisocBase(long offset) =>
         string.Format(CultureInfo.InvariantCulture, "0x{0:X}", offset);
 
@@ -420,8 +401,8 @@ public sealed partial class FlashViewModel
     /// <para>描述一个 PAC 行的大小列：条目携带负载时用负载长度，否则用 scheme 声明的 <c>Block/Size</c>，使擦除操作
     /// 仍显示其寻址范围，而未声明（<c>0x0</c>）的范围保持空白，与列表的渲染一致。</para>
     /// </summary>
-    /// <param name="image">The plan entry. <para>计划条目。</param>
-    /// <returns>The size text, or an empty string when no extent is known. <para>大小文本；范围未知时为空字符串。</returns>
+    /// <param name="image">The plan entry. <para>计划条目。</para></param>
+    /// <returns>The size text, or an empty string when no extent is known. <para>大小文本；范围未知时为空字符串。</para></returns>
     private static string DescribeUnisocEntrySize(UnisocFlashImage image)
     {
         if (image.DeclaredSize > 0)
@@ -438,7 +419,7 @@ public sealed partial class FlashViewModel
     /// 用户可以尝试打开的绝对路径。</para>
     /// </summary>
     /// <param name="fileName">The packaged file name. <para>包内文件名。</para></param>
-    /// <returns>The prefixed label. <para>带前缀的标签。</returns>
+    /// <returns>The prefixed label. <para>带前缀的标签。</para></returns>
     private static string FormatUnisocPackagedFileName(string fileName) =>
         string.Format(CultureInfo.InvariantCulture, "PAC:{0}", fileName);
 
@@ -477,65 +458,19 @@ public sealed partial class FlashViewModel
         }
 
         var language = _localizer;
+        var completion = UnisocCompletion;
         var mode = UnisocFlashModeIndex switch
         {
             0 => UnisocFlashMode.KeepData,
             2 => UnisocFlashMode.FullErase,
             _ => UnisocFlashMode.PartitionErase,
         };
-        var layoutBox = Field<ComboBox>("UnisocLayoutBox");
-        var format = layoutBox.SelectedIndex switch
-        {
-            0 => UnisocRepartitionFormat.Unspecified,
-            1 => UnisocRepartitionFormat.DirectMiB,
-            2 => UnisocRepartitionFormat.VendorExtTable,
-            _ => (UnisocRepartitionFormat?)null
-        };
-        if (format is null)
-        {
-            return;
-        }
-
-        var rebuild = format != UnisocRepartitionFormat.Unspecified;
         var frozenPackage = _loadedPath;
         var frozenRows = Partitions.Where(row => !row.IsScriptStep && row.IsSelected).ToArray();
         if (frozenRows.Length == 0)
         {
             AppendLog(language.GetString("Flash_NoPartitionSelected"));
             return;
-        }
-
-        if (rebuild)
-        {
-            layoutBox.SelectedIndex = 0;
-            if (!CanRepartition(Partitions))
-            {
-                AppendLog(language.GetString("Flash_RepartitionIncomplete"));
-                return;
-            }
-
-            _confirming = true;
-            try
-            {
-                var formatName = language.GetString(format == UnisocRepartitionFormat.DirectMiB
-                    ? "Flash_DirectLayout" : "Flash_VendorLayout");
-                if (!await DialogService.ConfirmDangerousAsync(owner, new DangerousConfirmRequest
-                {
-                    TabTitle = language.GetString("Flash_Unisoc"),
-                    Title = language.GetString("Flash_Repartition"),
-                    Detail = string.Format(CultureInfo.CurrentCulture, language.GetString("Flash_RepartitionConfirm"),
-                        frozenPackage, formatName),
-                    ConfirmWord = UnisocFlashOptions.RepartitionConfirmationPhrase,
-                    DeviceIdentifier = frozenIdentity
-                }).ConfigureAwait(true))
-                {
-                    return;
-                }
-            }
-            finally
-            {
-                _confirming = false;
-            }
         }
 
         if (mode == UnisocFlashMode.FullErase)
@@ -566,10 +501,7 @@ public sealed partial class FlashViewModel
             Mode = mode,
             FlashConfirmation = UnisocFlashOptions.ConfirmationPhrase,
             WipeConfirmation = mode == UnisocFlashMode.FullErase ? UnisocFlashOptions.WipeConfirmationPhrase : null,
-            Completion = RebootRequested ? UnisocCompletionMode.Reboot : UnisocCompletionMode.PowerOff,
-            ApplyRepartition = rebuild,
-            RepartitionFormat = format.Value,
-            RepartitionConfirmation = rebuild ? UnisocFlashOptions.RepartitionConfirmationPhrase : null,
+            Completion = completion,
         };
         bool confirmed;
         _confirming = true;
@@ -594,7 +526,6 @@ public sealed partial class FlashViewModel
         if (SelectedDevice is not { Key: var currentKey } ||
             !string.Equals(currentKey, frozenDeviceKey, StringComparison.Ordinal) ||
             PackagePath != frozenPackage || _loadedPath != frozenPackage ||
-            (rebuild && !CanRepartition(Partitions)) ||
             !frozenRows.SequenceEqual(Partitions.Where(row => !row.IsScriptStep && row.IsSelected)))
         {
             AppendLog(_localizer.GetString("Flash_PackageChanged"));
@@ -822,6 +753,7 @@ public sealed partial class FlashViewModel
             var rows = targets.Select(target => new FlashPartitionEntry
             {
                 IsScriptStep = false,
+                PackageTarget = FlashTarget.Unisoc,
                 Name = target.Name,
                 Offset = target.Offset is { } offset ? FormatByteSize(offset) : string.Empty,
                 Size = target.Length is { } length ? FormatByteSize(length)

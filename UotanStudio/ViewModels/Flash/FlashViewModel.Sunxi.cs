@@ -1,6 +1,5 @@
 using System.Globalization;
 using Avalonia.Controls;
-using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using CommunityToolkit.Mvvm.ComponentModel;
 using UotanStudio.Comm.Protocols.Sunxi;
@@ -22,52 +21,17 @@ namespace UotanStudio.ViewModels.Flash;
 /// </summary>
 public sealed partial class FlashViewModel
 {
-    /// <summary>Cooperative bound for one Sunxi status query, matching the monitor's own bound.
-    /// <para>单次全志状态查询的协作式时限，与监视服务自身的时限一致。</para></summary>
     private const int SunxiStatusTimeoutMs = 5000;
 
-    /// <summary>Byte size of one Sunxi MBR sector; the plan's first sectors count in these units.
-    /// <para>Sunxi MBR 单扇区的字节大小；计划中的首扇区以该单位计数。</para></summary>
     private const long SunxiSectorSize = 512;
-
-    /// <summary>First-stage loader image chosen for the service switch; empty while none is chosen.
-    /// <para>为服务切换所选的一级加载器镜像；未选择时为空。</para></summary>
-    [ObservableProperty]
-    private string _sunxiFes1Path = string.Empty;
-
-    /// <summary>Service payload chosen for the service switch; empty while none is chosen.
-    /// <para>为服务切换所选的服务负载；未选择时为空。</para></summary>
-    [ObservableProperty]
-    private string _sunxiUbootPath = string.Empty;
 
     /// <summary>Status line of the Sunxi section; the identity readout and every operation write it.
     /// <para>全志分类的状态行；身份读取与每个操作都会写入。</para></summary>
     [ObservableProperty]
     private string _sunxiStatusText = string.Empty;
 
-    /// <summary>Device tree uploaded into the service slot before U-Boot; empty when the image embeds one.
-    /// <para>在执行 U-Boot 前上传到服务槽位的设备树；镜像自带时为空。</para></summary>
-    [ObservableProperty]
-    private string _sunxiDtbPath = string.Empty;
-
-    /// <summary>Compiled system configuration uploaded into its service slot; empty skips it.
-    /// <para>上传到服务槽位的编译后系统配置；为空时跳过。</para></summary>
-    [ObservableProperty]
-    private string _sunxiSysConfigPath = string.Empty;
-
-    /// <summary>Board configuration uploaded into its service slot; empty skips it.
-    /// <para>上传到服务槽位的板级配置；为空时跳过。</para></summary>
-    [ObservableProperty]
-    private string _sunxiBoardConfigPath = string.Empty;
-
-    /// <summary>Whether the loaded package is an Allwinner IMAGEWTY image whose plan owns the grid rows; the
-    /// shared flash action reads the package from the page-wide package path.
-    /// <para>已加载的包是否为其计划拥有网格行的 IMAGEWTY 全志镜像；通用烧录动作从页面级包路径读取该包。</para></summary>
     private bool _sunxiPackage;
 
-    /// <summary>Status the selected endpoint answered most recently, kept per device key so re-selecting the same
-    /// endpoint republishes it without another handshake; the refresh button clears it.
-    /// <para>所选端点最近一次应答的状态，按设备键保存，使重新选中同一端点时直接重发而无需再次握手；刷新按钮会将其清除。</para></summary>
     private (string Key, SunxiDeviceStatus Status)? _sunxiStatusCache;
 
     /// <summary>Selected erase mode index: full erase, partition erase, no erase or keep user data.
@@ -75,38 +39,64 @@ public sealed partial class FlashViewModel
     [ObservableProperty]
     private int _sunxiFlashModeIndex = 2;
 
+    internal SunxiToolMode SunxiCompletion => RebootAfterFlash ? SunxiToolMode.Reboot : SunxiToolMode.PowerOff;
 
     private bool _sunxiIsFes;
 
-    partial void OnSunxiFes1PathChanged(string value) => UpdateSunxiBootButton();
+    internal readonly record struct SunxiBootFiles(string Fes1, string Uboot, string? Dtb, string? SysConfig,
+        string? BoardConfig);
 
-    partial void OnSunxiUbootPathChanged(string value) => UpdateSunxiBootButton();
+    internal static string? SunxiBootCommand(string? command) => command?.Trim().ToUpperInvariant() switch
+    {
+        "FSE1" or "FES1" => "FES1",
+        "UBOOT" => "UBOOT",
+        "DTB" => "DTB",
+        "SYS_CONFIG" or "SYSCONFIG" => "SYS_CONFIG",
+        "BOARD_CONFIG" or "BOARDCONFIG" => "BOARD_CONFIG",
+        _ => null
+    };
 
-    /// <summary>Whether both service images are chosen. <para>两个服务镜像是否都已选择。</para></summary>
-    internal bool HasSunxiServiceImages => SunxiFes1Path.Length > 0 && SunxiUbootPath.Length > 0;
+    internal static SunxiBootFiles? ResolveSunxiBootFiles(IEnumerable<FlashPartitionEntry> rows)
+    {
+        Dictionary<string, string> files = new(StringComparer.Ordinal);
+        foreach (var row in rows)
+        {
+            if (row.IsScriptStep || SunxiBootCommand(row.Command) is not { } command)
+            {
+                continue;
+            }
+
+            if (!files.TryAdd(command, row.FilePath) || !File.Exists(row.FilePath))
+            {
+                return null;
+            }
+        }
+
+        return files.TryGetValue("FES1", out var fes1) && files.TryGetValue("UBOOT", out var uboot)
+            ? new SunxiBootFiles(fes1, uboot, files.GetValueOrDefault("DTB"), files.GetValueOrDefault("SYS_CONFIG"),
+                files.GetValueOrDefault("BOARD_CONFIG"))
+            : null;
+    }
+
+    private bool IsSunxiFel => SelectedDevice is { Protocol: DeviceProtocolKind.Sunxi } device &&
+        _sunxiStatusCache is { } cached && cached.Key == device.Key && !cached.Status.IsFes;
 
     private void UpdateSunxiBootButton()
     {
-        if (_surface is not null)
+        if (_surface is not null && SelectedDevice?.Protocol == DeviceProtocolKind.Sunxi)
         {
-            UpdateSunxiLoaderIntent();
+            SetControlEnabled("LoadBootButton", !_busy && CanSendBootLoader);
         }
     }
 
     /// <summary>
-    /// Allwinner section: the pane and every button answer only on an Allwinner endpoint, so each carries that condition
-    /// instead of a page-wide lookup; the header stays present for every endpoint.
-    /// <para>全志分类：面板与每个按钮只在全志端点上应答，因此各自持有该条件，而不是依赖页面级查表；表头对任何端点都保持呈现。</para>
+    /// The Allwinner pane retains the package options only.
+    /// <para>全志侧栏只保留整包烧录选项。</para>
     /// </summary>
     private void RegisterSunxiControlGates()
     {
         RegisterGate("SunxiExpander", FlashControlGate.SectionHeader("SunxiExpander"));
         RegisterGate("SunxiPane", FlashControlGate.Section("SunxiPane", FlashDeviceMode.Sunxi, busyDisabled: true));
-        RegisterGate("SunxiChooseFes1Button", FlashControlGate.Sunxi("SunxiChooseFes1Button"));
-        RegisterGate("SunxiChooseUbootButton", FlashControlGate.Sunxi("SunxiChooseUbootButton"));
-        RegisterGate("SunxiChooseDtbButton", FlashControlGate.Sunxi("SunxiChooseDtbButton"));
-        RegisterGate("SunxiChooseSysConfigButton", FlashControlGate.Sunxi("SunxiChooseSysConfigButton"));
-        RegisterGate("SunxiChooseBoardConfigButton", FlashControlGate.Sunxi("SunxiChooseBoardConfigButton"));
     }
 
     /// <summary>
@@ -166,41 +156,20 @@ public sealed partial class FlashViewModel
     }
 
     /// <summary>
-    /// Chooses the first-stage loader image and enables the switch only once both images are present.
-    /// <para>选择一级加载器镜像，并只在两个镜像都就绪后启用切换。</para>
-    /// </summary>
-    /// <param name="sender">Event source. <para>事件来源。</para></param>
-    /// <param name="e">Event arguments. <para>事件参数。</para></param>
-    internal async void OnSunxiChooseFes1Click(object? sender, RoutedEventArgs e)
-    {
-        SunxiFes1Path = await PickSunxiImageAsync("Flash_SunxiChooseFes1").ConfigureAwait(true);
-    }
-
-    /// <summary>
-    /// Chooses the service payload and enables the switch only once both images are present.
-    /// <para>选择服务负载，并只在两个镜像都就绪后启用切换。</para>
-    /// </summary>
-    /// <param name="sender">Event source. <para>事件来源。</para></param>
-    /// <param name="e">Event arguments. <para>事件参数。</para></param>
-    internal async void OnSunxiChooseUbootClick(object? sender, RoutedEventArgs e)
-    {
-        SunxiUbootPath = await PickSunxiImageAsync("Flash_SunxiChooseUboot").ConfigureAwait(true);
-    }
-
-    /// <summary>
     /// Runs the FEL-to-FES switch after the typed confirmation: clears the DRAM parameter area, runs the first-stage
     /// loader, uploads the service payload and waits for the re-enumerated device to answer the FES handshake.
     /// <para>在输入确认短语后执行 FEL 到 FES 切换：清空 DRAM 参数区、运行一级加载器、上传服务负载，并等待重枚举
     /// 设备应答 FES 握手。</para>
     /// </summary>
-    /// <param name="sender">Event source. <para>事件来源。</para></param>
-    /// <param name="e">Event arguments. <para>事件参数。</para></param>
-    internal async void OnSunxiBootFesClick(object? sender, RoutedEventArgs e)
+    private async Task SendSunxiBootAsync()
     {
         if (_busy || _confirming) return;
         if (SelectedDevice is not { Protocol: DeviceProtocolKind.Sunxi } device) return;
         if (TopLevel.GetTopLevel(Surface) is not Window owner) return;
-        if (!CanBootSunxi) return;
+        if (!IsSunxiFel || ResolveSunxiBootFiles(Partitions) is not { } files)
+        {
+            return;
+        }
 
         var language = _localizer;
         bool confirmed;
@@ -221,22 +190,8 @@ public sealed partial class FlashViewModel
             _confirming = false;
         }
 
-        if (!confirmed) return;
-
-        byte[] fes1;
-        SunxiServiceImages images;
-        try
+        if (!confirmed || SelectedDevice?.Key != device.Key || !IsSunxiFel || ResolveSunxiBootFiles(Partitions) != files)
         {
-            fes1 = await File.ReadAllBytesAsync(SunxiFes1Path).ConfigureAwait(true);
-            images = new SunxiServiceImages(
-                await File.ReadAllBytesAsync(SunxiUbootPath).ConfigureAwait(true),
-                await ReadOptionalSunxiFileAsync(SunxiDtbPath).ConfigureAwait(true),
-                await ReadOptionalSunxiFileAsync(SunxiSysConfigPath).ConfigureAwait(true),
-                await ReadOptionalSunxiFileAsync(SunxiBoardConfigPath).ConfigureAwait(true));
-        }
-        catch (Exception exception) when (exception is IOException or UnauthorizedAccessException)
-        {
-            AppendError(exception);
             return;
         }
 
@@ -246,6 +201,13 @@ public sealed partial class FlashViewModel
         _deviceViewModel?.BeginSelectionHold();
         try
         {
+            var token = cancellation.Token;
+            var fes1 = await ReadSunxiBootFileAsync(files.Fes1, token).ConfigureAwait(true);
+            var images = new SunxiServiceImages(
+                await ReadSunxiBootFileAsync(files.Uboot, token).ConfigureAwait(true),
+                await ReadSunxiBootFileAsync(files.Dtb, token).ConfigureAwait(true),
+                await ReadSunxiBootFileAsync(files.SysConfig, token).ConfigureAwait(true),
+                await ReadSunxiBootFileAsync(files.BoardConfig, token).ConfigureAwait(true));
             var progress = new Progress<string>(phase => SunxiStatusText = phase switch
             {
                 "fes1" => language.GetString("Flash_SunxiPhaseFes1"),
@@ -345,6 +307,7 @@ public sealed partial class FlashViewModel
             rows.Add(new FlashPartitionEntry
             {
                 IsScriptStep = step.Kind != SunxiFlashStepKind.Partition,
+                PackageTarget = FlashTarget.Allwinner,
                 Name = step.Name,
                 Offset = FormatByteSize(step.FirstSector * SunxiSectorSize),
                 Size = FormatByteSize(step.ByteCount),
@@ -356,12 +319,10 @@ public sealed partial class FlashViewModel
     }
 
     /// <summary>
-    /// Runs one IMAGEWTY package against a FES endpoint after the typed confirmation: erase by the selected mode,
-    /// write the table, the partitions ticked in the main grid (every partition when no row is ticked) and the
-    /// boot images, and request the completion action. The package comes from the shared package path the grid
-    /// rows were loaded from.
-    /// <para>在输入确认短语后，用所选模式擦除，写入分区表、主网格勾选的分区（未勾选时写全部分区）与引导镜像，
-    /// 并请求完成动作。包来自网格行加载时使用的页面级包路径。</para>
+    /// Runs a confirmed IMAGEWTY package. Partition mode writes only checked partitions without updating the
+    /// MBR or boot images. KeepData preserves the MBR and user storage but may update boot components.
+    /// <para>确认后执行 IMAGEWTY 烧录。指定分区模式只写入勾选分区，不更新 MBR 或引导镜像。
+    /// 保数据模式保留 MBR 和用户存储，但可能更新引导组件。</para>
     /// </summary>
     internal async Task RunSunxiFlashAsync()
     {
@@ -393,7 +354,7 @@ public sealed partial class FlashViewModel
         }
 
         var language = _localizer;
-        var partitions = Partitions.Where(row => row.IsSelected && row.Name.Length > 0 && !row.IsScriptStep)
+        var partitions = Partitions.Where(row => row.IsSelected && row.Name.Length > 0 && !row.IsScriptStep && IsWritableEntry(row))
             .Select(row => row.Name).Distinct(StringComparer.OrdinalIgnoreCase).ToArray();
         if (partitions.Length == 0)
         {
@@ -570,7 +531,7 @@ public sealed partial class FlashViewModel
             return;
         }
 
-        var selected = Partitions.Where(row => row.IsSelected && row.Name.Length > 0 && !row.IsScriptStep).ToArray();
+        var selected = Partitions.Where(row => row.IsSelected && row.Name.Length > 0 && !row.IsScriptStep && IsWritableEntry(row)).ToArray();
         if (selected.Length == 0)
         {
             return;
@@ -787,6 +748,7 @@ public sealed partial class FlashViewModel
                 .Where(partition => partition.SectorCount > 0)
                 .Select(partition => new FlashPartitionEntry
                 {
+                    PackageTarget = FlashTarget.Allwinner,
                     Name = partition.Name,
                     Offset = FormatByteSize(partition.FirstSector * SunxiSectorSize),
                     Size = FormatByteSize((long)partition.SectorCount * SunxiSectorSize),
@@ -819,41 +781,26 @@ public sealed partial class FlashViewModel
         }
     }
 
-    /// <summary>
-    /// Chooses the optional device tree uploaded into the service slot.
-    /// <para>选择上传到服务槽位的可选设备树。</para>
-    /// </summary>
-    /// <param name="sender">Event source. <para>事件来源。</para></param>
-    /// <param name="e">Event arguments. <para>事件参数。</para></param>
-    internal async void OnSunxiChooseDtbClick(object? sender, RoutedEventArgs e)
+    private static async Task<byte[]> ReadSunxiBootFileAsync(string? path, CancellationToken token)
     {
-        SunxiDtbPath = await PickSunxiImageAsync("Flash_SunxiChooseDtb").ConfigureAwait(true);
-    }
+        if (path is null)
+        {
+            return [];
+        }
 
-    /// <summary>
-    /// Chooses the optional compiled system configuration uploaded into the service slot.
-    /// <para>选择上传到服务槽位的可选编译后系统配置。</para>
-    /// </summary>
-    /// <param name="sender">Event source. <para>事件来源。</para></param>
-    /// <param name="e">Event arguments. <para>事件参数。</para></param>
-    internal async void OnSunxiChooseSysConfigClick(object? sender, RoutedEventArgs e)
-    {
-        SunxiSysConfigPath = await PickSunxiImageAsync("Flash_SunxiChooseSysConfig").ConfigureAwait(true);
-    }
+        const int maxBytes = 64 * 1024 * 1024;
+        await using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, 4096,
+            FileOptions.Asynchronous | FileOptions.SequentialScan);
+        var length = stream.Length;
+        if (length is <= 0 or > maxBytes)
+        {
+            throw new InvalidDataException("Sunxi service image must contain between 1 byte and 64 MiB.");
+        }
 
-    /// <summary>
-    /// Chooses the optional board configuration uploaded into the service slot.
-    /// <para>选择上传到服务槽位的可选板级配置。</para>
-    /// </summary>
-    /// <param name="sender">Event source. <para>事件来源。</para></param>
-    /// <param name="e">Event arguments. <para>事件参数。</para></param>
-    internal async void OnSunxiChooseBoardConfigClick(object? sender, RoutedEventArgs e)
-    {
-        SunxiBoardConfigPath = await PickSunxiImageAsync("Flash_SunxiChooseBoardConfig").ConfigureAwait(true);
+        var bytes = new byte[(int)length];
+        await stream.ReadExactlyAsync(bytes, token).ConfigureAwait(false);
+        return bytes;
     }
-
-    private static async Task<byte[]> ReadOptionalSunxiFileAsync(string path) =>
-        path.Length > 0 ? await File.ReadAllBytesAsync(path).ConfigureAwait(false) : [];
 
     private SunxiFlashOptions BuildSunxiFlashOptions(IReadOnlyList<string> partitions)
     {
@@ -870,7 +817,7 @@ public sealed partial class FlashViewModel
             FlashConfirmation = SunxiFlashOptions.RequiredConfirmation,
             Mode = mode,
             Partitions = partitions,
-            CompletionMode = !RebootRequested ? SunxiToolMode.PowerOff : SunxiToolMode.Reboot
+            CompletionMode = SunxiCompletion
         };
     }
 
@@ -1015,24 +962,6 @@ public sealed partial class FlashViewModel
         }
 
         return rows;
-    }
-
-    private async Task<string> PickSunxiImageAsync(string titleKey)
-    {
-        if (TopLevel.GetTopLevel(Surface) is not { } topLevel)
-        {
-            return string.Empty;
-        }
-
-        var files = await topLevel.StorageProvider.OpenFilePickerAsync(new FilePickerOpenOptions
-        {
-            Title = _localizer.GetString(titleKey),
-            AllowMultiple = false,
-            FileTypeFilter = [FilePickerFileTypes.All]
-        });
-        return files.Count == 1 && files[0].TryGetLocalPath() is { } path && File.Exists(path)
-            ? path
-            : string.Empty;
     }
 
     private static void TryDeleteFile(string path)

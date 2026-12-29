@@ -261,14 +261,59 @@
   <data name="Device_MtkInfo" xml:space="preserve">
     <value>MediaTek Mode Information</value>
   </data>
+  <data name="Device_MtkCurrentMode" xml:space="preserve">
+    <value>Current mode</value>
+  </data>
+  <data name="Device_MtkChipModels" xml:space="preserve">
+    <value>Chip model(s)</value>
+  </data>
+  <data name="Device_MtkExpectedDa" xml:space="preserve">
+    <value>Expected DA protocol</value>
+  </data>
+  <data name="Device_MtkDaCode" xml:space="preserve">
+    <value>Mapped DA code</value>
+  </data>
+  <data name="Device_MtkTargetConfig" xml:space="preserve">
+    <value>Target configuration</value>
+  </data>
+  <data name="Device_MtkEpp" xml:space="preserve">
+    <value>EPP parameter flag</value>
+  </data>
+  <data name="Device_MtkReadAuth" xml:space="preserve">
+    <value>Memory read auth</value>
+  </data>
+  <data name="Device_MtkWriteAuth" xml:space="preserve">
+    <value>Memory write auth</value>
+  </data>
+  <data name="Device_MtkC8Blocked" xml:space="preserve">
+    <value>Block command C8</value>
+  </data>
   <data name="Device_MtkHardware" xml:space="preserve">
-    <value>Hardware code</value>
+    <value>HW code / subcode</value>
   </data>
   <data name="Device_MtkFirmware" xml:space="preserve">
-    <value>HW/SW version</value>
+    <value>HW / SW version</value>
   </data>
   <data name="Device_MtkSecurityBits" xml:space="preserve">
     <value>Security bits SBC/SLA/DAA/CERT</value>
+  </data>
+  <data name="Device_MtkSbc" xml:space="preserve">
+    <value>Secure Boot Check</value>
+  </data>
+  <data name="Device_MtkSla" xml:space="preserve">
+    <value>Serial Link Authentication</value>
+  </data>
+  <data name="Device_MtkDaa" xml:space="preserve">
+    <value>Download Agent Authentication</value>
+  </data>
+  <data name="Device_MtkCert" xml:space="preserve">
+    <value>Certificate Requirement</value>
+  </data>
+  <data name="Device_Enabled" xml:space="preserve">
+    <value>Enabled</value>
+  </data>
+  <data name="Device_Disabled" xml:space="preserve">
+    <value>Disabled</value>
   </data>
   <data name="Device_MtkBootLoaderVersion" xml:space="preserve">
     <value>Bootloader version</value>
@@ -283,7 +328,7 @@
     <value>SOCID</value>
   </data>
   <data name="Device_MtkInfoUnknown" xml:space="preserve">
-    <value>Boot ROM identity not available yet.</value>
+    <value>Device identity not available yet.</value>
   </data>
   <data name="Device_AmlogicInfo" xml:space="preserve">
     <value>Amlogic Mode Information</value>

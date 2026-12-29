@@ -40,26 +40,13 @@ public partial class DeviceViewModel : ViewModelBase, IDisposable
         private set => SetProperty(ref _isInitializing, value);
     }
 
-    /// <summary>Non-zero when a refresh request arrived during a running pass; written and read across the
-    /// UI thread and the posted change handler, so it is touched only through <see cref="System.Threading.Volatile"/>.
-    /// <para>遍历运行期间收到过刷新请求时为非零；它在 UI 线程与被投递的变更处理之间共享，因此只经
-    /// <see cref="System.Threading.Volatile"/> 读写。</para></summary>
     private int _refreshQueued;
 
-    /// <summary>Scan version already observed by this panel. A debounced change notification carrying the same version is redundant because the panel's own refresh has read that snapshot.
-    /// <para>本面板已经观察过的扫描版本。携带相同版本的去抖动变更通知是冗余的，因为面板自己的刷新已经读取了该快照。</para></summary>
     private long _lastObservedScanVersion = -1;
 
     private readonly Dictionary<string, (string Signature, long Ticks)> _enrichedDevices = new(StringComparer.Ordinal);
     private const long EnrichmentRefreshMilliseconds = 30_000;
 
-    /// <summary>
-    /// Window in milliseconds during which a selected endpoint a scan no longer reports keeps the selection instead of
-    /// handing it to another device; it covers the gap a mode switch opens between the node that leaves and the node
-    /// that replaces it.
-    /// <para>扫描不再报告的选中端点在这段毫秒窗口内保持选中，而不是把它交给其他设备；该窗口覆盖模式切换在
-    /// 离开的节点与替代节点之间留下的空档。</para>
-    /// </summary>
     private const int SelectionHoldMilliseconds = 30_000;
 
     private readonly TimeProvider _clock;
@@ -140,6 +127,10 @@ public partial class DeviceViewModel : ViewModelBase, IDisposable
     private void OnSelectedDevicePropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         OnPropertyChanged(nameof(SelectedDeviceTitle));
+        if (e.PropertyName == nameof(DeviceInfo.EdlProtocol))
+        {
+            NotifyRebootAvailability();
+        }
     }
 
     internal void NotifyConnectionChanged(DeviceInfo device)
@@ -166,17 +157,24 @@ public partial class DeviceViewModel : ViewModelBase, IDisposable
         }
     }
 
+    private void NotifyRebootAvailability()
+    {
+        OnPropertyChanged(nameof(CanRebootToFastbootd));
+        OnPropertyChanged(nameof(CanRebootToSystem));
+        OnPropertyChanged(nameof(CanRebootToBootloader));
+        OnPropertyChanged(nameof(CanRebootToRecovery));
+        OnPropertyChanged(nameof(CanRebootToEdl));
+        OnPropertyChanged(nameof(CanPowerOffEdl));
+        RebootCommand.NotifyCanExecuteChanged();
+    }
+
     private void NotifySelectedDeviceProperties()
     {
         OnPropertyChanged(nameof(ShowSelectPlaceholder));
         OnPropertyChanged(nameof(SelectedDeviceTitle));
         OnPropertyChanged(nameof(CanOpenAdbShell));
         OnPropertyChanged(nameof(CanFastbootReadInfo));
-        OnPropertyChanged(nameof(CanRebootToFastbootd));
-        OnPropertyChanged(nameof(CanRebootToSystem));
-        OnPropertyChanged(nameof(CanRebootToBootloader));
-        OnPropertyChanged(nameof(CanRebootToRecovery));
-        OnPropertyChanged(nameof(CanRebootToEdl));
+        NotifyRebootAvailability();
         OnPropertyChanged(nameof(CanQuickFlash));
         OnPropertyChanged(nameof(CanBackupRestore));
         OnPropertyChanged(nameof(CanScreenMirror));
@@ -270,17 +268,10 @@ public partial class DeviceViewModel : ViewModelBase, IDisposable
         SelectedDevice = device;
     }
 
-    /// <summary>
-    /// Last backup/restore progress percent forwarded to the unified log per partition,
-    /// used to deduplicate repeated values and avoid flooding the log.
-    /// <para>各分区最近一次转发到统一日志的备份/还原进度百分比，用于去重避免刷屏。</para>
-    /// </summary>
     private readonly Dictionary<string, int> _backupProgressByPartition = [];
 
-    /// <summary>Localized string lookup supplied by the composition root. <para>由组合根提供的本地化字符串查询。</para></summary>
     private readonly ILocalizer _localizer;
 
-    /// <summary>Unified log sink supplied by the composition root. <para>由组合根提供的统一日志接收端。</para></summary>
     private readonly IUnifiedLog _log;
 
     /// <summary>
@@ -605,6 +596,12 @@ public partial class DeviceViewModel : ViewModelBase, IDisposable
                 {
                     replacement.SelectedConnection = selectedEndpoint;
                 }
+            }
+            if (replacement.Device.MtkIdentity is { } identity)
+            {
+                replacement.SetMtkInfo(identity);
+                _log.Write(LogLevel.Info, "DeviceManager",
+                    $"MTK card updated: {replacement.MtkBadge}, port={replacement.Device.BoundSerialPort ?? "USB"}, HW={identity.HardwareCode:X4}/{identity.HardwareSubCode:X4}.");
             }
             reconciled.Add(replacement);
         }

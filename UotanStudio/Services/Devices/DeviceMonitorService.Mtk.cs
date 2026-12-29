@@ -1,6 +1,8 @@
 using UotanStudio.Comm.Contracts;
+using UotanStudio.Comm.Devices.BringUp;
 using UotanStudio.Comm.Devices.Discovery;
 using UotanStudio.Comm.Devices.Services;
+using UotanStudio.Comm.Devices.Services.DriverArbitration;
 using UotanStudio.Comm.Knowledge.Ports;
 using UotanStudio.Comm.Protocols.Mtk;
 using UotanStudio.Comm.Protocols.Mtk.Discovery;
@@ -11,14 +13,12 @@ public sealed partial class DeviceMonitorService
 {
     private readonly MtkConnectionCache _mtkConnections;
 
-    /// <summary>
-    /// Identities captured during automatic MTK handshakes, kept after the transient port closes so the details
-    /// page can display what was already read without another handshake on a vanished endpoint.
-    /// <para>自动 MTK 握手期间捕获的身份；短暂端口消失后仍保留，使详情页无需在已消失端点上再次握手即可展示
-    /// 已经读到的数据。</para>
-    /// </summary>
-    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, MtkDeviceInfo> _mtkHandshakeIdentities =
-        new(StringComparer.Ordinal);
+    internal sealed class MtkProbe(string? port)
+    {
+        internal string? Port { get; } = port;
+        internal CancellationTokenSource Lifetime { get; } = new(TimeSpan.FromSeconds(AutomaticMtkHandshakeTimeoutSeconds));
+        internal volatile bool Completed;
+    }
 
     /// <summary>
     /// Ensures the lease-generation liveness probe is installed before a parked MTK lease is reused, so a
@@ -50,47 +50,20 @@ public sealed partial class DeviceMonitorService
         return _mtkConnections.HandshakeAsync(device, cancellationToken);
     }
 
-    /// <summary>
-    /// Returns the MTK identity already captured by the automatic handshake, or <see langword="null"/> when no
-    /// live handshaken session covers this endpoint. Reading it exchanges no bytes with the device.
-    /// <para>返回自动握手已捕获的 MTK 身份；没有覆盖该端点的在线握手会话时返回 <see langword="null"/>。
-    /// 该读取不与设备交换任何字节。</para>
-    /// </summary>
-    internal MtkDeviceInfo? GetMtkHandshakeInfo(DetectedDevice device)
+    internal static void ApplyMtkHandshake(DetectedDevice device, MtkDeviceInfo? identity)
     {
-        if (_mtkHandshakeIdentities.TryGetValue(device.Key, out var captured))
+        if (identity is null || device.State is not ("" or "brom" or "preloader"))
         {
-            return captured;
+            return;
         }
 
-        if (OperatingSystem.IsWindows() && device.VendorId != 0)
+        device.MtkIdentity = identity;
+        device.State = identity.BlVersion switch
         {
-            try
-            {
-                foreach (var port in _controller.EnumerateFastBootPorts())
-                {
-                    if (port.VendorId == device.VendorId && port.ProductId == device.ProductId &&
-                        _mtkHandshakeIdentities.TryGetValue(port.PortName, out var fromPort))
-                    {
-                        _mtkHandshakeIdentities[device.Key] = fromPort;
-                        return fromPort;
-                    }
-                }
-            }
-            catch (Exception ex) when (ex is not OutOfMemoryException)
-            {
-                LogService.Instance.Write(LogLevel.Debug, "DeviceMonitor",
-                    $"MTK identity port match failed: {ex.GetType().Name}: {ex.Message}");
-            }
-        }
-
-        if (_mtkConnections.GetParkedDeviceInfo(device) is { } parked)
-        {
-            _mtkHandshakeIdentities[device.Key] = parked;
-            return parked;
-        }
-
-        return null;
+            0xFE => "brom",
+            null => device.State,
+            _ => "preloader",
+        };
     }
 
     /// <summary>
@@ -150,7 +123,8 @@ public sealed partial class DeviceMonitorService
         var probe = new BootPortWatcher(
             OnComPortArrived,
             ex => LogService.Instance.Write(LogLevel.Debug, "DeviceMonitor",
-                $"MTK COM port probe callback failed: {ex.GetType().Name}: {ex.Message}"));
+                $"Boot COM port probe callback failed: {ex.GetType().Name}: {ex.Message}"),
+            OnComPortRemoved);
         lock (_sync)
         {
             if (_disposed)
@@ -260,8 +234,8 @@ public sealed partial class DeviceMonitorService
 
     /// <summary>
     /// Schedules automatic handshakes for every newly discovered MTK BROM/preloader endpoint; already scheduled
-    /// or handshaken endpoints are skipped by the key set.
-    /// <para>为每个新发现的 MTK BROM/preloader 端点调度自动握手；已调度或已握手的端点由键集跳过。</para>
+    /// an exact serial binding that appears later starts a new probe for the same endpoint.
+    /// <para>为新发现的 MTK 启动端点调度握手；同一端点稍后出现精确串口绑定时重新探测。</para>
     /// </summary>
     /// <param name="devices">The devices produced by this scan. <para>本次扫描得到的设备。</para></param>
     private void ScheduleMtkHandshakes(IReadOnlyList<DetectedDevice> devices,
@@ -275,24 +249,177 @@ public sealed partial class DeviceMonitorService
                 continue;
             }
 
-            lock (_scheduledMtkHandshakesGate)
+            if (device.MtkIdentity is not null)
             {
-                if (!_scheduledMtkHandshakes.Add(device.Key))
-                {
-                    continue;
-                }
+                continue;
             }
 
-            if (device.Endpoint?.UsbInfo is { } info)
+            var info = device.Endpoint?.UsbInfo;
+            if (info is null)
+            {
+                continue;
+            }
+
+            var port = device.BoundSerialPort;
+            if (BeginMtkProbe(device.Key, port) is not { } probe)
+            {
+                continue;
+            }
+
+            if (port is null)
             {
                 OnDeviceArrived(info, ArrivalQuality.Inventoried, observedAtUtc, observedTimestamp);
             }
-            else
+            _ = Task.Run(() => ProbeMtkPortAsync(info, probe));
+        }
+    }
+
+    internal MtkProbe? BeginMtkProbe(string key, string? port)
+    {
+        MtkProbe? previous;
+        MtkProbe probe;
+        lock (_scheduledMtkHandshakesGate)
+        {
+            if (_disposed || (_scheduledMtkHandshakes.TryGetValue(key, out previous)
+                && string.Equals(previous.Port, port, StringComparison.OrdinalIgnoreCase)))
             {
-                _ = _arrivalPipeline.Submit(new DeviceArrival(
-                    device.Key, DeviceProtocolKind.Mtk, ArrivalQuality.Inventoried,
-                    NeedsHandshake(DeviceProtocolKind.Mtk), null,
-                    ObservedAtUtc: observedAtUtc, ObservedTimestamp: observedTimestamp));
+                return null;
+            }
+            _scheduledMtkHandshakes[key] = probe = new MtkProbe(port);
+        }
+        DeviceArrivalPipeline.CancelQuietly(previous?.Lifetime);
+        return probe;
+    }
+
+    private async Task ProbeMtkPortAsync(UsbDeviceInfo info, MtkProbe probe)
+    {
+        using var budget = probe.Lifetime;
+        var token = budget.Token;
+        try
+        {
+            if (probe.Port is not { } port)
+            {
+                if (OperatingSystem.IsWindows())
+                {
+                    foreach (var delay in new[] { 100, 200, 400, 800, 1600 })
+                    {
+                        await Task.Delay(delay, token).ConfigureAwait(false);
+                        if (_controller.ResolveBoundSerialPort(info) is not null)
+                        {
+                            ScheduleChange();
+                            return;
+                        }
+                    }
+                }
+                return;
+            }
+
+            var backoff = 200;
+            for (var attempt = 1; attempt <= 6; attempt++)
+            {
+                token.ThrowIfCancellationRequested();
+                if (!string.Equals(_controller.ResolveBoundSerialPort(info), port, StringComparison.OrdinalIgnoreCase))
+                {
+                    return;
+                }
+                DeviceLease? lease;
+                try
+                {
+                    lease = await _mtkConnections.HandshakePortAsync(port, ct => OpenMtkPortAsync(async (intent, openToken) =>
+                    {
+                        if (!string.Equals(_controller.ResolveBoundSerialPort(info), port, StringComparison.OrdinalIgnoreCase))
+                        {
+                            return null;
+                        }
+                        return await _controller.BringUpAsync(new DeviceBringUpSignal
+                        {
+                            ProtocolToken = "mtk",
+                            Kind = DeviceArrivalKind.UsbDescriptors,
+                            Address = info.DeviceKey,
+                            Descriptors = info,
+                            BaudRate = AutomaticMtkBaudRate,
+                            Intent = intent,
+                        }, openToken).ConfigureAwait(false);
+                    }, ct), token).ConfigureAwait(false);
+                }
+                catch (SerialPortUnavailableException) when (attempt < 6)
+                {
+                    lease = null;
+                }
+                if (lease is not null)
+                {
+                    LogService.Instance.Write(LogLevel.Info, "DeviceMonitor",
+                        $"MTK identity ready on {port} (attempt {attempt}).");
+                    return;
+                }
+                if (attempt < 6)
+                {
+                    await Task.Delay(backoff, token).ConfigureAwait(false);
+                    backoff = Math.Min(backoff * 2, 1000);
+                }
+            }
+            LogService.Instance.Write(LogLevel.Warn, "DeviceMonitor",
+                $"MTK identity unavailable: could not lease {port} after six attempts; refresh to retry.");
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            LogService.Instance.Write(LogLevel.Warn, "DeviceMonitor",
+                $"MTK identity probe on {probe.Port} failed: {ex.GetType().Name}: {ex.Message}");
+        }
+        finally
+        {
+            probe.Completed = true;
+        }
+    }
+
+    internal static async Task<DeviceLease?> OpenMtkPortAsync(
+        Func<DeviceBringUpIntent, CancellationToken, Task<DeviceLease?>> open, CancellationToken token)
+    {
+        try
+        {
+            return await open(DeviceBringUpIntent.Automatic, token).ConfigureAwait(false);
+        }
+        catch (MtkProtocolException ex) when (ex.FailureKind == MtkProtocolFailureKind.BootHandshakeNotSynchronized)
+        {
+            token.ThrowIfCancellationRequested();
+        }
+
+        var lease = await open(DeviceBringUpIntent.AttachExistingStage, token).ConfigureAwait(false);
+        if (lease is null)
+        {
+            return null;
+        }
+        try
+        {
+            if (!lease.TryGetSession<MtkSession>(out var session))
+            {
+                throw new InvalidOperationException("A MediaTek serial lease requires an MTK session.");
+            }
+            await session.AdoptCommandModeAsync(token).ConfigureAwait(false);
+            return lease;
+        }
+        catch
+        {
+            await lease.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
+    }
+
+    private void ReleaseRemovedMtkPort(UsbDeviceInfo removed)
+    {
+        if (string.IsNullOrWhiteSpace(removed.DevicePath) || _lastScan is not { } devices)
+        {
+            return;
+        }
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        foreach (var device in devices)
+        {
+            if (device.Protocol == DeviceProtocolKind.Mtk && device.BoundSerialPort is { } port
+                && string.Equals(device.UsbInfo?.DevicePath, removed.DevicePath, comparison))
+            {
+                ForgetMtkProbes(pair => pair.Key == device.Key);
+                _mtkConnections.RemovePort(port);
             }
         }
     }
@@ -325,9 +452,23 @@ public sealed partial class DeviceMonitorService
         var live = devices.Where(device => device.Protocol == DeviceProtocolKind.Mtk)
             .Select(device => device.Key)
             .ToHashSet(StringComparer.Ordinal);
+        ForgetMtkProbes(pair => !live.Contains(pair.Key));
+    }
+
+    private void ForgetMtkProbes(Func<KeyValuePair<string, MtkProbe>, bool> remove)
+    {
+        KeyValuePair<string, MtkProbe>[] removed;
         lock (_scheduledMtkHandshakesGate)
         {
-            _scheduledMtkHandshakes.RemoveWhere(key => !live.Contains(key));
+            removed = _scheduledMtkHandshakes.Where(remove).ToArray();
+            foreach (var pair in removed)
+            {
+                _scheduledMtkHandshakes.Remove(pair.Key);
+            }
+        }
+        foreach (var pair in removed)
+        {
+            DeviceArrivalPipeline.CancelQuietly(pair.Value.Lifetime);
         }
     }
 }

@@ -20,22 +20,12 @@ namespace UotanStudio.ViewModels.Flash;
 /// </summary>
 public sealed partial class FlashViewModel
 {
-    /// <summary>Cooperative bound for one Amlogic status query, matching the page's other identity reads.
-    /// <para>单次晶晨状态查询的协作式时限，与页面其它身份读取一致。</para></summary>
     private const int AmlogicStatusTimeoutMs = 5000;
 
-    /// <summary>The plan read from the loaded container, or <see langword="null"/> while none is loaded.
-    /// <para>已加载容器所读出的计划；未加载时为 <see langword="null"/>。</para></summary>
     private AmlogicFlashPackage? _amlogicPackage;
 
-    /// <summary>Page package path the loaded plan was read from, compared before a run so a path edited after the
-    /// load never writes the previous container's plan.
-    /// <para>已加载计划的来源页面包路径；运行前比对，使加载后被改过的路径绝不会写入上一个容器的计划。</para></summary>
     private string _amlogicLoadedPath = string.Empty;
 
-    /// <summary>Status the selected endpoint answered most recently, kept per device key so re-selecting the same
-    /// endpoint republishes it without another handshake; the shared read action clears it.
-    /// <para>所选端点最近一次应答的状态，按设备键保存，使重新选中同一端点时直接重发而无需再次握手；通用读取动作会清除它。</para></summary>
     private (string Key, AmlogicDeviceStatus Status)? _amlogicStatusCache;
 
     /// <summary>Whether the write erases the storage before the chosen partitions are written.
@@ -43,15 +33,20 @@ public sealed partial class FlashViewModel
     [ObservableProperty]
     private bool _amlogicEraseBeforeFlash;
 
-    /// <summary>Whether a container plan is loaded, which is what the shared flash action needs.
-    /// <para>是否已加载容器计划，即通用烧录动作所需的条件。</para></summary>
+    /// <summary>Whether the write verifies every written partition against its SHA-1 record.
+    /// <para>写入是否按 SHA-1 记录校验每个已写分区。</para></summary>
+    [ObservableProperty]
+    private bool _amlogicVerifyAfterFlash = true;
+
+    internal AmlogicRebootMode AmlogicCompletion => RebootAfterFlash ? AmlogicRebootMode.Reboot : AmlogicRebootMode.PowerOff;
+
     internal bool HasAmlogicPlan => _amlogicPackage is not null;
 
     /// <summary>
-    /// Amlogic section: the pane answers only on an AMLogic endpoint while the three option check boxes stay page
+    /// Amlogic section: the pane answers only on an AMLogic endpoint while the two option check boxes stay page
     /// state that carries only the busy condition; the device read, package loader, grid and flash run are the shared
     /// controls above the section.
-    /// <para>晶晨分类：面板只在晶晨端点上应答，三个选项复选框仍是只持有忙碌条件的页面状态；设备读取、包加载、分区列表与
+    /// <para>晶晨分类：面板只在晶晨端点上应答，两个选项复选框仍是只持有忙碌条件的页面状态；设备读取、包加载、分区列表与
     /// 烧录运行都使用分类上方的通用控件。</para>
     /// </summary>
     private void RegisterAmlogicControlGates()
@@ -59,6 +54,7 @@ public sealed partial class FlashViewModel
         RegisterGate("AmlogicExpander", FlashControlGate.SectionHeader("AmlogicExpander"));
         RegisterGate("AmlogicPane", FlashControlGate.Section("AmlogicPane", FlashDeviceMode.Amlogic, busyDisabled: true));
         RegisterGate("AmlogicEraseBox", FlashControlGate.BusyOnly("AmlogicEraseBox"));
+        RegisterGate("AmlogicVerifyBox", FlashControlGate.BusyOnly("AmlogicVerifyBox"));
     }
 
     /// <summary>
@@ -261,8 +257,8 @@ public sealed partial class FlashViewModel
 
         var planPath = _amlogicPackage.SourcePath;
         var erase = AmlogicEraseBeforeFlash;
-        var verify = VerifyAfterFlash;
-        var reboot = RebootRequested;
+        var verify = AmlogicVerifyAfterFlash;
+        var completion = AmlogicCompletion;
         if (erase)
         {
             if (TopLevel.GetTopLevel(Surface) is not Window owner) return;
@@ -301,7 +297,7 @@ public sealed partial class FlashViewModel
                 EraseStorage = erase,
                 Partitions = partitions,
                 VerifyAfter = verify,
-                CompletionAction = reboot ? AmlogicRebootMode.Reboot : AmlogicRebootMode.PowerOff,
+                CompletionAction = completion,
             };
             var reportedStage = string.Empty;
             var progress = new Progress<AmlogicFlashProgress>(report =>
@@ -441,6 +437,8 @@ public sealed partial class FlashViewModel
         {
             rows.Add(new FlashPartitionEntry
             {
+                PackageTarget = FlashTarget.Amlogic,
+                RequiresNativeTransport = true,
                 Name = entry.SubType,
                 Command = entry.MainType,
                 FileName = entry.EntryName,

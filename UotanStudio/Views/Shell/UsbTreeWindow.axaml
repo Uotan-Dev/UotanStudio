@@ -186,7 +186,7 @@
       </Grid>
       <Border Grid.Column="1" Padding="10,8" BorderBrush="{DynamicResource BorderBrush}" BorderThickness="1,0,0,0">
         <Panel>
-          <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+          <ScrollViewer Classes="smooth-scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
             <StackPanel Spacing="5">
               <TextBlock Classes="detail-title" Text="{DynamicResource UsbTree_DetailTitle}" />
               <TextBlock FontSize="11" Opacity="0.72" TextWrapping="Wrap"

@@ -71,6 +71,8 @@ public sealed partial class DeviceMonitorService
         "diag" => DeviceSessionKind.Diagnostic,
         "sunxi" => DeviceSessionKind.Sunxi,
         "unisoc" => DeviceSessionKind.Unisoc,
+        "hisi" => DeviceSessionKind.Hisi,
+        "dfu" => DeviceSessionKind.Dfu,
         "tegra" => DeviceSessionKind.Tegra,
         "amlogic" => DeviceSessionKind.Amlogic,
         "windowsphone" => DeviceSessionKind.WindowsPhone,
@@ -509,8 +511,6 @@ public sealed partial class DeviceMonitorService
         return opened;
     }
 
-    /// <summary>ADB server serials observed by the most recent scan. A detail pass runs against a row that scan produced, so its identity is authoritative without another <c>list targets</c> exchange.
-    /// <para>最近一次扫描观察到的 adb server 序列号。详情拉取针对该扫描产生的行执行，其身份已经权威，无需再进行一次 <c>list targets</c> 交互。</para></summary>
     private volatile HashSet<string> _scanAdbServerSerials = new(StringComparer.Ordinal);
 
     /// <summary>Records the server-owned ADB endpoints produced by one scan as the identity snapshot for detail queries.

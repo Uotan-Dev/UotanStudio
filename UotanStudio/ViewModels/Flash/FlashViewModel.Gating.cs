@@ -25,83 +25,29 @@ namespace UotanStudio.ViewModels.Flash;
 /// </remarks>
 public sealed partial class FlashViewModel
 {
-    /// <summary>
-    /// Enable intent the page last asked for, per control name; each control's own device condition is applied on top of it.
-    /// <para>页面最近一次请求的启用意图（按控件名）；每个控件自身的设备条件叠加在其之上。</para>
-    /// </summary>
     private readonly Dictionary<string, bool> _controlIntent = new(StringComparer.Ordinal);
 
-    /// <summary>
-    /// The control each gate belongs to; the page evaluates gates by walking these controls, never by looking a gate up
-    /// from a page-wide name table.
-    /// <para>每个门控所属的控件；页面通过遍历这些控件来求值，而不是到页面级名称表中反查门控。</para>
-    /// </summary>
     private readonly Dictionary<Control, FlashControlGate> _controlGates = [];
 
-    /// <summary>
-    /// The mode whose controls the page offers, derived from the selected device's protocol.
-    /// <para>页面据此提供控件的模式，取自所选设备的协议。</para>
-    /// </summary>
     internal FlashDeviceMode DeviceMode => FlashDeviceUiPolicy.ModeOf(SelectedDevice?.Protocol);
 
-    /// <summary>
-    /// The restricted protocol kind of the selected device; ADB and fastboot narrow the page to the shared
-    /// flash action, and HDC offers no device operation at all.
-    /// <para>所选设备的受限协议种类；ADB 与 fastboot 把页面收窄为通用烧录动作，HDC 则不提供任何设备操作。</para>
-    /// </summary>
     internal FlashDeviceKind DeviceKind => FlashDeviceUiPolicy.KindOf(SelectedDevice?.Protocol);
 
-    /// <summary>
-    /// Whether the selected fastboot endpoint is the SpacemiT K1/K3 gadget; only then does the page offer the
-    /// SpacemiT section.
-    /// <para>所选 fastboot 端点是否为进迭时空 K1/K3 gadget；只有此时页面才提供进迭时空分类。</para>
-    /// </summary>
     internal bool IsSpacemiTSelected => _deviceViewModel?.SelectedDevice?.IsSpacemiTFastboot == true;
 
-    /// <summary>
-    /// The boot stage the selected SpacemiT gadget reports: the BootROM download mode cannot write partitions, so the
-    /// shared flash action stays closed until the boot chain has been sent.
-    /// <para>所选进迭时空 gadget 上报的启动阶段：BootROM 下载模式无法写分区，因此在发送引导链之前通用烧录动作保持关闭。</para>
-    /// </summary>
     internal SpacemiTBootStage SelectedFastbootStage => SelectedDevice?.FastbootStage ?? SpacemiTBootStage.Unknown;
 
-    /// <summary>
-    /// The last ADB root-shell verdict for the selected device key; <see langword="null"/> until a probe for
-    /// that key completed, so an unprobed device never looks authorized.
-    /// <para>所选设备键最近一次的 ADB root shell 结论；对该键的探测完成前为 <see langword="null"/>，
-    /// 因此未探测设备绝不会被当作已授权。</para>
-    /// </summary>
     private (string Key, bool HasSu)? _adbSuVerdict;
 
-    /// <summary>
-    /// Serializes ADB root-shell publications so a stale probe never overwrites a newer verdict.
-    /// <para>串行化 ADB root shell 结论的发布，使过期探测不会覆盖更新的结论。</para>
-    /// </summary>
     private int _adbSuProbeEpoch;
 
-    /// <summary>
-    /// Cooperative bound for the ADB root-shell probe, so a consent prompt on the device cannot hold the page.
-    /// <para>ADB root shell 探测的协作式时限，使设备上的授权弹窗不会占住页面。</para>
-    /// </summary>
     private const int AdbSuProbeTimeoutMs = 5000;
 
-    /// <summary>
-    /// The selected device's confirmed noninteractive root shell; a device that was never probed, a probe still
-    /// running and a probe that failed all report <see langword="false"/>.
-    /// <para>所选设备已确认的非交互 root shell；从未探测、探测仍在进行以及探测失败都报告
-    /// <see langword="false"/>。</para>
-    /// </summary>
     private bool HasConfirmedAdbSu => SelectedDevice is { Protocol: DeviceProtocolKind.Adb } device
         && _adbSuVerdict is { } verdict
         && string.Equals(verdict.Key, device.Key, StringComparison.Ordinal)
         && verdict.HasSu;
 
-    /// <summary>
-    /// The controls that are never disabled: the log area, whose output has to stay readable and copyable at every
-    /// moment of a run. No enable decision can turn them off.
-    /// <para>任何情况下都不被禁用的控件：日志区，运行中的任何时刻其输出都必须可阅读与复制。
-    /// 任何启用决定都无法把它们关闭。</para>
-    /// </summary>
     private static readonly string[] AlwaysEnabledControlNames =
     [
         "LogBox",
@@ -111,10 +57,6 @@ public sealed partial class FlashViewModel
     internal static readonly FrozenSet<string> AlwaysEnabledControls =
         AlwaysEnabledControlNames.ToFrozenSet(StringComparer.Ordinal);
 
-    /// <summary>
-    /// The device and page snapshot every control's own condition is evaluated against.
-    /// <para>每个控件自身条件求值所用的设备与页面快照。</para>
-    /// </summary>
     private FlashGateContext GateContext =>
         new(DeviceMode, DeviceKind, RkStage, IsSpacemiTSelected, HasConfirmedAdbSu, HasSelectedPartitions,
             SelectedFastbootStage, _sunxiIsFes, _sunxiPackage, _unisocIsFdl2, _unisocPackage, HasAmlogicPlan);
@@ -197,14 +139,10 @@ public sealed partial class FlashViewModel
         RegisterGate("DisableVBMetaBox", FlashControlGate.BusyOnly("DisableVBMetaBox"));
         RegisterGate("AddRootBox", FlashControlGate.BusyOnly("AddRootBox"));
         RegisterGate("EraseDataBox", FlashControlGate.BusyOnly("EraseDataBox"));
-        RegisterGate("FinishActionBox", FlashControlGate.BusyOnly("FinishActionBox"));
+        RegisterGate("RebootAfterBox", FlashControlGate.BusyOnly("RebootAfterBox"));
         RegisterGate("ShowAllPartitionsBox", FlashControlGate.BusyOnly("ShowAllPartitionsBox"));
         RegisterGate("DeleteCowBox", FlashControlGate.BusyOnly("DeleteCowBox"));
-        RegisterGate("VerifyAfterBox", FlashControlGate.BusyOnly("VerifyAfterBox"));
-        foreach (var name in new[] { "MoreLoaderButton", "MoreWriteButton", "MoreReadButton", "MoreInfoButton", "MoreEraseButton" })
-        {
-            RegisterGate(name, FlashControlGate.BusyOnly(name));
-        }
+        RegisterGate("SpacemiTVerifyBox", FlashControlGate.BusyOnly("SpacemiTVerifyBox"));
         RegisterGate("GenerateFlashPlanBox", FlashControlGate.BusyOnly("GenerateFlashPlanBox"));
         RegisterGate("AvbOptionsPanel", FlashControlGate.BusyOnly("AvbOptionsPanel"));
         RegisterGate("RootOptionsPanel", FlashControlGate.BusyOnly("RootOptionsPanel"));
@@ -269,8 +207,8 @@ public sealed partial class FlashViewModel
             return;
         }
 
+        UpdateSunxiBootButton();
         var context = GateContext;
-        RefreshSharedAvailability(context);
         foreach (var (control, gate) in _controlGates)
         {
             var intent = _controlIntent.TryGetValue(gate.Name, out var stored) ? stored : control.IsEnabled;
@@ -297,7 +235,7 @@ public sealed partial class FlashViewModel
             return;
         }
 
-        control.IsEnabled = !(_busy && gate.BusyDisabled) && intent && gate.IsOffered(context);
+        control.IsEnabled = !(_busy && gate.BusyDisabled) && intent && gate.IsOffered(context) && TargetAllows(gate.Name);
     }
 
     /// <summary>

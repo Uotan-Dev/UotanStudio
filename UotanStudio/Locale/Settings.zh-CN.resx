@@ -81,6 +81,12 @@
   <data name="Settings_FlashDescription" xml:space="preserve">
     <value>配置回读跳过与协议显示方式。</value>
   </data>
+  <data name="Settings_FlashExpertMode" xml:space="preserve">
+    <value>专业模式</value>
+  </data>
+  <data name="Settings_FlashExpertModeHint" xml:space="preserve">
+    <value>在烧录页面显示高级设置。</value>
+  </data>
   <data name="Settings_ReadbackSkipPartitions" xml:space="preserve">
     <value>回读跳过分区</value>
   </data>

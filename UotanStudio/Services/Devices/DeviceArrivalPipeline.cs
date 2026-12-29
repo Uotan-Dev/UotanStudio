@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using UotanStudio.Comm.Contracts;
 
 namespace UotanStudio.Services.Devices;
 
@@ -52,6 +53,8 @@ public sealed record DeviceArrival(
     DateTimeOffset? ObservedAtUtc = null,
     long? ObservedTimestamp = null)
 {
+    internal UsbDeviceInfo? UsbDescriptor { get; init; }
+
     /// <summary>Captures a monotonic timestamp from the same clock the pipeline uses.
     /// <para>从流水线所使用的同一时钟捕获单调时间戳。</para>
     /// </summary>
