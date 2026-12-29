@@ -193,14 +193,8 @@ public sealed class EdlProgrammerImageSetTests : IDisposable
         Assert.Throws<InvalidDataException>(() => EdlProgrammerImageSet.Open(missing));
     }
 
-    /// <remarks>
-    /// The fixture is a real vendor manifest and stays outside the repository, so the case is environment-gated
-
-    /// <remarks>
-    /// Proves the protocol layer really keys READ_DATA by image id: the device asks for two different ids and
-    /// each range has to be answered from the matching stream.
-    /// <para>证实协议层确实按镜像标识索引 READ_DATA：设备请求两个不同标识，每个区段都必须由对应的流应答。</para>
-    /// </remarks>
+    /// <summary>Checks that each Sahara READ_DATA range uses the stream selected by the requested image ID.
+    /// <para>验证 Sahara READ_DATA 针对两个镜像标识分别从对应流读取请求区段。</para></summary>
     [Fact]
     public async Task HandshakeAsync_TwoImageIds_UploadsEachRangeFromTheMatchingStream()
     {
@@ -235,12 +229,8 @@ public sealed class EdlProgrammerImageSetTests : IDisposable
         }
     }
 
-    /// <remarks>
-    /// A transferred range is not a Sahara packet: every packet begins with one of the protocol command words, so
-    /// the payload is the write that begins with neither. Filtering by length alone would also catch DONE.
-    /// <para>传输区段不是 Sahara 数据包：每个数据包都以协议命令字开头，因此负载就是开头两者都不是的那次写入。
-    /// 只按长度过滤也会把 DONE 算进来。</para>
-    /// </remarks>
+    /// <summary>Identifies a transferred range by excluding short writes and the Sahara hello response, done and reset commands.
+    /// <para>排除短写入以及 Sahara 握手响应、完成和重置命令，识别传输的数据区段。</para></summary>
     private static bool IsTransferPayload(byte[] write) => write.Length > 4
         && BinaryPrimitives.ReadUInt32LittleEndian(write) is not (
             (uint)SaharaCommand.HelloResponse or (uint)SaharaCommand.Done or (uint)SaharaCommand.ResetState);

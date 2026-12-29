@@ -56,10 +56,6 @@ public sealed class ErrorCodeLocalizationTests
         => text.Split(['\r', '\n'], StringSplitOptions.RemoveEmptyEntries)[0];
 }
 
-/// <summary>
-/// A firmware failure used by the localization tests: it exercises the shared diagnostic contract exactly as a real
-/// firmware type does. <para>供本地化测试使用的固件失败：其行为与真实固件类型完全一致。</para>
-/// </summary>
 internal sealed class FirmwareCodedException : DiagnosticException
 {
     internal FirmwareCodedException(ErrorCode errorCode, string message) : base(errorCode, message) { }

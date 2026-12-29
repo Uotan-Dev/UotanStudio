@@ -10,15 +10,6 @@ using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Benchmarks.Performance;
 
-/// <summary>
-/// Measures a real EROFS image end to end: what the image declares, how long the parser needs to walk and
-/// extract it, and how long the builder needs to pack the extracted tree back into an image — each phase run
-/// once with one worker and once with the machine's default worker count, so the parallel speedup is measured
-/// rather than assumed.
-/// <para>对一个真实 EROFS 镜像做端到端测量：镜像声明了什么、解析器遍历与解出它需要多久、打包器把解出的目录树
-/// 重新打包成镜像需要多久——每个阶段分别以 1 个工作者与机器默认工作者数各跑一次，使并行加速比是被测出来的而不是
-/// 假设出来的。</para>
-/// </summary>
 internal static class RealImageRunner
 {
     private static bool CompressDisabled;

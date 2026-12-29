@@ -28,14 +28,8 @@ namespace UotanStudio.Benchmarks.Firmware;
 /// <para>参数矩阵：4 种特征 × 2 种尺寸 × 3 个方法 = 24 个用例，加上 8 个用例的读取器原语组，本文件稀疏部分共 32 个。</para>
 /// </summary>
 /// <remarks>
-/// <see cref="SparseImageConverter.ConvertRawToSparseCancellable"/> is private and its owning class
-/// exposes no cancellable raw-to-sparse entry point, so the conversion benchmarks call the public
-/// <see cref="SparseImageConverter.ConvertRawToSparse(Stream, Stream, uint, long?, SparseWriteOptions?)"/>
-/// and <see cref="SparseImageConverter.ConvertSparseToRawCancellable"/> overloads instead.
-/// <para><see cref="SparseImageConverter.ConvertRawToSparseCancellable"/> 为私有，且其所属类型未公开任何可取消的
-/// 原始转稀疏入口，因此转换基准改用公开的
-/// <see cref="SparseImageConverter.ConvertRawToSparse(Stream, Stream, uint, long?, SparseWriteOptions?)"/>
-/// 与 <see cref="SparseImageConverter.ConvertSparseToRawCancellable"/> 重载。</para>
+/// Uses the public stream overload of <c>ConvertRawToSparse</c> and <see cref="SparseImageConverter.ConvertSparseToRawCancellable"/>.
+/// <para>使用 <c>ConvertRawToSparse</c> 的公共流式重载和 <see cref="SparseImageConverter.ConvertSparseToRawCancellable"/>。</para>
 /// </remarks>
 [MemoryDiagnoser]
 [SimpleJob(warmupCount: 1, iterationCount: 3)]
@@ -307,8 +301,7 @@ public class DatDeliveryBenchmarks
     /// <summary>
     /// Writes the same pair with self-verification off. The difference against
     /// <see cref="PackDatSelfVerifyOn"/> is the replay-and-compare cost that self-verification adds.
-    /// <para>在关闭自校验的情况下写出同样的组合。它与 <see cref="PackDatSelfVerifyOn"/> 的差值正是审计所指出的、
-    /// 自校验附带的回放并比较成本。</para>
+    /// <para>关闭自校验写出同一组文件，与 <see cref="PackDatSelfVerifyOn"/> 的耗时差反映回放和比较的开销。</para>
     /// </summary>
     /// <returns>The produced <c>.new.dat</c> length in bytes. <para>产出的 <c>.new.dat</c> 字节长度。</para></returns>
     [Benchmark(Description = "Dat_Pack_SelfVerifyOff", Baseline = true)]
@@ -421,22 +414,6 @@ public class DatDeliveryBenchmarks
     }
 }
 
-/// <summary>
-/// Guarantees that every scratch directory a sparse or DAT benchmark materialized is removed, including
-/// when the benchmark framework does not reach <c>[GlobalCleanup]</c>.
-/// <para>保证稀疏与 DAT 基准实体化的每个暂存目录都会被删除，包括基准框架未能执行
-/// <c>[GlobalCleanup]</c> 的情况。</para>
-/// <para>Each benchmark process materializes a GB-scale DAT scratch tree in its <c>[GlobalSetup]</c>.
-/// Relying on <c>[GlobalCleanup]</c> alone is not sufficient: a host that is torn down after a failed
-/// generated-project build, or killed on timeout, never runs it, and an unmanaged scratch tree is left
-/// behind. This helper therefore registers every root under a process-exit hook at creation time, and
-/// additionally sweeps the benchmark-owned prefixes on exit, so the invariant holds regardless of how
-/// the process ends.</para>
-/// <para>每个基准进程都会在 <c>[GlobalSetup]</c> 中实体化 GB 量级的 DAT 暂存目录树，仅依赖
-/// <c>[GlobalCleanup]</c> 并不充分：生成工程构建失败后被拆除的主机、或因超时被杀死的进程都不会执行它，
-/// 从而遗留无人管理的暂存目录树。因此本辅助类在创建时即把每个根目录登记到进程退出钩子，并在退出时额外清扫
-/// 基准自有前缀，使该约束与进程结束方式无关。</para>
-/// </summary>
 internal static class ScratchCleanup
 {
     private static readonly Lock Gate = new();

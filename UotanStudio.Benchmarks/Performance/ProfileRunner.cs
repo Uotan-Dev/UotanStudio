@@ -12,24 +12,13 @@ using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Benchmarks.Performance;
 
-/// <summary>
-/// Runs one named end-to-end workload under <see cref="RuntimeProfile"/> and prints the pause, collection,
-/// allocation and CPU figures, so a before/after pair for one change is reproducible from the command line.
-/// <para>在 <see cref="RuntimeProfile"/> 下运行一个命名的端到端工作负载，并打印停顿、回收、分配与 CPU 数值，
-/// 使某次改动的前后对照可以从命令行复现。</para>
-/// <para>the benchmark framework answers "how fast and how many bytes per operation"; this runner answers the two
-/// questions its diagnoser cannot: how long the mutator actually stalled, and which types the garbage came
-/// from. Both are needed before a change that trades allocation for reuse can be called an improvement.</para>
-/// <para>基准框架回答「每次操作多快、多少字节」；本运行器回答它诊断器无法回答的两个问题：应用线程实际
-/// 停顿了多久，以及垃圾来自哪些类型。把「用复用换分配」称为改进之前，这两个问题都必须有答案。</para>
-/// </summary>
 internal static class ProfileRunner
 {
     private static readonly JsonSerializerOptions JsonOptions = new() { WriteIndented = true };
 
-    /// <summary>Dispatches one <c>--profile &lt;workload&gt;</c> invocation.
-    /// <para>派发一次 <c>--profile &lt;workload&gt;</c> 调用。</para></summary>
-    /// <param name="args">Raw command-line arguments after the switch. <para>开关之后的原始命令行参数。</para></param>
+    /// <summary>Dispatches a <c>--profile</c> invocation with an optional <c>--workload</c> name.
+    /// <para>处理 <c>--profile</c> 调用，可用 <c>--workload</c> 指定负载名称。</para></summary>
+    /// <param name="args">Command-line arguments including the mode switch. <para>含模式开关的命令行参数。</para></param>
     /// <returns>Zero when the workload ran and reported. <para>工作负载成功运行并报告时为零。</para></returns>
     /// <exception cref="InvalidOperationException">The named workload does not exist.
     /// <para>所命名的工作负载不存在。</para></exception>
@@ -160,12 +149,8 @@ internal static class ProfileRunner
         return profile.Stop();
     }
 
-    /// <remarks>
-    /// The EROFS walk records the source directory's own last-write time into the root inode, so an
-    /// unpinned directory puts the wall clock, at one-second granularity, into the image bytes.
-    /// <para>EROFS 遍历会把源目录自身的最后写入时间记入根 inode，因此不固定目录时间会让墙上时钟
-    /// 以一秒粒度进入镜像字节。</para>
-    /// </remarks>
+    /// <summary>Creates a workload tree with fixed timestamps so the EROFS root inode does not depend on the wall clock.
+    /// <para>创建时间戳固定的负载目录树，避免 EROFS 根 inode 受系统时钟影响。</para></summary>
     private static string BuildTree(string root, int files, int megabytes)
     {
         Directory.CreateDirectory(root);

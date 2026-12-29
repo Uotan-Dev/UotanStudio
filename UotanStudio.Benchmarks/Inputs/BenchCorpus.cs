@@ -34,29 +34,10 @@ public enum PayloadKind
     Encrypted
 }
 
-/// <summary>The single source of deterministic, cached benchmark input for repository benchmarks, so codec
-/// throughput is measured against realistic payloads instead of incompressible pseudo-random bytes.
-/// <para>仓库基准测试唯一的确定性缓存输入来源，使编解码吞吐针对真实载荷测量，而不是针对不可压缩的伪随机字节。</para>
-/// <para>The corpus is generated from fixed arithmetic constants only — no ambient randomness, clock, path,
-/// culture or machine identity reaches the payload bytes — so two machines produce byte-identical corpora for
-/// the same <see cref="PayloadKind"/> and size. The same <c>(kind, mebibytes)</c> pair is materialized at most
-/// once per process: buffers are cached in memory, and the files under <see cref="HostRoot"/> are written once
-/// and deliberately survive process exit so repeated the benchmark framework runs reuse them. At process exit each
-/// payload file is removed exactly once, and only after a sibling <c>.claim</c> marker proves this class wrote
-/// it, so a file that pre-existed the process is never deleted.</para>
-/// <para>语料仅由固定算术常量生成：环境随机源、时钟、路径、区域性与机器标识都不会进入载荷字节，因此两台机器对相同的
-/// <see cref="PayloadKind"/> 与尺寸会产生逐字节一致的语料。同一 <c>(kind, mebibytes)</c> 组合在每个进程内至多实体化一次：
-/// 缓冲区常驻内存缓存，<see cref="HostRoot"/> 下的文件只写入一次并刻意在进程退出后保留，以便重复运行基准框架时复用。
-/// 进程退出时每个载荷文件只被删除一次，且必须先由同名 <c>.claim</c> 标记证明是本类写入的，因此进程启动前已存在的文件绝不会被删除。</para>
-/// </summary>
 internal static class BenchCorpus
 {
-    /// <summary>The smallest payload size the corpus accepts, in mebibytes.
-    /// <para>语料接受的最小载荷尺寸，单位为兆字节（MiB）。</para></summary>
     internal const int MinMebibytes = 1;
 
-    /// <summary>The largest payload size a single entry may materialize, in mebibytes.
-    /// <para>单个条目允许实体化的最大载荷尺寸，单位为兆字节（MiB）。</para></summary>
     internal const int MaxMebibytes = 256;
 
     private const int Mebibyte = 1024 * 1024;
@@ -83,11 +64,6 @@ internal static class BenchCorpus
     private static readonly string CorpusRootPath = ComputeCorpusRoot();
     private static int _exitHookRegistered;
 
-    /// <summary>Gets the absolute directory that hosts every corpus payload file.
-    /// <para>获取承载所有语料载荷文件的绝对目录。</para>
-    /// </summary>
-    /// <value>The absolute corpus root path, which is not created until the first <see cref="File"/> call.
-    /// <para>语料根目录的绝对路径；在首次调用 <see cref="File"/> 之前不会创建。</para></value>
     internal static string HostRoot => CorpusRootPath;
 
     /// <summary>Returns the cached payload buffer for one <paramref name="kind"/> at <paramref name="mebibytes"/> MiB.
@@ -114,8 +90,8 @@ internal static class BenchCorpus
     /// <para>要实体化的特征类型。</para></param>
     /// <param name="mebibytes">The payload size in mebibytes, between <see cref="MinMebibytes"/> and <see cref="MaxMebibytes"/>.
     /// <para>以 MiB 表示的载荷尺寸，取值在 <see cref="MinMebibytes"/> 与 <see cref="MaxMebibytes"/> 之间。</para></param>
-    /// <returns>The file path under <see cref="HostRoot"/>, named <c>&lt;kind&gt;-&lt;mib&gt;m/&lt;kind&gt;.bin</c>. The file is written once per process and survives process exit.
-    /// <para><see cref="HostRoot"/> 下的文件路径，命名为 <c>&lt;kind&gt;-&lt;mib&gt;m/&lt;kind&gt;.bin</c>；文件每个进程只写入一次，并在进程退出后保留。</para></returns>
+    /// <returns>The path <c>&lt;kind&gt;-&lt;mib&gt;m/&lt;kind&gt;.bin</c> under <see cref="HostRoot"/>.
+    /// <para><see cref="HostRoot"/> 下的 <c>&lt;kind&gt;-&lt;mib&gt;m/&lt;kind&gt;.bin</c> 文件路径。</para></returns>
     /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="mebibytes"/> is outside the accepted range, or when <paramref name="kind"/> is not a defined <see cref="PayloadKind"/> value.
     /// <para>当 <paramref name="mebibytes"/> 超出接受范围，或 <paramref name="kind"/> 不是已定义的 <see cref="PayloadKind"/> 值时抛出。</para></exception>
     /// <exception cref="IOException">Thrown when the payload file exists with a different length and cannot be replaced.

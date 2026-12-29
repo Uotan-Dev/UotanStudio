@@ -23,9 +23,8 @@ public class BootImageRoundTripTests
     private static readonly byte[] TestVendorBootconfig = BuildBytes(512, factor: 23);
 
     /// <summary>
-    /// Test helper: collects the streaming packer output into an in-memory byte array
-    /// (replaces the obsolete <c>Pack()</c> convenience overload).
-    /// <para>测试辅助方法：把流式打包输出收集为内存字节数组（替代已过时的 <c>Pack()</c>）。</para>
+    /// Collects the streaming packer output in a byte array.
+    /// <para>将流式打包结果收集到字节数组中。</para>
     /// </summary>
     private static byte[] PackToArray(BootImagePacker packer)
     {

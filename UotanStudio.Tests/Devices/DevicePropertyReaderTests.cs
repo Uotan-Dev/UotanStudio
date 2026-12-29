@@ -3,7 +3,8 @@ using Xunit;
 
 namespace UotanStudio.Tests.Devices;
 
-/// <summary>Checks device property parsing with scripted responses, without devices or UI state.</summary>
+/// <summary>Checks device property parsing with scripted responses without a device or UI.
+/// <para>使用脚本响应验证设备属性解析，不依赖设备或界面。</para></summary>
 public sealed class DevicePropertyReaderTests
 {
     private static string LocalizeCompact(string key) => key switch

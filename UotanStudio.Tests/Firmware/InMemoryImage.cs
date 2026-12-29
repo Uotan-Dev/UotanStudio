@@ -6,11 +6,6 @@ using UotanStudio.FileSystem.F2fs;
 
 namespace UotanStudio.Tests.Firmware;
 
-/// <summary>
-/// Packs a source directory into in-memory image bytes through the streaming builder overloads, for
-/// tests that parse or hash the raw image without a file on disk.
-/// <para>经流式构建重载把源目录打包进内存字节，供直接解析或散列原始镜像而无需磁盘文件的测试使用。</para>
-/// </summary>
 internal static class InMemoryImage
 {
     /// <summary>

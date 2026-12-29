@@ -5,14 +5,12 @@ using BenchmarkDotNet.Jobs;
 namespace UotanStudio.Benchmarks.Infrastructure;
 
 /// <summary>
-/// Shared the benchmark framework configuration surface for the benchmark baseline.
-/// <para>基准测试基线共用的基准框架配置面。</para>
+/// Provides shared GC and reporting settings for benchmarks.
+/// <para>提供基准共用的垃圾回收与报告配置。</para>
 /// </summary>
 /// <remarks>
-/// The members express garbage-collection and reporting settings; the benchmark framework applies the job GC
-/// settings in the generated child process, so nothing here claims to have verified them in-process.
-/// <para>这里的成员只负责表达垃圾回收与报告设置；作业的 GC 设置由基准框架在生成的子进程中应用，
-/// 因此本类型不声称已在进程内验证过这些设置。</para>
+/// The benchmark framework applies job-specific GC settings in the generated child process.
+/// <para>基准框架在生成的子进程中应用各作业的垃圾回收设置。</para>
 /// </remarks>
 public static class GcHarness
 {

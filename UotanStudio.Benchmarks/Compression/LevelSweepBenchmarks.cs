@@ -6,37 +6,18 @@ using UotanStudio.Compress.Models.Definitions;
 namespace UotanStudio.Benchmarks.Compression;
 
 /// <summary>
-/// Sweeps compression settings through the public <see cref="CompressionService"/> entry points so the
-/// speed-versus-ratio tradeoff of each codec is readable straight off one the benchmark framework table.
-/// <para>通过 <see cref="CompressionService"/> 公共入口扫描压缩设置，使每个编解码器的速度与压缩比权衡可直接从
-/// 一张基准框架表读出。</para>
+/// Measures compression settings through the public <see cref="CompressionService"/> entry points.
+/// <para>通过 <see cref="CompressionService"/> 公共入口测量不同压缩设置的性能。</para>
 /// </summary>
 /// <remarks>
-/// Each benchmark method returns the produced byte count, which the benchmark framework prints next to the elapsed
-/// time; dividing it by the fixed 4 MiB plaintext gives the ratio without a second run.
-/// <para>每个基准方法返回产出的字节数，基准框架会将其与耗时并列打印；除以固定的 4 MiB 明文即得压缩比，
-/// 无需第二次运行。</para>
-/// <para>四组设置按轴拆成四个方法，而不是把四轴放进同一个 <c>[Params]</c> 集合：合并后组合数为
-/// 11 × 19 × 2 = 418，超过每类 200 的组合上限，而拆分后每个方法各自在 200 以内。各组行数在方法
-/// <c>&lt;remarks&gt;</c> 中写明。</para>
+/// Each method returns the compressed byte count for a fixed 4 MiB input. The parameter sets are swept independently.
+/// <para>各方法分别扫描参数组合，返回固定 4 MiB 输入的压缩字节数。</para>
 /// </remarks>
 [MemoryDiagnoser]
 public class LevelSweepBenchmarks
 {
-    /// <summary>
-    /// Payload size the sweep runs on. The whole-buffer path splits input above 1 MiB into chunks when
-    /// parallelism is requested, so 4 MiB gives four chunks and makes the parallel gain measurable.
-    /// <para>本次扫描的载荷大小。整块路径在请求并行时把超过 1 MiB 的输入分块，因此 4 MiB 产生四块，使并行收益
-    /// 可被度量。</para>
-    /// </summary>
     private const int PayloadMebibytes = 4;
 
-    /// <summary>
-    /// XZ dictionary window used as the reference point; <see cref="CompressionOptions.DictionarySize"/>
-    /// documents 8 MiB (<c>1 &lt;&lt; 23</c>) as the default this sweep varies around.
-    /// <para>XZ 字典窗口的参照值；<see cref="CompressionOptions.DictionarySize"/> 文档写明默认值为 8 MiB
-    /// （<c>1 &lt;&lt; 23</c>），本扫描在该值上下变化。</para>
-    /// </summary>
     private const uint DefaultDictionarySize = 1u << 23;
 
     private byte[] _payload = [];
@@ -72,15 +53,8 @@ public class LevelSweepBenchmarks
     /// <para>统一 0-9 等级带确实会改变编解码器行为的格式。</para>
     /// </summary>
     /// <value>
-    /// gzip, zlib and deflate, the three formats routed through
-    /// <c>CompressionLevelMapper.ToBclCompressionLevel</c>, plus brotli,
-    /// lz4 and zstd whose unified level is additionally swept over their native range below. lzma, xz, bzip2
-    /// and lzop are absent because they ignore <see cref="CompressionOptions.Level"/> entirely, and lz4_legacy
-    /// is absent because its level is exercised by the native lz4 sweep.
-    /// <para>gzip、zlib、deflate 三种走 <c>CompressionLevelMapper.ToBclCompressionLevel</c> 或
-    /// <c>ToSharpCompressDeflate</c> 的格式，外加 brotli、lz4、zstd——它们的统一等级还会在下方的原生范围中
-    /// 另行扫描。lzma、xz、bzip2、lzop 不在此列，因为它们完全忽略 <see cref="CompressionOptions.Level"/>；
-    /// lz4_legacy 也不在此列，其等级由原生 lz4 扫描覆盖。</para>
+    /// Includes gzip, zlib, deflate, Brotli, LZ4 and Zstd.
+    /// <para>包含 gzip、zlib、deflate、Brotli、LZ4 和 Zstd。</para>
     /// </value>
     public static IEnumerable<CompressionFormat> UnifiedLevelFormats =>
     [

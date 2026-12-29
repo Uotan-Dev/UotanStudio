@@ -13,27 +13,12 @@ namespace UotanStudio.Benchmarks.Compression;
 /// 编解码器，覆盖可压缩与不可压缩语料，使编解码器的吞吐排名与产出比可在一次运行中读出。</para>
 /// </summary>
 /// <remarks>
-/// The type is data-driven: the format list is an <see cref="ArgumentsSourceAttribute"/> built by filtering
-/// <see cref="CompressionFormats.All"/> on <see cref="CompressionFormatInfo.CanCompress"/>, so registering a
-/// thirteenth codec adds rows here without touching this file. Both buffer entry points are measured on the
-/// same payload and options, which makes the whole-buffer versus streaming buffering cost a visible delta.
-/// <para>该类型是数据驱动的：格式列表由 <see cref="ArgumentsSourceAttribute"/> 按
-/// <see cref="CompressionFormatInfo.CanCompress"/> 过滤 <see cref="CompressionFormats.All"/> 生成，因此注册第
-/// 十三个编解码器时无需改动本文件即可增加行。两个缓冲入口在同一载荷与选项上度量，使整块与流式之间的缓冲
-/// 开销成为可见差值。</para>
-/// <para>GC 配置由 <c>Infrastructure</c> 中唯一的 <c>IConfigSource</c> 在程序集范围内提供，因此本类不声明
-/// <c>[Config]</c>，也不声明任何定义任务级别的特性——类级任务特性会覆盖共享配置的任务，使本类在后续 GC 对比中
-/// 被静默排除。</para>
+/// Selects formats with <see cref="CompressionFormatInfo.CanCompress"/> from <see cref="CompressionFormats.All"/> and measures both entry points with the same data and options.
+/// <para>从 <see cref="CompressionFormats.All"/> 中筛选支持压缩的格式，用相同载荷和选项测量整块与流式入口。</para>
 /// </remarks>
 [MemoryDiagnoser]
 public class CodecBenchmarks
 {
-    /// <summary>
-    /// Payload size every codec is measured on; 4 MiB keeps the full matrix inside a few minutes while staying
-    /// well above the 1 MiB chunk boundary the whole-buffer path uses for optional chunking.
-    /// <para>每个编解码器度量所用的载荷大小；4 MiB 使整个参数矩阵在数分钟内跑完，同时远高于整块路径做可选分块
-    /// 时使用的 1 MiB 边界。</para>
-    /// </summary>
     private const int PayloadMebibytes = 4;
 
     private byte[] _payload = [];

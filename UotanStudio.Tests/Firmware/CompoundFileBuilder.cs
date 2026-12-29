@@ -3,12 +3,6 @@ using System.Text;
 
 namespace UotanStudio.Tests.Firmware;
 
-/// <summary>
-/// Minimal writer used by tests to synthesize valid OLE2/CFB version 3 containers (512-byte
-/// sectors) with nested storages, regular streams, a mini stream and, for large files, a DIFAT
-/// chain. Stream sector allocation round-robins across regular streams so FAT chains are
-/// fragmented. Not a production type.
-/// </summary>
 internal sealed class CompoundFileBuilder
 {
     public const uint EndOfChain = 0xFFFFFFFE;

@@ -34,17 +34,15 @@ public class RegisterContinuationBenchmarks
     }
 
     /// <summary>
-    /// The optimized continuation path: any seed over 128 KiB reaches the hardware CRC through the zero-run matrix,
-    /// and the block length sweeps 4 KiB, 64 KiB and 4 MiB to expose where that threshold stops paying off.
-    /// <para>优化后的续算路径：任意 seed 超过 128 KiB 即经零串矩阵到达硬件 CRC；块长扫描 4 KiB、64 KiB 与 4 MiB，
-    /// 暴露该阈值何时不再划算。</para>
+    /// Measures CRC-32 continuation for a nonstandard seed over 4 KiB, 64 KiB and 4 MiB blocks.
+    /// <para>测量非标准初值下 4 KiB、64 KiB 和 4 MiB 数据块的 CRC-32 续算性能。</para>
     /// </summary>
     [Benchmark(Baseline = true)]
     public uint Crc32Continued() => Crc32Register.Compute(_continuationBlock, 0xDEAD_BEEFu);
 
     /// <summary>
-    /// The software slice-by-8 walk that served every non-standard seed before the hardware path existed.
-    /// <para>硬件路径出现之前服务所有非标准 seed 的 slice-by-8 软件查表。</para>
+    /// Measures software slice-by-8 CRC-32 continuation.
+    /// <para>测量软件八路查表的 CRC-32 续算性能。</para>
     /// </summary>
     [Benchmark]
     public uint Crc32ContinuedSoftware() => Crc32Register.ComputeSoftware(_continuationBlock, 0xDEAD_BEEFu);
@@ -57,16 +55,16 @@ public class RegisterContinuationBenchmarks
     public ushort Crc16Frame() => Crc16CcittFalse.Compute(_frame);
 
     /// <summary>
-    /// The byte-at-a-time CRC-16 that served the RKDL download frames before the table slice existed.
-    /// <para>查表切片出现之前服务 RKDL 下载帧的逐字节 CRC-16。</para>
+    /// Measures bytewise CRC-16 on RKDL download frames.
+    /// <para>测量 RKDL 下载帧的逐字节 CRC-16 计算性能。</para>
     /// </summary>
     [Benchmark]
     public ushort Crc16FrameByteWise() => Crc16ByteWiseReference(_frame);
 
 
     /// <summary>
-    /// The byte-at-a-time table walk that served the RKDL download frames before the slice existed.
-    /// <para>查表切片出现之前服务 RKDL 下载帧的逐字节查表实现。</para>
+    /// Measures bytewise table lookup for RKDL download frames.
+    /// <para>测量 RKDL 下载帧的逐字节查表性能。</para>
     /// </summary>
     [Benchmark]
     public ushort Crc16FrameTableByteWise() => Crc16TableByteWiseReference(_frame);

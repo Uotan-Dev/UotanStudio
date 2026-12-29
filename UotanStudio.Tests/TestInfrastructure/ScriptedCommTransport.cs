@@ -25,13 +25,16 @@ public sealed class ScriptedCommTransport : ICommTransport
     /// </summary>
     public List<byte[]> Writes { get; } = [];
 
-    /// <summary>Gets the number of transport reads, including empty reads.</summary>
+    /// <summary>Gets the number of transport reads, including empty reads.
+    /// <para>获取传输读取次数，包括空读取。</para></summary>
     public int ReadCount { get; private set; }
 
-    /// <summary>Gets the number of disposal calls, independently of the simulated connection state.</summary>
+    /// <summary>Gets the number of disposal calls, independently of the simulated connection state.
+    /// <para>获取释放调用次数，不受模拟连接状态影响。</para></summary>
     public int DisposeCount { get; private set; }
 
-    /// <summary>Gets the number of <see cref="Reset"/> calls.</summary>
+    /// <summary>Gets the number of <see cref="Reset"/> calls.
+    /// <para>获取 <see cref="Reset"/> 的调用次数。</para></summary>
     public int ResetCount { get; private set; }
 
     /// <summary>
@@ -46,7 +49,8 @@ public sealed class ScriptedCommTransport : ICommTransport
     /// </summary>
     public Func<byte[], IEnumerable<byte[]>>? OnWrite { get; set; }
 
-    /// <summary>Optional hook for simulating local disconnect failures before changing connection state.</summary>
+    /// <summary>Optional hook for simulating local disconnect failures before changing connection state.
+    /// <para>在改变连接状态前模拟本地断开失败的可选钩子。</para></summary>
     public Action? OnDisconnect { get; set; }
 
     /// <summary>

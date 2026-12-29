@@ -4,13 +4,6 @@ using UotanStudio.Hash.Crc32Ieee;
 
 namespace UotanStudio.Tests.TestInfrastructure;
 
-/// <summary>
-/// Builds a minimal but structurally faithful Allwinner SD-card image for fixtures: a protective MBR, a GPT pair
-/// whose first usable block sits past the boot region, an eGON first-stage loader at LBA 16, an optional
-/// <c>sunxi-package</c> boot package and one payload per requested partition.
-/// <para>为夹具构建最小但结构真实的全志 SD 卡镜像：保护性 MBR、首个可用块位于引导区之后的 GPT 主备对、
-/// LBA 16 处的 eGON 一级引导程序、可选的 <c>sunxi-package</c> 启动包，以及每个请求分区各一份负载。</para>
-/// </summary>
 internal static class SunxiCardImageBuilder
 {
     /// <summary>Logical block size of the built image. <para>构建镜像的逻辑块大小。</para></summary>

@@ -14,26 +14,14 @@ public partial class CompressArchitectureGuardTests
     private const string ProjectDirectory = "UotanStudio.Compress";
     private const string Root = "UotanStudio.Compress";
 
-    /// <summary>
-    /// Layer names in dependency order, most dependent first. A layer may reference the layers after it and never one before it.
-    /// <para>按依赖顺序排列的层名，依赖方在前。某一层可以引用它之后的层，绝不能引用它之前的层。</para>
-    /// </summary>
     private static readonly string[] Layers = ["Application", "Processor", "Shared", "Models"];
 
-    /// <summary>
-    /// The only files allowed directly under the project root, all of them facade entry points.
-    /// <para>允许直接位于项目根目录的唯一文件集合，全部是门面入口。</para>
-    /// </summary>
     private static readonly IReadOnlySet<string> RootFacadeFiles = new HashSet<string>(StringComparer.Ordinal)
     {
         "UotanStudio.Compress/CompressionMethods.cs",
         "UotanStudio.Compress/CompressionService.cs",
     };
 
-    /// <summary>
-    /// Namespaces rejected in this layer. The explicit list makes a stale folder fail the architecture check.
-    /// <para>本层不允许出现的命名空间。显式清单使残留目录无法通过架构检查。</para>
-    /// </summary>
     private static readonly string[] RetiredNamespaces =
     [
         "UotanStudio.Compress.Methods",

@@ -24,8 +24,7 @@ public class ErofsExtractionThroughputBenchmarks : IDisposable
 
     /// <summary>Extraction worker count applied to <see cref="FirmwareParallelism.Workers"/> for this case.
     /// <para>本用例应用到 <see cref="FirmwareParallelism.Workers"/> 的解包工作者数量。</para></summary>
-    /// <value>One or eight, matching the recorded baseline comparison.
-    /// <para>1 或 8，与已记录的基线对比一致。</para></value>
+    /// <value>One or eight workers. <para>1 或 8 个工作线程。</para></value>
     [Params(1, 8)]
     public int Workers { get; set; }
 

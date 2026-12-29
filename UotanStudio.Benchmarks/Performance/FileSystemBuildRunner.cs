@@ -15,20 +15,6 @@ using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Benchmarks.Performance;
 
-/// <summary>
-/// Measures the end-to-end build time of every filesystem builder in the repository on identical corpora, sweeping
-/// the build worker count so the parallel speedup is measured rather than assumed, and records wall time, process
-/// CPU time, allocations, collection counts, image size and image digest for each combination.
-/// <para>在相同语料上度量仓库内每个文件系统构建器的端到端构建时间，扫描构建工作者数量，使并行加速比是被测出来的
-/// 而不是假设出来的，并为每个组合记录壁钟时间、进程 CPU 时间、分配、回收次数、镜像大小与镜像摘要。</para>
-/// </summary>
-/// <remarks>
-/// Builders are exercised through their public path overloads only, using the same options for every worker count.
-/// Corpora are materialized under the host temp directory, pinned to one timestamp, and removed when the run ends,
-/// so two runs on the same machine produce the same bytes and the same images.
-/// <para>构建器只经公开的路径重载调用，且每个工作者数量使用相同选项。语料在主机临时目录下物化，时间戳被固定为同一值，
-/// 运行结束时删除，因此同一台机器上的两次运行产生相同字节与相同镜像。</para>
-/// </remarks>
 internal static class FileSystemBuildRunner
 {
     private const long Mebibyte = 1024L * 1024L;
@@ -48,7 +34,8 @@ internal static class FileSystemBuildRunner
     /// <summary>Dispatches one <c>--fs-build</c> invocation.
     /// <para>派发一次 <c>--fs-build</c> 调用。</para></summary>
     /// <param name="args">Raw command-line arguments. <para>原始命令行参数。</para></param>
-    /// <returns>Zero when every requested combination measured. <para>所有请求的组合都完成测量时为零。</para></returns>
+    /// <returns>One for inconsistent repeated image exports; otherwise zero on completion.
+    /// <para>多次导出镜像不一致时返回 1，其他正常完成的运行返回 0。</para></returns>
     internal static int Run(string[] args)
     {
         var cases = CreateCases();

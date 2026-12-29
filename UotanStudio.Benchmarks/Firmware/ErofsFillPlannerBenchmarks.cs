@@ -6,9 +6,8 @@ using UotanStudio.FileSystem.Erofs.Builder;
 namespace UotanStudio.Benchmarks.Firmware;
 
 /// <summary>
-/// Measures end-to-end EROFS builds over the deterministic 44 MiB mixed corpus for the compression and
-/// pcluster configurations the optimization work targets.
-/// <para>在确定性 44 MiB 混合语料上度量优化工作所针对的压缩与 pcluster 配置的端到端 EROFS 构建。</para>
+/// Measures end-to-end EROFS builds with different compression and pcluster settings on a deterministic mixed corpus.
+/// <para>使用确定性混合语料测量不同压缩与 pcluster 配置的端到端 EROFS 构建性能。</para>
 /// </summary>
 /// <remarks>
 /// The fill planner is an internal layout component, so these benchmarks call the public

@@ -454,11 +454,6 @@ public class ApkSigningTests : IDisposable
     }
 }
 
-/// <summary>
-/// Creates isolated test keys/certificates for signing tests (test-only; no key material
-/// is bundled into the product).
-/// <para>为签名测试生成确定性测试密钥/证书（仅测试使用；产品不内置任何密钥材料）。</para>
-/// </summary>
 file static class TestKeyFactory
 {
     public static (ApkSignerKeyMaterial Material, string KeyPath) CreateRsa(string root, bool alternate = false)

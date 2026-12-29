@@ -3,8 +3,8 @@ using Xunit;
 
 namespace UotanStudio.Tests.Delivery;
 
-/// <summary><para>覆盖交付输出的源镜像目录校验：同级输出属于合法布局应予放行，同时拦截会实际覆盖已选源镜像的输出布局。</para>
-/// Covers the source-image directory guard for delivery output: sibling output is accepted, while an output layout that would overwrite a selected source is rejected.</summary>
+/// <summary>Checks that sibling output directories are allowed and selected source images cannot be overwritten.
+/// <para>验证交付输出可使用同级目录，且不得覆盖选中的源镜像。</para></summary>
 public sealed class DeliveryOutputDirectoryTests : IDisposable
 {
     private readonly string _root = Path.Combine(Path.GetTempPath(), "delivery-outdir-" + Guid.NewGuid().ToString("N"));

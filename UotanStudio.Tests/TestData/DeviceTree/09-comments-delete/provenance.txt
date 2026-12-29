@@ -1,5 +1,5 @@
 Case: 09-comments-delete
-Source: 共享语料 corpus/09-comments-delete.dts
+Source: input.dts
 dtc: Version: DTC 1.7.2
 Compile: dtc -q -I dts -O dtb -o official.dtb input.dts
 Decompile: dtc -q -I dtb -O dts -o official.dts official.dtb

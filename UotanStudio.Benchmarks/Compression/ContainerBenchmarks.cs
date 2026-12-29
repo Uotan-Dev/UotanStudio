@@ -10,53 +10,12 @@ using UotanStudio.Firmware.Formats.Cpio;
 namespace UotanStudio.Benchmarks.Compression;
 
 /// <summary>
-/// Measures whole-file CPIO and TAR packing and unpacking from disk to disk, across the raw container
-/// dialects and the compressed CPIO wrappers, sweeping the entry count and the payload size on
-/// independent axes.
-/// <para>度量从磁盘到磁盘的整文件 CPIO 与 TAR 打包与解包，覆盖裸容器方言与压缩 CPIO 封装，
-/// 并在相互独立的坐标轴上扫描条目数量与载荷尺寸。</para>
-/// <para>Every measurement runs through the registered <see cref="CpioFormatHandler"/> or the public
-/// <see cref="CpioArchive"/> API, so the temporary-file round trip, the pre-extraction full re-scan and
-/// the post-pack verification the format layer performs all stay inside the measured region instead of
-/// being optimized away. Both axes are swept because they have different cost drivers: the entry-count
-/// axis exposes the per-call full decompression and the per-entry extraction bookkeeping that
-/// <c>docs/unpack-pack-redundancy-audit.md</c> item 9 names but never timed, while the payload-size axis
-/// exposes bulk copy and codec throughput. Each benchmark returns the verified entry count, so a
-/// silently empty archive cannot be reported as a fast result.</para>
-/// <para>每次测量都经已注册的 <see cref="CpioFormatHandler"/> 或公开的 <see cref="CpioArchive"/> API 运行，
-/// 因此格式层的临时文件往返、解包前的整档重扫与打包后的校验都留在测量区间内，不会被优化掉。两个坐标轴都要扫描，
-/// 因为其成本驱动因素不同：条目数量轴暴露 <c>docs/unpack-pack-redundancy-audit.md</c> 第 9 条点名却从未计时的
-/// 每次调用全量解压与逐条目解包记账，载荷尺寸轴暴露批量复制与编解码吞吐。每个基准都返回校验过的条目数量，
-/// 使静默产生的空归档无法被当作快速结果。</para>
+/// Measures disk-to-disk CPIO and TAR packing and extraction by entry count and payload size. Each operation checks the record count against the fixture.
+/// <para>按条目数量和载荷大小测量 CPIO 与 TAR 的磁盘打包及解包性能，每次操作都核对夹具的记录数。</para>
 /// </summary>
 /// <remarks>
-/// Supported and unsupported combinations are established by direct probe against the real handler
-/// rather than by assumption. Verified to work end to end (correct container magic on disk, successful
-/// round trip through <see cref="CpioFormatHandler"/>): every <c>.cpio&lt;suffix&gt;</c> form the handler
-/// advertises, so the raw dialect plus gzip, xz, zstd, lz4, bzip2, lzma and lzop wrappers.
-/// <para>支持的与不支持的组合都通过与真实处理器的直接探测确定，而非凭假设。经核实可端到端工作的组合
-/// （磁盘上的容器魔数正确、经 <see cref="CpioFormatHandler"/> 往返成功）：处理器声明的所有
-/// <c>.cpio&lt;suffix&gt;</c> 形式，即裸方言加上 gzip、xz、zstd、lz4、bzip2、lzma 与 lzop 封装。</para>
-/// <para>Two combinations the task asked about are deliberately not benchmarked as compressed work,
-/// because probing proved they are not compressed work. A directory pack to a <c>.tar.gz</c> or
-/// <c>.tar.xz</c> output path is reported as successful yet writes a raw, uncompressed newc CPIO stream:
-/// the bytes begin <c>070701</c> and the file is byte-for-byte the size of the raw output.
-/// <see cref="CpioFormatHandler"/> matches wrappers only through <c>.cpio&lt;suffix&gt;</c>, so any
-/// <c>.tar.*</c> output resolves to no compression at all. The same pack path also writes CPIO rather
-/// than TAR into a <c>.tar</c> output, because the TAR dialect is selected only from repack metadata that
-/// a metadata-free directory pack never carries. Those points are recorded here and in the task report
-/// instead of being silently dropped. TAR is therefore measured in the direction where the repository
-/// genuinely produces it — through <see cref="CpioArchive.SaveAll"/> with
-/// <see cref="ArchiveFormat.Tar"/>, which drives <c>TarArchiveWriter</c>, and the matching read direction
-/// which drives <c>TarArchiveReader</c>.</para>
-/// <para>任务问及的两个组合被有意不作为压缩工作来度量，因为探测证明它们并不是压缩工作。把目录打包到
-/// <c>.tar.gz</c> 或 <c>.tar.xz</c> 输出路径会返回成功，却写出未压缩的裸 newc CPIO 流：字节以 <c>070701</c>
-/// 开头，且文件大小与裸输出逐字节相同。<see cref="CpioFormatHandler"/> 只通过 <c>.cpio&lt;suffix&gt;</c>
-/// 匹配封装，因此任何 <c>.tar.*</c> 输出都解析为不压缩。同一条打包路径也会把 CPIO 而非 TAR 写入 <c>.tar</c>
-/// 输出，因为 TAR 方言只从重打包元数据中选择，而无元数据的目录打包从不携带该元数据。这些结论记录在此处与任务报告中，
-/// 而不被静默丢弃。因此 TAR 在仓库真正生成它的方向上度量：经 <see cref="ArchiveFormat.Tar"/> 调用
-/// <see cref="CpioArchive.SaveAll"/>（驱动 <c>TarArchiveWriter</c>），以及对应的驱动
-/// <c>TarArchiveReader</c> 的读取方向。</para>
+/// Uses <see cref="CpioFormatHandler"/> for CPIO, gzip and XZ wrapped CPIO, and <see cref="CpioArchive"/> with <see cref="ArchiveFormat.Tar"/> for TAR and XZ wrapped TAR.
+/// <para>CPIO 及其 gzip、XZ 封装使用 <see cref="CpioFormatHandler"/>；TAR 及其 XZ 封装使用指定 <see cref="ArchiveFormat.Tar"/> 的 <see cref="CpioArchive"/>。</para>
 /// </remarks>
 [MemoryDiagnoser]
 public class ContainerBenchmarks

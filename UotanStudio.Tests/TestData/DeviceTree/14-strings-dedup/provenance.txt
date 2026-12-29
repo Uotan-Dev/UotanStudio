@@ -1,5 +1,5 @@
 Case: 14-strings-dedup
-Source: verify 智能体补充语料 corpus-verify/14-strings-dedup.dts
+Source: input.dts
 dtc: Version: DTC 1.7.2
 Compile: dtc -q -I dts -O dtb -o official.dtb input.dts
 Decompile: dtc -q -I dtb -O dts -o official.dts official.dtb

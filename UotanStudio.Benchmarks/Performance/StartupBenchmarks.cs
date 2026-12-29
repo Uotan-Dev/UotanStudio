@@ -14,8 +14,8 @@ using UotanStudio.Views.Workspace;
 
 namespace UotanStudio.Benchmarks.Performance;
 
-/// <summary>Steady-state cost of building shell/VM components on the UI framework headless UI dispatcher.
-/// <para>在 UI 框架无头 UI 调度器上构建外壳/VM 组件的稳态开销。</para></summary>
+/// <summary>Measures the steady-state cost of creating shell and view model components on a headless UI dispatcher.
+/// <para>测量在无头界面调度器上创建外壳和视图模型组件的稳态开销。</para></summary>
 [MemoryDiagnoser]
 public class StartupBenchmarks
 {

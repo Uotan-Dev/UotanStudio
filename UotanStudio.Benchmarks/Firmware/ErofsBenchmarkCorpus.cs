@@ -4,35 +4,21 @@ using System.Text;
 
 namespace UotanStudio.Benchmarks.Firmware;
 
-/// <summary>
-/// Materializes the deterministic mixed corpus shared by the EROFS build and extraction benchmarks: log-like
-/// text, JSON-like structured records, incompressible random bytes, one large mixed file, a symlink and a
-/// hardlink. Content is generated from fixed constants only, so every host produces the same bytes.
-/// <para>为 EROFS 构建与解包基准生成共享的确定性混合语料：类日志文本、类 JSON 结构化记录、不可压缩随机字节、
-/// 一个大型混合文件、一个符号链接与一个硬链接。内容只由固定常量生成，因此任何主机都会得到相同字节。</para>
-/// </summary>
 internal static class ErofsBenchmarkCorpus
 {
-    /// <summary>Number of 1 MiB text files. <para>1 MiB 文本文件的数量。</para></summary>
     internal const int TextFileCount = 12;
 
-    /// <summary>Number of 1 MiB structured files. <para>1 MiB 结构化文件的数量。</para></summary>
     internal const int StructuredFileCount = 8;
 
-    /// <summary>Number of 1 MiB random files. <para>1 MiB 随机文件的数量。</para></summary>
     internal const int RandomFileCount = 12;
 
-    /// <summary>Size of the single large mixed file. <para>单个大型混合文件的尺寸。</para></summary>
     internal const int LargeFileBytes = 12 << 20;
 
-    /// <summary>Payload bytes every corpus file spans before links are added. <para>添加链接前所有语料文件的负载字节数。</para></summary>
     internal const int PayloadBytes = (TextFileCount << 20) + (StructuredFileCount << 20)
         + (RandomFileCount << 20) + LargeFileBytes;
 
-    /// <summary>Block granularity used by the generators. <para>生成器使用的块粒度。</para></summary>
     internal const int BlockBytes = 1 << 16;
 
-    /// <summary>Fixed inode timestamp written to every corpus entry. <para>写入每个语料条目的固定 inode 时间戳。</para></summary>
     internal const long PinnedEpochSeconds = 1_700_000_000;
 
     /// <summary>
