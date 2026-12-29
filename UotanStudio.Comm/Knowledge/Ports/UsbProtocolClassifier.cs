@@ -1,4 +1,5 @@
 using UotanStudio.Comm.Contracts;
+using UotanStudio.Comm.Protocols.Fastboot;
 using UotanStudio.Comm.Protocols.Ftdi;
 
 namespace UotanStudio.Comm.Knowledge.Ports;
@@ -86,12 +87,13 @@ public static class UsbProtocolClassifier
     }
 
     /// <summary>
-    /// Classifies the device as <c>edl</c>, <c>mtk</c>, <c>rkdl</c>, <c>sunxi</c>, <c>unisoc</c>, <c>amlogic</c> or
+    /// Classifies the device as <c>edl</c>, <c>mtk</c>, <c>rkdl</c>, <c>sunxi</c>, <c>unisoc</c>, <c>hisi</c>, <c>amlogic</c> or
     /// <c>tegra</c> from its bootrom VID/PID pair, then as <c>ipoverusb</c> on the <c>MI_01</c> interface of a verified
     /// Lumia normal-mode pair, as <c>windowsphone</c> on its NewCombi interface (<c>MI_03</c>, or <c>MI_04</c> on the older
     /// pairs) or on the old Combi interface (<c>MI_02</c>, used only when NewCombi is absent), otherwise from the first
-    /// interface matching a known debug-bridge triple.
-    /// <para>先按 bootrom 的 VID/PID 对把设备分类为 <c>edl</c>、<c>mtk</c>、<c>rkdl</c>、<c>sunxi</c>、<c>unisoc</c>、<c>amlogic</c> 或 <c>tegra</c>，再在已验证 Lumia 正常模式组合的 <c>MI_01</c> 接口上分类为 <c>ipoverusb</c>、在 NewCombi 接口（<c>MI_03</c>，旧组合为 <c>MI_04</c>）或旧 Combi 接口（<c>MI_02</c>，仅在 NewCombi 缺失时使用）上分类为 <c>windowsphone</c>，否则按首个匹配已知调试桥三元组的接口分类。</para>
+    /// interface matching a known debug-bridge triple. Known non-standard Fastboot profiles (including HarmonyOS
+    /// rescue-mode devices exposing a vendor-specific interface) are the final fallback.
+    /// <para>先按 bootrom 的 VID/PID 对把设备分类为 <c>edl</c>、<c>mtk</c>、<c>rkdl</c>、<c>sunxi</c>、<c>unisoc</c>、<c>hisi</c>、<c>amlogic</c> 或 <c>tegra</c>，再在已验证 Lumia 正常模式组合的 <c>MI_01</c> 接口上分类为 <c>ipoverusb</c>、在 NewCombi 接口（<c>MI_03</c>，旧组合为 <c>MI_04</c>）或旧 Combi 接口（<c>MI_02</c>，仅在 NewCombi 缺失时使用）上分类为 <c>windowsphone</c>，否则按首个匹配已知调试桥三元组的接口分类；仍无匹配时，已知的非标准 Fastboot 档案（含暴露厂商自定义接口的 HarmonyOS 救援模式设备）作为最终兜底。</para>
     /// </summary>
     /// <param name="device">
     /// The enumerated USB device. <para>已枚举的 USB 设备。</para>
@@ -117,14 +119,33 @@ public static class UsbProtocolClassifier
         if (windowsPhone is not null)
             return windowsPhone;
 
+        string? dfuCandidate = null;
         foreach (var iface in device.Interfaces)
         {
             var protocol = ClassifyInterface(iface.Class, iface.SubClass, iface.Protocol);
-            if (protocol is not null) return protocol;
+            if (protocol is null)
+            {
+                continue;
+            }
+
+            if (string.Equals(protocol, "dfu", StringComparison.Ordinal))
+            {
+                dfuCandidate ??= protocol;
+                continue;
+            }
+
+            return protocol;
         }
-        return device.InterfaceMetadataObserved
+
+        var fallback = device.InterfaceMetadataObserved
             ? ClassifyInterface(device.InterfaceClass, device.InterfaceSubClass, device.InterfaceProtocol)
             : null;
+        if (fallback is not null && !string.Equals(fallback, "dfu", StringComparison.Ordinal))
+        {
+            return fallback;
+        }
+
+        return ClassifyKnownFastboot(device.VendorId, device.ProductId) ?? dfuCandidate ?? fallback;
     }
 
     /// <summary>Classifies from an explicit VID/PID pair and one interface triple, using the same rules as <see cref="Classify(UsbDeviceInfo)"/>, so topology nodes and endpoint inventory never disagree. Without an interface number the normal-mode Windows Phone NewCombi interface is not claimed.
@@ -144,8 +165,8 @@ public static class UsbProtocolClassifier
         byte? interfaceSubClass, byte? interfaceProtocol)
         => Classify(vendorId, productId, interfaceClass, interfaceSubClass, interfaceProtocol, null);
 
-    /// <summary>Classifies from an explicit VID/PID pair, one interface triple and the observed interface number. A known Lumia normal-mode pair claims <c>windowsphone</c> only at the NewCombi interface number (MI_03, or MI_04 for the older combinations) or at the old Combi interface (MI_02) of the current combinations; a verified pair claims <c>ipoverusb</c> only at MI_01. Discovery suppresses a shadowed old Combi endpoint when the same physical device also enumerates its NewCombi endpoint.
-    /// <para>按显式 VID/PID、单个接口三元组与已观测接口号分类。已知 Lumia 正常模式组合只在 NewCombi 接口号（MI_03，旧组合为 MI_04）或当前组合的旧 Combi 接口（MI_02）上认领 <c>windowsphone</c>；已验证组合只在 MI_01 上认领 <c>ipoverusb</c>。同一物理设备同时枚举 NewCombi 时，发现层会抑制被遮蔽的旧 Combi 端点。</para></summary>
+    /// <summary>Classifies from an explicit VID/PID pair, one interface triple and the observed interface number. A known Lumia normal-mode pair claims <c>windowsphone</c> only at the NewCombi interface number (MI_03, or MI_04 for the older combinations) or at the old Combi interface (MI_02) of the current combinations; a verified pair claims <c>ipoverusb</c> only at MI_01. Discovery suppresses a shadowed old Combi endpoint when the same physical device also enumerates its NewCombi endpoint. When no interface triple matches, an exact known Fastboot profile (for example HarmonyOS <c>12D1:1100</c>/<c>12D1:1101</c>) classifies as <c>fastboot</c>.
+    /// <para>按显式 VID/PID、单个接口三元组与已观测接口号分类。已知 Lumia 正常模式组合只在 NewCombi 接口号（MI_03，旧组合为 MI_04）或当前组合的旧 Combi 接口（MI_02）上认领 <c>windowsphone</c>；已验证组合只在 MI_01 上认领 <c>ipoverusb</c>。同一物理设备同时枚举 NewCombi 时，发现层会抑制被遮蔽的旧 Combi 端点。接口三元组均未匹配时，精确命中已知 Fastboot 档案（如 HarmonyOS <c>12D1:1100</c>/<c>12D1:1101</c>）组合分类为 <c>fastboot</c>。</para></summary>
     /// <param name="vendorId">USB vendor id.<para>USB 厂商 ID。</para></param>
     /// <param name="productId">USB product id, or null when the node carries none.
     /// <para>USB 产品 ID；节点未携带时为 null。</para></param>
@@ -187,22 +208,26 @@ public static class UsbProtocolClassifier
         return WindowsPhoneNormalModeTable.IsNewCombiInterface(vendorId, productId, interfaceNumber)
             || WindowsPhoneNormalModeTable.IsOldCombiInterface(vendorId, productId, interfaceNumber)
             ? WindowsPhoneNormalModeTable.ProtocolToken
-            : ClassifyInterface(interfaceClass, interfaceSubClass, interfaceProtocol);
+            : ClassifyInterface(interfaceClass, interfaceSubClass, interfaceProtocol)
+                ?? ClassifyKnownFastboot(vendorId, productId);
     }
+
+    private static string? ClassifyKnownFastboot(ushort vendorId, ushort? productId)
+        => FastbootDeviceProfiles.IsKnown(vendorId, productId) ? "fastboot" : null;
 
     /// <summary>Maps one interface triple to a debug-bridge protocol name.
     /// <para>把单个接口三元组映射到调试桥协议名。</para></summary>
     /// <remarks>
-    /// The ADB gadget interface (<c>ff/42/01</c>) and the AOSP ADB Debug Cable interface (<c>DC/02/01</c>) both
+    /// The ADB gadget interface (<c>ff/42/01</c>) and the ADB Debug Cable interface (<c>DC/02/01</c>) both
     /// answer the ADB protocol, so both classify as <c>adb</c>.
-    /// <para>ADB gadget 接口（<c>ff/42/01</c>）与 AOSP ADB Debug Cable 接口（<c>DC/02/01</c>）都应答 ADB 协议，
+    /// <para>ADB gadget 接口（<c>ff/42/01</c>）与 ADB Debug Cable 接口（<c>DC/02/01</c>）都应答 ADB 协议，
     /// 因此都分类为 <c>adb</c>。</para>
     /// </remarks>
     /// <param name="interfaceClass">bInterfaceClass.<para>bInterfaceClass。</para></param>
     /// <param name="interfaceSubClass">bInterfaceSubClass.<para>bInterfaceSubClass。</para></param>
     /// <param name="interfaceProtocol">bInterfaceProtocol.<para>bInterfaceProtocol。</para></param>
-    /// <returns><c>hdc</c>, <c>adb</c> or <c>fastboot</c>, or <see langword="null"/> for any other triple.
-    /// <para><c>hdc</c>、<c>adb</c> 或 <c>fastboot</c>；其它三元组返回 <see langword="null"/>。</para></returns>
+    /// <returns><c>hdc</c>, <c>adb</c>, <c>fastboot</c> or <c>dfu</c>, or <see langword="null"/> for any other triple.
+    /// <para><c>hdc</c>、<c>adb</c>、<c>fastboot</c> 或 <c>dfu</c>；其它三元组返回 <see langword="null"/>。</para></returns>
     public static string? ClassifyInterface(byte? interfaceClass, byte? interfaceSubClass,
         byte? interfaceProtocol) =>
         (interfaceClass, interfaceSubClass, interfaceProtocol) switch
@@ -211,6 +236,8 @@ public static class UsbProtocolClassifier
             (0xff, 0x42, 1) => "adb",
             (0xDC, 0x02, 1) => "adb",
             (0xff, 0x42, 3) => "fastboot",
+            (0xFE, 0x01, 0x01) => "dfu",
+            (0xFE, 0x01, 0x02) => "dfu",
             _ => null
         };
 
@@ -431,14 +458,14 @@ public static class UsbProtocolClassifier
     };
 
     /// <summary>
-    /// Maps a bootrom VID/PID pair to <c>edl</c>, <c>mtk</c>, <c>rkdl</c>, <c>sunxi</c>, <c>unisoc</c>, <c>amlogic</c>
+    /// Maps a bootrom VID/PID pair to <c>edl</c>, <c>mtk</c>, <c>rkdl</c>, <c>sunxi</c>, <c>unisoc</c>, <c>hisi</c>, <c>amlogic</c>
     /// or <c>tegra</c>, covering Qualcomm, MediaTek and NVIDIA bootrom and download ports, Rockchip loader ports,
-    /// the Allwinner FEL/FES pair, the UNISOC download port and the Amlogic burning ports. The decision itself is
+    /// the Allwinner FEL/FES pair, the Kirin VCOM and UNISOC download ports and the Amlogic burning ports. The decision itself is
     /// <see cref="BootPortTable.ProtocolFor"/>; this method exists only so the two public classifiers share one
     /// private call site.
-    /// <para>把 bootrom 的 VID/PID 对映射到 <c>edl</c>、<c>mtk</c>、<c>rkdl</c>、<c>sunxi</c>、<c>unisoc</c>、<c>amlogic</c> 或
+    /// <para>把 bootrom 的 VID/PID 对映射到 <c>edl</c>、<c>mtk</c>、<c>rkdl</c>、<c>sunxi</c>、<c>unisoc</c>、<c>hisi</c>、<c>amlogic</c> 或
     /// <c>tegra</c>，覆盖高通、联发科与 NVIDIA 的 bootrom/下载端口、瑞芯微 loader 端口、全志 FEL/FES 组合、紫光展锐下载端口与
-    /// Amlogic 烧录端口。判定本身由
+    /// 麒麟 VCOM 与 Amlogic 烧录端口。判定本身由
     /// <see cref="BootPortTable.ProtocolFor"/> 完成；本方法只让两个公共分类器共用一处私有调用点。</para>
     /// </summary>
     /// <param name="vendorId">

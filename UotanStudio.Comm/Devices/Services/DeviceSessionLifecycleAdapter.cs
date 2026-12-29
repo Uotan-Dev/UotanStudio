@@ -3,17 +3,6 @@ using UotanStudio.Comm.Devices.Services.Relink;
 
 namespace UotanStudio.Comm.Devices.Services;
 
-/// <summary>
-/// Adapts an existing, boxed protocol session to <see cref="IDeviceSession"/> without replacing or
-/// rewrapping the instance exposed by <see cref="DeviceLease.Session"/>. The adapter reads no
-/// protocol-specific state: it stays <see cref="DeviceSessionState.Active"/> until disposed, then
-/// reports <see cref="DeviceSessionState.Closed"/>. Capabilities come from interfaces the object
-/// already implements and the endpoint protocol identity.
-/// <para>把既有的装箱协议会话适配到 <see cref="IDeviceSession"/>，不替换也不重包
-/// <see cref="DeviceLease.Session"/> 暴露的实例。适配器不读取协议专属状态：释放前保持
-/// <see cref="DeviceSessionState.Active"/>，释放后报告 <see cref="DeviceSessionState.Closed"/>。
-/// 能力来自对象已实现的接口与端点协议身份。</para>
-/// </summary>
 internal sealed class DeviceSessionLifecycleAdapter : IDeviceSession
 {
     private readonly object _session;
@@ -102,6 +91,9 @@ internal sealed class DeviceSessionLifecycleAdapter : IDeviceSession
             "unisoc" => DeviceSessionKind.Unisoc,
             "tegra" => DeviceSessionKind.Tegra,
             "amlogic" => DeviceSessionKind.Amlogic,
+            "hisi" => DeviceSessionKind.Hisi,
+            "hisi-seboot" => DeviceSessionKind.HisiSeboot,
+            "dfu" => DeviceSessionKind.Dfu,
             "windowsphone" => DeviceSessionKind.WindowsPhone,
             "ipoverusb" => DeviceSessionKind.IpOverUsb,
             _ => DeviceSessionKind.Adb

@@ -26,7 +26,10 @@ public sealed class SerialTransport(
     Handshake handshake = Handshake.RequestToSend)
     : ICommTransport, ICommTransportBaudRateControl, ICommTransportCapabilities, ICommTransportZeroLengthWrite
 {
+    internal bool DtrEnable { get; init; }
+
     private SerialPort? _port;
+    private Stream? _ownedStream;
     private int _baudRate = baudRate;
     private readonly Parity _parity = parity;
     private readonly int _dataBits = dataBits;
@@ -119,6 +122,10 @@ public sealed class SerialTransport(
                 port.DataBits = _dataBits;
                 port.StopBits = _stopBits;
                 port.Handshake = _handshake;
+                if (DtrEnable)
+                {
+                    port.DtrEnable = true;
+                }
                 port.ReadTimeout = DefaultTimeoutMs;
                 port.WriteTimeout = DefaultTimeoutMs;
                 try
@@ -131,6 +138,7 @@ public sealed class SerialTransport(
                 }
 
                 port.Open();
+                _ownedStream = port.BaseStream;
                 _port = port;
             }
             catch (UnauthorizedAccessException ex)
@@ -189,13 +197,30 @@ public sealed class SerialTransport(
     private void DisposePortOwned()
     {
         var port = _port;
+        var stream = _ownedStream;
         _port = null;
+        _ownedStream = null;
+        CloseOwnedPort(port, stream);
+    }
+
+    internal static void CloseOwnedPort(IDisposable? port, Stream? stream)
+    {
         try
         {
             port?.Dispose();
         }
-        catch
+        catch (Exception ex) when (ex is not OutOfMemoryException)
         {
+        }
+        finally
+        {
+            try
+            {
+                stream?.Dispose();
+            }
+            catch (Exception ex) when (ex is IOException or InvalidOperationException or UnauthorizedAccessException)
+            {
+            }
         }
     }
 

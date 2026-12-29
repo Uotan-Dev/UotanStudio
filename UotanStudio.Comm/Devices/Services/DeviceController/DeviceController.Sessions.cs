@@ -1,11 +1,8 @@
 using System.Globalization;
-using System.IO.Ports;
 using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Devices.Discovery;
-using UotanStudio.Comm.Devices.Services.DriverArbitration;
 using UotanStudio.Comm.Knowledge.Ports;
 using UotanStudio.Comm.Routing;
-using UotanStudio.Comm.Transports.Serial;
 using UotanStudio.Comm.Transports.Usb.Abstractions;
 
 
@@ -171,68 +168,6 @@ public sealed partial class DeviceController
 
             throw;
         }
-    }
-
-    /// <summary>
-    /// Opens a named serial port (COM on Windows, TTY on Unix) with bounded retries and no flow control, so an
-    /// already-present port is not lost to a single transient exclusive-handle failure.
-    /// <para>以有界重试和无流控设置打开指定的串口（Windows 上为 COM，Unix 上为 TTY），
-    /// 使启动前已存在的端口不会因一次独占句柄的瞬时失败而丢失。</para>
-    /// </summary>
-    private static SerialTransport? OpenNamedSerialPort(string portName, int baudRate)
-    {
-        for (var attempt = 1; attempt <= 4; attempt++)
-        {
-            var serial = new SerialTransport(portName, baudRate, Parity.None, 8, StopBits.One, Handshake.None);
-            try
-            {
-                serial.Connect();
-                return serial;
-            }
-            catch
-            {
-                serial.Dispose();
-                if (attempt == 4)
-                {
-                    return null;
-                }
-
-                Thread.Sleep(150);
-            }
-        }
-
-        return null;
-    }
-
-    /// <summary>
-    /// Resolves the transport an arrival address may use by asking the driver-occupancy arbiter, so an arrival
-    /// never blind-tries the serial port before the native endpoint. The verdict is authoritative: a serial-bound
-    /// device whose port cannot be opened is reported as unavailable instead of silently becoming a native USB open.
-    /// <para>经驱动占用仲裁器解析到达地址可用的传输，使到达路径绝不在原生端点之前盲试串口。结论是权威的：串口绑定
-    /// 但端口无法打开的端点被上报为不可用，而不是静默变成原生 USB 打开。</para>
-    /// </summary>
-    /// <param name="protocolToken">Observed protocol token, or <see langword="null"/> to let the descriptors decide.
-    /// <para>已观测的协议标记；为 <see langword="null"/> 时由描述符判定。</para></param>
-    /// <param name="usb">The endpoint's exact USB details. <para>端点的精确 USB 详细信息。</para></param>
-    /// <param name="baudRate">Line speed used when the verdict is a serial transport.
-    /// <para>结论为串口传输时使用的线路速度。</para></param>
-    /// <param name="cancellationToken">Cancels the arbitration and the bounded open retries.
-    /// <para>取消仲裁与有界打开重试。</para></param>
-    /// <returns>The verdict, plus the opened transport when the verdict is serial and the exact port opened.
-    /// <para>仲裁结论；结论为串口且精确端口已打开时还给出该传输。</para></returns>
-    private (DownloadDriverRoute Route, SerialTransport? Serial) ResolveArrivalTransport(
-        string? protocolToken, UsbEndpointDetails usb, int baudRate, CancellationToken cancellationToken)
-    {
-        var arbitration = DownloadDriverArbiter.Instance.Arbitrate(protocolToken, usb, cancellationToken);
-        if (arbitration.Decision != DownloadDriverRoute.Serial)
-        {
-            return (arbitration.Decision, null);
-        }
-
-        var portName = arbitration.PortName;
-        return (DownloadDriverRoute.Serial, string.IsNullOrWhiteSpace(portName)
-            ? null
-            : DownloadSerialPortLease.TryOpen(portName, cancellationToken, baudRate));
     }
 
     /// <summary>

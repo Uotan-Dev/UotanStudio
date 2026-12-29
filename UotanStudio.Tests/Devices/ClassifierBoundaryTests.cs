@@ -197,6 +197,74 @@ public sealed class ClassifierBoundaryTests
         Assert.Null(UsbProtocolClassifier.ClassifyPath("\\\\?\\USB#VID_0E8D&PID_20#k#{g}"));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void Classify_DfuAndAdbInterfaces_PrefersAdbRegardlessOfOrder(bool dfuFirst)
+    {
+        var dfu = new UsbInterfaceInfo
+        {
+            InterfaceNumber = 0,
+            Class = 0xFE,
+            SubClass = 0x01,
+            Protocol = 0x02,
+        };
+        var adb = new UsbInterfaceInfo
+        {
+            InterfaceNumber = 1,
+            Class = 0xFF,
+            SubClass = 0x42,
+            Protocol = 0x01,
+        };
+        var device = dfuFirst
+            ? NewDevice(0x1234, 0x5678, dfu, adb)
+            : NewDevice(0x1234, 0x5678, adb, dfu);
+
+        Assert.Equal("adb", UsbProtocolClassifier.Classify(device));
+    }
+
+    [Fact]
+    public void Classify_OnlyDfuInterface_ReportsDfu()
+    {
+        var device = NewDevice(0x1234, 0x5678, new UsbInterfaceInfo
+        {
+            InterfaceNumber = 0,
+            Class = 0xFE,
+            SubClass = 0x01,
+            Protocol = 0x02,
+        });
+
+        Assert.Equal("dfu", UsbProtocolClassifier.Classify(device));
+    }
+
+    [Fact]
+    public void Classify_KnownBootromWithDfuInterface_PrefersBootrom()
+    {
+        var device = NewDevice(0x12D1, 0x3609, new UsbInterfaceInfo
+        {
+            InterfaceNumber = 0,
+            Class = 0xFE,
+            SubClass = 0x01,
+            Protocol = 0x02,
+        });
+
+        Assert.Equal("hisi", UsbProtocolClassifier.Classify(device));
+    }
+
+    [Fact]
+    public void Classify_KnownFastbootProfileWithDfuInterface_PrefersFastboot()
+    {
+        var device = NewDevice(0x12D1, 0x1100, new UsbInterfaceInfo
+        {
+            InterfaceNumber = 0,
+            Class = 0xFE,
+            SubClass = 0x01,
+            Protocol = 0x02,
+        });
+
+        Assert.Equal("fastboot", UsbProtocolClassifier.Classify(device));
+    }
+
     private static UsbDeviceInfo NewDevice(ushort vendorId, ushort productId, params UsbInterfaceInfo[] interfaces)
         => new()
         {

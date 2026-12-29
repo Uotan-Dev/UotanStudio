@@ -1,23 +1,9 @@
-using UotanStudio.Comm.Contracts;using UotanStudio.Comm.Diagnostics;
+using UotanStudio.Comm.Contracts;
+using UotanStudio.Comm.Diagnostics;
 using UotanStudio.Comm.Knowledge.Ports;
-
-
-
-
 
 namespace UotanStudio.Comm.Transports.Usb.Backend.Android;
 
-/// <summary>
-/// Enumerates the devices the platform's USB Host API reports and projects them into backend devices.
-/// <para>枚举平台 USB Host API 报告的设备，并投影为后端设备。</para>
-/// </summary>
-/// <remarks>
-/// Discovery never opens a device and never claims an interface: it reads the descriptor data the platform
-/// already published, so an enumeration pass cannot disturb a session another component holds. The device
-/// name is the platform's own identity for an attached device and is therefore the backend's device path.
-/// <para>发现过程从不打开设备、也从不申请接口：它只读取平台已公布的描述符数据，因此一轮枚举不会干扰其它组件持有的
-/// 会话。设备名是平台对某台接入设备的自有标识，因此也就是本后端的设备路径。</para>
-/// </remarks>
 internal static class AndroidUsbFinder
 {
     /// <summary>

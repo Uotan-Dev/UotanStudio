@@ -1,57 +1,147 @@
 using System.IO.Ports;
+using UotanStudio.Comm.Contracts;
+using UotanStudio.Comm.Devices.BringUp;
 using UotanStudio.Comm.Diagnostics;
 using UotanStudio.Comm.Transports.Serial;
 
 namespace UotanStudio.Comm.Devices.Services.DriverArbitration;
 
-/// <summary>
-/// Opens the one port arbitration proved to belong to the endpoint. The port is held exclusively by the
-/// returned transport; a failed open never triggers a native USB fallback.
-/// <para>打开仲裁已证明确属该端点的唯一端口。端口由返回的传输独占持有；打开失败绝不触发原生 USB 回退。</para>
-/// </summary>
 internal static class DownloadSerialPortLease
 {
-    /// <summary>Line speed used by every download protocol that runs over a VCOM/CDC pipe.
-    /// <para>所有经 VCOM/CDC 管道运行的下载协议使用的线路速度。</para></summary>
     internal const int DefaultBaudRate = 115200;
 
     private const int OpenAttempts = 4;
     private const int RetryDelayMs = 150;
 
-    /// <summary>Opens the exact port with bounded retries, then hands over an exclusive lease.
-    /// <para>以有界重试打开精确端口，随后交出独占租约。</para></summary>
-    /// <param name="portName">The exact port name from arbitration. <para>仲裁得出的精确端口名。</para></param>
-    /// <param name="cancellationToken">Cancels the remaining retries. <para>取消剩余重试。</para></param>
-    /// <param name="baudRate">Line speed to open with; <see cref="DefaultBaudRate"/> when omitted so a caller that
-    /// negotiated a faster download rate keeps it. <para>打开使用的线路速度；省略时取
-    /// <see cref="DefaultBaudRate"/>，使已协商更快速率的调用方保持该速率。</para></param>
-    /// <returns>A connected transport, or <see langword="null"/> when the port stayed unopenable.
-    /// <para>已连接的传输；端口始终无法打开时为 <see langword="null"/>。</para></returns>
-    internal static SerialTransport? TryOpen(string portName, CancellationToken cancellationToken,
-        int baudRate = DefaultBaudRate)
+    internal static async Task<(DownloadDriverEvidence Evidence, SerialTransport? Serial)> ResolveAsync(
+        IDownloadDriverArbiter arbiter, string? protocol, UsbEndpointDetails usb, int baudRate,
+        CancellationToken token, Action<SerialTransport>? connect = null, string? expectedInstance = null)
     {
+        token.ThrowIfCancellationRequested();
+        var evidence = arbiter.Arbitrate(protocol, usb, token);
+        token.ThrowIfCancellationRequested();
+        UsbTrace.LogFormatted($"Download arbitration: protocol='{protocol ?? evidence.ClassifiedProtocol}' vid/pid={usb.VendorId:X4}:{usb.ProductId:X4} decision={evidence.Decision} evidence={evidence.EvidenceLevel} binding='{evidence.BindingService}'.");
+        var comparison = OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal;
+        if (expectedInstance is not null && !string.Equals(expectedInstance, evidence.InstanceIdentity, comparison))
+        {
+            throw new IOException("The device instance changed during open; rediscover the endpoint.");
+        }
+        if (evidence.Decision == DownloadDriverRoute.Usb)
+        {
+            return (evidence, null);
+        }
+
+        var policy = DeviceBringUpPolicyRegistry.Default.Find(protocol ?? evidence.ClassifiedProtocol);
+        if (policy is not { SupportsSerialTransport: true })
+        {
+            return (evidence with { Decision = DownloadDriverRoute.FailClosed, FailureReason = "Serial transport is not supported." }, null);
+        }
+
+        var owner = evidence.InstanceIdentity;
+        for (var attempt = 1; attempt < OpenAttempts && evidence.Decision == DownloadDriverRoute.FailClosed
+            && evidence.EvidenceLevel == DownloadDriverEvidenceLevel.BindingObserved && evidence.CandidatePorts.Count == 0; attempt++)
+        {
+            await Task.Delay(RetryDelayMs, token).ConfigureAwait(false);
+            evidence = arbiter.Arbitrate(protocol, usb, token);
+            token.ThrowIfCancellationRequested();
+            if (evidence.Decision == DownloadDriverRoute.Usb || !string.Equals(owner, evidence.InstanceIdentity, comparison))
+            {
+                throw new IOException("The serial driver binding changed while waiting for a port; rediscover the endpoint.");
+            }
+        }
+        if (evidence.Decision != DownloadDriverRoute.Serial || string.IsNullOrWhiteSpace(evidence.PortName))
+        {
+            return (evidence with { Decision = DownloadDriverRoute.FailClosed }, null);
+        }
+
+        bool StillBound()
+        {
+            var current = arbiter.Arbitrate(protocol, usb, token);
+            token.ThrowIfCancellationRequested();
+            return current.Decision == DownloadDriverRoute.Serial
+                && string.Equals(owner, current.InstanceIdentity, comparison)
+                && string.Equals(evidence.PortName, current.PortName, comparison);
+        }
+
+        var serial = await TryOpenAsync(evidence.PortName, token, baudRate, policy as ISerialLinePolicy, usb,
+            StillBound, connect).ConfigureAwait(false);
+        return (evidence, serial);
+    }
+
+    internal static async Task<SerialTransport?> TryOpenAsync(string portName, CancellationToken cancellationToken,
+        int baudRate = DefaultBaudRate, ISerialLinePolicy? policy = null, UsbEndpointDetails? usb = null,
+        Func<bool>? stillBound = null, Action<SerialTransport>? connect = null)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        policy?.ValidateArrival(usb, baudRate);
         for (var attempt = 1; ; attempt++)
         {
             cancellationToken.ThrowIfCancellationRequested();
+            if (attempt > 1 && stillBound?.Invoke() == false)
+            {
+                throw new IOException($"The binding of serial port '{portName}' changed before retry.");
+            }
+            Exception? failure = null;
             var transport = new SerialTransport(portName, baudRate, Parity.None, 8, StopBits.One,
-                Handshake.None);
+                policy?.FlowControl ?? Handshake.None)
+            {
+                DtrEnable = policy?.DtrEnable ?? false
+            };
+            var acquired = false;
             try
             {
-                transport.Connect();
-                UsbTrace.LogFormatted(
-                    $"Download arbitration: leased '{portName}' exclusively at {baudRate} baud (attempt {attempt}).");
-                return transport;
+                if (connect is null)
+                {
+                    await transport.ConnectAsync(cancellationToken).ConfigureAwait(false);
+                }
+                else
+                {
+                    connect(transport);
+                }
+                acquired = true;
             }
-            catch (Exception error)
+            catch (Exception error) when (error is IOException or TimeoutException or UnauthorizedAccessException
+                or InvalidOperationException { InnerException: UnauthorizedAccessException })
             {
-                transport.Dispose();
+                failure = error.GetBaseException();
+            }
+            finally
+            {
+                if (!acquired)
+                {
+                    transport.Dispose();
+                }
+            }
+            if (failure is not null)
+            {
+                cancellationToken.ThrowIfCancellationRequested();
                 if (attempt >= OpenAttempts)
                 {
-                    UsbTrace.LogFormatted($"Download arbitration: opening '{portName}' failed after {attempt} attempts: {error.GetType().Name}: {error.Message}");
+                    UsbTrace.LogFormatted($"Download arbitration: opening '{portName}' failed after {attempt} attempts: {failure.GetType().Name} (0x{failure.HResult:X8}): {failure.Message}");
+                    if (usb is not null)
+                    {
+                        throw new SerialPortUnavailableException(portName, failure);
+                    }
                     return null;
                 }
-
-                Thread.Sleep(RetryDelayMs);
+                await Task.Delay(RetryDelayMs, cancellationToken).ConfigureAwait(false);
+                continue;
+            }
+            try
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (stillBound?.Invoke() == false)
+                {
+                    throw new IOException($"The binding of serial port '{portName}' changed during open.");
+                }
+                UsbTrace.LogFormatted($"Download arbitration: leased '{portName}' exclusively at {baudRate} baud (attempt {attempt}).");
+                cancellationToken.ThrowIfCancellationRequested();
+                return transport;
+            }
+            catch
+            {
+                transport.Dispose();
+                throw;
             }
         }
     }

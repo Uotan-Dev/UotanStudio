@@ -1,6 +1,7 @@
 using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Devices.BringUp;
 using UotanStudio.Comm.Knowledge.Ports;
+using UotanStudio.Comm.Protocols.Mtk;
 using UotanStudio.Comm.Protocols.WindowsPhone;
 using UotanStudio.Comm.Transports.Usb.Abstractions;
 using UotanStudio.Services.Devices;
@@ -167,6 +168,72 @@ public sealed class CompositeDeviceTests
 
         Assert.Equal(unavailable, card.DiagNvStatus);
         Assert.Equal(unavailable, card.DiagEfs2Status);
+    }
+
+    [Theory]
+    [InlineData(0x6582, "MT6582/MT6574/MT8382", "Legacy", "")]
+    [InlineData(0x0766, "MT6765/MT8768t", "XFlash", "0x6765")]
+    [InlineData(0x1172, "MT6895", "XML", "")]
+    [InlineData(0x8163, "MT8163", "Legacy", "")]
+    [InlineData(0x0326, "MT6755/MT6750/M/T/S", "XFlash", "0x6755")]
+    [InlineData(0x0507, "MT6759", "XFlash", "0x6758")]
+    [InlineData(0x0571, "MT0571", null, "")]
+    [InlineData(0x2523, "MT2523", "Legacy (IoT)", "")]
+    [InlineData(0x6261, "MT6261/MT2503", "Legacy (IoT)", "")]
+    [InlineData(0x625A, "MT625A", "Legacy (IoT)", "")]
+    [InlineData(0x7686, "MT7686", "Legacy (IoT)", "")]
+    [InlineData(0x8173, "MT8173", "Legacy", "")]
+    [InlineData(0x8172, "MT8173", "Legacy", "0x8173")]
+    [InlineData(0x0950, "MT6891/MT6891Z/MT6893", "XFlash", "0x6893")]
+    [InlineData(0x1066, "MT6781", "XFlash", "0x6781")]
+    [InlineData(0x1007, "MT6879", null, "")]
+    [InlineData(0x1529, "MT6995", null, "")]
+    [InlineData(0x1585, "MT6858", null, "")]
+    [InlineData(0x8188, "MT8188", null, "")]
+    [InlineData(0x6765, null, null, "")]
+    [InlineData(0x6588, "MT6588", null, "")]
+    [InlineData(0xFFFF, null, null, "")]
+    public void SetMtkInfo_HardwareCode_ShowsCandidatesAndProtocolIndependently(int code, string? models,
+        string? protocol, string daCode)
+    {
+        var device = Endpoint(DeviceProtocolKind.Mtk);
+        device.State = "preloader";
+        var card = new DeviceInfo(device);
+        var unknown = UotanStudio.Services.LanguageService.Instance.GetString("Device_ProtocolUnknown");
+
+        card.SetMtkInfo(new MtkDeviceInfo((ushort)code, 0x8A00, 1, 2, 0));
+
+        Assert.Equal(models ?? unknown, card.MtkChipModels);
+        Assert.Equal(protocol ?? unknown, card.MtkExpectedDa);
+        Assert.Equal(daCode, card.MtkDaCode);
+        Assert.Equal("Preloader", card.MtkCurrentMode);
+        Assert.Equal("0x00000000", card.MtkTargetConfig);
+        Assert.Empty(card.MtkMeidHex);
+        Assert.Empty(card.MtkSocidHex);
+    }
+
+    [Fact]
+    public void SelectedConnection_MtkIdentity_RestoresConfigurationAndIdentifiersOnlyForItsEndpoint()
+    {
+        var mtk = Endpoint(DeviceProtocolKind.Mtk);
+        var adb = Endpoint(DeviceProtocolKind.Adb);
+        var card = new DeviceInfo([adb, mtk]) { SelectedConnection = mtk };
+        card.SetMtkInfo(new MtkDeviceInfo(0x6582, 0x8A00, 3, 7, 0x800000A8, 1, 2, [0xAA], [0x0B]));
+        card.SelectedConnection = adb;
+        Assert.Empty(card.MtkChipModels);
+        Assert.Empty(card.MtkTargetConfig);
+        Assert.Empty(card.MtkReadAuth);
+        card.SelectedConnection = mtk;
+
+        Assert.Equal("0x800000A8", card.MtkTargetConfig);
+        Assert.Equal("Legacy", card.MtkExpectedDa);
+        Assert.Equal("3 / 7", card.MtkFirmware);
+        Assert.Equal("aa", card.MtkMeidHex);
+        Assert.Equal("0b", card.MtkSocidHex);
+        Assert.Equal(UotanStudio.Services.LanguageService.Instance.GetString("Device_Enabled"), card.MtkReadAuth);
+        Assert.Equal(card.MtkReadAuth, card.MtkEpp);
+        Assert.Equal(card.MtkReadAuth, card.MtkC8Blocked);
+        Assert.Equal(UotanStudio.Services.LanguageService.Instance.GetString("Device_Disabled"), card.MtkWriteAuth);
     }
 
     [Fact]

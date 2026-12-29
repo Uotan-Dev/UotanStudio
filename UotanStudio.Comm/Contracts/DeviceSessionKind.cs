@@ -70,9 +70,9 @@ public enum DeviceSessionKind
     /// </summary>
     Amlogic,
     /// <summary>
-    /// Read-only Nokia Care Suite JSON-RPC session on a Lumia normal-mode NewCombi USB interface (MI_03, or MI_04 on
+    /// Read-only NewCombi JSON-RPC session on a Lumia normal-mode NewCombi USB interface (MI_03, or MI_04 on
     /// older combinations).
-    /// <para>运行在 Lumia 正常模式 NewCombi USB 接口（MI_03，旧组合为 MI_04）上的只读 Nokia Care Suite JSON-RPC 会话。</para>
+    /// <para>运行在 Lumia 正常模式 NewCombi USB 接口（MI_03，旧组合为 MI_04）上的只读 NewCombi JSON-RPC 会话。</para>
     /// </summary>
     WindowsPhone,
     /// <summary>
@@ -81,5 +81,13 @@ public enum DeviceSessionKind
     /// <para>运行在 Lumia 正常模式 IpOverUsb USB 功能（MI_01）上的 Windows Phone IpOverUsb 隧道会话，它经隧道
     /// SOCKS4 流承载 Sirep 与 CoreCon 协议。</para>
     /// </summary>
-    IpOverUsb
+    IpOverUsb,
+    /// <summary>HiSilicon Kirin VCOM over serial or USB bulk.<para>串口或 USB 批量传输上的海思麒麟 VCOM 会话。</para></summary>
+    Hisi,
+    /// <summary>HiSilicon SEBOOT/Ymodem session over a serial or raw stream transport.
+    /// <para>运行在串口或原始流传输上的海思 SEBOOT/Ymodem 会话。</para></summary>
+    HisiSeboot,
+    /// <summary>USB Device Firmware Upgrade session over a DFU class interface.
+    /// <para>运行在 DFU 类接口上的 USB 设备固件升级会话。</para></summary>
+    Dfu
 }

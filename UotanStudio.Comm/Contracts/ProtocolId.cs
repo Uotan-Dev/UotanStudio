@@ -33,7 +33,13 @@ public readonly record struct ProtocolId
     public static ProtocolId Tegra { get; } = new("tegra");
     /// <summary>Gets the Amlogic USB burning protocol identity.<para>获取 Amlogic USB 烧录协议身份。</para></summary>
     public static ProtocolId Amlogic { get; } = new("amlogic");
-    /// <summary>Gets the Windows Phone (Nokia Care Suite JSON-RPC) protocol identity.<para>获取 Windows Phone（Nokia Care Suite JSON-RPC）协议身份。</para></summary>
+    /// <summary>HiSilicon Kirin VCOM download protocol.<para>海思麒麟 VCOM 下载协议。</para></summary>
+    public static ProtocolId Hisi { get; } = new("hisi");
+    /// <summary>HiSilicon SEBOOT/Ymodem flashing protocol.<para>海思 SEBOOT/Ymodem 烧录协议。</para></summary>
+    public static ProtocolId HisiSeboot { get; } = new("hisi-seboot");
+    /// <summary>USB Device Firmware Upgrade class protocol.<para>USB 设备固件升级类协议。</para></summary>
+    public static ProtocolId Dfu { get; } = new("dfu");
+    /// <summary>Gets the Windows Phone (NewCombi JSON-RPC) protocol identity.<para>获取 Windows Phone（NewCombi JSON-RPC）协议身份。</para></summary>
     public static ProtocolId WindowsPhone { get; } = new("windowsphone");
     /// <summary>Gets the Windows Phone IpOverUsb tunnel protocol identity.<para>获取 Windows Phone IpOverUsb 隧道协议身份。</para></summary>
     public static ProtocolId IpOverUsb { get; } = new("ipoverusb");
@@ -87,6 +93,9 @@ public readonly record struct ProtocolId
         DeviceSessionKind.Unisoc => Unisoc,
         DeviceSessionKind.Tegra => Tegra,
         DeviceSessionKind.Amlogic => Amlogic,
+        DeviceSessionKind.Hisi => Hisi,
+        DeviceSessionKind.HisiSeboot => HisiSeboot,
+        DeviceSessionKind.Dfu => Dfu,
         DeviceSessionKind.WindowsPhone => WindowsPhone,
         DeviceSessionKind.IpOverUsb => IpOverUsb,
         _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unsupported device session kind.")
@@ -97,5 +106,5 @@ public readonly record struct ProtocolId
 
     private static bool IsKnown(string value) => value is
         "adb" or "hdc" or "fastboot" or "edl" or "mtk" or "rkdl" or "diag" or "sunxi" or "unisoc" or "tegra"
-            or "amlogic" or "windowsphone" or "ipoverusb";
+            or "amlogic" or "windowsphone" or "ipoverusb" or "hisi" or "hisi-seboot" or "dfu";
 }

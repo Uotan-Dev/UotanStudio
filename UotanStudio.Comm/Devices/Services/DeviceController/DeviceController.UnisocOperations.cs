@@ -71,40 +71,44 @@ public sealed partial class DeviceController
             var storage = session.OpenStorage();
             foreach (var request in requests)
             {
-                token.ThrowIfCancellationRequested();
-                var directory = Path.GetDirectoryName(Path.GetFullPath(request.DestinationPath)) ?? string.Empty;
-                var temporary = Path.Combine(directory,
-                    "." + Path.GetFileName(request.DestinationPath) + "." + Guid.NewGuid().ToString("N") + ".tmp");
-                try
-                {
-                    progress?.Report(new UnisocFlashProgress(UnisocFlashPhase.Flash, request.Name, 0, request.Length));
-                    await using (var output = File.Create(temporary))
-                    {
-                        var byteProgress = new ReadByteProgress(request.Name, request.Length, progress);
-                        var read = await storage.ReadPartitionAsync(request.Name, request.Offset, request.Length,
-                            output, token, byteProgress).ConfigureAwait(false);
-                        progress?.Report(new UnisocFlashProgress(UnisocFlashPhase.Flash, request.Name, read,
-                            request.Length));
-                    }
-
-                    AtomicPublish.Publish(temporary, request.DestinationPath);
-                }
-                catch
-                {
-                    try
-                    {
-                        File.Delete(temporary);
-                    }
-                    catch (Exception cleanup) when (cleanup is IOException or UnauthorizedAccessException)
-                    {
-                    }
-
-                    throw;
-                }
+                await SaveUnisocPartitionAsync(storage, request, progress, token).ConfigureAwait(false);
             }
 
             return true;
         }, cancellationToken);
+    }
+
+    internal static async Task SaveUnisocPartitionAsync(UnisocStorageSession storage, UnisocPartitionReadRequest request,
+        IProgress<UnisocFlashProgress>? progress, CancellationToken token)
+    {
+        token.ThrowIfCancellationRequested();
+        var target = Path.GetFullPath(request.DestinationPath);
+        var temporary = TempFileHelper.CreateAdjacentPath(target);
+        progress?.Report(new UnisocFlashProgress(UnisocFlashPhase.Flash, request.Name, 0, request.Length));
+        var output = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 65536, FileOptions.Asynchronous);
+        try
+        {
+            await using (output.ConfigureAwait(false))
+            {
+                var byteProgress = new ReadByteProgress(request.Name, request.Length, progress);
+                var read = await storage.ReadPartitionAsync(request.Name, request.Offset, request.Length,
+                    output, token, byteProgress).ConfigureAwait(false);
+                if (read != request.Length)
+                {
+                    throw new EndOfStreamException($"Incomplete Unisoc backup of {request.Name}: received {read} of {request.Length} bytes.");
+                }
+            }
+
+            token.ThrowIfCancellationRequested();
+        }
+        catch
+        {
+            TempFileHelper.SafeDelete(temporary);
+            throw;
+        }
+
+        AtomicPublish.Publish(temporary, target);
+        progress?.Report(new UnisocFlashProgress(UnisocFlashPhase.Flash, request.Name, request.Length, request.Length));
     }
 
     /// <summary>

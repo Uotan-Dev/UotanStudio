@@ -45,6 +45,15 @@ internal static partial class WinUSBAPI
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool WinUsb_Initialize(IntPtr DeviceHandle, out IntPtr InterfaceHandle);
 
+    /// <summary>
+    /// Opens one associated interface of a USB function. The root handle must stay alive until
+    /// every associated handle has been released with <c>WinUsb_Free</c>.
+    /// <para>打开 USB 功能的关联接口。所有关联句柄均由 <c>WinUsb_Free</c> 释放后才能释放根句柄。</para></summary>
+    [LibraryImport("Winusb.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    public static partial bool WinUsb_GetAssociatedInterface(IntPtr InterfaceHandle,
+        byte AssociatedInterfaceIndex, out IntPtr AssociatedInterfaceHandle);
+
     [LibraryImport("Winusb.dll", SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     public static partial bool WinUsb_Free(IntPtr InterfaceHandle);

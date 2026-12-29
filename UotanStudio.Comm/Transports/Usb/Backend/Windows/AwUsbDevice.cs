@@ -1,52 +1,22 @@
-﻿using System.Runtime.InteropServices;
+using System.Runtime.InteropServices;
 using Microsoft.Win32.SafeHandles;
 using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Diagnostics;
 
 namespace UotanStudio.Comm.Transports.Usb.Backend.Windows;
 
-/// <summary>
-/// Bulk session over Allwinner's legacy <c>USBDrv</c> (<c>usbUDisc</c>) function driver, the AWUSB driver
-/// PhoenixSuit and LiveSuit install for FEL/FES devices. The driver exposes one device interface per FEL
-/// device and runs bulk transfers through device-control codes instead of read/write file I/O:
-/// <c>0x22201E</c> (bulk OUT, <c>METHOD_OUT_DIRECT</c> — the payload buffer is the output buffer),
-/// <c>0x222021</c> (bulk IN, <c>METHOD_IN_DIRECT</c> — the receive buffer is the input buffer and the
-/// transfer length comes from the output-buffer size) and <c>0x222025</c> (endpoint queries). Control
-/// transfers are not implemented; the Sunxi eFEX protocol never issues them.
-/// <para>全志旧式 <c>USBDrv</c>（<c>usbUDisc</c>）功能驱动之上的批量会话，即 PhoenixSuit 与 LiveSuit 为
-/// FEL/FES 设备安装的 AWUSB 驱动。该驱动为每台 FEL 设备公布一个设备接口，并以设备控制码而非读写文件
-/// I/O 执行批量传输：<c>0x22201E</c>（批量 OUT，<c>METHOD_OUT_DIRECT</c>——负载缓冲作为输出缓冲）、
-/// <c>0x222021</c>（批量 IN，<c>METHOD_IN_DIRECT</c>——接收缓冲作为输入缓冲，传输长度取自输出缓冲
-/// 大小）与 <c>0x222025</c>（端点查询）。控制传输未实现；Sunxi eFEX 协议从不发出控制传输。</para>
-/// </summary>
-/// <remarks>
-/// The legacy driver has no IRP cancel routine, so a bulk read on a silent device stays pending until the
-/// device answers, the handle closes or the device is replugged, and cancellation cannot retire it. A
-/// timed-out read therefore reports a fatal error instead of a retryable timeout, so upper layers fail the
-/// operation and close the lease rather than retrying into a wedged pipe.
-/// <para>旧驱动没有 IRP 取消例程，静默设备上的批量读取会保持挂起，直到设备应答、句柄关闭或设备重新插拔，
-/// 取消也无法让它结束。因此读超时按致命错误而非可重试超时上报，使上层直接失败并关闭租约，而不是对着
-/// 已堵死的管道重试。</para>
-/// </remarks>
 internal sealed class AwUsbDevice : UsbDevice
 {
     /// <summary>Device-interface class GUID the AWUSB driver publishes for every FEL/FES device.
     /// <para>AWUSB 驱动为每台 FEL/FES 设备公布的设备接口类 GUID。</para></summary>
     public static readonly Guid InterfaceGuid = new("{0E57C50F-0CCC-4AD2-A895-93C5ED119860}");
 
-    /// <summary>Bulk OUT control code; the payload travels as the output buffer's direct MDL.
-    /// <para>批量 OUT 控制码；负载经输出缓冲的直接 MDL 传输。</para></summary>
     private const uint BulkOutControlCode = 0x22201E;
 
-    /// <summary>Bulk IN control code; the receive buffer travels as the input buffer's direct MDL.
-    /// <para>批量 IN 控制码；接收缓冲经输入缓冲的直接 MDL 传输。</para></summary>
     private const uint BulkInControlCode = 0x222021;
 
-    /// <summary>Endpoint query control code; sub-command 2 copies one endpoint record into the input
-    /// buffer's kernel mapping. <para>端点查询控制码；子命令 2 把一条端点记录复制进输入缓冲的内核映射。</para></summary>
     private const uint QueryControlCode = 0x222025;
 
-    /// <summary><c>USBD_PIPE_TYPE</c> value of a bulk pipe. <para>批量管道的 <c>USBD_PIPE_TYPE</c> 取值。</para></summary>
     private const uint BulkPipeType = 2;
 
     private const int QueryBufferSize = 0x60;

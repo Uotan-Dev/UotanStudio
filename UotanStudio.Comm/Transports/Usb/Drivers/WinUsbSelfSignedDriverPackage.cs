@@ -5,45 +5,17 @@ using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Comm.Transports.Usb.Drivers;
 
-/// <summary>
-/// A self-signed WinUSB driver package materialized on disk: the INF, the catalog, the directory that
-/// holds both, and the file names the driver store keeps.
-/// <para>已物化到磁盘的自签名 WinUSB 驱动包：INF、编录文件、同时承载两者的目录，以及驱动仓库保留的文件名。</para>
-/// </summary>
-/// <param name="Directory">The package directory.<para>包目录。</para></param>
-/// <param name="InfPath">The absolute INF path.<para>INF 的绝对路径。</para></param>
-/// <param name="CatalogPath">The absolute catalog path.<para>编录文件的绝对路径。</para></param>
 internal sealed record WinUsbSelfSignedPackage(string Directory, string InfPath, string CatalogPath);
 
-/// <summary>
-/// Builds a self-signed WinUSB driver package for exactly one device: it writes a device-specific INF
-/// that binds the in-box <c>WinUSB</c> service, creates a self-signed code-signing certificate with a
-/// 2048-bit machine-key RSA key, adds that certificate to the local-machine <c>Root</c> and
-/// <c>TrustedPublisher</c> stores, assembles an Authenticode catalog over the INF, signs it, and then
-/// destroys the private key so no other package can ever be signed with it.
-/// <para>为且仅为单个设备构建自签名 WinUSB 驱动包：写入只绑定系统内置 <c>WinUSB</c> 服务的设备专用
-/// INF，创建带 2048 位机器密钥的自签代码签名证书，把证书加入本机 <c>Root</c> 与
-/// <c>TrustedPublisher</c> 存储，为 INF 组装 Authenticode 编录文件并签名，随后销毁私钥，
-/// 使该私钥永远无法再签其他包。</para>
-/// </summary>
 internal static unsafe class WinUsbSelfSignedDriverPackage
 {
-    /// <summary>The provider name the generated INF records, which identifies a takeover binding.
-    /// <para>生成的 INF 记录的提供者名，用于识别接管绑定。</para></summary>
     internal const string ProviderName = "UotanStudio";
 
-    /// <summary>The subject of the self-signed certificate; removal finds the certificate by this name.
-    /// <para>自签证书的主体名；移除时按该名称查找证书。</para></summary>
     internal const string CertificateSubject =
         "CN=UotanStudio WinUSB Takeover, O=UotanStudio, OU=Device Takeover";
 
-    /// <summary>The subject the retired driver-signing implementation used, purged from the trust stores
-    /// when a takeover runs.
-    /// <para>已退役的驱动签名实现使用的主体名，接管运行时从信任存储中清除。</para></summary>
     internal const string LegacyCertificateSubject = "CN=UotanStudio Driver Signing";
 
-    /// <summary>The friendly name shown for the certificate in the Windows certificate stores.
-    /// <para>证书在 Windows 证书存储中显示的友好名。</para></summary>
     internal const string CertificateFriendlyName = "UotanStudio WinUSB Takeover";
 
     private const string UsbDeviceClassGuid = "{88bae032-5a81-49f0-bc3d-a4ff138216d6}";
@@ -51,8 +23,6 @@ internal static unsafe class WinUsbSelfSignedDriverPackage
 
     private static readonly string[] CertificateStoresToWrite = ["Root", "TrustedPublisher"];
 
-    /// <summary>The subject type GUID of an INF catalog member (<c>DE351A42-8E59-11D0-8C47-00C04FC295EE</c>).
-    /// <para>INF 编录条目的主体类型 GUID（<c>DE351A42-8E59-11D0-8C47-00C04FC295EE</c>）。</para></summary>
     private static readonly Guid InfSubjectType = new("de351a42-8e59-11d0-8c47-00c04fc295ee");
 
     /// <summary>
@@ -144,12 +114,8 @@ internal static unsafe class WinUsbSelfSignedDriverPackage
     internal static bool RemoveCertificateFromStores()
         => RemoveCertificates(WinUsbTakeoverNativeMethods.CertSystemStoreLocalMachine, CertificateSubject);
 
-    /// <summary>
-    /// Removes certificates the retired driver-signing implementation left in the machine and current-user
-    /// trust stores, so no orphaned request root stays trusted. Failures are ignored: the cleanup must never
-    /// keep a takeover from running.
-    /// <para>移除已退役的驱动签名实现在本机与当前用户信任存储中留下的证书，避免孤立的请求根继续受信。</para>
-    /// </summary>
+    /// <summary>Removes obsolete signing certificates from machine and user trust stores without blocking takeover on failure.
+    /// <para>清理本机和当前用户信任存储中的过期接管凭据，清理失败不阻止接管。</para></summary>
     internal static void PurgeLegacyCertificates()
     {
         try
@@ -245,7 +211,7 @@ internal static unsafe class WinUsbSelfSignedDriverPackage
     /// <param name="catalogFileName">The catalog file name.<para>编录文件名。</para></param>
     /// <param name="interfaceGuid">The device interface GUID to register.<para>要注册的设备接口 GUID。</para></param>
     /// <returns>The INF text.<para>INF 文本。</para></returns>
-    private static string BuildInf(IReadOnlyList<string> hardwareIds, string? deviceName, string infFileName,
+    internal static string BuildInf(IReadOnlyList<string> hardwareIds, string? deviceName, string infFileName,
         string catalogFileName, Guid interfaceGuid)
     {
         var version = DateTime.UtcNow.ToString("MM/dd/yyyy", CultureInfo.InvariantCulture);
@@ -851,8 +817,6 @@ internal static unsafe class WinUsbSelfSignedDriverPackage
         }
     }
 
-    /// <summary>The leading fields of <c>CERT_CONTEXT</c>: encoding, encoded bytes, and the certificate info.
-    /// <para><c>CERT_CONTEXT</c> 的前导字段：编码类型、编码字节与证书信息。</para></summary>
     [StructLayout(LayoutKind.Sequential)]
     private struct CertificateContext
     {
@@ -861,8 +825,6 @@ internal static unsafe class WinUsbSelfSignedDriverPackage
         internal uint EncodedSize;
     }
 
-    /// <summary>The <c>SYSTEMTIME</c> shape used for the certificate validity window.
-    /// <para>用于证书有效期窗口的 <c>SYSTEMTIME</c> 形状。</para></summary>
     [StructLayout(LayoutKind.Sequential)]
     private struct SystemTime
     {

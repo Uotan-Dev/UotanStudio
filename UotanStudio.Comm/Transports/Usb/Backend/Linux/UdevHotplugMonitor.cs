@@ -10,15 +10,6 @@ using UotanStudio.Comm.Transports.Usb.Abstractions;
 
 namespace UotanStudio.Comm.Transports.Usb.Backend.Linux;
 
-/// <summary>
-/// Monitors USB device arrivals/removals through the kernel uevent netlink socket
-/// (AF_NETLINK / NETLINK_KOBJECT_UEVENT, udev's event source), so the native Linux backend
-/// gets event-driven hotplug without libudev. Falls back to polling when the socket cannot
-/// be created (e.g. restricted sandbox).
-/// <para>通过内核 uevent netlink 套接字（AF_NETLINK / NETLINK_KOBJECT_UEVENT，即 udev 的事件源）
-/// 监视 USB 设备新增/移除，使 Linux 原生后端无需 libudev 即可获得事件驱动热插拔。
-/// 套接字创建失败（如受限沙箱）时由调用方回退到轮询。</para>
-/// </summary>
 internal sealed class UdevHotplugMonitor : IDisposable
 {
     private const int AfNetlink = 16;
@@ -196,7 +187,7 @@ internal sealed class UdevHotplugMonitor : IDisposable
         }, _token);
     }
 
-    /// <summary>Blocking recvfrom into the managed buffer; isolated so the loop stays await-safe.</summary>
+    /// <summary>Blocking recvfrom into the managed buffer; isolated so the loop stays await-safe. <para>以阻塞方式将数据报读入托管缓冲区。</para></summary>
     private unsafe int ReceiveFrom(byte[] buffer)
     {
         fixed (byte* bufferPointer = buffer)
@@ -277,7 +268,7 @@ internal sealed class UdevHotplugMonitor : IDisposable
             switch (key)
             {
                 case "DEVNAME":
-                    devicePath = value.StartsWith('/') ? value : "/" + value;
+                    devicePath = NormalizeDevNamePath(value);
                     break;
                 case "DEVPATH":
                     devicePort = value;
@@ -305,6 +296,32 @@ internal sealed class UdevHotplugMonitor : IDisposable
             ProductId = productId
         };
         return hint.IsSpecific;
+    }
+
+    /// <summary>
+    /// Resolves a kernel uevent <c>DEVNAME</c> value to the absolute usbfs node path. The kernel reports
+    /// <c>DEVNAME</c> relative to <c>/dev</c> (for example <c>bus/usb/009/003</c>), while the backend opens
+    /// the absolute <c>/dev/bus/usb/009/003</c> node.
+    /// <para>把内核 uevent 的 <c>DEVNAME</c> 解析为 usbfs 节点的绝对路径。内核上报的 <c>DEVNAME</c> 相对于
+    /// <c>/dev</c>（如 <c>bus/usb/009/003</c>），而后端打开的是绝对路径 <c>/dev/bus/usb/009/003</c>。</para>
+    /// </summary>
+    /// <param name="value">The <c>DEVNAME</c> value. <para><c>DEVNAME</c> 取值。</para></param>
+    /// <returns>The absolute device node path, or <see langword="null"/> when the value is empty.
+    /// <para>绝对设备节点路径；值为空时为 <see langword="null"/>。</para></returns>
+    internal static string? NormalizeDevNamePath(string? value)
+    {
+        if (string.IsNullOrWhiteSpace(value))
+        {
+            return null;
+        }
+
+        var trimmed = value.Trim();
+        if (trimmed.StartsWith("/dev/", StringComparison.Ordinal))
+        {
+            return trimmed;
+        }
+
+        return trimmed.StartsWith('/') ? "/dev" + trimmed : "/dev/" + trimmed;
     }
 
     private void PollOnce()
@@ -404,14 +421,6 @@ internal sealed class UdevHotplugMonitor : IDisposable
         }
     }
 
-    /// <summary>
-    /// Mirrors the kernel <c>struct sockaddr_nl</c> layout exactly: <c>nl_family</c>,
-    /// <c>nl_pad</c>, <c>nl_pid</c>, <c>nl_groups</c>. A zero <c>Pid</c> asks the kernel to pick a
-    /// unique port id; <c>Groups</c> is the multicast group bitmask to subscribe to.
-    /// <para>严格镜像内核 <c>struct sockaddr_nl</c> 的布局：<c>nl_family</c>、<c>nl_pad</c>、
-    /// <c>nl_pid</c>、<c>nl_groups</c>。<c>Pid</c> 为零表示由内核自动分配唯一的端口 ID；
-    /// <c>Groups</c> 是要订阅的多播组位掩码。</para>
-    /// </summary>
     [StructLayout(LayoutKind.Sequential)]
     internal struct SockaddrNetlink
     {
@@ -433,11 +442,6 @@ internal sealed class UdevHotplugMonitor : IDisposable
     }
 }
 
-/// <summary>
-/// libc bindings for the uevent netlink socket; only linked at runtime on Linux where this
-/// monitor is constructed.
-/// <para>uevent netlink 套接字的 libc 绑定；仅在本监视器构建的 Linux 平台运行时链接。</para>
-/// </summary>
 internal static unsafe partial class UdevLibcInterop
 {
     [LibraryImport("libc", SetLastError = true)]

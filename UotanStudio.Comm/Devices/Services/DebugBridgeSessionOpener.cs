@@ -76,14 +76,14 @@ public static class DebugBridgeSessionOpener
     internal static bool HdcTargetListOwns(IReadOnlyList<HdcTargetInfo> targets, string? serial)
         => string.IsNullOrWhiteSpace(serial)
             ? targets.Count != 0
-            : targets.Any(target => string.Equals(target.ConnectKey, serial, StringComparison.OrdinalIgnoreCase));
+            : targets.Any(target => string.Equals(target.ConnectKey, serial, StringComparison.Ordinal));
 
     /// <summary>
     /// Rejects raw debug USB access according to the fixed route mode: server-only always refuses, direct-only refuses while a server is listening instead of switching, startup-frozen refuses when a server is present at startup or appears later, and automatic mode refuses only when the selected server owns the target.
     /// <para>按固定路由模式拒绝裸 USB 调试访问：仅 server 模式一律拒绝；仅直连模式在 server 正在监听时拒绝而不是切换；
     /// 启动冻结模式在启动时有 server 或之后出现 server 时拒绝；自动模式仅在所选 server 拥有该目标时拒绝。</para>
-    /// <para>Only interfaces with protocol <c>1</c> are examined: class <c>0xff</c> selects the bridge by subclass (<c>0x42</c> ADB, <c>0x50</c> HDC), and the AOSP ADB Debug Cable class <c>0xDC</c> with subclass <c>0x02</c> is also ADB.</para>
-    /// <para>仅检查协议为 <c>1</c> 的接口：类 <c>0xff</c> 按子类选择调试桥（<c>0x42</c> ADB、<c>0x50</c> HDC），AOSP ADB Debug Cable 的类 <c>0xDC</c> 与子类 <c>0x02</c> 同样属于 ADB。</para>
+    /// <para>Only interfaces with protocol <c>1</c> are examined: class <c>0xff</c> selects the bridge by subclass (<c>0x42</c> ADB, <c>0x50</c> HDC), and the ADB Debug Cable class <c>0xDC</c> with subclass <c>0x02</c> is also ADB.</para>
+    /// <para>仅检查协议为 <c>1</c> 的接口：类 <c>0xff</c> 按子类选择调试桥（<c>0x42</c> ADB、<c>0x50</c> HDC），ADB Debug Cable 的类 <c>0xDC</c> 与子类 <c>0x02</c> 同样属于 ADB。</para>
     /// </summary>
     /// <param name="interfaceClass">USB interface class byte of the interface being claimed.
     /// <para>待申请接口的 USB 接口类字节。</para></param>

@@ -3,24 +3,12 @@ using UotanStudio.Comm.Devices.Services;
 
 namespace UotanStudio.Comm.Devices.Settling;
 
-/// <summary>
-/// Comm's ownership table for devices that finished their handshake. Nothing outside this class may hold the lease
-/// of a settled device: a caller borrows it, and the release path waits for the outstanding claims before the
-/// transport is torn down.
-/// <para>Comm 对已完成握手设备的拥有表。本类之外任何代码都不得持有已稳定设备的租约：调用方只能借用，释放路径在
-/// 传输拆除前等待未归还的认领。</para>
-/// </summary>
 internal sealed class SettledDeviceRegistry : IAsyncDisposable
 {
-    /// <summary>Default bound on how long an unsettled-but-ready device stays held without a claim.
-    /// <para>已就绪但无认领的设备默认可被持有的空闲上限。</para></summary>
     internal static readonly TimeSpan DefaultIdleTimeout = TimeSpan.FromMinutes(10);
 
-    /// <summary>Period between two idle sweeps. <para>两次空闲清扫之间的间隔。</para></summary>
     private static readonly TimeSpan SweepInterval = TimeSpan.FromSeconds(30);
 
-    /// <summary>Bound on how long a release waits for its outstanding claims.
-    /// <para>释放等待未归还认领的上限。</para></summary>
     private static readonly TimeSpan ReleaseDrainBudget = TimeSpan.FromSeconds(5);
 
     private readonly Dictionary<DeviceEndpointId, SettledDeviceEntry> _devices = [];
@@ -38,7 +26,6 @@ internal sealed class SettledDeviceRegistry : IAsyncDisposable
         _sweeper = Task.Run(() => SweepAsync(_lifetime.Token));
     }
 
-    /// <summary>Current settled devices, newest first. <para>当前已稳定的设备，最新在前。</para></summary>
     internal IReadOnlyList<ISettledDevice> Snapshot
     {
         get
@@ -50,7 +37,6 @@ internal sealed class SettledDeviceRegistry : IAsyncDisposable
         }
     }
 
-    /// <summary>Count of settled devices. <para>已稳定设备的数量。</para></summary>
     internal int Count
     {
         get
@@ -128,6 +114,29 @@ internal sealed class SettledDeviceRegistry : IAsyncDisposable
             {
                 return ValueTask.CompletedTask;
             }
+        }
+
+        return entry.ReleaseAsync(reason, cancellationToken);
+    }
+
+    /// <summary>Releases one settled device only when the registry still holds that exact settlement. A replacement settled under the same endpoint identity is left untouched. <para>仅当注册表仍持有该次稳定条目时释放；同一端点身份下替换产生的新条目不会被误释放。</para></summary>
+    /// <param name="expected">The settlement instance observed by the caller. <para>调用方先前观测到的稳定条目。</para></param>
+    /// <param name="reason">Why the release happens. <para>释放原因。</para></param>
+    /// <param name="cancellationToken">Cancels the drain wait. <para>取消排空等待。</para></param>
+    /// <returns>A task completing after the lease was disposed, or immediately when the entry was replaced. <para>租约释放后完成的任务；条目已被替换时立即完成。</para></returns>
+    internal ValueTask ReleaseAsync(ISettledDevice expected, DeviceReleaseReason reason,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(expected);
+        SettledDeviceEntry? entry;
+        lock (_gate)
+        {
+            if (!_devices.TryGetValue(expected.Id, out entry) || !ReferenceEquals(entry, expected))
+            {
+                return ValueTask.CompletedTask;
+            }
+
+            _devices.Remove(expected.Id);
         }
 
         return entry.ReleaseAsync(reason, cancellationToken);

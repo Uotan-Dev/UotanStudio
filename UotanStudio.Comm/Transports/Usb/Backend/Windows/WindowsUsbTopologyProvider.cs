@@ -1,24 +1,11 @@
 using System.Globalization;
 using Microsoft.Win32;
-using UotanStudio.Comm.Contracts;using UotanStudio.Comm.Knowledge.Ports;
+using UotanStudio.Comm.Contracts;
+using UotanStudio.Comm.Knowledge.Ports;
 using UotanStudio.Comm.Transports.Usb.Abstractions;
-
-
-
-
 
 namespace UotanStudio.Comm.Transports.Usb.Backend.Windows;
 
-/// <summary>
-/// The record carrying a Windows devnode's raw properties. Fields keep the separate values the backend
-/// read per item (description sources, class, driver, problem code, container, hardware/compatible/location
-/// ids, interface GUIDs) while shaping and derivation are centralized in
-/// <see cref="WindowsUsbTopologyProvider.ShapeNode"/>, so the pure shaping logic can be fed synthetic values
-/// directly from unit tests.
-/// <para>Windows 设备节点原始属性的承载记录。字段保持后端逐项读到的独立值（描述来源、类、驱动、故障码、
-/// 容器、硬件/兼容/位置标识、接口 GUID），而塑形与派生集中在 <see cref="WindowsUsbTopologyProvider.ShapeNode"/>，
-/// 使纯形状逻辑可以被单元测试直接喂入合成值验证。</para>
-/// </summary>
 internal sealed record UsbDevNodeRawRecord
 {
     /// <summary>The device instance id. <para>设备实例标识。</para></summary>
@@ -88,11 +75,6 @@ internal sealed record UsbDevNodeRawRecord
     public IReadOnlyList<Guid> DeviceInterfaceGuids { get; init; } = [];
 }
 
-/// <summary>
-/// The Windows topology backend: reads the PnP device tree and reports driver binding, installer class,
-/// problem codes and registered device-interface class GUIDs.
-/// <para>Windows 拓扑后端：读取 PnP 设备树，提供驱动绑定、安装类、故障码与设备接口类 GUID。</para>
-/// </summary>
 internal sealed class WindowsUsbTopologyProvider : IUsbTopologyProvider
 {
     /// <summary>The shared instance. <para>共享实例。</para></summary>

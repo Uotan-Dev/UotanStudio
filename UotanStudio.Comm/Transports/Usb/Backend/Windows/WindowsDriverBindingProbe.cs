@@ -6,13 +6,6 @@ using UotanStudio.Comm.Transports.Usb.Drivers;
 
 namespace UotanStudio.Comm.Transports.Usb.Backend.Windows;
 
-/// <summary>
-/// Read-only Windows driver-occupancy probe. It reuses the PnP instance id derivation and the state query
-/// used by the existing driver tooling, then walks only the endpoint's own devnode and its direct children
-/// for a Ports-class serial binding. It never installs, rebinds or restarts a driver.
-/// <para>Windows 只读驱动占用探针。它复用现有驱动工具使用的 PnP 实例 ID 推导与状态查询，只遍历端点自身的
-/// 设备节点及其直接子节点，寻找 Ports 类串口绑定。它绝不安装、重绑或重启驱动。</para>
-/// </summary>
 [SupportedOSPlatform("windows")]
 internal static class WindowsDriverBindingProbe
 {
@@ -62,12 +55,12 @@ internal static class WindowsDriverBindingProbe
             .Where(port => !string.IsNullOrWhiteSpace(port))
             .Select(port => port!)
             .Distinct(StringComparer.OrdinalIgnoreCase)];
-        if (ports.Length == 0)
+        if (ports.Length == 0 || candidates.Any(candidate => string.IsNullOrWhiteSpace(candidate.Port)))
         {
             var first = candidates[0];
             return DriverBindingObservation.Serial(instanceId, tail, first.Service, first.Inf, first.Provider,
-                first.ClassGuid, ports,
-                $"A Ports-class driver owns '{instanceId}' but none of its nodes publishes an exact COM port name.");
+                first.ClassGuid, [],
+                $"A Ports-class driver owns '{instanceId}' but not all serial nodes publish an exact COM port name.");
         }
 
         var chosen = candidates.First(candidate =>
@@ -76,7 +69,16 @@ internal static class WindowsDriverBindingProbe
             chosen.ClassGuid, ports);
     }
 
-    private static void Collect(uint devInst, int depth, WinUsbDriverInstaller installer,
+    internal static string? ResolvePort(uint devInst)
+    {
+        var candidates = new List<SerialCandidate>();
+        Collect(devInst, 0, null, candidates);
+        return candidates.Count > 0 && candidates.All(candidate =>
+            string.Equals(candidate.Port, candidates[0].Port, StringComparison.OrdinalIgnoreCase))
+            ? candidates[0].Port : null;
+    }
+
+    private static void Collect(uint devInst, int depth, WinUsbDriverInstaller? installer,
         List<SerialCandidate> found)
     {
         var instanceId = UsbPnpNative.GetDeviceId(devInst);
@@ -86,14 +88,13 @@ internal static class WindowsDriverBindingProbe
             if (properties.ClassGuid == PortsClassGuid &&
                 !MtkSerialPortFallback.IsWinUsbBoundNode(properties.DriverService))
             {
-                var state = installer.QueryState(instanceId);
+                var state = installer?.QueryState(instanceId);
                 found.Add(new SerialCandidate(
-                    UsbPnpNative.GetDeviceId(devInst) ?? instanceId,
-                    MtkSerialPortFallback.TryReadSerialPortName(devInst),
+                    MtkSerialPortFallback.ReadPortName(properties, instanceId),
                     FormatGuid(properties.ClassGuid),
                     properties.DriverService,
-                    state.DriverInfPath,
-                    state.DriverProvider));
+                    state?.DriverInfPath,
+                    state?.DriverProvider));
             }
         }
 
@@ -117,6 +118,6 @@ internal static class WindowsDriverBindingProbe
 
     private static string? FormatGuid(Guid? guid) => guid?.ToString("B");
 
-    private sealed record SerialCandidate(string InstanceId, string? Port, string? ClassGuid, string? Service,
+    private sealed record SerialCandidate(string? Port, string? ClassGuid, string? Service,
         string? Inf, string? Provider);
 }

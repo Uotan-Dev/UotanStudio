@@ -2,26 +2,15 @@ using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Devices.BringUp;
 using UotanStudio.Comm.Diagnostics;
 using UotanStudio.Comm.Knowledge.Drivers;
-using UotanStudio.Comm.Knowledge.Ports;using UotanStudio.Comm.Transports.Usb.Backend.Linux;
+using UotanStudio.Comm.Knowledge.Ports;
+using UotanStudio.Comm.Transports.Usb.Backend.Linux;
 using UotanStudio.Comm.Transports.Usb.Backend.MacOS;
 using UotanStudio.Comm.Transports.Usb.Backend.Windows;
 
-
-
-
-
 namespace UotanStudio.Comm.Devices.Services.DriverArbitration;
 
-/// <summary>
-/// The default arbiter. It reads the exact instance binding on the running platform, then allows native USB
-/// only when no USB-serial driver occupies that instance; any ambiguity is a fail-closed error.
-/// <para>默认仲裁器。它读取当前平台上精确实例的驱动绑定，只有在该实例没有被 USB 转串口驱动占用时才允许原生
-/// USB；任何多义情况都按 fail-closed 处理。</para>
-/// </summary>
 internal sealed class DownloadDriverArbiter : IDownloadDriverArbiter
 {
-    /// <summary>Shared instance used by the transport opener, backed by the protocols' own policies.
-    /// <para>传输开启器使用的共享实例，其后端是各协议自身的策略。</para></summary>
     internal static DownloadDriverArbiter Instance { get; } = new(DeviceBringUpPolicyRegistry.Default);
 
     private readonly IDeviceBringUpPolicyRegistry _policies;

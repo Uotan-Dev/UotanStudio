@@ -2,25 +2,6 @@ using UotanStudio.Comm.Diagnostics;
 
 namespace UotanStudio.Comm.Transports.Usb.Backend.MacOS;
 
-/// <summary>
-/// Serial-plane reads on top of the existing I/O Registry layer: a USB device service is matched by its
-/// <c>IORegistryEntryID</c>, then its descendants are walked for an <c>IOSerialBSDClient</c> service whose
-/// <c>IODialinDevice</c> (preferred) or <c>IOCalloutDevice</c> property names the character device. Locating the
-/// port never opens the USB device: the node is resolved from registry properties only, so the fallback cannot
-/// contend with whoever already holds the device.
-/// <para>在已有 I/O Registry 层之上的串口平面读取：先按 <c>IORegistryEntryID</c> 匹配 USB 设备服务，再向下遍历其
-/// 后代寻找 <c>IOSerialBSDClient</c> 服务，由它的 <c>IODialinDevice</c>（优先）或 <c>IOCalloutDevice</c> 属性给出
-/// 字符设备名。定位端口的过程绝不打开 USB 设备：节点只按注册表属性解析，因此该回退不会与已持有设备的一方争用。</para>
-/// </summary>
-/// <remarks>
-/// macOS reports <c>IOKit:&lt;registry entry id&gt;</c> as a device path, so identity is resolved by matching that
-/// numeric id rather than by parsing service paths. A device with no such descendant returns <see langword="null"/>,
-/// which is exactly what a device served by an exclusive USB driver looks like. Every iterator and service handle is
-/// released on every path; the walk never throws past the documented interop failures.
-/// <para>macOS 把 <c>IOKit:&lt;注册表条目 ID&gt;</c> 作为设备路径上报，因此身份按该数字 ID 匹配，而非解析服务路径。
-/// 没有该后代的设备返回 <see langword="null"/>，这正是被独占 USB 驱动接管的设备的样子。每条路径上都释放迭代器与
-/// 服务句柄；遍历不会抛出已记录的互操作失败之外的异常。</para>
-/// </remarks>
 internal static partial class MacIoRegistryNative
 {
     private const string SerialClass = "IOSerialBSDClient";
@@ -83,12 +64,12 @@ internal static partial class MacIoRegistryNative
         }
     }
 
-    /// <summary>Resolves the first BSD character device, preserving the existing fallback contract.
-    /// <para>解析首个 BSD 字符设备，保持既有回退契约。</para></summary>
+    /// <summary>Resolves a single unambiguous BSD character device.
+    /// <para>仅在唯一匹配时返回 BSD 字符设备。</para></summary>
     /// <param name="devicePath">The enumerated device path. <para>已枚举的设备路径。</para></param>
     /// <returns>The device node, or <see langword="null"/>. <para>设备节点；没有时为 <see langword="null"/>。</para></returns>
     internal static string? TryFindSerialDeviceNode(string? devicePath)
-        => TryFindSerialDeviceNodes(devicePath).FirstOrDefault();
+        => TryFindSerialDeviceNodes(devicePath) is [var port] ? port : null;
 
     private static IReadOnlyList<string> FindSerialDevices(ulong entryId)
     {

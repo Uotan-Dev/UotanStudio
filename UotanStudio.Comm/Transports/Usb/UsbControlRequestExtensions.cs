@@ -2,16 +2,6 @@ using UotanStudio.Comm.Transports.Usb.Abstractions;
 
 namespace UotanStudio.Comm.Transports.Usb;
 
-/// <summary>
-/// Convenience helpers for USB control requests and CDC-ACM line coding on sessions.
-/// <para>会话上的 USB 控制请求与 CDC-ACM 线路编码便捷辅助。</para>
-/// These build the standard setup packets for you and delegate to the session's
-/// <see cref="IUsbDeviceSession.ControlTransfer"/>, so protocol layers (MTK serial over
-/// CDC-ACM, RNDIS, vendor requests) do not hand-roll the <see cref="UsbSetupPacket"/>.
-/// <para>这些方法为你构造标准 setup 包并委托给会话的
-/// <see cref="IUsbDeviceSession.ControlTransfer"/>，使协议层（基于 CDC-ACM 的 MTK 串口、
-/// RNDIS、厂商请求）无需手工拼装 <see cref="UsbSetupPacket"/>。</para>
-/// </summary>
 internal static class UsbControlRequestExtensions
 {
     extension(IUsbDeviceSession session)
@@ -85,7 +75,7 @@ internal static class UsbControlRequestExtensions
         }
     }
 
-    private static byte[] BuildLineCodingPayload(uint baudRate, byte charFormat, byte parityType, byte dataBits)
+    internal static byte[] BuildLineCodingPayload(uint baudRate, byte charFormat, byte parityType, byte dataBits)
     {
         return
         [

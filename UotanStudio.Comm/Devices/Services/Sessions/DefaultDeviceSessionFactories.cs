@@ -5,10 +5,12 @@ using UotanStudio.Comm.Knowledge.Ports;
 using UotanStudio.Comm.Protocols.Adb;
 using UotanStudio.Comm.Protocols.Amlogic;
 using UotanStudio.Comm.Protocols.Bootrom;
+using UotanStudio.Comm.Protocols.Dfu;
 using UotanStudio.Comm.Protocols.Diag;
 using UotanStudio.Comm.Protocols.Edl;
 using UotanStudio.Comm.Protocols.Fastboot;
 using UotanStudio.Comm.Protocols.Hdc;
+using UotanStudio.Comm.Protocols.HisiSeboot;
 using UotanStudio.Comm.Protocols.Mtk;
 using UotanStudio.Comm.Protocols.Mtk.Discovery;
 using UotanStudio.Comm.Protocols.Sunxi;
@@ -23,13 +25,15 @@ using UotanStudio.Comm.Transports.Usb.Abstractions;
 
 namespace UotanStudio.Comm.Devices.Services.Sessions;
 
-/// <summary>Session factories registered by the controller by default. <para>控制器默认注册的会话工厂。</para></summary>
 internal static class DefaultDeviceSessionFactories
 {
     public static readonly IDeviceSessionFactory[] All =
     [
         new AdbDeviceSessionFactory(),
         new HdcDeviceSessionFactory(),
+        new HisiDeviceSessionFactory(),
+        new HisiSebootDeviceSessionFactory(),
+        new DfuDeviceSessionFactory(new DfuBringUpPolicy()),
         new FastbootDeviceSessionFactory(),
         new EdlDeviceSessionFactory(new EdlBringUpPolicy()),
         new BootromDeviceSessionFactory(),
@@ -44,8 +48,6 @@ internal static class DefaultDeviceSessionFactories
     ];
 }
 
-/// <summary>Guards shared by session factories; failure must leave the leased transport untouched.
-/// <para>会话工厂共用的守卫；失败时必须保持已租约的传输原样不动。</para></summary>
 internal static class LeasedTransport
 {
     public static bool TryUnwrap<T>(IAsyncDisposable transport, [NotNullWhen(true)] out T? value)
@@ -184,7 +186,17 @@ internal sealed class FastbootDeviceSessionFactory : IDeviceSessionFactory
         cancellationToken.ThrowIfCancellationRequested();
         LeasedTransport.RequireProtocol(endpoint, ProtocolId.Fastboot);
         var usb = LeasedTransport.Require<IUsbDeviceSession>(transport, Kind);
-        LeasedTransport.RequireInterface(usb, "fastboot");
+        if (FastbootDeviceProfiles.IsKnown(usb.DeviceInfo.VendorId, usb.DeviceInfo.ProductId))
+        {
+            if (usb.EndpointIn == 0 || usb.EndpointOut == 0)
+            {
+                throw new IOException("The known fastboot device exposes no bulk endpoint pair.");
+            }
+        }
+        else
+        {
+            LeasedTransport.RequireInterface(usb, "fastboot");
+        }
         return Task.FromResult<object>(new FastbootSession(new UsbDeviceTransport(usb)));
     }
 }
@@ -222,10 +234,6 @@ internal sealed class BootromDeviceSessionFactory : IDeviceSessionFactory
     }
 }
 
-/// <summary>
-/// Builds a DIAG session over the leased USB diagnostic interface or serial port.
-/// <para>在已租用的 USB 诊断接口或串口之上构建 DIAG 会话。</para>
-/// </summary>
 internal sealed class DiagnosticDeviceSessionFactory : IDeviceSessionFactory
 {
     internal IDeviceBringUpPolicy BringUpPolicy { get; } = new DiagBringUpPolicy();
@@ -246,10 +254,6 @@ internal sealed class DiagnosticDeviceSessionFactory : IDeviceSessionFactory
     }
 }
 
-/// <summary>
-/// Completes the Allwinner identity handshake over the leased USB endpoint and returns the mode-specific session.
-/// <para>在已租用的 USB 端点之上完成全志身份握手，并返回对应模式的会话。</para>
-/// </summary>
 internal sealed class SunxiDeviceSessionFactory(IDeviceBringUpPolicy? bringUpPolicy = null) : IDeviceSessionFactory
 {
     public DeviceSessionKind Kind => DeviceSessionKind.Sunxi;
@@ -267,10 +271,6 @@ internal sealed class SunxiDeviceSessionFactory(IDeviceBringUpPolicy? bringUpPol
     }
 }
 
-/// <summary>
-/// Completes the UNISOC loader-stage handshake over the leased download transport and returns the session.
-/// <para>在已租用的下载传输之上完成紫光展锐加载阶段握手，并返回会话。</para>
-/// </summary>
 internal sealed class UnisocDeviceSessionFactory(IDeviceBringUpPolicy? bringUpPolicy = null) : IDeviceSessionFactory
 {
     public DeviceSessionKind Kind => DeviceSessionKind.Unisoc;
@@ -304,10 +304,6 @@ internal sealed class UnisocDeviceSessionFactory(IDeviceBringUpPolicy? bringUpPo
     }
 }
 
-/// <summary>
-/// Completes the Amlogic identify exchange over the leased USB vendor interface and returns the burning session.
-/// <para>在已租用的 USB 厂商接口之上完成 Amlogic 身份交互，并返回烧录会话。</para>
-/// </summary>
 internal sealed class AmlogicDeviceSessionFactory(IDeviceBringUpPolicy? bringUpPolicy = null) : IDeviceSessionFactory
 {
     public DeviceSessionKind Kind => DeviceSessionKind.Amlogic;
@@ -325,11 +321,6 @@ internal sealed class AmlogicDeviceSessionFactory(IDeviceBringUpPolicy? bringUpP
     }
 }
 
-/// <summary>
-/// Builds an NVIDIA Tegra RCM session over the leased USB transport; the session itself reports whether a
-/// miniloader was accepted before it speaks nv3p.
-/// <para>在已租用的 USB 传输之上构建 NVIDIA Tegra RCM 会话；会话自身报告在改用 nv3p 之前 miniloader 是否已被接受。</para>
-/// </summary>
 internal sealed class TegraDeviceSessionFactory : IDeviceSessionFactory
 {
     public DeviceSessionKind Kind => DeviceSessionKind.Tegra;
@@ -343,20 +334,6 @@ internal sealed class TegraDeviceSessionFactory : IDeviceSessionFactory
     }
 }
 
-/// <summary>
-/// Builds an MTK boot-protocol session over the leased USB command interface or, when the preloader is
-/// bound to its VCOM serial driver, over the leased serial port.
-/// <para>在已租用的 USB 命令接口之上构建 MTK 启动协议会话；当 preloader 绑定到其 VCOM 串口驱动时，则在
-/// 已租用的串口之上构建。</para>
-/// </summary>
-/// <remarks>
-/// The serial shape carries no USB descriptors, so the descriptor-level stage classification and command
-/// interface selection cannot run and are deliberately skipped: identity comes from the boot handshake
-/// itself. The USB shape keeps both guards, because an ambiguous or logging-only interface must never
-/// receive MTK commands.
-/// <para>串口形态不携带 USB 描述符，因此描述符级阶段分类与命令接口选择无法进行、被有意跳过：身份来自
-/// 启动握手本身。USB 形态保留两道守卫，因为歧义或仅日志接口绝不能收到联科命令。</para>
-/// </remarks>
 internal sealed class MtkDeviceSessionFactory(IDeviceBringUpPolicy? bringUpPolicy = null) : IDeviceSessionFactory
 {
     public DeviceSessionKind Kind => DeviceSessionKind.Mtk;

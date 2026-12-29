@@ -4,7 +4,6 @@ using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Devices.BringUp;
 using UotanStudio.Comm.Devices.Discovery;
 using UotanStudio.Comm.Devices.Services.DriverArbitration;
-using UotanStudio.Comm.Diagnostics;
 using UotanStudio.Comm.Protocols.Adb;
 using UotanStudio.Comm.Protocols.Hdc;
 using UotanStudio.Comm.Routing;
@@ -14,20 +13,6 @@ using UotanStudio.Comm.Transports.Usb.Core;
 
 namespace UotanStudio.Comm.Devices.Services;
 
-/// <summary>
-/// Opens exactly the discovered USB key or server target; never changes routes.
-/// <para>只打开已发现的 USB 键或 server 目标；绝不改变路由。</para>
-/// </summary>
-/// <param name="kit">The kit used to open USB device sessions by key. <para>用于按键打开 USB 设备会话的套件。</para></param>
-/// <param name="adbHost">Host of the adb server endpoint to match. <para>待匹配的 adb server 端点主机。</para></param>
-/// <param name="adbPort">Port of the adb server endpoint to match; <see langword="null"/> uses the port resolved
-/// from <c>ADB_SERVER_SOCKET</c>, <c>ANDROID_ADB_SERVER_PORT</c> or 5037.
-/// <para>待匹配的 adb server 端点端口；<see langword="null"/> 使用由 <c>ADB_SERVER_SOCKET</c>、
-/// <c>ANDROID_ADB_SERVER_PORT</c> 或 5037 解析出的端口。</para></param>
-/// <param name="hdcHost">Host of the HDC server endpoint to match. <para>待匹配的 HDC server 端点主机。</para></param>
-/// <param name="hdcPort">Port of the HDC server endpoint; null uses the default. <para>HDC server 端点端口；null 使用默认端口。</para></param>
-/// <param name="arbiter">Read-only download-driver arbiter; the default probe is used when none is injected.
-/// <para>只读下载驱动仲裁器；未注入时使用默认探针。</para></param>
 internal sealed class CommDeviceTransportOpener(
     ICommKit kit, string adbHost = "127.0.0.1", int? adbPort = null,
     string hdcHost = "127.0.0.1", int? hdcPort = null, IDownloadDriverArbiter? arbiter = null) : IDeviceTransportOpener
@@ -36,48 +21,8 @@ internal sealed class CommDeviceTransportOpener(
     private readonly int _adbPort = adbPort ?? DebugBridgeEndpoints.AdbServerPort;
     private readonly int _hdcPort = hdcPort ?? HdcServerClient.DefaultServerPort;
 
-    /// <summary>
-    /// Opens the native USB session for one endpoint, retrying a bounded number of times while the port is
-    /// momentarily unopenable. Discovery probes the same node right before the lease (a fastboot serial read opens,
-    /// reads and releases the interface), and Windows can still report the earlier handle as live for a moment after
-    /// it was closed, which makes a single open attempt fail on a perfectly healthy device. Each retry waits briefly
-    /// so the previous handle really is gone, and the last attempt's real failure text is what reaches the caller.
-    /// <para>为一个端点打开原生 USB 会话，并在端口短暂不可打开时有界重试。发现层紧接着租约探测同一节点（fastboot
-    /// 序列号读取会打开、读取并释放该接口），而 Windows 在句柄关闭后的瞬间仍可能报告前一个句柄存活，使一次打开尝试在
-    /// 完全健康的设备上失败。每次重试短暂等待，让前一个句柄确实消失；最后一次尝试的真实失败文案才会到达调用方。</para>
-    /// </summary>
-    /// <param name="endpoint">The endpoint to open, carrying its backend and key. <para>要打开的端点，携带其后端与设备键。</para></param>
-    /// <param name="usb">The USB details recorded for that endpoint. <para>该端点记录的 USB 详细信息。</para></param>
-    /// <param name="cancellationToken">Cancels the remaining attempts. <para>取消剩余尝试。</para></param>
-    /// <returns>The opened session, or <see langword="null"/> when every attempt failed.
-    /// <para>已打开的会话；每次尝试都失败时为 <see langword="null"/>。</para></returns>
-    private IUsbDeviceSession? OpenNativeSessionWithRetry(DeviceEndpoint endpoint, UsbEndpointDetails usb,
-        CancellationToken cancellationToken)
-    {
-        for (var attempt = 1; ; attempt++)
-        {
-            var session = kit.OpenUsbDeviceSessionByKey(endpoint.Address, usb.Backend);
-            if (session is not null || attempt >= NativeOpenAttempts)
-            {
-                return session;
-            }
-
-            cancellationToken.ThrowIfCancellationRequested();
-            Thread.Sleep(NativeOpenRetryDelayMs);
-        }
-    }
-
-    /// <summary>
-    /// Total number of native open attempts for one endpoint; the extra attempts absorb the transient port
-    /// contention discovery can leave right before a lease.
-    /// <para>单个端点的原生打开尝试总数；额外的尝试吸收发现层在租约之前可能留下的瞬态端口竞争。</para>
-    /// </summary>
     private const int NativeOpenAttempts = 4;
 
-    /// <summary>
-    /// Pause between two native open attempts, long enough for the previous handle's teardown to complete.
-    /// <para>两次原生打开尝试之间的暂停，足够前一个句柄完成拆除。</para>
-    /// </summary>
     private const int NativeOpenRetryDelayMs = 250;
 
     /// <summary>Opens exactly the endpoint's own transport without changing routes; when the native open fails, the endpoint's bring-up policy decides whether a serial fallback transport is available.
@@ -112,59 +57,7 @@ internal sealed class CommDeviceTransportOpener(
         {
             DebugBridgeSessionOpener.RequireDirectUsb(usb.InterfaceClass, usb.InterfaceSubClass, usb.InterfaceProtocol, endpoint.Serial);
 
-            var arbitration = _arbiter.Arbitrate(endpoint.Protocol, usb, cancellationToken);
-            UsbTrace.LogFormatted($"Download arbitration: protocol='{arbitration.Protocol ?? "-"}' classification='{arbitration.ClassifiedProtocol ?? "-"}' vid/pid={arbitration.VendorId:X4}:{arbitration.ProductId:X4} decision={arbitration.Decision} evidence={arbitration.EvidenceLevel} binding='{arbitration.BindingService ?? "-"}'.");
-            if (arbitration.Decision == DownloadDriverRoute.FailClosed)
-            {
-                throw new IOException(arbitration.FailureReason ??
-                    "Driver occupancy could not be resolved; refusing to open the USB endpoint.");
-            }
-
-            if (arbitration.Decision == DownloadDriverRoute.Serial)
-            {
-                var portName = arbitration.PortName;
-                if (string.IsNullOrWhiteSpace(portName))
-                {
-                    throw new IOException(
-                        $"Driver arbitration selected a serial route for '{usb.Path}' but resolved no exact port name.");
-                }
-
-                var serial = DownloadSerialPortLease.TryOpen(portName, cancellationToken);
-                if (serial is null)
-                {
-                    throw new IOException(
-                        $"The download endpoint at '{usb.Path}' is bound to driver " +
-                        $"'{arbitration.BindingService ?? "unknown"}' and its exact port '{portName}' could not be " +
-                        "opened exclusively; refusing native USB open.");
-                }
-
-                if (cancellationToken.IsCancellationRequested)
-                {
-                    serial.Dispose();
-                    cancellationToken.ThrowIfCancellationRequested();
-                }
-
-                return new OwnedDeviceTransport<SerialTransport>(serial);
-            }
-
-            var session = OpenNativeSessionWithRetry(endpoint, usb, cancellationToken);
-            if (session is null)
-            {
-                return OpenFallbackTransport(endpoint, usb, cancellationToken)
-                    ?? throw new IOException(DescribeUnopenableEndpoint(endpoint, usb));
-            }
-            if (session.DeviceInfo.SourceApiKind != usb.Backend ||
-                !UsbDeviceIdentity.MatchesOpenedKey(endpoint.Address, session.DeviceInfo.DeviceKey))
-            {
-                session.Dispose();
-                throw new IOException("USB opener returned a different endpoint.");
-            }
-            if (cancellationToken.IsCancellationRequested)
-            {
-                session.Dispose();
-                cancellationToken.ThrowIfCancellationRequested();
-            }
-            return new OwnedDeviceTransport<IUsbDeviceSession>(session);
+            return await OpenDirectAsync(endpoint, usb, cancellationToken).ConfigureAwait(false);
         }
 
         if (endpoint.Source == $"adb-server@{adbHost}:{_adbPort}" &&
@@ -209,6 +102,55 @@ internal sealed class CommDeviceTransportOpener(
         }
 
         throw new NotSupportedException("Endpoint route is not configured for this opener.");
+    }
+
+    private async Task<IAsyncDisposable> OpenDirectAsync(DeviceEndpoint endpoint, UsbEndpointDetails usb,
+        CancellationToken token)
+    {
+        string? instance = null;
+        for (var attempt = 1; attempt <= NativeOpenAttempts; attempt++)
+        {
+            var (binding, serial) = await DownloadSerialPortLease.ResolveAsync(_arbiter, endpoint.Protocol, usb,
+                DownloadSerialPortLease.DefaultBaudRate, token, expectedInstance: instance).ConfigureAwait(false);
+            if (serial is not null)
+            {
+                return new OwnedDeviceTransport<SerialTransport>(serial);
+            }
+            if (binding.Decision != DownloadDriverRoute.Usb)
+            {
+                throw new IOException(binding.FailureReason ??
+                    $"Driver '{binding.BindingService}' owns '{usb.Path}'; cannot lease '{binding.PortName}' exclusively. Native USB refused.");
+            }
+
+            instance ??= binding.InstanceIdentity;
+            token.ThrowIfCancellationRequested();
+            var session = kit.OpenUsbDeviceSessionByKey(endpoint.Address, usb.Backend);
+            if (session is not null)
+            {
+                try
+                {
+                    token.ThrowIfCancellationRequested();
+                    if (session.DeviceInfo.SourceApiKind != usb.Backend ||
+                        !UsbDeviceIdentity.MatchesOpenedKey(endpoint.Address, session.DeviceInfo.DeviceKey))
+                    {
+                        throw new IOException("USB opener returned a different endpoint.");
+                    }
+                    return new OwnedDeviceTransport<IUsbDeviceSession>(session);
+                }
+                catch
+                {
+                    session.Dispose();
+                    throw;
+                }
+            }
+            if (attempt < NativeOpenAttempts)
+            {
+                await Task.Delay(NativeOpenRetryDelayMs, token).ConfigureAwait(false);
+            }
+        }
+        token.ThrowIfCancellationRequested();
+        return OpenFallbackTransport(endpoint, usb, token)
+            ?? throw new IOException(DescribeUnopenableEndpoint(endpoint, usb));
     }
 
     /// <summary>
@@ -305,8 +247,6 @@ internal sealed class CommDeviceTransportOpener(
         => !string.IsNullOrWhiteSpace(path) && NonWinUsbInterfaceGuids.Any(guid =>
             path.EndsWith("#" + guid, StringComparison.OrdinalIgnoreCase));
 
-    /// <summary>Interface class GUIDs that a hub or a serial driver registers, never a WinUSB interface.
-    /// <para>由集线器或串口驱动注册、绝非 WinUSB 接口的设备接口类 GUID。</para></summary>
     private static readonly string[] NonWinUsbInterfaceGuids =
     [
         "{a5dcbf10-6530-11d2-901f-00c04fb951ed}",

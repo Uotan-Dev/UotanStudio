@@ -6,10 +6,6 @@ using UotanStudio.Comm.Transports.Usb.Abstractions;
 
 namespace UotanStudio.Comm.Transports.Usb.Core;
 
-/// <summary>
-/// Turns event hints into a change list while keeping one cached inventory for a backend/filter pair.
-/// <para>把事件提示转换为变化列表，并为后端/过滤器组合保存一份缓存清单。</para>
-/// </summary>
 internal sealed class UsbIncrementalEnumerator
 {
     private readonly IReadOnlyList<IUsbApiProvider> _providers;
@@ -62,7 +58,7 @@ internal sealed class UsbIncrementalEnumerator
         }
         else
         {
-            devices = _snapshot.Apply(hints, ProbeOne, () => _cached);
+            devices = _snapshot.Apply(hints, ProbeOne, FullEnumerate);
             _cached = devices;
         }
 

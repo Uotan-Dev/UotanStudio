@@ -1,23 +1,9 @@
-using UotanStudio.Comm.Contracts;using UotanStudio.Comm.Diagnostics;
+using UotanStudio.Comm.Contracts;
+using UotanStudio.Comm.Diagnostics;
 using UotanStudio.Comm.Knowledge.Ports;
-
-
-
-
 
 namespace UotanStudio.Comm.Transports.Usb.Backend.Harmony;
 
-/// <summary>
-/// Enumerates the devices the active HarmonyOS surface reports and projects them into backend devices.
-/// <para>枚举当前鸿蒙接口层报告的设备，并投影为后端设备。</para>
-/// </summary>
-/// <remarks>
-/// Discovery never opens a device or claims an interface: it reads published descriptor data, so a pass cannot
-/// disturb a session another component holds. The device name is the platform's own <c>bus-devAddress</c>
-/// identity, which is what the C surface hands to the permission calls.
-/// <para>发现过程从不打开设备、也从不申请接口：它只读取已公布的描述符数据，因此一轮枚举不会干扰其它组件持有的会话。设备名
-/// 是平台自有的 <c>总线号-设备地址</c> 标识，也正是 C 接口层交给权限调用的名称。</para>
-/// </remarks>
 internal static class HarmonyUsbFinder
 {
     /// <summary>

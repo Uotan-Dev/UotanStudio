@@ -1,10 +1,6 @@
 using System.Runtime.Versioning;
-using UotanStudio.Comm.Contracts;using UotanStudio.Comm.Knowledge.Ports;
-using UotanStudio.Comm.Transports.Usb.Backend.MacOS;
-
-
-
-
+using UotanStudio.Comm.Contracts;
+using UotanStudio.Comm.Knowledge.Ports;
 
 namespace UotanStudio.Comm.Transports.Usb.Backend.Windows;
 
@@ -16,7 +12,12 @@ namespace UotanStudio.Comm.Transports.Usb.Backend.Windows;
 /// <param name="VendorId">USB vendor id from the hardware id. <para>硬件 ID 中的 USB 厂商 ID。</para></param>
 /// <param name="ProductId">USB product id from the hardware id. <para>硬件 ID 中的 USB 产品 ID。</para></param>
 /// <param name="Protocol">Protocol token from <see cref="UsbProtocolClassifier"/>. <para>通用分类器给出的协议名。</para></param>
-public sealed record FastBootPort(string PortName, ushort VendorId, ushort ProductId, string Protocol);
+public sealed record FastBootPort(string PortName, ushort VendorId, ushort ProductId, string Protocol)
+{
+    /// <summary>Gets the observed device instance, when available, to detect port reassignment.
+    /// <para>获取可用时观测到的设备实例，用于识别串口改绑。</para></summary>
+    public string? DeviceInstanceId { get; init; }
+}
 
 /// <summary>
 /// Enumerates serial ports bound to USB boot endpoints that are already present when the application starts,
@@ -62,7 +63,7 @@ public static class FastBootPortEnumerator
                     continue;
                 }
 
-                var portName = ReadPortName(properties, instanceId);
+                var portName = MtkSerialPortFallback.ReadPortName(properties, instanceId);
                 if (portName is null)
                 {
                     continue;
@@ -77,7 +78,7 @@ public static class FastBootPortEnumerator
 
                     if (UsbProtocolClassifier.Classify(vendorId, productId, null, null, null) is { } protocol)
                     {
-                        result.Add(new FastBootPort(portName, vendorId, productId, protocol));
+                        result.Add(new FastBootPort(portName, vendorId, productId, protocol) { DeviceInstanceId = instanceId });
                         break;
                     }
                 }
@@ -104,8 +105,10 @@ public static class FastBootPortEnumerator
                     continue;
                 }
 
-                var portName = ResolveSerialNode(device);
-                result.Add(new FastBootPort(portName ?? device.DevicePath, device.VendorId, device.ProductId, token));
+                if (MtkSerialPortFallback.TryResolvePortName(device.DevicePath) is { } portName)
+                {
+                    result.Add(new FastBootPort(portName, device.VendorId, device.ProductId, token));
+                }
             }
         }
         catch (Exception)
@@ -126,88 +129,6 @@ public static class FastBootPortEnumerator
         {
             return [];
         }
-    }
-
-    private static string? ResolveSerialNode(UsbDeviceInfo device)
-    {
-        if (string.IsNullOrWhiteSpace(device.DevicePath))
-        {
-            return null;
-        }
-
-        if (OperatingSystem.IsOSPlatform("OSX"))
-        {
-            return MacIoRegistryNative.TryFindSerialDeviceNode(device.DevicePath);
-        }
-
-        if (OperatingSystem.IsLinux())
-        {
-            return FindLinuxTtyNode(device.DevicePath);
-        }
-
-        return null;
-    }
-
-    private static string? FindLinuxTtyNode(string devicePath)
-    {
-        if (!devicePath.StartsWith("/dev/bus/usb/", StringComparison.Ordinal))
-        {
-            return null;
-        }
-
-        var segments = devicePath.Split('/', StringSplitOptions.RemoveEmptyEntries);
-        if (segments.Length < 2 ||
-            !int.TryParse(segments[^2], out var bus) ||
-            !int.TryParse(segments[^1], out var deviceNumber))
-        {
-            return null;
-        }
-
-        try
-        {
-            foreach (var candidate in Directory.EnumerateDirectories("/sys/bus/usb/devices"))
-            {
-                if (ReadSysfsInt(candidate, "busnum") != bus ||
-                    ReadSysfsInt(candidate, "devnum") != deviceNumber)
-                {
-                    continue;
-                }
-
-                foreach (var tty in Directory.EnumerateDirectories("/sys/class/tty"))
-                {
-                    var link = Path.Combine(tty, "device");
-                    if (!Directory.Exists(link))
-                    {
-                        continue;
-                    }
-
-                    var resolved = Path.GetFullPath(link);
-                    var root = Path.GetFullPath(candidate);
-                    if (!resolved.StartsWith(root + Path.DirectorySeparatorChar, StringComparison.Ordinal))
-                    {
-                        continue;
-                    }
-
-                    var node = Path.Combine("/dev", Path.GetFileName(tty));
-                    if (File.Exists(node))
-                    {
-                        return node;
-                    }
-                }
-            }
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-        {
-            return null;
-        }
-
-        return null;
-    }
-
-    private static int? ReadSysfsInt(string directory, string name)
-    {
-        var path = Path.Combine(directory, name);
-        return File.Exists(path) && int.TryParse(File.ReadAllText(path).Trim(), out var value) ? value : null;
     }
 
     /// <summary>
@@ -238,38 +159,7 @@ public static class FastBootPortEnumerator
         return null;
     }
 
-    [SupportedOSPlatform("windows")]
-    private static string? ReadPortName(UsbDevNodeRawRecord properties, string instanceId)
-    {
-        try
-        {
-            using var key = Microsoft.Win32.Registry.LocalMachine.OpenSubKey(
-                @"SYSTEM\CurrentControlSet\Enum\" + instanceId + @"\Device Parameters");
-            if (key?.GetValue("PortName") is string registered && !string.IsNullOrWhiteSpace(registered))
-            {
-                return registered;
-            }
-        }
-        catch (Exception)
-        {
-        }
-
-        if (string.IsNullOrEmpty(properties.FriendlyName))
-        {
-            return null;
-        }
-
-        var start = properties.FriendlyName.IndexOf("(COM", StringComparison.OrdinalIgnoreCase);
-        if (start < 0)
-        {
-            return null;
-        }
-
-        var end = properties.FriendlyName.IndexOf(')', start + 4);
-        return end > start ? properties.FriendlyName[(start + 1)..end] : null;
-    }
-
-    /// <summary>Parses a USB vendor/product pair from a PnP hardware id without naming any vendor.</summary>
+    /// <summary>Parses a USB vendor/product pair from a PnP hardware id without naming any vendor. <para>从即插即用硬件标识解析 USB 厂商与产品标识对。</para></summary>
     internal static bool TryParseVidPid(string? hardwareId, out ushort vendorId, out ushort productId)
     {
         vendorId = 0;

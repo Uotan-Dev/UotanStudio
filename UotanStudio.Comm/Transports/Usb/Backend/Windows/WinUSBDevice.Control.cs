@@ -10,7 +10,7 @@ internal partial class WinUSBDevice
 {
     public override int ControlTransfer(UsbSetupPacket setupPacket, byte[]? buffer, int offset, int length, int timeoutMs)
     {
-        var usb = AcquireWinUsbHandle();
+        var usb = AcquireControlWinUsbHandle();
         try
         {
             if (buffer == null)
@@ -64,7 +64,7 @@ internal partial class WinUSBDevice
         }
         finally
         {
-            ReleaseWinUsbHandle();
+            ReleaseControlWinUsbHandle();
         }
     }
 
@@ -91,7 +91,7 @@ internal partial class WinUSBDevice
             return -1;
         }
 
-        var usb = AcquireWinUsbHandle();
+        var usb = AcquireControlWinUsbHandle();
         try
         {
             uint bytes_get;
@@ -159,7 +159,7 @@ internal partial class WinUSBDevice
         }
         finally
         {
-            ReleaseWinUsbHandle();
+            ReleaseControlWinUsbHandle();
         }
     }
 }

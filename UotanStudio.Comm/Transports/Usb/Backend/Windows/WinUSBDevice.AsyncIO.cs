@@ -9,6 +9,7 @@ namespace UotanStudio.Comm.Transports.Usb.Backend.Windows;
 
 internal partial class WinUSBDevice
 {
+    private const uint TimedOutTransfer = uint.MaxValue;
     /// <summary>Asynchronously reads one bulk IN chunk through overlapped I/O.
     /// <para>通过重叠 I/O 异步读取一个批量 IN 分块。</para></summary>
     /// <remarks>A disconnection, an aborted overlapped transfer and every other native failure are all fatal: none of them can
@@ -19,7 +20,9 @@ internal partial class WinUSBDevice
     /// <para>断连、重叠传输被中止以及其它所有原生失败都按致命错误上报：它们都无法在同一管道上继续；把其中任何一种
     /// 报成短传输，会让失败折叠成零字节的空闲读取，协议循环因此持续等待，并在每秒内空转数百次失败的批量传输，直到设备
     /// 重新枚举。同步 <c>ReadChunk</c> 对同样的错误上报 <c>UsbChunkStatus.FatalError</c>，两条路径一致，并重建
-    /// 会话。上报前记录原生错误码。</para></remarks>
+    /// 会话。上报前记录原生错误码。</para>
+    /// <para>A completed transfer that moved zero bytes is a zero-length packet, not a timeout: it stays a zero-byte success so the
+    /// generic read loop can retry empty completions until its own deadline. Only the timed-out sentinel reports an expired transfer.</para></remarks>
     protected override async Task<UsbChunkResult> ReadChunkAsync(IntPtr buffer, int length, int timeoutMs, CancellationToken cancellationToken)
     {
         if (_winUsbHandle.IsInvalid)
@@ -32,14 +35,9 @@ internal partial class WinUSBDevice
         {
             var clampedLength = ClampRawIoReadLength(length);
             var transferred = await OverlappedTransferAsync(buffer, clampedLength, _readBulkID, effectiveTimeoutMs, cancellationToken).ConfigureAwait(false);
-            if (transferred > 0)
-            {
-                return UsbChunkResult.Success((int)transferred);
-            }
-
-            return RawIoEnabled
-                ? UsbChunkResult.Success(0)
-                : UsbChunkResult.Timeout(ERROR_SEM_TIMEOUT);
+            return transferred == TimedOutTransfer
+                ? UsbChunkResult.Timeout(ERROR_SEM_TIMEOUT)
+                : UsbChunkResult.Success((int)transferred);
         }
         catch (Win32Exception ex)
         {
@@ -79,9 +77,9 @@ internal partial class WinUSBDevice
         try
         {
             var transferred = await OverlappedTransferAsync(buffer, length, _writeBulkID, effectiveTimeoutMs, cancellationToken).ConfigureAwait(false);
-            return transferred > 0
-                ? UsbChunkResult.Success((int)transferred)
-                : UsbChunkResult.Timeout(ERROR_SEM_TIMEOUT);
+            return transferred == 0 || transferred == TimedOutTransfer
+                ? UsbChunkResult.Timeout(ERROR_SEM_TIMEOUT)
+                : UsbChunkResult.Success((int)transferred);
         }
         catch (Win32Exception ex)
         {
@@ -132,7 +130,7 @@ internal partial class WinUSBDevice
         {
             var ptr = new IntPtr(handle.AddrOfPinnedObject().ToInt64() + offset);
             var transferred = await OverlappedTransferAsync(ptr, length, endpointAddress, effectiveTimeoutMs, cancellationToken).ConfigureAwait(false);
-            return transferred == 0
+            return transferred == 0 || transferred == TimedOutTransfer
                 ? new UsbReadResult(0, isTimeout: true, isShortPacket: false)
                 : new UsbReadResult((int)transferred, isTimeout: false, isShortPacket: transferred < length);
         }
@@ -160,7 +158,7 @@ internal partial class WinUSBDevice
         {
             var ptr = new IntPtr(handle.AddrOfPinnedObject().ToInt64() + offset);
             var transferred = await OverlappedTransferAsync(ptr, length, endpointAddress, effectiveTimeoutMs, cancellationToken).ConfigureAwait(false);
-            return transferred;
+            return transferred == TimedOutTransfer ? 0 : transferred;
         }
         finally
         {
@@ -250,7 +248,16 @@ internal partial class WinUSBDevice
             if (error != ERROR_IO_PENDING)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                if (error == ERROR_SEM_TIMEOUT || (error == ERROR_NO_DATA && RawIoEnabled)) return 0;
+                if (error == ERROR_SEM_TIMEOUT)
+                {
+                    return TimedOutTransfer;
+                }
+
+                if (error == ERROR_NO_DATA && RawIoEnabled)
+                {
+                    return 0;
+                }
+
                 throw new Win32Exception(error);
             }
 
@@ -295,7 +302,11 @@ internal partial class WinUSBDevice
             error = ok ? 0 : Marshal.GetLastWin32Error();
             cancellationToken.ThrowIfCancellationRequested();
             if (ok) return transferred;
-            if (error == ERROR_SEM_TIMEOUT || timedOut && IsAbortedTransferError(error)) return 0;
+            if (error == ERROR_SEM_TIMEOUT || (timedOut && IsAbortedTransferError(error)))
+            {
+                return TimedOutTransfer;
+            }
+
             throw new Win32Exception(error);
         }
         finally
@@ -312,19 +323,8 @@ internal partial class WinUSBDevice
         }
     }
 
-    /// <summary>How long the driver may take to acknowledge <c>CancelIoEx</c> before the transfer is quarantined.
-    /// <para>驱动确认 <c>CancelIoEx</c> 的允许时长；超时后该传输被隔离。</para></summary>
     private static readonly TimeSpan AbortAcknowledgementTimeout = TimeSpan.FromSeconds(5);
 
-    /// <summary>
-    /// Keeps aborted transfers whose completion never arrived alive for the life of the process. The kernel may still
-    /// reference the pinned <c>OVERLAPPED</c> and its event, so freeing them would be a use-after-free; the transfer is
-    /// abandoned instead, which costs one pinned block per stalled abort and lets the owning session fault so the
-    /// exclusive device endpoint returns to the pool.
-    /// <para>把完成信号始终未到达的中止传输保留到进程结束。内核仍可能引用固定的 <c>OVERLAPPED</c> 及其事件，
-    /// 释放它们会造成释放后使用；因此放弃该传输，每次卡住的中止只占一块固定内存，并使所属会话失败，
-    /// 让独占设备端点回到可用状态。</para>
-    /// </summary>
     private static class QuarantinedTransfers
     {
         private static readonly List<(EventWaitHandle Event, GCHandle Overlapped)> Held = [];

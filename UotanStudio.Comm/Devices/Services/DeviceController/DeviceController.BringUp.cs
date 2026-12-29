@@ -36,6 +36,10 @@ public sealed partial class DeviceController
     /// arrival without descriptors. <para><paramref name="signal"/> 携带空白地址，或描述符到达缺少描述符。</para></exception>
     /// <exception cref="NotSupportedException">No policy is registered for the protocol token.
     /// <para>该协议标记没有已注册的策略。</para></exception>
+    /// <exception cref="SerialPortUnavailableException">A serial-bound USB endpoint remained busy.
+    /// <para>USB 端点绑定的串口仍不可用。</para></exception>
+    /// <exception cref="IOException">The driver binding of a descriptor arrival cannot be determined safely.
+    /// <para>描述符到达时无法安全确定驱动绑定。</para></exception>
     /// <exception cref="ObjectDisposedException">The controller has been disposed.
     /// <para>控制器已被释放。</para></exception>
     public async Task<DeviceLease?> BringUpAsync(DeviceBringUpSignal signal,
@@ -90,14 +94,15 @@ public sealed partial class DeviceController
         CancellationToken cancellationToken)
     {
         var usb = ArrivalUsbDetails(signal.Address);
-        var (route, serial) = ResolveArrivalTransport(policy.ProtocolToken, usb, signal.BaudRate, cancellationToken);
+        var (binding, serial) = await DownloadSerialPortLease.ResolveAsync(DownloadDriverArbiter.Instance,
+            policy.ProtocolToken, usb, signal.BaudRate, cancellationToken).ConfigureAwait(false);
         if (serial is not null)
         {
             return await BuildSerialArrivalLeaseAsync(policy, signal, signal.Address, signal.Address, serial,
                 usb.VendorId, usb.ProductId, usb, generation: null, cancellationToken).ConfigureAwait(false);
         }
 
-        if (route is not DownloadDriverRoute.Usb)
+        if (binding.Decision is not DownloadDriverRoute.Usb)
         {
             return null;
         }
@@ -113,7 +118,12 @@ public sealed partial class DeviceController
             ?? throw new ArgumentException("A descriptor arrival must carry its descriptors.", nameof(signal));
         var usb = new UsbEndpointDetails(info.SourceApiKind, info.DevicePath, info.VendorId, info.ProductId,
             info.InterfaceClass, info.InterfaceSubClass, info.InterfaceProtocol);
-        var (_, serial) = ResolveArrivalTransport(null, usb, signal.BaudRate, cancellationToken);
+        var (binding, serial) = await DownloadSerialPortLease.ResolveAsync(DownloadDriverArbiter.Instance,
+            policy.ProtocolToken, usb, signal.BaudRate, cancellationToken).ConfigureAwait(false);
+        if (binding.Decision == DownloadDriverRoute.FailClosed)
+        {
+            throw new IOException(binding.FailureReason ?? "Cannot safely determine the USB driver binding.");
+        }
         if (serial is null)
         {
             return null;
@@ -126,7 +136,12 @@ public sealed partial class DeviceController
     private async Task<DeviceLease?> BringUpNamedSerialAsync(IDeviceBringUpPolicy policy, DeviceBringUpSignal signal,
         CancellationToken cancellationToken)
     {
-        var serial = OpenNamedSerialPort(signal.Address, signal.BaudRate);
+        if (!policy.SupportsSerialTransport)
+        {
+            throw new NotSupportedException($"Protocol '{policy.ProtocolToken}' does not support a serial arrival.");
+        }
+        var serial = await DownloadSerialPortLease.TryOpenAsync(signal.Address, cancellationToken, signal.BaudRate,
+            policy as ISerialLinePolicy).ConfigureAwait(false);
         if (serial is null)
         {
             return null;
@@ -143,6 +158,7 @@ public sealed partial class DeviceController
         var options = signal.Options;
         try
         {
+            cancellationToken.ThrowIfCancellationRequested();
             if (signal.Intent != DeviceBringUpIntent.AttachExistingStage && policy is ISerialArrivalPolicy arrival)
             {
                 options = arrival.PrepareSerialArrival(serial, signal.Intent, signal.Options, cancellationToken);
@@ -176,6 +192,7 @@ public sealed partial class DeviceController
             }
 
             IAsyncDisposable transport = new OwnedDeviceTransport<SerialTransport>(serial);
+            object? session = null;
             try
             {
                 if (!_factories.TryGetValue(policy.SessionKind, out var factory))
@@ -184,7 +201,7 @@ public sealed partial class DeviceController
                         $"No session factory is registered for {policy.SessionKind} sessions.");
                 }
 
-                var session = await factory.CreateAsync(endpoint, transport, options, cancellationToken)
+                session = await factory.CreateAsync(endpoint, transport, options, cancellationToken)
                     .ConfigureAwait(false);
                 if (signal.Intent != DeviceBringUpIntent.AttachExistingStage &&
                     policy is ISerialArrivalPolicy arrivalPolicy)
@@ -192,13 +209,28 @@ public sealed partial class DeviceController
                     await arrivalPolicy.CompleteSerialHandshakeAsync(session, cancellationToken).ConfigureAwait(false);
                 }
 
+                cancellationToken.ThrowIfCancellationRequested();
                 return RegisterLease(endpoint, transport, session, endpoint.Id, generation);
             }
             catch
             {
                 try
                 {
-                    await transport.DisposeAsync().ConfigureAwait(false);
+                    try
+                    {
+                        if (session is IAsyncDisposable asyncSession)
+                        {
+                            await asyncSession.DisposeAsync().ConfigureAwait(false);
+                        }
+                        else if (session is IDisposable disposable)
+                        {
+                            disposable.Dispose();
+                        }
+                    }
+                    finally
+                    {
+                        await transport.DisposeAsync().ConfigureAwait(false);
+                    }
                 }
                 finally
                 {

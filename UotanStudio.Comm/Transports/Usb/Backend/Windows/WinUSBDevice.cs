@@ -23,37 +23,13 @@ internal partial class WinUSBDevice : UsbDevice, IUsbDeviceReopenable
     private const int ERROR_NOT_FOUND = 1168;
     private const int ERROR_OPERATION_ABORTED = 995;
 
-    /// <summary>
-    /// Session tuning options applied when the handle is created; assigned by the finder
-    /// BEFORE <see cref="CreateHandle"/> so the pipe policies take effect immediately.
-    /// <para>创建句柄时应用的会话调优选项；由 finder 在 <see cref="CreateHandle"/> 之前
-    /// 赋值，使管道策略立即生效。</para>
-    /// </summary>
     internal UsbSessionOptions? SessionOptions { get; set; }
 
     public override int DefaultTimeoutMs => SessionOptions?.DefaultTimeoutMs ?? WinUsbDefaultTimeoutMs;
 
-    /// <summary>
-    /// Whether the bulk IN pipe uses WinUSB RAW_IO (opt-in via
-    /// <see cref="UsbSessionOptions.EnableRawIo"/> / <see cref="UsbSessionOptions.AllowPartialReads"/>).
-    /// RAW_IO is an IN-pipe-only WinUSB policy; it is never applied to the bulk OUT pipe because
-    /// the corresponding <c>WinUsb_SetPipePolicy</c> call would always fail there.
-    /// <para>批量 IN 管道是否使用 WinUSB RAW_IO（通过
-    /// <see cref="UsbSessionOptions.EnableRawIo"/> / <see cref="UsbSessionOptions.AllowPartialReads"/> 开启）。
-    /// RAW_IO 是 WinUSB 仅 IN 管道的策略；绝不应用到批量 OUT 管道，因为对应的
-    /// <c>WinUsb_SetPipePolicy</c> 调用在 OUT 管道上必然失败。</para>
-    /// </summary>
     private bool RawIoEnabled =>
         SessionOptions?.EnableRawIo == true || SessionOptions?.AllowPartialReads == true;
 
-    /// <summary>
-    /// Maximum packet size of the bulk IN pipe captured at handle creation; the RAW_IO read clamp
-    /// uses it because RAW_IO requires every read to be at most <c>wMaxPacketSize</c> bytes.
-    /// <para>创建句柄时记录的批量 IN 管道最大包长；RAW_IO 读长钳制使用它，因为 RAW_IO 要求单次读取
-    /// 不超过 <c>wMaxPacketSize</c> 字节。</para>
-    /// <c>0</c> means the value was not captured and no clamp is applied.
-    /// <para><c>0</c> 表示未记录到该值，此时不应用钳制。</para>
-    /// </summary>
     private ushort ReadPipeMaxPacketSize;
 
     /// <summary>
@@ -74,6 +50,7 @@ internal partial class WinUSBDevice : UsbDevice, IUsbDeviceReopenable
     public override byte EndpointIn => _readBulkID;
     public override byte EndpointOut => _writeBulkID;
     private SafeWinUsbHandle _winUsbHandle = new(IntPtr.Zero);
+    private SafeWinUsbHandle _rootWinUsbHandle = new(IntPtr.Zero);
     private SafeFileHandle _fileHandle = new(new IntPtr(-1), ownsHandle: true);
     private USBDeviceDescriptor _usbDeviceDescriptor;
     private USBDeviceConfigDescriptor _usbDeviceConfigDescriptor;
@@ -86,9 +63,15 @@ internal partial class WinUSBDevice : UsbDevice, IUsbDeviceReopenable
         {
             UsbTrace.LogFormatted($"WinUSB: open of [{DevicePath}] failed at {step} with native error {error}.");
             _winUsbHandle.Dispose();
+            _rootWinUsbHandle.Dispose();
             _fileHandle.Dispose();
             return error;
         }
+
+        _winUsbHandle.Dispose();
+        _rootWinUsbHandle.Dispose();
+        _winUsbHandle = new SafeWinUsbHandle(IntPtr.Zero);
+        _rootWinUsbHandle = new SafeWinUsbHandle(IntPtr.Zero);
 
         var hUsb = SimpleCreateHandle(DevicePath, true);
         if (hUsb == new IntPtr(-1))
@@ -152,13 +135,13 @@ internal partial class WinUSBDevice : UsbDevice, IUsbDeviceReopenable
             return Fail("WinUsb_QueryInterfaceSettings", Marshal.GetLastWin32Error());
         }
 
+        EnumeratedInterfaces = parsedInterfaces;
+
         var bindError = BindInterface(_interfaceNum);
-        if (bindError != 0)
+        if (bindError != 0 && !(bindError == -1 && TryBindAssociatedDataInterface()))
         {
             return Fail("BindInterface", bindError);
         }
-
-        EnumeratedInterfaces = parsedInterfaces;
 
         if (CommTrace.IsEnabled(CommLogLevel.Debug))
         {
@@ -261,6 +244,108 @@ internal partial class WinUSBDevice : UsbDevice, IUsbDeviceReopenable
         ];
 
         return _readBulkID == 0 || _writeBulkID == 0 ? -1 : 0;
+    }
+
+    /// <summary>
+    /// Binds bulk I/O to an associated CDC data interface when the opened interface is the CDC
+    /// control interface and exposes no bulk pair. The opened interface triple is kept as the
+    /// device identity so discovery keys and filter matches stay stable.
+    /// <para>当 CDC 控制接口没有批量端点对时，将批量传输绑定到关联数据接口，保持原接口三元组作为设备标识。</para></summary>
+    private bool TryBindAssociatedDataInterface()
+    {
+        if (InterfaceClass != 0x02)
+        {
+            return false;
+        }
+
+        var primaryClass = InterfaceClass;
+        var primarySubClass = InterfaceSubClass;
+        var primaryProtocol = InterfaceProtocol;
+        const int MaxAssociatedInterfaces = 8;
+
+        for (byte index = 0; index < MaxAssociatedInterfaces; index++)
+        {
+            if (!WinUsb_GetAssociatedInterface(_winUsbHandle.DangerousGetHandle(), index, out var associated))
+            {
+                break;
+            }
+
+            var candidate = new SafeWinUsbHandle(associated);
+            var adopted = false;
+            try
+            {
+                if (!WinUsb_GetCurrentAlternateSetting(associated, out var altSetting) ||
+                    !WinUsb_QueryInterfaceSettings(associated, altSetting, out var descriptor) ||
+                    descriptor.BInterfaceClass != 0x0A)
+                {
+                    continue;
+                }
+
+                var hasBulkIn = false;
+                var hasBulkOut = false;
+                for (byte pipeIndex = 0; pipeIndex < descriptor.BNumEndpoints; pipeIndex++)
+                {
+                    if (!WinUsb_QueryPipe(associated, altSetting, pipeIndex, out var pipe))
+                    {
+                        hasBulkIn = false;
+                        hasBulkOut = false;
+                        break;
+                    }
+
+                    if (pipe.PipeType != WinUSBPipeType.UsbdPipeTypeBulk)
+                    {
+                        continue;
+                    }
+
+                    if ((pipe.PipeID & USB_ENDPOINT_DIRECTION_MASK) != 0)
+                    {
+                        hasBulkIn = true;
+                    }
+                    else
+                    {
+                        hasBulkOut = true;
+                    }
+                }
+
+                if (!hasBulkIn || !hasBulkOut)
+                {
+                    continue;
+                }
+
+                var primary = _winUsbHandle;
+                _rootWinUsbHandle = primary;
+                _winUsbHandle = candidate;
+                _interfaceNum = altSetting;
+                var bindError = BindInterface(altSetting);
+                if (bindError == 0)
+                {
+                    InterfaceClass = primaryClass;
+                    InterfaceSubClass = primarySubClass;
+                    InterfaceProtocol = primaryProtocol;
+                    UsbTrace.LogFormatted(
+                        $"WinUSB: bound associated CDC data interface {descriptor.BInterfaceNumber} (0A/{descriptor.BInterfaceSubClass:X2}/{descriptor.BInterfaceProtocol:X2}) with pipes 0x{_readBulkID:X2}/0x{_writeBulkID:X2}; the opened interface {primaryClass:X2}/{primarySubClass:X2}/{primaryProtocol:X2} stays the identity.");
+                    adopted = true;
+                    return true;
+                }
+
+                UsbTrace.LogFormatted(
+                    $"WinUSB: associated CDC data interface {descriptor.BInterfaceNumber} could not be bound (native error {bindError}).");
+                _winUsbHandle = primary;
+                _rootWinUsbHandle = new SafeWinUsbHandle(IntPtr.Zero);
+                InterfaceClass = primaryClass;
+                InterfaceSubClass = primarySubClass;
+                InterfaceProtocol = primaryProtocol;
+            }
+            finally
+            {
+                if (!adopted)
+                {
+                    candidate.Dispose();
+                }
+            }
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -418,6 +503,46 @@ internal partial class WinUSBDevice : UsbDevice, IUsbDeviceReopenable
     private void ReleaseWinUsbHandle() => _winUsbHandle.DangerousRelease();
 
     /// <summary>
+    /// Acquires the interface handle used for device-level control transfers: the root handle when bulk
+    /// I/O was rebound to an associated interface, otherwise the bound handle.
+    /// <para>获取设备级控制传输的接口句柄；批量传输绑定到关联接口时取根句柄，否则取绑定句柄。</para></summary>
+    private bool TryAcquireControlWinUsbHandle(out IntPtr handle)
+    {
+        var owner = _rootWinUsbHandle.IsInvalid ? _winUsbHandle : _rootWinUsbHandle;
+        var held = false;
+        try
+        {
+            owner.DangerousAddRef(ref held);
+        }
+        catch (Exception ex) when (ex is ObjectDisposedException or InvalidOperationException)
+        {
+            held = false;
+        }
+
+        if (held && !owner.IsInvalid)
+        {
+            handle = owner.DangerousGetHandle();
+            return true;
+        }
+
+        if (held)
+        {
+            owner.DangerousRelease();
+        }
+
+        handle = IntPtr.Zero;
+        return false;
+    }
+
+    private IntPtr AcquireControlWinUsbHandle()
+        => TryAcquireControlWinUsbHandle(out var handle)
+            ? handle
+            : throw new UsbDeviceHandleClosedException("Device handle is closed.");
+
+    private void ReleaseControlWinUsbHandle()
+        => (_rootWinUsbHandle.IsInvalid ? _winUsbHandle : _rootWinUsbHandle).DangerousRelease();
+
+    /// <summary>
     /// Applies the PIPE_TRANSFER_TIMEOUT policy to the bulk IN pipe (cached per direction).
     /// <para>向批量 IN 管道应用 PIPE_TRANSFER_TIMEOUT 策略（按方向缓存）。</para>
     /// </summary>
@@ -491,6 +616,7 @@ internal partial class WinUSBDevice : UsbDevice, IUsbDeviceReopenable
     public override void Dispose()
     {
         _winUsbHandle.Dispose();
+        _rootWinUsbHandle.Dispose();
         _fileHandle.Dispose();
     }
 
@@ -503,6 +629,7 @@ internal partial class WinUSBDevice : UsbDevice, IUsbDeviceReopenable
     public void Reopen()
     {
         _winUsbHandle.Dispose();
+        _rootWinUsbHandle.Dispose();
         _fileHandle.Dispose();
         var result = CreateHandle();
         if (result != 0)

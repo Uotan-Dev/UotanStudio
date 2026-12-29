@@ -28,7 +28,27 @@ internal static partial class WinUSBFinder
     /// 遍历从未确认过的设备。</para>
     /// </remarks>
     internal static UsbDevice? ProbeSingleDevice(string? devicePath)
-        => string.IsNullOrWhiteSpace(devicePath) ? null : TryOpenSingleDevice(devicePath!);
+    {
+        if (string.IsNullOrWhiteSpace(devicePath))
+        {
+            return null;
+        }
+
+        if (OperatingSystem.IsWindows() && TryParseVidPid(devicePath) is ({ } vid, { } pid)
+            && TryDeriveInstanceId(devicePath) is { } instanceId
+            && UsbPnpNative.TryLocateDevNode(instanceId, out var node)
+            && MtkSerialPortFallback.TryReadSerialPortName(node) is not null)
+        {
+            var metadata = CreateMetadataOnlyDevice(devicePath, vid, pid);
+            metadata.DeviceInstanceId = instanceId;
+            metadata.ContainerId = ReadContainerId(instanceId);
+            var tail = instanceId[(instanceId.LastIndexOf('\\') + 1)..];
+            metadata.SerialNumber = IsInstanceSerial(tail) ? tail : null;
+            return metadata;
+        }
+
+        return TryOpenSingleDevice(devicePath);
+    }
 
     internal static UsbDevice? TryOpenSingleDevice(string devicePath)
     {
@@ -83,6 +103,7 @@ internal static partial class WinUSBFinder
         return device;
     }
 
+    /// <summary>Probes a device path to select its USB backend. <para>探测设备路径并选择 USB 后端。</para></summary>
     /// <remarks>
     /// Detection opens the path twice: once to ask whether the legacy driver answers, then again through
     /// the backend it chose. A warm pass that already recorded which backend served this interface goes

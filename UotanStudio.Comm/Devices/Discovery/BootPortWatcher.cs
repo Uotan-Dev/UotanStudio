@@ -17,11 +17,10 @@ namespace UotanStudio.Comm.Devices.Discovery;
 /// </remarks>
 public sealed class BootPortWatcher : IDisposable
 {
-    /// <summary>Scan cadence: fast enough to meet a preloader window, cheap enough to run continuously.
-    /// <para>扫描节奏：快到足以赶上 preloader 窗口，又便宜到可以持续运行。</para></summary>
     private static readonly TimeSpan ScanInterval = TimeSpan.FromMilliseconds(100);
 
     private readonly Action<string> _onPortArrived;
+    private readonly Action<string>? _onPortRemoved;
     private readonly Action<Exception>? _onError;
     private readonly CancellationTokenSource _lifetime = new();
     private readonly HashSet<string> _knownPorts = new(StringComparer.OrdinalIgnoreCase);
@@ -42,6 +41,18 @@ public sealed class BootPortWatcher : IDisposable
         _onError = onError;
     }
 
+    /// <summary>Reports newly classified ports and disappearance of previously observed serial names.
+    /// <para>报告新识别的启动端口及曾观测到的串口名消失事件。</para></summary>
+    /// <param name="onPortArrived">Boot port arrival callback.<para>启动端口到达回调。</para></param>
+    /// <param name="onError">Optional error sink.<para>可选的错误接收器。</para></param>
+    /// <param name="onPortRemoved">Non-blocking callback for any removed serial name, including unclassified ports.
+    /// <para>任意串口名消失时的非阻塞回调，包括未分类端口。</para></param>
+    public BootPortWatcher(Action<string> onPortArrived, Action<Exception>? onError, Action<string> onPortRemoved)
+        : this(onPortArrived, onError)
+    {
+        _onPortRemoved = onPortRemoved ?? throw new ArgumentNullException(nameof(onPortRemoved));
+    }
+
     /// <summary>Starts scanning after seeding the baseline, so ports already present are not reported.
     /// <para>建立基线后开始扫描，使启动前已存在的端口不被上报。</para>
     /// </summary>
@@ -57,7 +68,7 @@ public sealed class BootPortWatcher : IDisposable
                 return;
             }
 
-            foreach (var port in EnumeratePorts())
+            foreach (var port in EnumeratePorts() ?? [])
             {
                 _knownPorts.Add(port);
             }
@@ -106,7 +117,7 @@ public sealed class BootPortWatcher : IDisposable
         _lifetime.Dispose();
     }
 
-    private static IReadOnlyList<string> EnumeratePorts()
+    private static IReadOnlyList<string>? EnumeratePorts()
     {
         try
         {
@@ -114,7 +125,68 @@ public sealed class BootPortWatcher : IDisposable
         }
         catch (Exception)
         {
-            return [];
+            return null;
+        }
+    }
+
+    internal void ObservePorts(IReadOnlyList<string> ports, Func<string, bool> isBootPort)
+    {
+        List<string>? removed = null;
+        lock (_gate)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            foreach (var known in _knownPorts)
+            {
+                if (!ports.Contains(known, StringComparer.OrdinalIgnoreCase))
+                {
+                    (removed ??= []).Add(known);
+                }
+            }
+
+            if (removed is not null)
+            {
+                _knownPorts.ExceptWith(removed);
+            }
+        }
+
+        if (removed is not null && _onPortRemoved is not null)
+        {
+            foreach (var port in removed)
+            {
+                Notify(_onPortRemoved, port);
+            }
+        }
+
+        foreach (var port in ports)
+        {
+            lock (_gate)
+            {
+                if (_disposed || !_knownPorts.Add(port))
+                {
+                    continue;
+                }
+            }
+
+            if (isBootPort(port))
+            {
+                Notify(_onPortArrived, port);
+            }
+        }
+    }
+
+    private void Notify(Action<string> callback, string port)
+    {
+        try
+        {
+            callback(port);
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException)
+        {
+            _onError?.Invoke(ex);
         }
     }
 
@@ -125,37 +197,9 @@ public sealed class BootPortWatcher : IDisposable
         {
             while (await timer.WaitForNextTickAsync(cancellationToken).ConfigureAwait(false))
             {
-                foreach (var port in EnumeratePorts())
+                if (EnumeratePorts() is { } ports)
                 {
-                    bool isNew;
-                    lock (_gate)
-                    {
-                        if (_disposed)
-                        {
-                            return;
-                        }
-
-                        isNew = _knownPorts.Add(port);
-                    }
-
-                    if (!isNew)
-                    {
-                        continue;
-                    }
-
-                    if (OperatingSystem.IsWindows() && FastBootPortEnumerator.ClassifyPort(port) is null)
-                    {
-                        continue;
-                    }
-
-                    try
-                    {
-                        _onPortArrived(port);
-                    }
-                    catch (Exception ex) when (ex is not OutOfMemoryException)
-                    {
-                        _onError?.Invoke(ex);
-                    }
+                    ObservePorts(ports, static port => !OperatingSystem.IsWindows() || FastBootPortEnumerator.ClassifyPort(port) is not null);
                 }
             }
         }

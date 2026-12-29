@@ -1,63 +1,26 @@
-using System.IO.Ports;
 using System.Runtime.Versioning;
 using System.Text.RegularExpressions;
 using UotanStudio.Comm.Diagnostics;
-using UotanStudio.Comm.Transports.Serial;
+using UotanStudio.Comm.Transports.Usb.Backend.Linux;
 using UotanStudio.Comm.Transports.Usb.Backend.MacOS;
 
 namespace UotanStudio.Comm.Transports.Usb.Backend.Windows;
 
-/// <summary>
-/// Resolves the serial port any USB download endpoint is bound to when the target exposes no openable USB
-/// interface at all. A preloader that also publishes its boot protocol over a VCOM/CDC-ACM pipe can be driven over
-/// that pipe, so a device the platform bound to its serial driver is still usable, and refusing it would report a
-/// healthy device as unopenable.
-/// <para>当任何 USB 下载端点完全没有可打开的 USB 接口时，解析它被绑定到的串口。同时经 VCOM/CDC-ACM 管道提供同一启动协议的
-/// preloader 可以经由该管道驱动，因此被平台绑定到串口驱动的设备依然可用；拒绝它会把一个健康的设备报成不可打开。</para>
-/// </summary>
-/// <remarks>
-/// The port identity rules below are vendor-neutral and every caller in the client uses them for any download
-/// endpoint. Nothing in this type inspects a vendor or product id.
-/// <para>下面的端口身份规则与厂商无关，本客户端中每个调用方都用它们处理任意下载端点。
-/// 本类型不检查任何厂商或产品 ID。</para>
-/// </remarks>
-/// <remarks>
-/// Every branch is fail-closed and resolves identity from the platform's own topology rather than from a port name
-/// that shifts across re-enumerations: Windows matches the endpoint's exact PnP device node (itself or one of its
-/// direct children) whose class is Ports; macOS matches the exact <c>IORegistryEntryID</c> carried by the endpoint
-/// path and then walks that device's registry descendants for an <c>IOSerialBSDClient</c>. A node the platform bound
-/// to WinUSB never qualifies on either platform, because such a binding publishes no port. Any failed step returns
-/// <see langword="null"/> and the caller keeps its original exception semantics, so the real open failure still
-/// reaches the user.
-/// <para>每个分支都是 fail-closed，并且身份来自平台自身的拓扑，而不是会在重枚举后变化的端口名：Windows 匹配端点
-/// 精确的 PnP 设备节点（其自身或某个直接子节点）且类为 Ports；macOS 匹配端点路径携带的精确
-/// <c>IORegistryEntryID</c>，再遍历该设备的注册表后代寻找 <c>IOSerialBSDClient</c>。被平台绑定到 WinUSB 的节点
-/// 在两个平台上都不合格，因为这种绑定不公布端口。任何一步失败都返回 <see langword="null"/>，由调用方维持原异常
-/// 语义，从而把真实的打开失败如实呈现给用户。</para>
-/// </remarks>
 internal static partial class MtkSerialPortFallback
 {
     private const int MaxInstanceIdChars = 200;
 
-    /// <summary>Total open attempts for one resolved port, absorbing the exclusive-handle teardown of a lease that
-    /// was just released. <para>单个已解析端口的打开尝试总数，用于吸收刚释放的租约仍在进行的独占句柄拆除。</para></summary>
-    private const int SerialOpenAttempts = 4;
-
-    /// <summary>Pause between two open attempts, long enough for the previous handle to be released.
-    /// <para>两次打开尝试之间的暂停，足够前一个句柄被释放。</para></summary>
-    private const int SerialOpenRetryDelayMs = 150;
-
     private static readonly Guid PortsClassGuid = new("4D36E978-E325-11CE-BFC1-08002BE10318");
 
-    [GeneratedRegex("^COM\\d+$", RegexOptions.CultureInvariant)]
+    [GeneratedRegex(@"^COM[0-9]+\z", RegexOptions.CultureInvariant | RegexOptions.IgnoreCase)]
     private static partial Regex ComPortNamePattern();
 
     /// <summary>
     /// Resolves the serial port name a MediaTek boot endpoint is bound to without opening it, so callers can key a
     /// parked connection by the exact port the endpoint owns. Every branch is fail-closed and resolves identity
-    /// from the platform's own topology, matching the rules of <see cref="TryOpenConnected"/>.
+    /// from the platform's own topology, requiring a unique candidate.
     /// <para>解析联发科启动端点绑定的串口名但不打开它，使调用方可以用端点实际拥有的端口作为暂存连接的键。
-    /// 每个分支都 fail-closed，并按 <see cref="TryOpenConnected"/> 的规则从平台自身拓扑解析身份。</para>
+    /// 每个分支都要求平台拓扑只返回一个明确候选。</para>
     /// </summary>
     /// <param name="devicePath">The exact device-interface path of the endpoint.
     /// <para>端点的精确设备接口路径。</para></param>
@@ -70,62 +33,16 @@ internal static partial class MtkSerialPortFallback
             return null;
         }
 
+        if (OperatingSystem.IsLinux())
+        {
+            return LinuxDriverBindingProbe.Probe(devicePath).CandidatePorts is [var port] ? port : null;
+        }
+
         return OperatingSystem.IsWindows()
             ? TryResolveWindowsPortName(devicePath)
             : OperatingSystem.IsOSPlatform("OSX")
                 ? MacIoRegistryNative.TryFindSerialDeviceNode(devicePath)
                 : null;
-    }
-
-    /// <summary>
-    /// Resolves the serial port owned by the endpoint and opens it without flow control, which is what the
-    /// MediaTek boot protocol expects over a VCOM pipe.
-    /// <para>解析端点所属的串口并以无流控方式打开，这正是联发科启动协议在 VCOM 管道上期望的方式。</para>
-    /// </summary>
-    /// <param name="devicePath">The exact device-interface path of the endpoint.
-    /// <para>端点的精确设备接口路径。</para></param>
-    /// <param name="baudRate">The line speed to open the port with.<para>打开端口使用的线路速度。</para></param>
-    /// <returns>A connected <see cref="SerialTransport"/> on the resolved port, or <see langword="null"/> when any
-    /// resolution or open step fails.
-    /// <para>解析出的端口上已连接的 <see cref="SerialTransport"/>；任一解析或打开步骤失败时为
-    /// <see langword="null"/>。</para></returns>
-    internal static SerialTransport? TryOpenConnected(string? devicePath, int baudRate = 115200)
-    {
-        var portName = TryResolvePortName(devicePath);
-        if (portName is null)
-        {
-            return null;
-        }
-
-        for (var attempt = 1; ; attempt++)
-        {
-            var transport = new SerialTransport(portName, baudRate, Parity.None, 8, StopBits.One, Handshake.None);
-            try
-            {
-                transport.Connect();
-                UsbTrace.LogFormatted(
-                    $"MTK serial fallback: '{devicePath}' opened as '{portName}' at {baudRate} baud (attempt {attempt}).");
-                return transport;
-            }
-            catch (Exception error)
-            {
-                transport.Dispose();
-                if (attempt >= SerialOpenAttempts)
-                {
-                    var failure = error;
-                    var attempts = attempt;
-                    UsbTrace.LogFormatted(
-                        $"MTK serial fallback: opening '{portName}' failed after {attempts} attempts: {failure}");
-                    return null;
-                }
-
-                var retryError = error.GetType().Name;
-                var retryAttempt = attempt;
-                UsbTrace.LogFormatted(
-                    $"MTK serial fallback: opening '{portName}' attempt {retryAttempt} failed ({retryError}); retrying.");
-                Thread.Sleep(SerialOpenRetryDelayMs);
-            }
-        }
     }
 
     /// <summary>
@@ -191,7 +108,7 @@ internal static partial class MtkSerialPortFallback
             return null;
         }
 
-        return TryReadSerialPortName(devInst) ?? ReadChildSerialPortName(devInst);
+        return WindowsDriverBindingProbe.ResolvePort(devInst);
     }
 
     /// <summary>Reads the COM port of one exact devnode, rejecting WinUSB-bound nodes and non-Ports classes.
@@ -217,6 +134,12 @@ internal static partial class MtkSerialPortFallback
             return null;
         }
 
+        return ReadPortName(properties, instanceId);
+    }
+
+    [SupportedOSPlatform("windows")]
+    internal static string? ReadPortName(UsbDevNodeRawRecord properties, string instanceId)
+    {
         var portName = ReadRegistryPortName(instanceId);
         if (portName is not null && !ComPortNamePattern().IsMatch(portName))
         {
@@ -225,30 +148,6 @@ internal static partial class MtkSerialPortFallback
 
         portName ??= ParsePortNameFromFriendlyName(properties.FriendlyName);
         return string.IsNullOrEmpty(portName) ? null : portName;
-    }
-
-    [SupportedOSPlatform("windows")]
-    private static string? ReadChildSerialPortName(uint devInst)
-    {
-        if (!UsbPnpNative.TryGetChild(devInst, out var child))
-        {
-            return null;
-        }
-
-        while (true)
-        {
-            if (TryReadSerialPortName(child) is { } portName)
-            {
-                return portName;
-            }
-
-            if (!UsbPnpNative.TryGetSibling(child, out var sibling))
-            {
-                return null;
-            }
-
-            child = sibling;
-        }
     }
 
     [SupportedOSPlatform("windows")]
@@ -275,7 +174,7 @@ internal static partial class MtkSerialPortFallback
             return null;
         }
 
-        var start = friendlyName.IndexOf("(COM", StringComparison.Ordinal);
+        var start = friendlyName.IndexOf("(COM", StringComparison.OrdinalIgnoreCase);
         if (start < 0)
         {
             return null;

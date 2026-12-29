@@ -65,7 +65,8 @@ public static class UsbInterfaceCatalog
             new UsbInterfaceProfile("rkdl", "RKDL", rockchip),
             new UsbInterfaceProfile("sunxi", "SUNXI", Distinct(byProtocol, "sunxi")),
             new UsbInterfaceProfile("amlogic", "AMLOGIC", Distinct(byProtocol, "amlogic")),
-            new UsbInterfaceProfile("tegra", "TEGRA", tegra)
+            new UsbInterfaceProfile("tegra", "TEGRA", tegra),
+            new UsbInterfaceProfile("hisi", "Kirin VCOM", Distinct(byProtocol, "hisi"))
         ];
     }
 

@@ -4,13 +4,6 @@ using UotanStudio.Comm.Knowledge.Drivers;
 
 namespace UotanStudio.Comm.Transports.Usb.Backend.Linux;
 
-/// <summary>
-/// Read-only Linux driver-occupancy probe. It maps the usbfs path of an endpoint to its sysfs device, reads
-/// the interface <c>driver</c> links and resolves <c>/sys/class/tty/&lt;port&gt;/device</c> links with the
-/// kernel's own target paths, so the exact port is proven by topology instead of a name guess.
-/// <para>Linux 只读驱动占用探针。它把端点的 usbfs 路径映射到 sysfs 设备，读取接口的 <c>driver</c> 链接，并用
-/// 内核自身的目标路径解析 <c>/sys/class/tty/&lt;port&gt;/device</c> 链接，因此精确端口由拓扑证明而非名称猜测。</para>
-/// </summary>
 internal static class LinuxDriverBindingProbe
 {
     private const string TtyClassRoot = "/sys/class/tty";
@@ -85,10 +78,12 @@ internal static class LinuxDriverBindingProbe
                 }
 
                 var port = ReadDevName(ttyClass);
-                if (port is not null)
+                if (port is null)
                 {
-                    candidates.Add(new PortCandidate(Path.GetFileName(interfaceDirectory), driver, port));
+                    return DriverBindingObservation.Serial(deviceDirectory, tail, driver, null, null, null, [],
+                        "A matching tty exists but its device node is not ready.");
                 }
+                candidates.Add(new PortCandidate(Path.GetFileName(interfaceDirectory), driver, port));
             }
         }
 
@@ -229,8 +224,7 @@ internal static class LinuxDriverBindingProbe
                     continue;
                 }
 
-                var name = line["DEVNAME=".Length..].Trim();
-                return name.StartsWith("/dev/", StringComparison.Ordinal) ? name : null;
+                return ParseDeviceName(line["DEVNAME=".Length..], Path.GetFileName(ttyClassDirectory));
             }
         }
         catch (Exception error) when (error is IOException or UnauthorizedAccessException)
@@ -239,6 +233,14 @@ internal static class LinuxDriverBindingProbe
         }
 
         return null;
+    }
+
+    internal static string? ParseDeviceName(string name, string tty)
+    {
+        var leaf = name.StartsWith("/dev/", StringComparison.Ordinal) ? name[5..] : name;
+        return leaf == tty && leaf.Length > 3 && leaf.StartsWith("tty", StringComparison.Ordinal)
+            && leaf.All(c => char.IsAsciiLetterOrDigit(c) || c is '-' or '_' or '.')
+            ? "/dev/" + leaf : null;
     }
 
     private sealed record PortCandidate(string PhysicalPortChain, string Driver, string Port);

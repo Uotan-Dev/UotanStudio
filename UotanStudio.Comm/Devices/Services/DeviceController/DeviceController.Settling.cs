@@ -15,8 +15,6 @@ namespace UotanStudio.Comm.Devices.Services;
 /// </summary>
 public sealed partial class DeviceController
 {
-    /// <summary>Bound on how long a command submission waits for a device whose release is draining.
-    /// <para>指令提交等待正在排空的设备释放的上限。</para></summary>
     private static readonly TimeSpan CommandBorrowWait = TimeSpan.FromSeconds(5);
 
     private readonly Lock _settledGate = new();
@@ -24,9 +22,6 @@ public sealed partial class DeviceController
     private IDeviceCommandPort? _commandPort;
     private DeviceStreamPort? _streamPort;
 
-    /// <summary>Optional per-controller override of stream capabilities, for tests that exercise capability-driven
-    /// arbitration without changing the registered protocol declarations. <para>可选的按控制器流能力覆盖，供测试在
-    /// 不改变已登记协议声明的前提下验证由能力驱动的仲裁。</para></summary>
     internal Func<DeviceSessionKind, DeviceStreamCapability>? StreamCapabilityResolver { get; set; }
 
     /// <summary>Devices Comm currently holds after a successful handshake, newest first.
@@ -82,6 +77,17 @@ public sealed partial class DeviceController
     public ValueTask ReleaseSettledDeviceAsync(DeviceEndpointId device,
         CancellationToken cancellationToken = default)
         => _settled?.ReleaseAsync(device, DeviceReleaseReason.Explicit, cancellationToken) ?? ValueTask.CompletedTask;
+
+    /// <summary>Releases one settled device only if the registry still holds that exact settlement, so a late removal of a reused endpoint never tears down a replacement device. <para>仅当注册表仍持有该次稳定条目时释放，使延后的端点移除不会误拆同端点重插后建立的新设备。</para></summary>
+    /// <param name="device">The settled device instance observed by the caller. <para>调用方观测到的稳定设备条目。</para></param>
+    /// <param name="cancellationToken">Cancels the drain wait. <para>取消排空等待。</para></param>
+    /// <returns>A task completing after the lease is gone, or immediately when the settlement was replaced. <para>租约消失后完成的任务；稳定条目已被替换时立即完成。</para></returns>
+    public ValueTask ReleaseSettledDeviceAsync(ISettledDevice device,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(device);
+        return _settled?.ReleaseAsync(device, DeviceReleaseReason.Explicit, cancellationToken) ?? ValueTask.CompletedTask;
+    }
 
     private SettledDeviceRegistry Settled
     {
