@@ -206,7 +206,7 @@
           <TextBlock Text="{x:Static viewmodels:PartitionEditorViewModel.NoSelectionLabel}"
                      Margin="8,8,0,0" FontSize="13" Opacity="0.6"
                      IsVisible="{Binding HasSelection, Converter={x:Static BoolConverters.Not}}" />
-          <ScrollViewer IsVisible="{Binding HasSelection}">
+          <ScrollViewer Classes="smooth-scroll" IsVisible="{Binding HasSelection}">
             <StackPanel Margin="8,8,0,0" Spacing="6">
               <Grid ColumnDefinitions="120,*" RowDefinitions="Auto">
                 <TextBlock Grid.Row="0" Grid.Column="0" Classes="field-label"

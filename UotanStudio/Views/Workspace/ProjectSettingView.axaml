@@ -44,7 +44,7 @@
     </Style>
   </UserControl.Styles>
 
-  <ScrollViewer VerticalScrollBarVisibility="Auto"
+  <ScrollViewer Classes="smooth-scroll" VerticalScrollBarVisibility="Auto"
                 HorizontalScrollBarVisibility="Disabled"
                 AllowAutoHide="True">
     <StackPanel Margin="12" Spacing="12">

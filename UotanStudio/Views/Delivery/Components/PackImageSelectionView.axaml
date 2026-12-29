@@ -20,7 +20,7 @@
                             <icons:Close Width="14" Height="14" />
                         </Button>
                     </Grid>
-                    <ScrollViewer Name="SourceImagesScroll" Grid.Row="1" HorizontalScrollBarVisibility="Auto"
+                    <ScrollViewer Classes="smooth-scroll" Name="SourceImagesScroll" Grid.Row="1" HorizontalScrollBarVisibility="Auto"
                                   VerticalScrollBarVisibility="Disabled" AllowAutoHide="True">
                         <Grid RowDefinitions="Auto,*" MinWidth="{Binding #SourceImagesScroll.Viewport.Width}">
                             <Border Background="{DynamicResource PageBackground}"

@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using System.Runtime;
 using System.Runtime.CompilerServices;
 using Avalonia;
 using Avalonia.Logging;
@@ -10,7 +11,6 @@ using UotanStudio.Services;
 
 namespace UotanStudio.Desktop;
 
-/// <summary>Desktop application entry point: process bootstrap and startup-mode dispatch.<para>桌面应用入口：进程引导与启动模式分发。</para></summary>
 sealed class Program
 {
     /// <summary>
@@ -18,20 +18,18 @@ sealed class Program
     /// <para>进程入口，分发启动模式。</para>
     /// </summary>
     /// <param name="args">
-    /// Launch arguments; an empty array starts the desktop application, other switches select headless
-    /// modes or the elevated USB driver helper.
-    /// <para>启动参数；空数组启动桌面应用，其他开关选择无头模式或提权 USB 驱动助手。</para>
+    /// Launch arguments selecting a helper, terminal, MCP mode or desktop session.
+    /// <para>启动参数，用于选择辅助进程、终端、MCP 模式或桌面会话。</para>
     /// </param>
     /// <returns>
-    /// 0 when the selected mode finishes or is cancelled, the driver helper status when it runs, and 1
-    /// when a managed device-shell request fails.
-    /// <para>所选模式正常结束或被取消时返回 0；驱动助手运行时返回其状态码；托管设备 shell 请求失败时
-    /// 返回 1。</para>
+    /// The exit code of the selected helper, terminal bridge or MCP CLI; 1 on device shell failure; otherwise 0.
+    /// <para>辅助进程、终端桥或 MCP 命令行的退出码；设备 shell 失败时返回 1，其余正常结束时返回 0。</para>
     /// </returns>
     [STAThread]
     public static int Main(string[] args)
     {
         var startupWatch = Stopwatch.StartNew();
+        EnableSatoriLowLatency();
         if (Services.Devices.UsbDriverElevatedCommand.IsRequested(args))
         {
             return Services.Devices.UsbDriverElevatedCommand.Run(args);
@@ -62,7 +60,7 @@ sealed class Program
         LogService.Instance.Write(LogLevel.Debug, "Startup",
             $"[cold-start] Program.Main entry +{ProcessStartOffsetMilliseconds()} ms from process creation; " +
             $"log ready {startupWatch.ElapsedMilliseconds} ms after entry " +
-            $"(migrate {migrationMilliseconds} ms, settings {settingsMilliseconds} ms).");
+            $"(migrate {migrationMilliseconds} ms, settings {settingsMilliseconds} ms, GC latency {GCSettings.LatencyMode}).");
         LogService.Instance.Write(LogLevel.Info, "App",
             $"UotanStudio version {BuildInfo.Version} (commit {BuildInfo.CommitShort}).");
         AppDomain.CurrentDomain.ProcessExit += (_, _) => LogService.Instance.FlushFileLog();
@@ -189,6 +187,22 @@ sealed class Program
     }
 
     /// <summary>
+    /// Enables low-latency collection when the low-latency collector is active, unless an explicit runtime latency override is
+    /// present in the environment.
+    /// <para>使用低延迟垃圾回收器时默认开启低延迟回收，但保留环境变量中的显式运行时延迟设置。</para>
+    /// </summary>
+    private static void EnableSatoriLowLatency()
+    {
+        if (!GC.GetConfigurationVariables().ContainsKey("SatoriGC") ||
+            !string.IsNullOrEmpty(Environment.GetEnvironmentVariable("DOTNET_GCLatencyMode")))
+        {
+            return;
+        }
+
+        GCSettings.LatencyMode = GCLatencyMode.LowLatency;
+    }
+
+    /// <summary>
     /// Returns how long the process has existed before the entry point ran, or -1 when the platform does not
     /// allow reading the creation time. Used only by the cold-start diagnostics.
     /// <para>返回入口点运行前进程已存在的时间；平台不允许读取创建时间时返回 -1。仅供冷启动诊断使用。</para>
@@ -219,7 +233,7 @@ sealed class Program
     /// Configures and returns the UI framework application builder using the persisted rendering preferences.
     /// <para>使用持久化的渲染偏好配置并返回 UI 框架应用构建器。</para>
     /// </summary>
-    /// <returns>The configured UI 框架 <see cref="AppBuilder"/>. <para>配置完成的 UI 框架 <see cref="AppBuilder"/>。</para></returns>
+    /// <returns>The configured UI <see cref="AppBuilder"/>. <para>配置完成的 UI 框架 <see cref="AppBuilder"/>。</para></returns>
     public static AppBuilder BuildAvaloniaApp()
         => BuildAvaloniaApp(Services.SettingsPersistenceService.Instance.LoadSettings());
 
@@ -231,7 +245,7 @@ sealed class Program
     /// Persisted settings supplying the rendering preferences.
     /// <para>提供渲染偏好的持久化设置。</para>
     /// </param>
-    /// <returns>The configured UI 框架 <see cref="AppBuilder"/>. <para>配置完成的 UI 框架 <see cref="AppBuilder"/>。</para></returns>
+    /// <returns>The configured UI <see cref="AppBuilder"/>. <para>配置完成的 UI 框架 <see cref="AppBuilder"/>。</para></returns>
     /// <exception cref="ArgumentNullException">
     /// Thrown when <paramref name="settings"/> is null.
     /// <para>当 <paramref name="settings"/> 为 null 时抛出。</para>
@@ -247,7 +261,7 @@ sealed class Program
         builder = builder
             .With(new FontManagerOptions
             {
-                DefaultFamilyName = BundledFont.Reference
+                DefaultFamilyName = BundledFont.DefaultReference
             })
             .WithDockSettings(new DockSettingsOptions
             {
@@ -334,7 +348,6 @@ sealed class Program
         });
 #pragma warning restore AVALONIA_X11_CSD
 
-    /// <summary>Writes warnings to Trace while filtering known empty-Dock binding noise.<para>把警告写入 Trace，并过滤已知的空 Dock 绑定噪声。</para></summary>
     private sealed class FilteredTraceLogSink : ILogSink
     {
         /// <summary>Reports whether an event in this area should be recorded.<para>报告该区域的事件是否应被记录。</para></summary>

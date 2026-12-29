@@ -74,7 +74,7 @@
                 </Expander>
                 <Expander Name="ScriptSettingsExpander" Classes="output-section" IsExpanded="False"
                           Header="{DynamicResource Delivery_ScriptGenerator}">
-                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" AllowAutoHide="True">
+                    <ScrollViewer Classes="smooth-scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" AllowAutoHide="True">
                         <StackPanel Spacing="10">
                             <StackPanel Spacing="6">
                                 <TextBlock Text="{DynamicResource Delivery_SelectScripts}" />
@@ -128,7 +128,7 @@
                       ResizeBehavior="PreviousAndNext" ResizeDirection="Columns" Cursor="SizeWestEast" />
         <Grid Name="DocumentPane" Grid.Column="2" RowDefinitions="Auto,*" RowSpacing="6">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="4">
-                <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" AllowAutoHide="True">
+                <ScrollViewer Classes="smooth-scroll" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" AllowAutoHide="True">
                     <TabStrip Name="DocumentTabs" Classes="inline-editor" SelectionChanged="OnDocumentSelectionChanged">
                         <TabStrip.ItemTemplate>
                             <DataTemplate x:DataType="local:DeliveryScriptDocument">

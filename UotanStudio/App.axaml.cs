@@ -61,32 +61,11 @@ public partial class App : Application
     /// <value>The primary relay owned by this process, or null.<para>本进程持有的主实例中继；无则为 null。</para></value>
     public static DesktopInstanceRelay? PrimaryInstanceRelay { get; set; }
 
-    /// <summary>
-    /// The application service provider built by <see cref="Initialize"/>; null until the container
-    /// exists, so callers can keep their pre-container fallback paths.
-    /// <para>由 <see cref="Initialize"/> 构建的应用服务提供程序；容器尚未建立时为 null，使调用方可以保留
-    /// 容器建立前的回退路径。</para>
-    /// </summary>
-    /// <value>The composed provider, or null before initialization. <para>组合后的提供程序；初始化之前为 null。</para></value>
     internal static IServiceProvider? Services => ServiceHub.Services;
 
-    /// <summary>
-    /// The single device monitor instance owned by the composition root and released on desktop exit;
-    /// <c>DeviceMonitorService</c> provides no type-level global singleton. The container registration
-    /// wins once it exists; before that, the lazily created composition-root fallback is used.
-    /// <para>组合根拥有、在桌面退出时释放的唯一设备监视实例；<c>DeviceMonitorService</c> 不提供类型级全局单例。
-    /// 容器注册存在时优先取容器实例，否则使用惰性创建的组合根回退实例。</para>
-    /// </summary>
-    /// <value>The shared desktop device monitor.<para>共享的桌面设备监视实例。</para></value>
     internal static DeviceMonitorService DeviceMonitor =>
         ServiceHub.TryGet<DeviceMonitorService>() ?? DefaultDeviceMonitor;
 
-    /// <summary>
-    /// Gets the composition-root device monitor without asking the container, so a provider factory can
-    /// create it lazily during the first scan instead of during provider construction.
-    /// <para>获取不查询容器的组合根设备监视实例，使提供程序工厂可以在首次扫描时惰性创建它，而不是在构建提供程序时创建。</para>
-    /// </summary>
-    /// <value>The lazily created fallback monitor.<para>惰性创建的回退监视实例。</para></value>
     internal static DeviceMonitorService DefaultDeviceMonitor => _defaultDeviceMonitor.Value;
 
     public override void Initialize()
@@ -234,13 +213,6 @@ public partial class App : Application
         }
     }
 
-    /// Startup sequence: applies persisted settings and pre-builds the main window without waiting for device
-    /// enumeration; the device panel starts the USB/debug-bridge scan in the background after the shell exists.
-    /// <para>启动序列：应用持久化设置并在不等待设备枚举的情况下预构建主窗口；设备面板在 Shell 建好后于后台
-    /// 启动 USB/调试桥扫描。</para>
-    /// </summary>
-    /// <param name="splashWindow">The splash window receiving the pre-built main window. <para>接收预构建主窗口的启动窗。</para></param>
-    /// <param name="splash">The splash status target receiving stage updates. <para>接收阶段状态更新的启动提示目标。</para></param>
     /// <summary>
     /// Startup sequence for a single-view host: applies the same persisted settings as the desktop path and fills
     /// the shell content instead of pre-building a main window.
@@ -290,6 +262,14 @@ public partial class App : Application
         }
     }
 
+    /// <summary>
+    /// Startup sequence: applies persisted settings and pre-builds the main window without waiting for device
+    /// enumeration; the device panel starts the USB/debug-bridge scan in the background after the shell exists.
+    /// <para>启动序列：应用持久化设置并在不等待设备枚举的情况下预构建主窗口；设备面板在 Shell 建好后于后台
+    /// 启动 USB/调试桥扫描。</para>
+    /// </summary>
+    /// <param name="splashWindow">The splash window receiving the pre-built main window. <para>接收预构建主窗口的启动窗。</para></param>
+    /// <param name="splash">The splash status target receiving stage updates. <para>接收阶段状态更新的启动提示目标。</para></param>
     private async Task RunStartupSequenceAsync(MainSplashWindow splashWindow, SplashViewModel splash)
     {
         var stageTimer = Stopwatch.StartNew();
@@ -328,6 +308,29 @@ public partial class App : Application
             await ReportAsync(SplashPhase.Window);
             var mainWindow = new MainWindow(preparedModel);
             mainWindow.InstallPrebuiltTopLevelPages();
+            try
+            {
+                await mainWindow.PrewarmTopLevelPagesAsync(async (page, dataContext) =>
+                {
+                    try
+                    {
+                        var pageTimer = Stopwatch.StartNew();
+                        await splashWindow.PrewarmPageAsync(page, dataContext).ConfigureAwait(true);
+                        LogService.Instance.Write(LogLevel.Debug, "Startup",
+                            $"[cold-start] Prewarmed {page.GetType().Name} in {pageTimer.ElapsedMilliseconds} ms.");
+                    }
+                    catch (Exception ex)
+                    {
+                        LogService.Instance.Write(LogLevel.Warn, "Startup",
+                            $"Prewarming {page.GetType().Name} failed: {ex.Message}");
+                    }
+                }).ConfigureAwait(true);
+                LogStartupMark("Top-level pages prewarm");
+            }
+            catch (Exception ex)
+            {
+                LogService.Instance.Write(LogLevel.Warn, "Startup", $"Top-level pages prewarm failed: {ex.Message}");
+            }
             splashWindow.PreparedMainWindow = mainWindow;
             DrainPendingLaunches();
         }

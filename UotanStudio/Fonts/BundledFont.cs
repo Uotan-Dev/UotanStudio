@@ -3,13 +3,13 @@ using Avalonia.Media;
 namespace UotanStudio.Fonts;
 
 /// <summary>
-/// Identifiers of the interface font and monospace font faces that ship in the <c>fonts</c> asset bundle. The whole UI
-/// resolves its text through <see cref="Reference"/> and <see cref="MonospaceReference"/>: the Linux build links
-/// a Skia without fontconfig, so the system font collection is empty and every family name has to end at these
-/// bundled faces.
-/// <para>随包 <c>fonts</c> 资源包中界面字体与等宽字体字形的标识。整个界面都经 <see cref="Reference"/>
-/// 与 <see cref="MonospaceReference"/> 解析文本：Linux 构建链接的 Skia 不带 fontconfig，系统字体集合为空，
-/// 任何字族名最终都必须落到这些随包字形上。</para>
+/// Identifiers of the interface and monospace font faces that ship in the <c>fonts</c> asset bundle. The whole UI
+/// resolves its text through the composite <see cref="DefaultReference"/> chain: JetBrains Mono supplies Latin and
+/// English glyphs and MiSans supplies the Chinese and other CJK fallback, so the Linux build linking a graphics backend without
+/// fontconfig never depends on system fonts.
+/// <para>随包 <c>fonts</c> 资源包中界面字体与等宽字体字形的标识。整个界面经复合字族链 <see cref="DefaultReference"/>
+/// 解析文本：JetBrains Mono 提供拉丁字母与英文字形，MiSans 提供中文及其他 CJK 回退字形，因此 Linux 构建链接不带
+/// fontconfig 的图形后端时也不依赖系统字体。</para>
 /// </summary>
 public static class BundledFont
 {
@@ -24,8 +24,8 @@ public static class BundledFont
     public const string CollectionKey = "fonts:UotanStudio/MiSansVF";
 
     /// <summary>
-    /// The full family reference for XAML and for code that builds a font family by hand.
-    /// <para>供 XAML 与手写字体族引用的代码使用的完整字族引用。</para>
+    /// The full MiSans family reference, used as the CJK fallback component of the composite default chain.
+    /// <para>完整的 MiSans 字族引用，作为复合默认字族链的 CJK 回退组成项。</para>
     /// </summary>
     public const string Reference = CollectionKey + "#" + FamilyName;
 
@@ -54,10 +54,19 @@ public static class BundledFont
     public const string MonospaceCollectionKey = "fonts:UotanStudio/JetBrainsMonoVF";
 
     /// <summary>
-    /// The full monospace family reference for XAML and code that builds a <see cref="FontFamily"/> by hand.
-    /// <para>供 XAML 与手写 <see cref="FontFamily"/> 的代码使用的完整等宽字族引用。</para>
+    /// The full JetBrains Mono family reference, used as the primary Latin component of the composite default chain.
+    /// <para>完整的 JetBrains Mono 字族引用，作为复合默认字族链的主要拉丁字母组成项。</para>
     /// </summary>
     public const string MonospaceReference = MonospaceCollectionKey + "#" + MonospaceFamilyName;
+
+    /// <summary>
+    /// The composite family reference used by every interface context: JetBrains Mono supplies Latin and English
+    /// glyphs, while MiSans is the fallback that supplies Chinese and other CJK glyphs. Both components resolve through
+    /// the bundled <c>fonts:</c> collections, so a character missing from JetBrains Mono never reaches system fonts.
+    /// <para>所有界面上下文使用的复合字族引用：JetBrains Mono 提供拉丁字母与英文字形，MiSans 作为回退提供中文及其他
+    /// CJK 字形。两个组成项都经随包 <c>fonts:</c> 字体集合解析，因此 JetBrains Mono 缺失的字符不会落到系统字体。</para>
+    /// </summary>
+    public const string DefaultReference = MonospaceReference + ", " + Reference;
 
     /// <summary>
     /// The lightest coordinate of the bundled monospace font variable face's <c>wght</c> axis; requests below it clamp here.
@@ -72,9 +81,17 @@ public static class BundledFont
     public const int MonospaceMaximumWeight = 800;
 
     /// <summary>
-    /// Shared <see cref="FontFamily"/> instance for the bundled monospace font.
-    /// <para>随包等宽字体的共享 <see cref="FontFamily"/> 实例。</para>
+    /// Shared <see cref="FontFamily"/> instance for the composite default chain.
+    /// <para>复合默认字族链的共享 <see cref="FontFamily"/> 实例。</para>
     /// </summary>
-    /// <value>The <c>fonts:UotanStudio/JetBrainsMonoVF#等宽字体</c> family.<para><c>fonts:UotanStudio/JetBrainsMonoVF#等宽字体</c> 字族。</para></value>
-    public static FontFamily MonospaceFontFamily { get; } = new(MonospaceReference);
+    /// <value>The <c>fonts:UotanStudio/JetBrainsMonoVF#JetBrains Mono, fonts:UotanStudio/MiSansVF#MiSans VF</c> family.
+    /// <para><c>fonts:UotanStudio/JetBrainsMonoVF#JetBrains Mono, fonts:UotanStudio/MiSansVF#MiSans VF</c> 字族。</para></value>
+    public static FontFamily DefaultFontFamily { get; } = new(DefaultReference);
+
+    /// <summary>
+    /// Shared <see cref="FontFamily"/> instance for the bundled monospace chain: JetBrains Mono supplies Latin glyphs
+    /// and MiSans is the fallback for CJK glyphs missing from it.
+    /// <para>随包等宽字体链的共享 <see cref="FontFamily"/> 实例：JetBrains Mono 提供拉丁字形，MiSans 回退缺失的 CJK 字形。</para>
+    /// </summary>
+    public static FontFamily MonospaceFontFamily { get; } = DefaultFontFamily;
 }

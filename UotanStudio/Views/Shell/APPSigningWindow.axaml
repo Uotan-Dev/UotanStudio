@@ -36,7 +36,7 @@
       <ursa:LoadingContainer.LoadingMessageTemplate>
         <DataTemplate><TextBlock Text="{DynamicResource ApkSign_Title}" FontSize="12" TextWrapping="Wrap" TextAlignment="Center" /></DataTemplate>
       </ursa:LoadingContainer.LoadingMessageTemplate>
-      <ScrollViewer HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
+      <ScrollViewer Classes="smooth-scroll" HorizontalScrollBarVisibility="Disabled" HorizontalContentAlignment="Stretch">
         <StackPanel Margin="20" Spacing="10" HorizontalAlignment="Stretch" Grid.IsSharedSizeScope="True">
           <Grid ColumnSpacing="8">
             <Grid.ColumnDefinitions>

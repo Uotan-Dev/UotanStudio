@@ -6,7 +6,7 @@
     <PackageVersion Include="BenchmarkDotNet" Version="0.15.8" />
     <PackageVersion Include="Iciclecreek.Avalonia.Terminal" Version="4.3.4" />
     <PackageVersion Include="Jint" Version="4.19.0" />
-    <PackageVersion Include="Porta.Pty" Version="2.2.6" />
+    <PackageVersion Include="Porta.Pty" Version="2.2.7" />
     <PackageVersion Include="Avalonia.Controls.DataGrid" Version="12.1.2" />
     <PackageVersion Include="Tint" Version="0.3.0" />
     <PackageVersion Include="Tint.Grammars" Version="0.3.0" />
@@ -14,13 +14,13 @@
     <PackageVersion Include="Avalonia.Desktop" Version="12.2.2" />
     <PackageVersion Include="Avalonia.Wayland" Version="12.2.2" />
     <PackageVersion Include="Avalonia.Headless" Version="12.2.2" />
-    <PackageVersion Include="SmoothScroll.Avalonia" Version="12.0.0.15" />
+    <PackageVersion Include="Shirasagi0012.SmoothScroll.Avalonia" Version="12.0.0.1" />
     <PackageVersion Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageVersion Include="Dock.Avalonia" Version="12.2.0" />
     <PackageVersion Include="Dock.Model" Version="12.2.0" />
     <PackageVersion Include="Dock.Model.Avalonia" Version="12.2.0" />
     <PackageVersion Include="Dock.Model.Mvvm" Version="12.2.0" />
-    <PackageVersion Include="Irihi.Iconica.TDesign" Version="1.1.0" />
+    <PackageVersion Include="Irihi.Iconica.TDesign" Version="1.2.0" />
     <PackageVersion Include="Irihi.Ursa" Version="2.3.2" />
     <PackageVersion Include="Irihi.Ursa.Themes.Semi" Version="2.3.2" />
     <PackageVersion Include="Irihi.Lingua" Version="1.1.0" />

@@ -78,7 +78,7 @@
     </UserControl.Styles>
     <Grid Name="DeliveryLayout" ColumnDefinitions="268,1,*" RowDefinitions="*" ClipToBounds="True">
         <Border Name="Sidebar" Padding="0,1,4,0">
-            <ScrollViewer Name="SidebarScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
+            <ScrollViewer Classes="smooth-scroll" Name="SidebarScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"
                           AllowAutoHide="True">
                 <StackPanel Name="SidebarForm" Margin="12" Spacing="16">
                     <TextBlock Name="PackSettingsTitle" Text="{DynamicResource Delivery_PackSettingsTitle}"

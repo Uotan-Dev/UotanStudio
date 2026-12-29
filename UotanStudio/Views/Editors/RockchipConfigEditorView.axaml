@@ -96,7 +96,7 @@
       </Border>
 
       <Border Grid.Column="1" Padding="12,8,16,12">
-        <ScrollViewer>
+        <ScrollViewer Classes="smooth-scroll">
           <StackPanel Spacing="10">
             <StackPanel Spacing="4">
               <TextBlock Text="{x:Static viewmodels:RockchipConfigEditorViewModel.HeaderLabel}"

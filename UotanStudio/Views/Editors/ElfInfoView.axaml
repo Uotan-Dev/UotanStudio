@@ -31,7 +31,7 @@
         </Border>
         <TabControl SelectedIndex="{Binding SelectedPageIndex, Mode=TwoWay}" IsVisible="{Binding IsRecognized}" Margin="16,8,16,16">
             <TabItem Header="{DynamicResource Dock_Elf_Header}">
-                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                <ScrollViewer Classes="smooth-scroll" HorizontalScrollBarVisibility="Disabled">
                     <ItemsControl ItemsSource="{Binding Fields}" Margin="4,12">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate x:DataType="vm:ElfFieldRow">

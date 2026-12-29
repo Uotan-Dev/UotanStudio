@@ -45,7 +45,7 @@
 
   <Border Background="{DynamicResource CardBackground}" BorderBrush="{DynamicResource BorderBrush}"
           BorderThickness="1" CornerRadius="4" Padding="4" BoxShadow="0 2 8 0 #30000000">
-    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+    <ScrollViewer Classes="smooth-scroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
     <Grid ColumnDefinitions="22,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="2" RowSpacing="3">
       <ToggleButton Name="ReplaceToggle" Classes="find-tool" IsChecked="True">
         <Grid Width="16" Height="16">

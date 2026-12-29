@@ -20,10 +20,10 @@
                 <ResourceInclude Source="avares://UotanStudio/Themes/AccentColors.axaml"/>
                 <ResourceInclude Source="avares://UotanStudio/Themes/SmoothScrollViewer.axaml"/>
             </ResourceDictionary.MergedDictionaries>
-            <FontFamily x:Key="MonospaceFontFamily">fonts:UotanStudio/JetBrainsMonoVF#JetBrains Mono</FontFamily>
-            <FontFamily x:Key="SemiFontFamilyRegular">fonts:UotanStudio/MiSansVF#MiSans VF</FontFamily>
-            <FontFamily x:Key="DefaultFontFamily">fonts:UotanStudio/MiSansVF#MiSans VF</FontFamily>
-            <FontFamily x:Key="CodeFontFamily">fonts:UotanStudio/JetBrainsMonoVF#JetBrains Mono</FontFamily>
+            <FontFamily x:Key="MonospaceFontFamily">fonts:UotanStudio/JetBrainsMonoVF#JetBrains Mono, fonts:UotanStudio/MiSansVF#MiSans VF</FontFamily>
+            <FontFamily x:Key="SemiFontFamilyRegular">fonts:UotanStudio/JetBrainsMonoVF#JetBrains Mono, fonts:UotanStudio/MiSansVF#MiSans VF</FontFamily>
+            <FontFamily x:Key="DefaultFontFamily">fonts:UotanStudio/JetBrainsMonoVF#JetBrains Mono, fonts:UotanStudio/MiSansVF#MiSans VF</FontFamily>
+            <FontFamily x:Key="CodeFontFamily">fonts:UotanStudio/JetBrainsMonoVF#JetBrains Mono, fonts:UotanStudio/MiSansVF#MiSans VF</FontFamily>
             <converters:IntEqualConverter x:Key="IntEqualConverter" />
             <converters:AssetImageConverter x:Key="AssetImageConverter" />
             <converters:StringNotNullOrEmptyConverter x:Key="StringNotNullOrEmptyConverter" />
@@ -79,7 +79,7 @@
         <semi:SemiPopupAnimations />
         <semi:DockSemiTheme />
         <Style Selector="Control">
-            <Setter Property="TextElement.FontFamily" Value="fonts:UotanStudio/MiSansVF#MiSans VF" />
+            <Setter Property="TextElement.FontFamily" Value="fonts:UotanStudio/JetBrainsMonoVF#JetBrains Mono, fonts:UotanStudio/MiSansVF#MiSans VF" />
         </Style>
         <Style Selector="dock|DocumentControl">
             <Setter Property="ModifiedTemplate">
@@ -153,6 +153,9 @@
             <Setter Property="Theme" Value="{StaticResource SmoothScrollViewerTheme}" />
         </Style>
         <Style Selector="TreeView.smooth-scroll /template/ ScrollViewer">
+            <Setter Property="Theme" Value="{StaticResource SmoothScrollViewerTheme}" />
+        </Style>
+        <Style Selector="ScrollViewer.smooth-scroll">
             <Setter Property="Theme" Value="{StaticResource SmoothScrollViewerTheme}" />
         </Style>
         <Style Selector="edit|TextEditor /template/ ScrollViewer">

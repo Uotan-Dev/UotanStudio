@@ -10,30 +10,33 @@
                ShowInTaskbar="False"
                WindowStartupLocation="CenterScreen"
                WindowDecorations="BorderOnly">
-    <DockPanel LastChildFill="True">
-        <StackPanel DockPanel.Dock="Bottom" Margin="24,0,24,20" Spacing="8">
-            <TextBlock Text="{Binding StatusText}"
-                       FontFamily="{Binding SplashFontFamily}"
-                       FontSize="12" Opacity="0.7"
-                       HorizontalAlignment="Center" />
-            <Panel Height="4" MinWidth="320">
-                <Border Background="{DynamicResource SemiColorPrimary}" Opacity="0.18" CornerRadius="2" />
-                <Border CornerRadius="2" ClipToBounds="True">
-                    <Rectangle x:Name="ProgressFill" Fill="{DynamicResource SemiColorPrimary}"
-                               Opacity="0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
-                </Border>
-            </Panel>
-        </StackPanel>
-        <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
-            <Image Source="/Assets/UotanStudio-128.png" Width="72" Height="72" />
-            <TextBlock FontSize="26" FontWeight="Medium"
-                       FontFamily="{Binding SplashFontFamily}"
-                       HorizontalAlignment="Center">
-                <Run Text="Uotan" Foreground="#FF5F17" /><Run Text="Studio" />
-            </TextBlock>
-            <TextBlock Text="{DynamicResource Splash_Subtitle}" FontSize="13" Opacity="0.6"
-                       FontFamily="{Binding SplashFontFamily}"
-                       HorizontalAlignment="Center" />
-        </StackPanel>
-    </DockPanel>
+    <Grid>
+        <DockPanel LastChildFill="True">
+            <StackPanel DockPanel.Dock="Bottom" Margin="24,0,24,20" Spacing="8">
+                <TextBlock Text="{Binding StatusText}"
+                           FontFamily="{Binding SplashFontFamily}"
+                           FontSize="12" Opacity="0.7"
+                           HorizontalAlignment="Center" />
+                <Panel Height="4" MinWidth="320">
+                    <Border Background="{DynamicResource SemiColorPrimary}" Opacity="0.18" CornerRadius="2" />
+                    <Border CornerRadius="2" ClipToBounds="True">
+                        <Rectangle x:Name="ProgressFill" Fill="{DynamicResource SemiColorPrimary}"
+                                   Opacity="0" HorizontalAlignment="Stretch" VerticalAlignment="Stretch" />
+                    </Border>
+                </Panel>
+            </StackPanel>
+            <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
+                <Image Source="/Assets/UotanStudio-128.png" Width="72" Height="72" />
+                <TextBlock FontSize="26" FontWeight="Medium"
+                           FontFamily="{Binding SplashFontFamily}"
+                           HorizontalAlignment="Center">
+                    <Run Text="Uotan" Foreground="#FF5F17" /><Run Text="Studio" />
+                </TextBlock>
+                <TextBlock Text="{DynamicResource Splash_Subtitle}" FontSize="13" Opacity="0.6"
+                           FontFamily="{Binding SplashFontFamily}"
+                           HorizontalAlignment="Center" />
+            </StackPanel>
+        </DockPanel>
+        <Canvas x:Name="PrewarmLayer" ClipToBounds="True" IsHitTestVisible="False" />
+    </Grid>
 </u:SplashWindow>

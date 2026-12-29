@@ -14,10 +14,6 @@ namespace UotanStudio.Views;
 
 public partial class MainWindow : Window
 {
-    /// <summary>
-    /// How long the close-time flush may take before the window offers a force-close.
-    /// <para>关闭前保存允许的耗时上限，超过后窗口会提供强制关闭选项。</para>
-    /// </summary>
     private static readonly TimeSpan CloseSaveTimeout = TimeSpan.FromSeconds(15);
 
     private readonly MainViewModel _ownedViewModel;
@@ -92,6 +88,18 @@ public partial class MainWindow : Window
     /// </summary>
     internal void InstallPrebuiltTopLevelPages()
         => MainContentView.InstallPrebuiltPages(ViewModelViewRegistry.CreateAllTopLevelPages());
+
+    /// <summary>
+    /// Runs the top-level page prewarm callback while the splash window is visible, restoring every page as its
+    /// tab content afterwards. Failures are logged by the caller.
+    /// <para>在启动窗可见期间执行顶层页面预热回调，结束后恢复各页面为页签内容；失败由调用方记录日志。</para>
+    /// </summary>
+    /// <param name="prewarm">Receives each detached page and its host data context for off-screen realization.
+    /// <para>接收每个取下的页面及宿主数据上下文以做离屏预热。</para></param>
+    /// <returns>A task that completes once every page is restored as tab content.
+    /// <para>所有页面还原为页签内容后完成的任务。</para></returns>
+    internal Task PrewarmTopLevelPagesAsync(Func<Control, object?, Task> prewarm)
+        => MainContentView.PrewarmTopLevelPagesAsync(prewarm);
 
     private void CloseChildWindows()
     {

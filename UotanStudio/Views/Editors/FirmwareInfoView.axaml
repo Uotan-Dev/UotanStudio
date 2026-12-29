@@ -73,7 +73,7 @@
       </TabControl.ItemTemplate>
       <TabControl.ContentTemplate>
         <DataTemplate x:DataType="viewmodels:FirmwareInfoTabItem">
-          <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+          <ScrollViewer Classes="smooth-scroll" HorizontalScrollBarVisibility="Disabled">
             <StackPanel Margin="4,12">
               <ItemsControl ItemsSource="{Binding Rows}" IsVisible="{Binding HasRows}">
                 <ItemsControl.ItemTemplate>

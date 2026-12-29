@@ -39,16 +39,17 @@ public partial class SplashViewModel(string initialStatus) : ViewModelBase
     private SplashPhase _phase;
 
     /// <summary>
-    /// Font family used by the splash: the bundled interface font collection, which the host registers before this window
-    /// is created. No system family is requested, because the Linux build links a Skia without fontconfig and
-    /// therefore cannot resolve one.
-    /// <para>启动窗使用的字体族：宿主在创建本窗口前注册的随包界面字体集合。不请求系统字族，因为 Linux 构建链接的
-    /// Skia 不带 fontconfig，无法解析系统字体。</para>
+    /// Font family used by the splash: the composite bundled chain (JetBrains Mono for Latin text with MiSans as the
+    /// CJK fallback), registered by the host before this window is created. No system family is requested, because the
+    /// Linux build links a graphics backend without fontconfig and therefore cannot resolve one.
+    /// <para>启动窗使用的字体族：宿主在创建本窗口前注册的随包复合字族链（JetBrains Mono 提供拉丁文本，MiSans 作为
+    /// CJK 回退）。不请求系统字族，因为 Linux 构建链接的图形后端不带 fontconfig，无法解析系统字体。</para>
     /// </summary>
-    /// <value>The <c>fonts:UotanStudio/界面字体VF#界面字体 VF</c> family.<para><c>fonts:UotanStudio/界面字体VF#界面字体 VF</c> 字族。</para></value>
-    public FontFamily SplashFontFamily { get; } = new(BundledFont.Reference);
+    /// <value>The <c>fonts:UotanStudio/JetBrainsMonoVF#JetBrains Mono, fonts:UotanStudio/MiSansVF#MiSans VF</c> family.
+    /// <para><c>fonts:UotanStudio/JetBrainsMonoVF#JetBrains Mono, fonts:UotanStudio/MiSansVF#MiSans VF</c> 字族。</para></value>
+    public FontFamily SplashFontFamily { get; } = BundledFont.DefaultFontFamily;
 
-    /// <summary>Publishes the next stage before allowing synchronous UI construction to continue.</summary>
+    /// <summary>Publishes the next stage before allowing synchronous UI construction to continue. <para>继续同步构建界面前发布下一阶段。</para></summary>
     /// <param name="phase">The stage to publish; it must not move backwards.
     /// <para>要发布的阶段；不允许倒退。</para></param>
     /// <param name="deviceCount">Device count for <see cref="SplashPhase.DevicesFound"/>; zero or negative shows the

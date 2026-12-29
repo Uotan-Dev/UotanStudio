@@ -104,7 +104,7 @@
                         <TextBlock Text="{DynamicResource Avb_TabDisableAvb}" FontSize="12" TextAlignment="Center" VerticalAlignment="Center" />
                     </StackPanel>
                 </TabItem.Header>
-                <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                <ScrollViewer Classes="smooth-scroll" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
                     <StackPanel Spacing="14" Margin="0,14,14,8">
                         <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto,Auto"
                               ColumnSpacing="10" RowSpacing="10">
@@ -168,7 +168,7 @@
                                     Click="OnRemoveImageClick" />
                         </StackPanel>
                     </Grid>
-                    <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled"
+                    <ScrollViewer Classes="smooth-scroll" Grid.Row="1" HorizontalScrollBarVisibility="Disabled"
                                   VerticalScrollBarVisibility="Auto">
                         <StackPanel Spacing="14" Margin="0,0,4,0">
                             <StackPanel Spacing="4">
@@ -343,7 +343,7 @@
                                 </Grid>
                             </Border>
                         </Grid>
-                        <ScrollViewer Grid.Column="1" HorizontalScrollBarVisibility="Disabled"
+                        <ScrollViewer Classes="smooth-scroll" Grid.Column="1" HorizontalScrollBarVisibility="Disabled"
                                       VerticalScrollBarVisibility="Auto">
                             <StackPanel Spacing="12" Margin="0,0,4,0">
                                 <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto"

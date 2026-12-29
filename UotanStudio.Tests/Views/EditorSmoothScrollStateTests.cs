@@ -68,4 +68,19 @@ public class EditorSmoothScrollStateTests
 
         Assert.Equal(new Vector(0, 120), state.Target);
     }
+
+    [Fact]
+    public void Advance_FrameGapBeyondStepCap_StaysActiveWithoutOvershoot()
+    {
+        var state = new EditorSmoothScrollBehavior.SmoothScrollState();
+        state.Reset(new Vector(0, 0));
+        state.AddWheelDelta(new Vector(0, -1), new Vector(0, 1000));
+        var target = state.Target;
+
+        var next = state.Advance(2.0, out var active);
+
+        Assert.True(active);
+        Assert.True(next.Y > 0.0);
+        Assert.True(next.Y < target.Y);
+    }
 }

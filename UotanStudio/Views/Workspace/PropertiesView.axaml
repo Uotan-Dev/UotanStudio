@@ -70,7 +70,7 @@
                 <Border Padding="6,3" Background="Transparent" IsVisible="{Binding IsPlainValue}">
                   <ToolTip.Tip>
                     <ToolTip MaxWidth="680">
-                      <ScrollViewer MaxWidth="640" MaxHeight="480"
+                      <ScrollViewer Classes="smooth-scroll" MaxWidth="640" MaxHeight="480"
                                     HorizontalScrollBarVisibility="Disabled"
                                     VerticalScrollBarVisibility="Auto">
                         <TextBlock Text="{Binding Value}" FontSize="13"

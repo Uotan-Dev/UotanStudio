@@ -24,7 +24,7 @@ public partial class ProjectReferenceDirectionGuardTests
         ["UotanStudio.Media"] = new HashSet<string>(StringComparer.Ordinal),
         ["UotanStudio.Pipeline"] = Set("UotanStudio.Assets", "UotanStudio.Compress", "UotanStudio.Firmware", "UotanStudio.Hash", "UotanStudio.Net", "UotanStudio.Paths"),
         ["UotanStudio.Mcp"] = Set("UotanStudio.Firmware", "UotanStudio.Comm", "UotanStudio.Pipeline", "UotanStudio.Net"),
-        ["UotanStudio"] = Set("UotanStudio.Assets", "UotanStudio.Pipeline", "UotanStudio.Comm", "UotanStudio.Mirroring", "UotanStudio.Firmware", "UotanStudio.FileSystem", "UotanStudio.WindowsImage", "UotanStudio.Mcp", "UotanStudio.Media", "UotanStudio.Hash", "UotanStudio.Net", "UotanStudio.RegexInfer", "UotanStudio.DD", "UotanStudio.Paths"),
+        ["UotanStudio"] = Set("UotanStudio.Assets", "UotanStudio.Pipeline", "UotanStudio.Comm", "UotanStudio.Mirroring", "UotanStudio.Firmware", "UotanStudio.FileSystem", "UotanStudio.WindowsImage", "UotanStudio.Mcp", "UotanStudio.Media", "UotanStudio.Hash", "UotanStudio.Net", "UotanStudio.RegexInfer", "UotanStudio.DD", "UotanStudio.Paths", "UotanStudio.Scripting"),
         ["UotanStudio.Desktop"] = Set("UotanStudio", "UotanStudio.Mcp"),
         ["UotanStudio.RegexInfer"] = new HashSet<string>(StringComparer.Ordinal),
         ["UotanStudio.Scripting"] = new HashSet<string>(StringComparer.Ordinal),

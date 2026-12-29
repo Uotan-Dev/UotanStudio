@@ -115,6 +115,7 @@ public partial class HexViewer : Grid
             HorizontalContentAlignment = Avalonia.Layout.HorizontalAlignment.Stretch,
             VerticalContentAlignment = Avalonia.Layout.VerticalAlignment.Stretch
         };
+        _scroll.Classes.Add("smooth-scroll");
         _viewport = new HexViewport(_scroll);
         _scroll.Content = _viewport;
 
@@ -191,10 +192,6 @@ public partial class HexViewer : Grid
         return long.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out offset);
     }
 
-    /// <summary>
-    /// The custom-rendered hex viewport hosted inside the scroll viewer.
-    /// <para>承载在滚动查看器内的自定义绘制十六进制视口。</para>
-    /// </summary>
     private sealed class HexViewport : Control
     {
         private const int BufferLines = 4;
@@ -227,11 +224,6 @@ public partial class HexViewer : Grid
         private byte[]? _data = [];
         private System.Text.Encoding _textEncoding = System.Text.Encoding.ASCII;
 
-        /// <summary>
-        /// Encoding label drawn in the text-column header, kept in sync with the encoding chosen in the
-        /// properties panel; plain ASCII by default.
-        /// <para>文本列表头显示的编码标签，与属性面板选择的编码保持一致；默认纯 ASCII。</para>
-        /// </summary>
         private string _encodingLabel = "ASCII";
 
         private long _caretOffset;
@@ -696,10 +688,6 @@ public partial class HexViewer : Grid
             context.DrawText(formatted, new Point(x, textY));
         }
 
-        /// <summary>
-        /// Cached layout of one fixed cell glyph with its centered offsets for the current cell width.
-        /// <para>单个固定单元字形的排版缓存，含当前单元宽度下的居中偏移。</para>
-        /// </summary>
         private struct CellGlyph
         {
             internal FormattedText? Text;

@@ -31,6 +31,7 @@
     <ProjectReference Include="..\UotanStudio.Paths\UotanStudio.Paths.csproj" />
     <ProjectReference Include="..\UotanStudio.Assets\UotanStudio.Assets.csproj" />
     <ProjectReference Include="..\UotanStudio.Pipeline\UotanStudio.Pipeline.csproj" />
+    <ProjectReference Include="..\UotanStudio.Scripting\UotanStudio.Scripting.csproj" />
     <ProjectReference Include="..\UotanStudio.Comm\UotanStudio.Comm.csproj" />
     <ProjectReference Include="..\UotanStudio.Mirroring\UotanStudio.Mirroring.csproj" />
     <ProjectReference Include="..\UotanStudio.Firmware\UotanStudio.Firmware.csproj" />
@@ -51,7 +52,7 @@
     <PackageReference Include="Iciclecreek.Avalonia.Terminal" />
     <PackageReference Include="Porta.Pty" />
     <PackageReference Include="Avalonia.Controls.DataGrid" />
-    <PackageReference Include="SmoothScroll.Avalonia" />
+    <PackageReference Include="Shirasagi0012.SmoothScroll.Avalonia" />
     <PackageReference Include="Tint" />
     <PackageReference Include="Tint.Grammars" />
     <PackageReference Include="Tint.Themes" />

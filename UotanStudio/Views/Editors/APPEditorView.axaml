@@ -69,7 +69,7 @@
 
     <TabControl Margin="16,0,16,16">
       <TabItem Header="{DynamicResource Apk_General}">
-        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <ScrollViewer Classes="smooth-scroll" HorizontalScrollBarVisibility="Disabled">
           <Grid>
             <StackPanel Margin="4,12" IsVisible="{Binding IsAndroidApplication}">
               <controls:ResponsiveFormRow Classes="info-row">
@@ -135,7 +135,7 @@
         </ScrollViewer>
       </TabItem>
       <TabItem Header="{DynamicResource Apk_Permissions}">
-        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <ScrollViewer Classes="smooth-scroll" HorizontalScrollBarVisibility="Disabled">
           <SelectableTextBlock Classes="field-value" Margin="4,12" Text="{Binding PermissionsDisplay}" />
         </ScrollViewer>
       </TabItem>

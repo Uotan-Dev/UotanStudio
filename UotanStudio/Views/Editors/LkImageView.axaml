@@ -70,7 +70,7 @@
                     </DataGrid>
                 </TabItem>
                 <TabItem Header="{DynamicResource Dock_Lk_Patches}">
-                    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                    <ScrollViewer Classes="smooth-scroll" HorizontalScrollBarVisibility="Disabled">
                         <StackPanel Spacing="8" Margin="4,12">
                             <TextBlock Text="{DynamicResource Dock_Lk_Categories}" Opacity="0.8" />
                             <ItemsControl ItemsSource="{Binding Categories}">

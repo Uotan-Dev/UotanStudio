@@ -6,7 +6,7 @@
         <Setter Property="Template">
             <ControlTemplate>
                 <Panel>
-                    <controls:ScrollPresenter
+                    <controls:ScrollViewerPresenter
                         Name="PART_ContentPresenter"
                         Padding="{TemplateBinding Padding}"
                         Background="{TemplateBinding Background}"

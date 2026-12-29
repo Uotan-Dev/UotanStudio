@@ -47,7 +47,7 @@
                                Margin="0,8,0,0" TextWrapping="Wrap" TextAlignment="Center" />
                 </DataTemplate>
             </ursa:LoadingContainer.LoadingMessageTemplate>
-            <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+            <ScrollViewer Classes="smooth-scroll" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel Margin="20" Spacing="14" Grid.IsSharedSizeScope="True">
                     <Grid ColumnSpacing="10">
                         <Grid.ColumnDefinitions>

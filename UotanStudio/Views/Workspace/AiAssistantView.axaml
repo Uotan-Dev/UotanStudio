@@ -79,7 +79,7 @@
             </Grid>
         </Border>
 
-        <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
+        <ScrollViewer Classes="smooth-scroll" Grid.Row="1" HorizontalScrollBarVisibility="Disabled">
             <Grid MinHeight="112">
                 <StackPanel IsVisible="{Binding !SelectedConversation.Messages.Count}" Spacing="10" Margin="12,24"
                             HorizontalAlignment="Center" VerticalAlignment="Center">
@@ -108,7 +108,7 @@
         <Border Grid.Row="2" Margin="8" Padding="8" CornerRadius="6" BorderThickness="1"
                 BorderBrush="{DynamicResource BorderBrush}" Background="{DynamicResource CardBackground}">
             <Grid RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="6">
-                <ScrollViewer MaxHeight="96" HorizontalScrollBarVisibility="Disabled"
+                <ScrollViewer Classes="smooth-scroll" MaxHeight="96" HorizontalScrollBarVisibility="Disabled"
                               IsVisible="{Binding SelectedConversation.Attachments.Count}">
                     <ItemsControl ItemsSource="{Binding SelectedConversation.Attachments}">
                         <ItemsControl.ItemTemplate>

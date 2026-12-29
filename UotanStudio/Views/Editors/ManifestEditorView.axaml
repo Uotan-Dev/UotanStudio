@@ -71,7 +71,7 @@
           <DockPanel>
             <TextBlock DockPanel.Dock="Top" Padding="6,4" FontSize="11" Opacity="0.7"
                        Text="Attributes" />
-            <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+            <ScrollViewer Classes="smooth-scroll" HorizontalScrollBarVisibility="Disabled">
               <ItemsControl ItemsSource="{Binding Attributes}">
                 <ItemsControl.ItemTemplate>
                   <DataTemplate x:DataType="viewmodels:ManifestAttributeRow">

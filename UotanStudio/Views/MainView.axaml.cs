@@ -62,6 +62,58 @@ public partial class MainView : UserControl
         return ViewModelViewRegistry.CreateTopLevelPage(page);
     }
 
+    /// <summary>
+    /// Temporarily detaches each prewarmable top-level tab page so startup can pre-realize its templates and
+    /// layout, then restores it as its content page. The workspace page is skipped because its DockControl
+    /// cannot be re-hosted without corrupting deferred Dock content. The page keeps its own data-context
+    /// bindings; the prewarm host receives the content page's current data context so inherited and
+    /// parent-relative bindings resolve the same way.
+    /// <para>逐个临时取下可预热的顶层页签页面供启动期预热其模板与布局，结束后还原到各自的内容页；工作区页的 DockControl 无法在不破坏延迟 Dock 内容的情况下重新承载，因此跳过。页面自身的数据上下文绑定保持不变，预热宿主接收内容页当前的数据上下文，使继承和父级相对绑定按原方式解析。</para>
+    /// </summary>
+    /// <param name="prewarm">Receives each detached page and its host data context; must not keep either after returning.
+    /// <para>接收每个取下的页面及其宿主数据上下文；返回后不得继续持有。</para></param>
+    /// <returns>A task that completes once every page is restored to its content page.
+    /// <para>所有页面都还原到各自内容页后完成的任务。</para></returns>
+    internal async Task PrewarmTopLevelPagesAsync(Func<Control, object?, Task> prewarm)
+    {
+        if (MainTabs.Pages is not { } pages)
+        {
+            return;
+        }
+
+        foreach (var tab in pages)
+        {
+            if (tab is not ContentPage contentPage || contentPage.Content is not Control content)
+            {
+                continue;
+            }
+            if (ReferenceEquals(contentPage, WorkspaceTab))
+            {
+                continue;
+            }
+
+            var hostDataContext = contentPage.DataContext;
+            if (ReferenceEquals(contentPage, SettingsTab))
+            {
+                hostDataContext = (DataContext as MainViewModel)?.SettingsVM ?? hostDataContext;
+            }
+            else if (ReferenceEquals(contentPage, NodeEditorTab))
+            {
+                hostDataContext = (DataContext as MainViewModel)?.NodeEditorVM ?? hostDataContext;
+            }
+            hostDataContext ??= content.DataContext ?? DataContext;
+            contentPage.Content = null;
+            try
+            {
+                await prewarm(content, hostDataContext).ConfigureAwait(true);
+            }
+            finally
+            {
+                contentPage.Content = content;
+            }
+        }
+    }
+
     private Control CreatePage(ContentPage page)
     {
         if (ReferenceEquals(page, FlashTab))
@@ -89,7 +141,8 @@ public partial class MainView : UserControl
 
     private void EnsureSelectedPage()
     {
-        if (MainTabs.SelectedPage is ContentPage { Content: null } page && IsBottomPage(page))
+        if (MainTabs.SelectedPage is ContentPage { Content: null } page && IsBottomPage(page)
+            && !ReferenceEquals(page, WorkspaceTab))
         {
             page.Content = CreatePage(page);
         }

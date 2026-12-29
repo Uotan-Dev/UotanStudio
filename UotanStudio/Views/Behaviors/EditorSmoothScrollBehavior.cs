@@ -5,7 +5,6 @@ using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
 using Avalonia.Input;
 using Avalonia.Interactivity;
-using Avalonia.Threading;
 
 namespace UotanStudio.Views.Behaviors;
 
@@ -13,10 +12,13 @@ namespace UotanStudio.Views.Behaviors;
 /// Adds wheel-driven smooth scrolling to a <see cref="ScrollViewer"/> whose content implements
 /// <see cref="ILogicalScrollable"/> without replacing the UI framework's stock template or content presenter.
 /// The presenter keeps synchronizing viewport, extent and offset with the logical content; only the
-/// scroll-wheel offset updates are animated here.
+/// scroll-wheel offset updates are animated here. The animation advances once per rendered frame through
+/// <see cref="TopLevel.RequestAnimationFrame"/>, so it stays aligned with the frame clock
+/// instead of a fixed timer interval that drifts against the display refresh rate.
 /// <para>为内容实现 <see cref="ILogicalScrollable"/> 的 <see cref="ScrollViewer"/> 增加滚轮驱动的平滑滚动，
 /// 不替换 UI 框架原生模板或内容呈现器：呈现器继续与逻辑内容同步视口、范围与偏移，本行为只对滚轮产生的
-/// 偏移更新做动画。</para>
+/// 偏移更新做动画。动画经 <see cref="TopLevel.RequestAnimationFrame"/> 每个渲染帧推进一次，
+/// 与帧时钟保持一致，而不是用固定定时器间隔对抗显示刷新率。</para>
 /// </summary>
 public static class EditorSmoothScrollBehavior
 {
@@ -71,12 +73,6 @@ public static class EditorSmoothScrollBehavior
         }
     }
 
-    /// <summary>
-    /// Replicates the wheel inertia of SmoothScroll.the UI framework's interaction tracker: the wheel delta is
-    /// converted into an offset target and approached with the same 80 ms half-life decay.
-    /// <para>复刻 SmoothScroll.UI 框架交互追踪器的滚轮惯性：把滚轮增量换算为偏移目标，
-    /// 并按相同的 80 ms 半衰期衰减逼近目标。</para>
-    /// </summary>
     internal sealed class SmoothScrollState
     {
         private const double HalfLifeSeconds = 0.08;
@@ -139,16 +135,18 @@ public static class EditorSmoothScrollBehavior
     private sealed class SmoothScrollController : IDisposable
     {
         private readonly ScrollViewer _scrollViewer;
-        private readonly DispatcherTimer _timer;
         private readonly SmoothScrollState _state = new();
         private long _lastTickTimestamp;
+        private double _lastFrameSeconds;
+        private bool _hasFrameTimestamp;
+        private bool _isAnimating;
+        private bool _isFrameScheduled;
         private bool _applyingOffset;
         private bool _disposed;
 
         public SmoothScrollController(ScrollViewer scrollViewer)
         {
             _scrollViewer = scrollViewer;
-            _timer = new DispatcherTimer(TimeSpan.FromMilliseconds(16), DispatcherPriority.Render, OnTimerTick);
             _scrollViewer.AddHandler(InputElement.PointerWheelChangedEvent, OnPreviewPointerWheelChanged, RoutingStrategies.Tunnel);
             _scrollViewer.AddHandler(InputElement.PointerPressedEvent, OnPreviewPointerPressed, RoutingStrategies.Tunnel, handledEventsToo: true);
             _scrollViewer.PropertyChanged += OnScrollViewerPropertyChanged;
@@ -163,7 +161,7 @@ public static class EditorSmoothScrollBehavior
             }
 
             _disposed = true;
-            _timer.Stop();
+            _isAnimating = false;
             _scrollViewer.RemoveHandler(InputElement.PointerWheelChangedEvent, OnPreviewPointerWheelChanged);
             _scrollViewer.RemoveHandler(InputElement.PointerPressedEvent, OnPreviewPointerPressed);
             _scrollViewer.PropertyChanged -= OnScrollViewerPropertyChanged;
@@ -211,15 +209,17 @@ public static class EditorSmoothScrollBehavior
             }
 
             delta = new Vector(canScrollX ? delta.X : 0.0, canScrollY ? delta.Y : 0.0);
-            if (!_timer.IsEnabled)
+            if (!_isAnimating)
             {
+                _isAnimating = true;
+                _hasFrameTimestamp = false;
                 _state.Reset(offset);
                 _lastTickTimestamp = Stopwatch.GetTimestamp();
-                _timer.Start();
             }
 
             _state.ClampTarget(maximum);
             _state.AddWheelDelta(delta, maximum);
+            ScheduleFrame();
             e.Handled = true;
         }
 
@@ -229,7 +229,7 @@ public static class EditorSmoothScrollBehavior
 
         private void OnScrollViewerPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs change)
         {
-            if (change.Property != ScrollViewer.OffsetProperty || _applyingOffset || !_timer.IsEnabled)
+            if (change.Property != ScrollViewer.OffsetProperty || _applyingOffset || !_isAnimating)
             {
                 return;
             }
@@ -243,16 +243,41 @@ public static class EditorSmoothScrollBehavior
             StopAnimation();
         }
 
-        private void OnTimerTick(object? sender, EventArgs e)
+        private void ScheduleFrame()
         {
-            if (_disposed)
+            if (_isFrameScheduled || !_isAnimating || _disposed)
             {
                 return;
             }
 
-            var timestamp = Stopwatch.GetTimestamp();
-            var elapsed = Stopwatch.GetElapsedTime(_lastTickTimestamp, timestamp).TotalSeconds;
-            _lastTickTimestamp = timestamp;
+            if (TopLevel.GetTopLevel(_scrollViewer) is not { } topLevel)
+            {
+                StopAnimation();
+                return;
+            }
+
+            _isFrameScheduled = true;
+            topLevel.RequestAnimationFrame(OnAnimationFrame);
+        }
+
+        private void OnAnimationFrame(TimeSpan timestamp)
+        {
+            _isFrameScheduled = false;
+            if (_disposed || !_isAnimating)
+            {
+                return;
+            }
+
+            var elapsed = _hasFrameTimestamp
+                ? timestamp.TotalSeconds - _lastFrameSeconds
+                : Stopwatch.GetElapsedTime(_lastTickTimestamp).TotalSeconds;
+            _hasFrameTimestamp = true;
+            _lastFrameSeconds = timestamp.TotalSeconds;
+            if (elapsed < 0.0)
+            {
+                elapsed = 0.0;
+            }
+
             if (!IsApplicable())
             {
                 StopAnimation();
@@ -263,34 +288,36 @@ public static class EditorSmoothScrollBehavior
             _state.ClampTarget(maximum);
             _state.Offset = _scrollViewer.Offset;
             var next = _state.Advance(elapsed, out var active);
-            if (!active)
+            _isAnimating = active;
+
+            if (!SmoothScrollState.NearlyEquals(next, _scrollViewer.Offset, 0.001))
             {
-                _timer.Stop();
+                _applyingOffset = true;
+                try
+                {
+                    _scrollViewer.SetCurrentValue(ScrollViewer.OffsetProperty, next);
+                }
+                finally
+                {
+                    _applyingOffset = false;
+                }
             }
 
-            if (SmoothScrollState.NearlyEquals(next, _scrollViewer.Offset, 0.001))
+            if (_isAnimating)
             {
-                return;
+                ScheduleFrame();
             }
-
-            _applyingOffset = true;
-            try
+            else
             {
-                _scrollViewer.SetCurrentValue(ScrollViewer.OffsetProperty, next);
-            }
-            finally
-            {
-                _applyingOffset = false;
+                _hasFrameTimestamp = false;
+                _state.Reset(_scrollViewer.Offset);
             }
         }
 
         private void StopAnimation()
         {
-            if (_timer.IsEnabled)
-            {
-                _timer.Stop();
-            }
-
+            _isAnimating = false;
+            _hasFrameTimestamp = false;
             _state.Reset(_scrollViewer.Offset);
         }
 

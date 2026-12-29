@@ -47,7 +47,7 @@
                     Cursor="SizeWestEast" />
 
       <DockPanel Grid.Column="2">
-        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <ScrollViewer Classes="smooth-scroll" HorizontalScrollBarVisibility="Disabled">
           <ItemsControl ItemsSource="{Binding Details}">
             <ItemsControl.ItemTemplate>
               <DataTemplate x:DataType="viewmodels:ArscDetailRow">

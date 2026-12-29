@@ -27,7 +27,7 @@
             <Setter Property="Opacity" Value="0.5" />
         </Style>
     </UserControl.Styles>
-    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" AllowAutoHide="True">
+    <ScrollViewer Classes="smooth-scroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled" AllowAutoHide="True">
         <Grid Name="CompositionLayout" ColumnDefinitions="1.2*,13,2.8*" Margin="0,0,12,0">
             <Grid Name="ImagePane" RowDefinitions="*,Auto" RowSpacing="8">
                 <Grid Name="ImageCompositionContent" RowDefinitions="Auto,Auto,*,Auto" RowSpacing="8">
@@ -45,7 +45,7 @@
                                    ToolTip.Tip="{DynamicResource Delivery_TotalImageSizeHint}"
                                    AutomationProperties.Name="{DynamicResource Delivery_TotalImageSize}" />
                     </Grid>
-                    <ScrollViewer Name="OrderedImagesScroll" Grid.Row="2" HorizontalScrollBarVisibility="Auto"
+                    <ScrollViewer Classes="smooth-scroll" Name="OrderedImagesScroll" Grid.Row="2" HorizontalScrollBarVisibility="Auto"
                                   VerticalScrollBarVisibility="Disabled" AllowAutoHide="True">
                         <Grid Name="OrderedImagesColumns" RowDefinitions="Auto,*" Grid.IsSharedSizeScope="True"
                               MinWidth="{Binding #OrderedImagesScroll.Viewport.Width}">

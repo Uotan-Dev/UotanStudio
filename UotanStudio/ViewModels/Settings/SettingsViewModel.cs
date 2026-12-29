@@ -219,14 +219,8 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
     private Task StopHdcServerAsync(CancellationToken cancellationToken)
         => StopServerAsync(ServerStopTarget.Hdc, App.DeviceMonitor.StopHdcServerAsync, cancellationToken);
 
-    /// <summary>How long the outcome of a stop action stays visible before it is cleared automatically.
-    /// <para>停止操作的结果在自动清除前保持可见的时长。</para>
-    /// </summary>
     private static readonly TimeSpan ServerActionStatusLifetime = TimeSpan.FromSeconds(10);
 
-    /// <summary>Protocol whose server is being stopped, used to route the inline status text.
-    /// <para>被停止服务器的协议，用于定位对应的行内状态文字。</para>
-    /// </summary>
     private enum ServerStopTarget
     {
         Adb,
@@ -333,14 +327,29 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
     [RelayCommand]
     private async Task RefreshCommunicationStatusAsync(CancellationToken cancellationToken)
     {
-        var adb = ProbeServerStatusAsync(Comm.DeviceCommunicationConfiguration.ProbeAdbServerAsync, cancellationToken);
-        var hdc = ProbeServerStatusAsync(Comm.DeviceCommunicationConfiguration.ProbeHdcServerAsync, cancellationToken);
-        await Task.WhenAll(adb, hdc);
-        _adbServerStatusKey = await adb;
-        _hdcServerStatusKey = await hdc;
-        OnPropertyChanged(nameof(AdbServerStatus));
-        OnPropertyChanged(nameof(HdcServerStatus));
-        OnPropertyChanged(nameof(FileAssociationSortLabel));
+        try
+        {
+            var adb = Task.Run(
+                () => ProbeServerStatusAsync(Comm.DeviceCommunicationConfiguration.ProbeAdbServerAsync, cancellationToken),
+                cancellationToken);
+            var hdc = Task.Run(
+                () => ProbeServerStatusAsync(Comm.DeviceCommunicationConfiguration.ProbeHdcServerAsync, cancellationToken),
+                cancellationToken);
+            await Task.WhenAll(adb, hdc);
+            if (cancellationToken.IsCancellationRequested)
+            {
+                return;
+            }
+
+            _adbServerStatusKey = await adb;
+            _hdcServerStatusKey = await hdc;
+            OnPropertyChanged(nameof(AdbServerStatus));
+            OnPropertyChanged(nameof(HdcServerStatus));
+            OnPropertyChanged(nameof(FileAssociationSortLabel));
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+        }
     }
 
     private static async Task<string> ProbeServerStatusAsync(Func<CancellationToken, Task<bool>> probe, CancellationToken cancellationToken)
@@ -360,6 +369,12 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
     /// </summary>
     [ObservableProperty]
     private string _readbackSkipPartitions = FlashProtocolCatalog.DefaultReadbackSkipPartitions;
+
+    /// <summary>Whether to show advanced flashing settings.<para>是否显示烧录高级设置。</para></summary>
+    [ObservableProperty]
+    private bool _flashExpertMode;
+
+    partial void OnFlashExpertModeChanged(bool value) => DebouncedSaveSettings();
 
     partial void OnReadbackSkipPartitionsChanged(string value)
     {
@@ -725,7 +740,7 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
     /// The application settings instance to load from.
     /// <para>要加载的应用程序设置实例。</para>
     /// </param>
-    /// <param name="applyLanguage">Whether the loaded language still needs to be applied.</param>
+    /// <param name="applyLanguage">Whether the loaded language still needs to be applied. <para>是否需要应用已加载的语言。</para></param>
     private void InitializeFromAppSettings(AppSettings settings, bool applyLanguage = true)
     {
         _loading = true;
@@ -743,6 +758,7 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
             AutoSave = settings.AutoSave;
             DebugMode = settings.DebugMode;
             AutoCheckUpdates = settings.AutoCheckUpdates;
+            FlashExpertMode = settings.FlashExpertMode;
             ReadbackSkipPartitions = settings.FlashReadbackSkipPartitions;
 
             FlashProtocolDisplayItems.Clear();
@@ -883,6 +899,7 @@ public partial class SettingsViewModel : ViewModelBase, IDisposable
         _appSettings.DebugMode = DebugMode;
         _appSettings.AutoCheckUpdates = AutoCheckUpdates;
         _appSettings.ErofsRebuildOptimization = ErofsRebuildOptimization;
+        _appSettings.FlashExpertMode = FlashExpertMode;
         _appSettings.FlashReadbackSkipPartitions = ReadbackSkipPartitions;
         _appSettings.FlashProtocolDisplay = [.. FlashProtocolDisplayItems.Select(item => item.ToPreference())];
         _appSettings.BottomBarDisplay = [.. BottomBarDisplayItems.Select(item => item.ToPreference())];
