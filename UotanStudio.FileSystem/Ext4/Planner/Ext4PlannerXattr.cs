@@ -4,8 +4,6 @@ using UotanStudio.Hash.Crc32c;
 
 namespace UotanStudio.FileSystem.Ext4.Planner;
 
-/// <summary>One extended attribute in memory.
-/// <para>内存中的一条扩展属性。</para></summary>
 internal sealed class Ext4PlannerXattrEntry
 {
     internal required string Name { get; init; }
@@ -16,11 +14,6 @@ internal sealed class Ext4PlannerXattrEntry
     internal uint EaInodeHash { get; init; }
 }
 
-/// <summary>
-/// Inode extended-attribute handle: inline inode attributes, external attribute blocks, dedicated
-/// value inodes, name-index ordering, duplicate updates and metadata checksums.
-/// <para>inode 扩展属性句柄：inode 内联属性、外部属性块、专用值 inode、名称索引排序、重复更新与元数据校验和。</para>
-/// </summary>
 internal sealed class Ext4PlannerXattrHandle
 {
     internal const uint Magic = 0xEA020000;

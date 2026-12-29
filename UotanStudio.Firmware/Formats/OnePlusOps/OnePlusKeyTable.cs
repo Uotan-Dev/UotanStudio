@@ -1,19 +1,5 @@
 namespace UotanStudio.Firmware.Formats.OnePlusOps;
 
-/// <summary>
-/// Table of known OnePlus OPS decryption artefacts.  Not every entry is an AES
-/// key: index 0 is a 16-byte AES key, while indices 1–3 are 62-byte MBox data
-/// blobs used by a different (non-AES) decryption path.  Callers that need an
-/// AES key should use <see cref="GetAesKey"/> / <see cref="AesKeyCount"/>; callers
-/// that need the raw MBox data should use <see cref="GetMBoxData"/> /
-/// <see cref="MBoxDataCount"/>.  The <see cref="GetKey"/> /
-/// <see cref="GetAllKeys"/> accessors return all entries unchanged for
-/// compatibility with the SBox-based stream cipher path.
-/// <para>已知 OnePlus OPS 解密 artefact 表。并非每条都是 AES 密钥：索引 0 为 16 字节
-/// AES 密钥，索引 1–3 为 62 字节 MBox 数据（由另一非 AES 解密路径使用）。需要 AES 密钥
-/// 的调用方应使用 <see cref="GetAesKey"/> / <see cref="AesKeyCount"/>；需要原始 MBox
-/// 数据的调用方应使用 <see cref="GetMBoxData"/> / <see cref="MBoxDataCount"/>。</para>
-/// </summary>
 internal static class OnePlusKeyTable
 {
     private static readonly byte[][] Keys =

@@ -2,15 +2,6 @@ using System.Text.RegularExpressions;
 
 namespace UotanStudio.FileSystem.Erofs.Planner;
 
-/// <summary>
-/// Compiled image-relative inclusion rules for the EROFS writer. When at least one rule is present, an entry is kept
-/// only when its image path matches a literal rule, lies beneath a literal directory rule, matches a regular
-/// expression, or is an ancestor directory needed to reach a kept entry. Exclusions are applied before inclusion, so
-/// an excluded path is never resurrected by an include rule.
-/// <para>EROFS 写入方的镜像内相对路径包含规则。存在至少一条规则时，条目只有在其镜像路径命中字面规则、位于字面目录规则
-/// 之下、命中正则表达式，或是到达保留条目所必需的祖先目录时才保留。排除在包含之前应用，因此被排除的路径绝不会被包含
-/// 规则恢复。</para>
-/// </summary>
 internal sealed class ErofsInclusions
 {
     private readonly string[] literalPaths;
@@ -85,7 +76,6 @@ internal sealed class ErofsInclusions
         this.problemParameter = problemParameter;
     }
 
-    /// <summary>Whether any usable rule was supplied. <para>是否提供了任何可用规则。</para></summary>
     internal bool HasRules => literalPaths.Length != 0 || regexes.Length != 0;
 
     /// <summary>Reports whether one image-relative path itself matches an include rule or lies beneath a literal

@@ -4,10 +4,6 @@ using UotanStudio.Archive.Models;
 
 namespace UotanStudio.Firmware.Formats.Cpio;
 
-/// <summary>
-/// Mutable operations for ramdisk CPIO archives, backed by the shared archive model.
-/// <para>基于共享归档模型提供 ramdisk CPIO 的可变操作。</para>
-/// </summary>
 internal sealed class CpioArchiveEditor
 {
     private readonly CpioArchive _archive = new();

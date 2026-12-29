@@ -3,20 +3,6 @@ using System.Text;
 
 namespace UotanStudio.FileSystem.Erofs.Planner;
 
-/// <summary>
-/// One registered extended attribute: the key/value bytes every path carrying it shares, plus
-/// bookkeeping (two hashes, two lengths, the reference count, the resolved short/long
-/// prefix and the assigned shared-area slot).
-/// <para>一条已登记的扩展属性：每个携带它的路径共享的键值字节，以及记账字段
-/// （两个哈希、两个长度、引用计数、解析出的短/长前缀与已分配的共享区槽位）。</para>
-/// </summary>
-/// <remarks>
-/// The buffer is the key/value layout verbatim: the key bytes, the fixed NUL terminator after them, and the
-/// value bytes. Every size and byte copy in this module is derived from those two lengths, so the buffer is
-/// never re-encoded.
-/// <para>缓冲区与键值布局逐字一致：键字节、键后固定的 NUL 终止符，以及值字节。
-/// 本模块的每个尺寸与字节拷贝都由这两个长度推导，因此缓冲区不会再被重新编码。</para>
-/// </remarks>
 internal sealed class ErofsXattrItem
 {
     /// <summary>Creates an item over an immutable key/value buffer.
@@ -39,76 +25,36 @@ internal sealed class ErofsXattrItem
         Count = 1;
     }
 
-    /// <summary>Key bytes, one NUL byte and the value bytes (<c>item-&gt;kvbuf</c>).
-    /// <para>键字节、一个 NUL 字节与值字节（<c>item-&gt;kvbuf</c>）。</para></summary>
     internal byte[] KeyValue { get; }
 
-    /// <summary>Key length without its NUL terminator (<c>item-&gt;len[0]</c>).
-    /// <para>不含 NUL 终止符的键长度（<c>item-&gt;len[0]</c>）。</para></summary>
     internal uint KeyLength { get; }
 
-    /// <summary>Value length (<c>item-&gt;len[1]</c>). <para>值长度（<c>item-&gt;len[1]</c>）。</para></summary>
     internal uint ValueLength { get; }
 
-    /// <summary>BKDR hash of the key bytes (<c>item-&gt;hash[0]</c>).
-    /// <para>键字节的 BKDR 哈希（<c>item-&gt;hash[0]</c>）。</para></summary>
     internal uint KeyHash { get; }
 
-    /// <summary>BKDR hash of the value bytes (<c>item-&gt;hash[1]</c>).
-    /// <para>值字节的 BKDR 哈希（<c>item-&gt;hash[1]</c>）。</para></summary>
     internal uint ValueHash { get; }
 
-    /// <summary>Number of paths that registered this attribute (<c>item-&gt;count</c>). The shared-area rule
-    /// only compares it with <c>inlinexattr_tolerance</c>; decrementing it as inodes consume the item releases
-    /// memory and changes no byte.
-    /// <para>登记该属性的路径数（<c>item-&gt;count</c>）。共享区规则只把它与 <c>inlinexattr_tolerance</c> 比较；
-    /// inode 消费该条目时递减它只释放内存，不改变任何字节。</para></summary>
     internal uint Count { get; set; }
 
-    /// <summary>Four-byte slot of this attribute inside the shared xattr area (<c>item-&gt;shared_xattr_id</c>),
-    /// or <c>-1</c> while the attribute is not shared. <para>该属性在共享 xattr 区内的四字节槽位
-    /// （<c>item-&gt;shared_xattr_id</c>）；尚未共享时为 <c>-1</c>。</para></summary>
     internal int SharedXattrId { get; set; } = -1;
 
-    /// <summary>On-disk <c>e_name_index</c> the entry is written with (<c>item-&gt;prefix</c>): a built-in
-    /// prefix index, or <c>0x80 | table position</c> for a long prefix.
-    /// <para>写出条目时使用的盘上 <c>e_name_index</c>（<c>item-&gt;prefix</c>）：内置前缀索引，或长前缀的
-    /// <c>0x80 | 表内位置</c>。</para></summary>
     internal uint Prefix { get; set; }
 
-    /// <summary>Built-in prefix index the name matched (<c>item-&gt;base_index</c>), or zero for the hidden
-    /// namespace that carries no built-in prefix. Also the seed offset of the name filter.
-    /// <para>名称命中的内置前缀索引（<c>item-&gt;base_index</c>）；未命中任何内置前缀的内部隐藏命名空间为零。
-    /// 它同时是名称过滤器的种子偏移。</para></summary>
     internal uint BaseIndex { get; set; }
 
-    /// <summary>Bytes of the prefix that are not stored with the entry: the built-in prefix length, or the
-    /// whole long prefix when one matched.
-    /// <para>不随条目存储的前缀字节数：内置前缀长度，或命中长前缀时的整个长前缀长度。</para></summary>
     internal uint PrefixLength { get; set; }
 
-    /// <summary>Size of the key/value buffer.
-    /// <para>键值缓冲区的大小。</para></summary>
     internal uint KeyValueSize => KeyLength + 1 + ValueLength;
 
-    /// <summary>Key bytes without the NUL terminator. <para>不含 NUL 终止符的键字节。</para></summary>
     internal ReadOnlySpan<byte> Key => KeyValue.AsSpan(0, (int)KeyLength);
 
-    /// <summary>Name bytes stored with the entry, i.e. the key minus its prefix.
-    /// <para>随条目存储的名称字节，即去掉前缀后的键。</para></summary>
     internal ReadOnlySpan<byte> StoredName
         => KeyValue.AsSpan((int)PrefixLength, (int)(KeyLength - PrefixLength));
 
-    /// <summary>Value bytes. <para>值字节。</para></summary>
     internal ReadOnlySpan<byte> Value => KeyValue.AsSpan((int)KeyLength + 1, (int)ValueLength);
 }
 
-/// <summary>
-/// One registered long name prefix (<c>struct ea_type_node</c>): the prefix text, the table position it owns
-/// and the built-in prefix it extends.
-/// <para>一条已登记的长名称前缀（<c>struct ea_type_node</c>）：前缀文本、它占用的表内位置，以及它所扩展的
-/// 内置前缀。</para>
-/// </summary>
 internal sealed class ErofsXattrPrefix
 {
     /// <summary>Creates a registered prefix.
@@ -130,58 +76,27 @@ internal sealed class ErofsXattrPrefix
         BaseLength = baseLength;
     }
 
-    /// <summary>Whole prefix text in its on-disk encoding.
-    /// <para>按盘上编码的完整前缀文本。</para></summary>
     internal byte[] TextBytes { get; }
 
-    /// <summary>On-disk name index, <c>0x80 | table position</c>.
-    /// <para>盘上名称索引，即 <c>0x80 | 表内位置</c>。</para></summary>
     internal uint Index { get; }
 
-    /// <summary>Built-in prefix index the text starts with, or zero for the hidden namespace.
-    /// <para>文本开头命中的内置前缀索引；内部隐藏命名空间为零。</para></summary>
     internal uint BaseIndex { get; }
 
-    /// <summary>Bytes of the built-in prefix that the table record does not repeat.
-    /// <para>表记录不再重复的内置前缀字节数。</para></summary>
     internal uint BaseLength { get; }
 
-    /// <summary>Infix stored by the table record: the prefix text after its built-in prefix
-    /// (<c>tnode-&gt;type.prefix + tnode-&gt;base_len</c>).
-    /// <para>表记录存储的 infix：前缀文本去掉内置前缀后的部分
-    /// （<c>tnode-&gt;type.prefix + tnode-&gt;base_len</c>）。</para></summary>
     internal ReadOnlySpan<byte> Infix => TextBytes.AsSpan((int)BaseLength);
 }
 
-/// <summary>
-/// The image-wide extended-attribute registry: a size-bucketed table of every registered attribute that makes equal
-/// key/value pairs one object, and the ordered long name prefixes the on-disk table exports.
-/// <para>镜像级扩展属性登记表：一张按大小分桶的登记表，让相同的键值对归并为同一个对象；外加盘上表按序导出的
-/// 长名称前缀。</para>
-/// </summary>
 internal sealed class ErofsXattrManager
 {
-    /// <summary>Number of hash buckets (<c>1 &lt;&lt; 14</c>).
-    /// <para>哈希桶数量（<c>1 &lt;&lt; 14</c>）。</para></summary>
     internal const int BucketCount = 1 << 14;
 
-    /// <summary>Multiplier of the BKDR hash (131313).
-    /// <para>BKDR 哈希的乘数（131313）。</para></summary>
     private const uint HashSeed = 131313;
 
-    /// <summary>Bit that marks a long-prefix name index.
-    /// <para>标记长前缀名称索引的位。</para></summary>
     internal const uint LongPrefixFlag = 0x80;
 
-    /// <summary>Longest long-prefix table the seven-bit index allows (<c>0x7f + 1</c>).
-    /// <para>七位索引允许的最长前缀表长度（<c>0x7f + 1</c>）。</para></summary>
     internal const int MaxPrefixCount = 0x80;
 
-    /// <summary>The built-in prefix table, indexed by the entry's name index. Slot zero is the empty
-    /// namespace and slot five (Lustre) is empty, so neither is matched by <see cref="MatchDefaultPrefix"/>.
-    /// <para>内置前缀表，按条目的名称索引索引。槽 0 是空命名空间，槽 5（Lustre）为空，二者都不会被
-    /// <see cref="MatchDefaultPrefix"/> 命中。</para>
-    /// </summary>
     private static readonly byte[][] DefaultPrefixes =
     [
         [],
@@ -197,10 +112,6 @@ internal sealed class ErofsXattrManager
 
     private readonly List<ErofsXattrPrefix> _namePrefixes = [];
 
-    /// <summary>Long name prefixes in registration order (<c>ea_name_prefixes</c>); the table position of each
-    /// element is its <c>0x80 | position</c> name index.
-    /// <para>按登记顺序排列的长名称前缀（<c>ea_name_prefixes</c>）；每个元素在表中的位置即其
-    /// <c>0x80 | 位置</c> 名称索引。</para></summary>
     internal IReadOnlyList<ErofsXattrPrefix> NamePrefixes => _namePrefixes;
 
     /// <summary>Length in bytes of one entry of the built-in prefix table, which is what the name filter
@@ -420,41 +331,20 @@ internal sealed class ErofsXattrManager
     }
 }
 
-/// <summary>
-/// On-disk sizes and byte writers of the extended-attribute area:
-/// the twelve-byte ibody header, the four-byte entry header and the four-byte
-/// alignment both the entries and the shared area use.
-/// <para>扩展属性区的盘上尺寸与字节写出：十二字节的 ibody 头部、四字节的
-/// 条目头，以及条目与共享区共同使用的四字节对齐。</para>
-/// </summary>
 internal static class ErofsXattrFormat
 {
-    /// <summary>Size of <c>struct erofs_xattr_ibody_header</c>, the inline body header.
-    /// <para><c>struct erofs_xattr_ibody_header</c> 的大小，即内联体头部。</para></summary>
     internal const int IbodyHeaderSize = 12;
 
-    /// <summary>Size of <c>struct erofs_xattr_entry</c>, which is also the alignment unit of xattr entries.
-    /// <para><c>struct erofs_xattr_entry</c> 的大小，同时也是 xattr 条目的对齐单位。</para></summary>
     internal const int EntrySize = 4;
 
-    /// <summary>Largest number of shared ids one ibody header can declare (255).
-    /// <para>单个 ibody 头部能声明的共享 id 数量上限（255）。</para></summary>
     internal const int MaxSharedCount = byte.MaxValue;
 
-    /// <summary>Seed of the name filter.
-    /// <para>名称过滤器的种子。</para></summary>
     internal const uint FilterSeed = 0x25BBE08F;
 
-    /// <summary>Bit count of the name filter.
-    /// <para>名称过滤器的位数。</para></summary>
     internal const int FilterBits = 32;
 
-    /// <summary>Mask that maps a hash onto one filter bit (the filter bit count minus one).
-    /// <para>把哈希映射到单个过滤位的掩码（过滤器位数减一）。</para></summary>
     internal const int FilterMask = FilterBits - 1;
 
-    /// <summary>The overflow status, returned for a table field wider than its on-disk width.
-    /// <para>溢出状态；本模块在表字段宽于其盘上宽度时返回它。</para></summary>
     internal const int StatusOverflow = -75;
 
     /// <summary>Rounds a position up to the next entry boundary (<c>EROFS_XATTR_ALIGN()</c>).

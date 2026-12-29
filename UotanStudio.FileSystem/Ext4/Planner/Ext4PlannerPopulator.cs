@@ -7,12 +7,10 @@ using UotanStudio.FileSystem.Metadata;
 
 namespace UotanStudio.FileSystem.Ext4.Planner;
 
-/// <summary>Host source entry metadata used by the populate layer. <para>填充层使用的宿主源条目元数据。</para></summary>
 internal sealed class Ext4PlannerSourceEntry
 {
     internal required string FullPath { get; init; }
     internal required string Name { get; init; }
-    /// <summary>POSIX <c>st_mode</c> type and permission bits. <para>POSIX <c>st_mode</c> 类型与权限位。</para></summary>
     internal required uint Mode { get; init; }
     internal uint Uid { get; init; }
     internal uint Gid { get; init; }
@@ -31,7 +29,6 @@ internal sealed class Ext4PlannerSourceEntry
     internal string? SymlinkTarget { get; init; }
 }
 
-/// <summary>Source tree provider consumed by the populate layer. <para>填充层消费的源目录树提供者。</para></summary>
 internal interface IExt4PlannerSourceProvider
 {
     /// <summary>Enumerates direct children of <paramref name="directoryPath"/> without following symlinks. <para>枚举 <paramref name="directoryPath"/> 的直接子项且不跟随符号链接。</para></summary>
@@ -47,7 +44,6 @@ internal interface IExt4PlannerSourceProvider
     internal IReadOnlyDictionary<string, byte[]> ReadExtendedAttributes(Ext4PlannerSourceEntry entry);
 }
 
-/// <summary>Windows and cross-platform host provider backed by <see cref="System.IO"/>. <para>基于 <see cref="System.IO"/> 的宿主源提供者。</para></summary>
 internal sealed partial class Ext4PlannerHostSourceProvider : IExt4PlannerSourceProvider
 {
     internal static readonly Ext4PlannerHostSourceProvider Instance = new();
@@ -281,60 +277,39 @@ internal sealed partial class Ext4PlannerHostSourceProvider : IExt4PlannerSource
     }
 }
 
-/// <summary>Inputs of one populate plus configure-stage run. <para>一次填充与配置阶段运行的输入。</para></summary>
 internal sealed class Ext4PlannerPopulateRequest
 {
-    /// <summary>Source directory passed with <c>-f</c>; <see langword="null"/> skips populate. <para><c>-f</c> 指定的源目录；<see langword="null"/> 时跳过填充。</para></summary>
     internal string? SourceDirectory { get; init; }
 
-    /// <summary>Mount point passed with <c>-a</c>; defaults to <c>"/"</c>. <para><c>-a</c> 指定的挂载点；默认 <c>"/"</c>。</para></summary>
     internal string MountPoint { get; init; } = "/";
 
-    /// <summary>Path to the canned <c>fs_config</c> file passed with <c>-C</c>. <para><c>-C</c> 指定的 canned <c>fs_config</c> 文件路径。</para></summary>
     internal string? FsConfigPath { get; init; }
 
-    /// <summary>Preloaded <c>fs_config</c> table that takes precedence over <see cref="FsConfigPath"/>. <para>预加载的 <c>fs_config</c> 表，优先于 <see cref="FsConfigPath"/>。</para></summary>
     internal Ext4PlannerFsConfig? FsConfig { get; init; }
 
-    /// <summary>Comma-separated SELinux file-context paths; <see langword="null"/> writes no labels. <para>逗号分隔的 SELinux file_contexts 路径；<see langword="null"/> 表示不写标签。</para></summary>
     internal string? FileContextsPath { get; init; }
 
-    /// <summary>Product output path passed with <c>-p</c>. <para><c>-p</c> 指定的 product out 路径。</para></summary>
     internal string? ProductOut { get; init; }
 
-    /// <summary>Fixed timestamp passed with <c>-T</c>; <c>-1</c> selects source mtimes. <para><c>-T</c> 指定的固定时间戳；<c>-1</c> 表示使用源文件 mtime。</para></summary>
     internal long FixedTime { get; init; } = -1;
 
-    /// <summary>Whether to run the configure pass. <para>是否运行配置阶段。</para></summary>
     internal bool AndroidConfigure { get; init; } = true;
 
-    /// <summary>Whether readable host extended attributes are copied into inodes. <para>是否把宿主可读扩展属性复制到 inode。</para></summary>
     internal bool CopyHostExtendedAttributes { get; init; } = true;
 
-    /// <summary>Optional source provider override; defaults to the host filesystem. <para>可选的源提供者覆盖；默认使用宿主文件系统。</para></summary>
     internal IExt4PlannerSourceProvider? SourceProvider { get; init; }
 
-    /// <summary>Cancellation token observed throughout populate and configure. <para>在填充与配置过程中观察的取消令牌。</para></summary>
     internal CancellationToken CancellationToken { get; init; }
 
-    /// <summary>Source-root-relative paths skipped by populate; a directory entry skips its whole subtree. <para>填充时跳过的相对源根路径；目录条目会跳过整棵子树。</para></summary>
     internal IReadOnlySet<string>? ExcludePaths { get; init; }
 
-    /// <summary>Per-image-path extended attributes injected after populate and configure. <para>填充与配置后按镜像路径注入的扩展属性。</para></summary>
     internal IReadOnlyDictionary<string, IReadOnlyDictionary<string, byte[]>>? FileXattrs { get; init; }
 
-    /// <summary>Per-image-path inode metadata injected after populate and configure. <para>填充与配置后按镜像路径注入的 inode 元数据。</para></summary>
     internal IReadOnlyDictionary<string, UotanStudio.FileSystem.Metadata.FileSystemInodeMetadata>? FileMetadata { get; init; }
 
-    /// <summary>Host-relative path to image-relative path mapping for entries whose extracted host name was renamed. <para>解包时宿主名被改写的条目所用的宿主机相对路径到镜像相对路径映射。</para></summary>
     internal IReadOnlyDictionary<string, string>? RenamedHostPaths { get; init; }
 }
 
-/// <summary>
-/// Source tree populate and configure passes: traversal, directory/symlink/file/special inode creation, hardlinks,
-/// host extended-attribute copy, and the two-phase timestamp/permission/capability walk.
-/// <para>源目录树填充与配置阶段：遍历、目录/符号链接/文件/特殊 inode 创建、硬链接、宿主扩展属性复制，以及时间戳/权限/能力的两阶段遍历。</para>
-/// </summary>
 internal static class Ext4PlannerPopulator
 {
     private const int MaxDepth = 1024;

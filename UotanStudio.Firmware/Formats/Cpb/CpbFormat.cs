@@ -6,82 +6,38 @@ using UotanStudio.Hash.CpbCrc16;
 
 namespace UotanStudio.Firmware.Formats.Cpb;
 
-/// <summary>
-/// Field layout, header key, name sanitizing and CRC-16 decoding for Coolpad CPB containers.
-/// <para>酷派 CPB 容器的字段布局、头部密钥、名称净化与 CRC-16 解码。</para>
-/// </summary>
-/// <remarks>
-/// A CPB container is one 552-byte header followed by <see cref="ImageHeaderSize"/>-byte image headers and the
-/// image payloads they describe. The recorded offset and size of every image are stored obfuscated with a key
-/// derived from the header's own correction words, and every checksum is a CRC-16 accumulated over the raw
-/// header bytes.
-/// <para>CPB 容器由一个 552 字节头、若干 <see cref="ImageHeaderSize"/> 字节的镜像头以及其描述的镜像负载组成。
-/// 每个镜像记录的偏移与长度都用一个由头部自身校正字推导出的密钥混淆存储，各校验和则是按原始头部字节累加的 CRC-16。</para>
-/// </remarks>
 internal static class CpbFormat
 {
-    /// <summary>Size of the container header in bytes.
-    /// <para>容器头的字节长度。</para></summary>
     internal const int HeaderSize = 552;
 
-    /// <summary>Size of one image header in bytes.
-    /// <para>单个镜像头的字节长度。</para></summary>
     internal const int ImageHeaderSize = 76;
 
-    /// <summary>Length of the NUL-padded image file name inside an image header.
-    /// <para>镜像头内以 NUL 填充的镜像文件名长度。</para></summary>
     internal const int ImageNameLength = 64;
 
-    /// <summary>Upper bound on the image count accepted from one container.
-    /// <para>单个容器允许的镜像数量上限。</para></summary>
     internal const int MaximumImageCount = 4096;
 
-    /// <summary>Container magic: <c>CP</c> followed by the supported major and minor version bytes.
-    /// <para>容器魔数：<c>CP</c> 加受支持的主、次版本字节。</para></summary>
     internal static ReadOnlySpan<byte> Magic => [(byte)'C', (byte)'P', 0x01, 0x07];
 
-    /// <summary>Offset of the correction words used by the header key.
-    /// <para>头部密钥所用校正字的偏移。</para></summary>
     private const int CorrectionOffset = 4;
 
-    /// <summary>Offset of the hardware version string.
-    /// <para>硬件版本号字符串的偏移。</para></summary>
     private const int HardwareVersionOffset = 80;
 
-    /// <summary>Offset of the ROM version string.
-    /// <para>ROM 版本号字符串的偏移。</para></summary>
     private const int VersionOffset = 96;
 
-    /// <summary>Offset of the ROM source string.
-    /// <para>ROM 来源字符串的偏移。</para></summary>
     private const int RomFromOffset = 160;
 
-    /// <summary>Length of the ROM source string.
-    /// <para>ROM 来源字符串的长度。</para></summary>
     private const int RomFromLength = 256;
 
-    /// <summary>Offset of the model string.
-    /// <para>机型字符串的偏移。</para></summary>
     private const int ModelOffset = 48;
 
-    /// <summary>Length of the model string.
-    /// <para>机型字符串的长度。</para></summary>
     private const int ModelLength = 32;
 
-    /// <summary>Length of the hardware version string.
-    /// <para>硬件版本号字符串的长度。</para></summary>
     private const int HardwareVersionLength = 16;
 
-    /// <summary>Length of the ROM version string.
-    /// <para>ROM 版本号字符串的长度。</para></summary>
     private const int VersionLength = 64;
 
-    /// <summary>Offset of the image-header end position.
-    /// <para>镜像头结束位置的偏移。</para></summary>
     private const int ImageHeaderEndOffset = 416;
 
-    /// <summary>Offset of the container checksum.
-    /// <para>容器校验和的偏移。</para></summary>
     private const int ChecksumOffset = 548;
 
     /// <summary>Decodes one stored image offset or size.
@@ -280,29 +236,6 @@ internal static class CpbFormat
     }
 }
 
-/// <summary>Decoded CPB container header.
-/// <para>解码后的 CPB 容器头。</para>
-/// </summary>
-/// <param name="VersionMajor">Container major version byte.
-/// <para>容器主版本字节。</para></param>
-/// <param name="VersionMinor">Container minor version byte.
-/// <para>容器次版本字节。</para></param>
-/// <param name="Model">Device model the package targets; empty when not recorded.
-/// <para>包适用的机型；未记录时为空。</para></param>
-/// <param name="HardwareVersion">Hardware revision the package targets; empty when not recorded.
-/// <para>包适用的硬件版本；未记录时为空。</para></param>
-/// <param name="Version">ROM version string; empty when not recorded.
-/// <para>ROM 版本号字符串；未记录时为空。</para></param>
-/// <param name="RomFrom">ROM source string; empty when not recorded.
-/// <para>ROM 来源字符串；未记录时为空。</para></param>
-/// <param name="ImageHeaderEndPosition">Byte offset where the image header table ends; also the first payload byte.
-/// <para>镜像头表结束的字节偏移；也是第一个负载字节的位置。</para></param>
-/// <param name="CheckSum">Checksum stored in the header.
-/// <para>头部存储的校验和。</para></param>
-/// <param name="ComputedCheckSum">Checksum recomputed from the header and image headers.
-/// <para>由头部与镜像头重新计算的校验和。</para></param>
-/// <param name="CheckSumMatches">Whether the stored checksum matches the recomputed value, fully or in its low 16 bits.
-/// <para>存储的校验和是否与重算值一致（完整一致或低 16 位一致）。</para></param>
 internal sealed record CpbHeader(
     int VersionMajor,
     int VersionMinor,
@@ -323,26 +256,6 @@ internal sealed record CpbHeader(
         VersionMinor.ToString(System.Globalization.CultureInfo.InvariantCulture);
 }
 
-/// <summary>One image declared by a CPB container.
-/// <para>CPB 容器声明的一个镜像。</para>
-/// </summary>
-/// <param name="Index">Zero-based position inside the image header table.
-/// <para>镜像头表内从零开始的位置。</para></param>
-/// <param name="Name">Sanitized file name safe to write inside the output directory.
-/// <para>可安全写入输出目录的文件名。</para></param>
-/// <param name="Offset">Decoded absolute byte offset of the payload.
-/// <para>解码后的负载绝对字节偏移。</para></param>
-/// <param name="Size">Decoded payload length in bytes; <c>0</c> means the entry carries no data.
-/// <para>解码后的负载字节长度；<c>0</c> 表示该条目不携带数据。</para></param>
-/// <param name="CheckSum">Checksum recorded for the payload.
-/// <para>该负载记录的校验和。</para></param>
 internal sealed record CpbImage(int Index, string Name, uint Offset, uint Size, uint CheckSum);
 
-/// <summary>Decoded CPB container: its header plus every declared image.
-/// <para>解码后的 CPB 容器：头部及全部声明的镜像。</para>
-/// </summary>
-/// <param name="Header">Decoded container header.
-/// <para>解码后的容器头。</para></param>
-/// <param name="Images">Images in image-header order.
-/// <para>按镜像头顺序排列的镜像。</para></param>
 internal sealed record CpbArchive(CpbHeader Header, IReadOnlyList<CpbImage> Images);

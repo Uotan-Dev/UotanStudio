@@ -6,14 +6,6 @@ using UotanStudio.Diagnostics;
 
 namespace UotanStudio.Firmware.Formats.Mtk;
 
-/// <summary>
-/// Detection, metadata reading and unpacking entry point for MediaTek firmware descriptions:
-/// YAML scatter manifests, legacy-attribute and v6 element XML scatter manifests and all-in-one
-/// download-agent containers.
-/// DA security images (DA sec) are intentionally out of scope.
-/// <para>MediaTek 固件描述的检测、元数据读取与解包入口：YAML scatter 清单、legacy 属性与 v6 元素布局的
-/// XML scatter 清单，以及 all-in-one 下载代理容器。DA sec 安全镜像刻意不在范围内。</para>
-/// </summary>
 internal sealed class MtkFormatHandler : IReadonlyFormatHandler
 {
     private const long MaximumManifestBytes = 16L * 1024 * 1024;

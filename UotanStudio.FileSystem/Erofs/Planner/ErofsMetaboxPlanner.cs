@@ -3,47 +3,21 @@ using UotanStudio.FileSystem.Erofs.Models.Inodes;
 
 namespace UotanStudio.FileSystem.Erofs.Planner;
 
-/// <summary>
-/// Switches of the metadata box and metadata zone: the subset of the importer parameters and the build options that
-/// the metadata placement rules read.
-/// <para>元数据盒与元数据区的开关：元数据放置规则所读取的导入参数与构建选项的子集。</para>
-/// </summary>
 internal sealed class ErofsMetadataPlanOptions
 {
-    /// <summary>Whether the metadata box was requested.
-    /// <para>是否请求元数据盒。</para></summary>
     internal bool Metabox { get; init; }
 
-    /// <summary>Whether the container is required even when no resident is selected.
-    /// <para>即使没有常驻 inode 也要求建立容器。</para></summary>
     internal bool MetaboxRequired { get; init; }
 
-    /// <summary>Physical cluster size of the container in filesystem blocks (<c>pclusterblks_metabox</c>).
-    /// <para>容器的物理簇大小，以文件系统块数计（<c>pclusterblks_metabox</c>）。</para></summary>
     internal int MetaboxPclusterBlocks { get; init; } = 1;
 
-    /// <summary>Codec the container is encoded with, or <see langword="null"/> for
-    /// the algorithm this build selected. <para>容器编码所用的编解码器；为
-    /// <see langword="null"/> 时取本次构建选中的算法。</para></summary>
     internal ErofsCompressionAlgorithm? MetaboxAlgorithm { get; init; }
 
-    /// <summary>Whether inode metadata lives in the metadata zone.
-    /// <para>inode 元数据是否存放于元数据区。</para></summary>
     internal bool Metazone { get; init; }
 
-    /// <summary>Whether directory data blocks also live in the metadata zone.
-    /// <para>目录数据块是否也存放于元数据区。</para></summary>
     internal bool DirectoryDataInMetazone { get; init; }
 }
 
-/// <summary>
-/// One metadata backing store. It is both the
-/// device the buffer manager pads through (<see cref="IErofsPlannerDevice"/>) and the
-/// sink the inode module writes records through (<see cref="IErofsPlannerByteSink"/>).
-/// <para>一个元数据后备存储。它既是缓冲管理器填充块所用的设备
-/// （<see cref="IErofsPlannerDevice"/>），也是 inode 模块写出记录所用的出口
-/// （<see cref="IErofsPlannerByteSink"/>）。</para>
-/// </summary>
 internal sealed class ErofsMetadataStore : IErofsPlannerDevice, IErofsPlannerByteSink, IDisposable
 {
     private readonly string _path;
@@ -62,12 +36,8 @@ internal sealed class ErofsMetadataStore : IErofsPlannerDevice, IErofsPlannerByt
             1 << 16, FileOptions.None);
     }
 
-    /// <summary>Current length of the store.
-    /// <para>存储的当前长度。</para></summary>
     internal ulong Length => (ulong)_stream.Length;
 
-    /// <summary>Seekable stream the compression module reads a container body from.
-    /// <para>压缩模块读取容器本体所用的可定位流。</para></summary>
     internal Stream Stream => _stream;
 
     /// <inheritdoc/>
@@ -202,22 +172,10 @@ internal sealed class ErofsMetadataStore : IErofsPlannerDevice, IErofsPlannerByt
     }
 }
 
-/// <summary>
-/// The metadata module of the planner. It owns two extra buffer managers whose backing stores are temporary files,
-/// so the inode module can reserve records in a container or zone instead of the image's metadata area, and it
-/// applies the placement rule that selects one of them for every inode record.
-/// <para>规划器的元数据模块。它拥有两个后备存储为临时文件的额外缓冲管理器，使 inode 模块能把记录预留进容器或
-/// 元数据区而不是镜像的元数据区；它并对每条 inode 记录应用选取其中之一来承载的放置规则。</para>
-/// </summary>
 internal sealed class ErofsMetaboxPlanner : IDisposable
 {
-    /// <summary>Value the metadata block address and metazone start block carry until the zone is placed.
-    /// <para>元数据区落位之前，元数据块地址与元数据区起始块携带的占位值。</para></summary>
     private const uint NewAddress = uint.MaxValue;
 
-    /// <summary>Permission bits of the container inode: the body file is created with
-    /// <c>0666 &amp; ~umask</c>, which is <c>0644</c> under the usual <c>022</c> umask.
-    /// <para>容器 inode 的权限位：本体文件以 <c>0666 &amp; ~umask</c> 创建，在常见的 <c>022</c> umask 下为 <c>0644</c>。</para></summary>
     private const ushort ContainerMode = 0x81A4;
 
     private readonly ErofsPlanContext _context;
@@ -245,36 +203,20 @@ internal sealed class ErofsMetaboxPlanner : IDisposable
         _options = options;
     }
 
-    /// <summary>Whether the image has a metadata zone.
-    /// <para>镜像是否拥有元数据区。</para></summary>
     internal bool HasMetazone => _metazoneManager is not null;
 
-    /// <summary>Whether the image has a metadata box.
-    /// <para>镜像是否拥有元数据盒。</para></summary>
     internal bool HasMetabox => _metaboxManager is not null;
 
-    /// <summary>Whether directory payload blocks are placed in the metadata zone.
-    /// <para>目录负载块是否放置在元数据区。</para></summary>
     internal bool DirectoryDataInMetazone => HasMetazone && _options.DirectoryDataInMetazone;
 
-    /// <summary>Nid of the container inode, decided by <see cref="FlushMetabox"/>.
-    /// <para>容器 inode 的 nid，由 <see cref="FlushMetabox"/> 决定。</para></summary>
     internal ulong MetaboxNid => _metaboxNid;
 
-    /// <summary>Byte sink of the metadata zone, for modules that must write zone-resident payloads.
-    /// <para>元数据区的字节出口，供必须写出区内负载的模块使用。</para></summary>
     internal IErofsPlannerByteSink? MetazoneSink => SinkOf(_metazoneManager);
 
-    /// <summary>Byte sink of the metadata box, for modules that must write container-resident payloads.
-    /// <para>元数据盒的字节出口，供必须写出容器内负载的模块使用。</para></summary>
     internal IErofsPlannerByteSink? MetaboxSink => SinkOf(_metaboxManager);
 
-    /// <summary>Buffer manager of the metadata zone, or <see langword="null"/>.
-    /// <para>元数据区的缓冲管理器，没有时为 <see langword="null"/>。</para></summary>
     internal ErofsBufferManager? MetazoneManager => _metazoneManager;
 
-    /// <summary>Buffer manager of the metadata box, or <see langword="null"/>.
-    /// <para>元数据盒的缓冲管理器，没有时为 <see langword="null"/>。</para></summary>
     internal ErofsBufferManager? MetaboxManager => _metaboxManager;
 
     /// <summary>Creates the two metadata managers and publishes the metadata address state, setting the

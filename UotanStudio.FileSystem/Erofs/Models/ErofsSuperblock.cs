@@ -40,11 +40,6 @@ internal sealed class ErofsSuperblock
 
     public const uint AllIncompat = (IncompatMetabox << 1) - 1;
 
-    /// <summary>Bit that marks an inode nid as resident in the METABOX container. A superblock nid slot
-    /// carrying it would make the packed inode or the metabox container reference itself, so it is rejected
-    /// where those slots are declared. <para>标记 inode nid 常驻 METABOX 容器的位。超级块的 nid 槽位携带它
-    /// 会让 packed inode 或 metabox 容器自引用，因此在声明这些槽位处拒绝。</para>
-    /// </summary>
     private const ulong MetaboxNidFlag = 1UL << 63;
 
     private const int OffsetMagic = 0;
@@ -198,25 +193,9 @@ internal sealed class ErofsSuperblock
     /// <see langword="true"/>。</para></value>
     public bool HasCompressionConfigs => (FeatureIncompat & IncompatCompressCfgs) != 0;
 
-    /// <summary>
-    /// Major component of the minimum mounting version for this image, estimated from the feature words:
-    /// the highest mounting floor among the incompat bits, raised per algorithm named in <see cref="AvailableComprAlgs"/>
-    /// once configuration records are present. Compat bits carry no mounting floor.
-    /// <para>可挂载该镜像的最低挂载版本的主版本号，估算方式取自特性字：取 incompat 位中的最高挂载下限，并在存在
-    /// 配置记录时按 <see cref="AvailableComprAlgs"/> 指名的算法逐项抬高。compat 位不含挂载下限。</para>
-    /// </summary>
-    /// <value>The major version, or zero when no floor applies.
-    /// <para>主版本号；无下限适用时为零。</para></value>
     internal int MinimumKernelMajor => ErofsFeatureTable.MinimumKernelMajor(FeatureCompat, FeatureIncompat,
         AvailableComprAlgs, HasCompressionConfigs);
 
-    /// <summary>
-    /// Minor component of the minimum mounting version for this image, paired with
-    /// <see cref="MinimumKernelMajor"/>.
-    /// <para>可挂载该镜像的最低挂载版本的次版本号，与 <see cref="MinimumKernelMajor"/> 配对。</para>
-    /// </summary>
-    /// <value>The minor version, or zero when no floor applies.
-    /// <para>次版本号；无下限适用时为零。</para></value>
     internal int MinimumKernelMinor => ErofsFeatureTable.MinimumKernelMinor(FeatureCompat, FeatureIncompat,
         AvailableComprAlgs, HasCompressionConfigs);
 

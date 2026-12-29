@@ -253,10 +253,6 @@ public static class AXmlParser
     }
 }
 
-/// <summary>
-/// Raised when an AXML buffer fails validation: bad magic, out-of-range offsets or sizes, an invalid string-pool layout, or unbalanced elements.
-/// <para>当 AXML 缓冲区校验失败时抛出：魔数错误、越界的偏移或大小、无效的字符串池布局，或元素未配平。</para>
-/// </summary>
 internal sealed class AXmlException : Exception
 {
     /// <summary>

@@ -4,12 +4,6 @@ using UotanStudio.Hash.Crc32Ieee;
 
 namespace UotanStudio.Firmware.Formats.AllwinnerCardImage;
 
-/// <summary>
-/// Bounded parser for the structured regions of an Allwinner SD-card image. Every read is bounded by the caller
-/// supplied region, every offset is validated before use, and no region is trusted to sit inside another.
-/// <para>全志 SD 卡镜像各结构化区域的有界解析器。所有读取都以调用方给出的区域为界，每个偏移在使用前校验，
-/// 且不假定任一区域包含在另一区域之内。</para>
-/// </summary>
 internal static class SunxiCardParser
 {
     /// <summary>Byte length of one <c>sunxi-package</c> item record. <para>一条 <c>sunxi-package</c> 条目记录的字节长度。</para></summary>

@@ -26,8 +26,6 @@ public sealed record KernelToolchainMetadata(
     long InputLength,
     long DecompressedLength);
 
-/// <summary>Provides bounded kernel inspection and decompression operations.
-/// <para>提供有界限制的内核检查与解压操作。</para></summary>
 internal static partial class KernelToolchainService
 {
     private const long MaximumKernelBytes = 512L * 1024 * 1024;

@@ -10,8 +10,6 @@ namespace UotanStudio.Firmware.Formats.Apk;
 /// </summary>
 public sealed class ApkSignerKeyMaterial : IDisposable
 {
-    /// <summary>Storage flags used when a user certificate has to be loaded on the running platform.<para>在运行平台上加载用户证书时使用的存储标志。</para></summary>
-    /// <value>Ephemeral key set on Windows, otherwise the default key set. <para>Windows 上为临时密钥集，其余平台为默认密钥集。</para></value>
     internal static X509KeyStorageFlags PrivateKeyStorageFlags => OperatingSystem.IsWindows()
         ? X509KeyStorageFlags.EphemeralKeySet
         : X509KeyStorageFlags.DefaultKeySet;

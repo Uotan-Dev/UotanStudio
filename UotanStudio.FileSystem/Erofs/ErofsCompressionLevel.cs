@@ -1,51 +1,21 @@
 namespace UotanStudio.FileSystem.Erofs;
 
-/// <summary>
-/// Per-codec compression level rules. The level is a codec property rather than an image-format property, so
-/// one shared range cannot describe every algorithm: LZ4HC accepts 0..12 and maps a negative request to
-/// level 9; plain LZ4 has no level axis, so the value is ignored and the fast searcher always runs at
-/// acceleration 1; MicroLZMA follows liblzma presets, where a negative value selects preset 6,
-/// 0..9 select the preset directly and 100..109 select it in extreme mode; DEFLATE accepts 0..9 with a negative
-/// value selecting level 1; and Zstandard accepts up to level 22 with any negative value passed to the
-/// engine, which clamps it to −131072 and selects the fast strategy. A level above a codec's ceiling is an
-/// error; the 10..99 MicroLZMA gap is an error because it names no preset.
-/// <para>逐编解码器的压缩等级规则。等级属于编解码器而非镜像格式属性，因此单一区间无法描述所有算法：LZ4HC 接受
-/// 0..12，负值映射到等级 9；纯 LZ4 没有等级轴，该值被忽略且快速搜索器恒以加速度 1 运行；MicroLZMA 跟随
-/// liblzma 预设，负值选择预设 6，0..9 直接选择预设，100..109 以 extreme 模式选择；DEFLATE 接受 0..9，
-/// 负值选择等级 1；Zstandard 接受至等级 22，任意负值交给引擎并由其截断到 −131072 并选择快速策略。
-/// 超过编解码器上限的等级属于错误；MicroLZMA 的 10..99 空档不指名任何预设，同样属于错误。</para>
-/// </summary>
 internal static class ErofsCompressionLevel
 {
-    /// <summary>Highest LZ4HC level.
-    /// <para>LZ4HC 的最高等级。</para></summary>
     internal const int Lz4HighCompressionBest = 12;
 
-    /// <summary>LZ4HC level a negative request resolves to (9).
-    /// <para>负请求解析出的 LZ4HC 等级（9）。</para></summary>
     internal const int Lz4HighCompressionDefault = 9;
 
-    /// <summary>Highest MicroLZMA level; 100..109 select a preset in extreme mode.
-    /// <para>MicroLZMA 的最高等级；100..109 选择 extreme 模式下的预设。</para></summary>
     internal const int LzmaBest = 109;
 
-    /// <summary>Highest DEFLATE level.<para>DEFLATE 的最高等级。</para></summary>
     internal const int DeflateBest = 9;
 
-    /// <summary>Lowest Zstandard level libzstd accepts; negative levels select the fast strategy and a more
-    /// negative value is faster and less dense.
-    /// <para>libzstd 接受的最低 Zstandard 等级；负值选择快速策略，越负越快、密度越低。</para></summary>
     internal const int ZstdLowest = -131072;
 
-    /// <summary>Highest Zstandard level.<para>Zstandard 的最高等级。</para></summary>
     internal const int ZstdBest = 22;
 
-    /// <summary>Preset a negative MicroLZMA level resolves to, matching liblzma's default preset.
-    /// <para>负的 MicroLZMA 等级解析出的预设，对应 liblzma 的默认预设。</para></summary>
     internal const int DefaultLzmaPreset = 6;
 
-    /// <summary>Highest preset index on the 0-9 liblzma scale.
-    /// <para>liblzma 0-9 预设标度的最大索引。</para></summary>
     internal const int MaximumPreset = 9;
 
     /// <summary>
@@ -138,23 +108,12 @@ internal static class ErofsCompressionLevel
         }
     }
 
-    /// <summary>MicroLZMA preset and extreme flag resolved from an EROFS level.
-    /// <para>由 EROFS 等级解析出的 MicroLZMA 预设与 extreme 标志。</para>
-    /// </summary>
-    /// <param name="Preset">Preset index on the 0-9 liblzma scale; the dictionary size is supplied separately.
-    /// <para>liblzma 0-9 标度上的预设索引；字典大小另行提供。</para></param>
-    /// <param name="Extreme">Whether the preset runs in extreme mode.
-    /// <para>预设是否以 extreme 模式运行。</para></param>
     internal readonly record struct LzmaPreset(int Preset, bool Extreme);
 
     /// <summary>
-    /// Resolves an EROFS MicroLZMA level into the liblzma preset semantics the encoder applies: a negative
-    /// level selects preset 6, 0..9 select the preset directly, and 100..109 select the preset named by the
-    /// low two digits in extreme mode. The managed encoder exposes no separate algorithm or fast-byte axis,
-    /// so the preset is the axis this mapping feeds.
-    /// <para>把 EROFS MicroLZMA 等级解析成编码器采用的 liblzma 预设语义：负值选择预设 6，0..9 直接选择该预设，
-    /// 100..109 选择低两位命名的预设并以 extreme 模式运行。托管编码器不暴露独立的算法或 fast-bytes 轴，因此该映射
-    /// 喂给它的轴是预设。</para>
+    /// Resolves the MicroLZMA preset. Negative levels select preset 6, levels 0–9 select the corresponding preset,
+    /// and levels 100–109 enable extreme mode for presets 0–9.
+    /// <para>解析 MicroLZMA 预设。负值选择预设 6，0–9 选择对应预设，100–109 对预设 0–9 启用极限模式。</para>
     /// </summary>
     /// <param name="level">EROFS level already validated by <see cref="Validate"/> or supplied directly.
     /// <para>已由 <see cref="Validate"/> 校验或直接提供的 EROFS 等级。</para></param>

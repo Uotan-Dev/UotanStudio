@@ -1,18 +1,8 @@
 namespace UotanStudio.FileSystem.Erofs;
 
 /// <summary>
-/// Canonical selector tokens the packing panel writes for the EROFS codec, and the mapping from a
-/// token to the on-disk algorithm, the LZ4HC block-encoder flag and the DEFLATE encoder identity. EROFS
-/// records no encoder identity, so <see cref="Lz4HighCompression"/> only trades build time for density
-/// while the disk codec stays <see cref="ErofsCompressionAlgorithm.Lz4"/>. Among the DEFLATE tokens,
-/// <see cref="Deflate"/> and its <see cref="Kite"/> alias select the in-house <c>kite_deflate</c>
-/// encoder, while <see cref="LibDeflate"/> selects the alternative encoder name; the disk codec stays
-/// <see cref="ErofsCompressionAlgorithm.Deflate"/> for all of them.
-/// <para>打包面板写入的 EROFS 编解码器选择令牌，以及令牌到磁盘算法、LZ4HC 块编码器标志与 DEFLATE 编码器身份的映射。
-/// EROFS 不记录编码器身份，因此 <see cref="Lz4HighCompression"/> 只用构建时间换取压缩率，磁盘编解码器
-/// 仍是 <see cref="ErofsCompressionAlgorithm.Lz4"/>。在 DEFLATE 令牌中，<see cref="Deflate"/> 与其别名
-/// <see cref="Kite"/> 选择内置的 <c>kite_deflate</c> 编码器，<see cref="LibDeflate"/> 选择另一种
-/// 编码器名称；三者的磁盘编解码器仍是 <see cref="ErofsCompressionAlgorithm.Deflate"/>。</para>
+/// Maps packing tokens to the disk algorithm and encoder settings. LZ4 and LZ4HC share one disk algorithm, as do all DEFLATE selectors.
+/// <para>将打包选项映射到磁盘算法与编码器设置。LZ4 和 LZ4HC 使用同一磁盘算法，所有 DEFLATE 选项也共用一个磁盘算法。</para>
 /// </summary>
 public static class ErofsAlgorithmSelectors
 {
@@ -25,7 +15,7 @@ public static class ErofsAlgorithmSelectors
     /// <summary>MicroLZMA payload.<para>MicroLZMA 数据。</para></summary>
     public const string Lzma = "lzma";
 
-    /// <summary>DEFLATE (zlib) payload.<para>DEFLATE（zlib）数据。</para></summary>
+    /// <summary>Raw DEFLATE payload. <para>原始 DEFLATE 负载。</para></summary>
     public const string Deflate = "deflate";
 
     /// <summary>The in-house DEFLATE encoder name, accepted as an alias of <see cref="Deflate"/>.
@@ -35,10 +25,7 @@ public static class ErofsAlgorithmSelectors
     /// 并解析为 <see cref="ErofsDeflateEncoder.Kite"/>；不列入 <see cref="Ordered"/>，因为选项显示的是算法而非编码器身份。</para></summary>
     public const string Kite = "kite";
 
-    /// <summary>DEFLATE through the alternative encoder named <c>libdeflate</c>. The on-disk
-    /// algorithm stays DEFLATE; this token only selects the encoder identity.
-    /// <para>经名为 <c>libdeflate</c> 的另一种编码器输出的 DEFLATE。磁盘算法仍是 DEFLATE；该令牌只选择
-    /// 编码器身份。</para></summary>
+    /// <summary>Selects the stream encoder for raw DEFLATE data. <para>为原始 DEFLATE 数据选择流式编码器。</para></summary>
     public const string LibDeflate = "libdeflate";
 
     /// <summary>Zstandard payload.<para>Zstandard 数据。</para></summary>
@@ -93,11 +80,8 @@ public static class ErofsAlgorithmSelectors
         };
 
     /// <summary>
-    /// Resolves a selector into the disk algorithm, the LZ4HC encoder flag and the DEFLATE encoder identity, which
-    /// is the full selection a build needs. <see cref="Parse"/> keeps returning the first two axes for callers that
-    /// predate the alternative DEFLATE encoder.
-    /// <para>把选择器解析为磁盘算法、LZ4HC 编码器标志与 DEFLATE 编码器身份，即构建所需的完整选择。<see cref="Parse"/>
-    /// 仍为早于替代 DEFLATE 编码器的调用方返回前两个轴。</para>
+    /// Resolves the disk algorithm, the LZ4HC flag and the DEFLATE encoder. <see cref="Parse"/> returns only the algorithm and the LZ4HC flag.
+    /// <para>解析磁盘算法、LZ4HC 标志与 DEFLATE 编码器。<see cref="Parse"/> 仅返回算法与 LZ4HC 标志。</para>
     /// </summary>
     /// <param name="selector">Free-form token normalized by <see cref="Normalize"/>; <see langword="null"/> or
     /// unknown input resolves to plain LZ4.

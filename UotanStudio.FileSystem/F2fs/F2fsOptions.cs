@@ -380,16 +380,10 @@ public sealed class F2fsOptions
     /// </summary>
     public CancellationToken CancellationToken { get; init; }
 
-    /// <summary>Preloaded fs_config table; when set it takes precedence over <see cref="FsConfigPath"/>.
-    /// <para>预加载的 fs_config 表；设置后优先于 <see cref="FsConfigPath"/>。</para></summary>
     internal IReadOnlyDictionary<string, FsConfigEntry>? FsConfig { get; set; }
 
-    /// <summary>Exact image-relative path to SELinux label table; when set it takes precedence over <see cref="FileContextsPath"/>.
-    /// <para>按镜像内相对路径的精确 SELinux 标签表；设置后优先于 <see cref="FileContextsPath"/>。</para></summary>
     internal IReadOnlyDictionary<string, string>? FileContexts { get; set; }
 
-    /// <summary>Raw direct <c>security.selinux</c> bytes for the root inode; when set it overrides the root label derived from the preserved edit plan and skips the engine root lookup.
-    /// <para>根 inode 的直接 <c>security.selinux</c> 原始字节；设置后覆盖由保留编辑计划推导的根标签并跳过引擎根查找。</para></summary>
     internal byte[]? RootSelinuxLabel { get; set; }
 
     /// <summary>Validates the options. <para>校验选项。</para></summary>

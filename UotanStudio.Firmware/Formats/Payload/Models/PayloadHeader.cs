@@ -13,12 +13,6 @@ internal class PayloadHeader
     private const uint MaximumMetadataSignatureLength = 64U * 1024 * 1024;
 
 
-    /// <summary>
-    /// Manifest minor versions accepted by this library. Minor version 1 is not
-    /// accepted; 10 is the minimum that permits REPLACE_ZSTD operations.
-    /// <para>本库接受的清单 minor 版本集合。minor 1 不接受；10 是允许
-    /// REPLACE_ZSTD 操作的最低版本。</para>
-    /// </summary>
     internal static readonly FrozenSet<uint> SupportedMinorVersions = BuildSupportedMinorVersions();
 
     private static FrozenSet<uint> BuildSupportedMinorVersions()

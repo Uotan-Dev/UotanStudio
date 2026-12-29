@@ -5,20 +5,6 @@ using UotanStudio.Hash.Simd;
 
 namespace UotanStudio.Firmware.Formats.OnePlusOps;
 
-/// <summary>
-/// Reads and decrypts entries of a OnePlus OPS package from a stream. Header and entry-table
-/// parsing consume bytes sequentially from the current position. Decryption covers the SBox-based
-/// stream cipher and AES-ECB. The stream stays open and owned by the caller for the lifetime of
-/// this instance.
-/// <para>从流中读取并解密 OnePlus OPS 包的条目。头部与条目表解析从当前位置顺序消费字节。
-/// 解密路径覆盖基于 SBox 的流密码与 AES-ECB。流在整个实例生命周期内保持打开，所有权归调用方。</para>
-/// </summary>
-/// <param name="stream">OPS package stream positioned where the header starts.
-/// <para>定位到头部起始处的 OPS 数据流。</para></param>
-/// <param name="logger">Optional logger; <see langword="null"/> uses a silent sink.
-/// <para>可选日志器；为 <see langword="null"/> 时使用静默接收端。</para></param>
-/// <exception cref="ArgumentNullException"><paramref name="stream"/> is <see langword="null"/>.
-/// <para><paramref name="stream"/> 为 <see langword="null"/>。</para></exception>
 internal class OpsDecryptor(Stream stream, IOnePlusLogger? logger = null)
 {
     private readonly Stream _stream = stream ?? throw new ArgumentNullException(nameof(stream));

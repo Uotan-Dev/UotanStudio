@@ -2,13 +2,6 @@ using System.Buffers.Binary;
 
 namespace UotanStudio.FileSystem.Erofs.Models;
 
-/// <summary>
-/// On-disk device slot (struct erofs_deviceslot, 128 bytes): a 64-byte tag, low 32-bit halves and high
-/// 16-bit halves for the block count and unified start address, and 52 reserved bytes. The 48-bit accessors
-/// follow the 48-bit layout.
-/// <para>磁盘设备槽位（struct erofs_deviceslot，128 字节）：64 字节 tag、块数与统一起始地址各自的
-/// 低 32 位半部与高 16 位半部，以及 52 字节保留区。48 位访问器遵循 48 位布局。</para>
-/// </summary>
 internal sealed class ErofsDeviceSlot
 {
     public const int Size = 128;

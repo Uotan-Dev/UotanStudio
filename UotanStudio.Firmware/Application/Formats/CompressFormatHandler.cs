@@ -5,10 +5,6 @@ using UotanStudio.Core;
 
 namespace UotanStudio.Firmware.Application.Formats;
 
-/// <summary>
-/// Format handler that detects, inspects, unpacks and packs stand-alone compressed files.
-/// <para>负责检测、读取元数据、解包与打包独立压缩文件的格式处理器。</para>
-/// </summary>
 internal sealed class CompressFormatHandler : IFormatHandler
 {
     /// <summary>

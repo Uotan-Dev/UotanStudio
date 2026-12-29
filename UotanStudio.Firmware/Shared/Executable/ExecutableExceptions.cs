@@ -12,9 +12,10 @@ public abstract class ExecutableException : DiagnosticException
 {
     /// <summary>
     /// Initializes a new instance of the ExecutableException class with a stable code and a specified error message.
+    /// <para>使用稳定错误码、错误消息初始化异常实例。</para>
     /// </summary>
-    /// <param name="errorCode">The stable failure code.</param>
-    /// <param name="message">Error message describing the failure.</param>
+    /// <param name="errorCode">The stable failure code.<para>稳定错误码。</para></param>
+    /// <param name="message">Error message describing the failure.<para>描述失败的错误消息。</para></param>
     protected ExecutableException(ErrorCode errorCode, string message)
         : base(errorCode, message)
     {
@@ -22,10 +23,11 @@ public abstract class ExecutableException : DiagnosticException
 
     /// <summary>
     /// Initializes a new instance of the ExecutableException class with a stable code, a specified error message and a reference to the inner exception that is the cause of this exception.
+    /// <para>使用稳定错误码、错误消息和内部异常初始化异常实例。</para>
     /// </summary>
-    /// <param name="errorCode">The stable failure code.</param>
-    /// <param name="message">Error message describing the failure.</param>
-    /// <param name="innerException">The exception that caused this failure.</param>
+    /// <param name="errorCode">The stable failure code.<para>稳定错误码。</para></param>
+    /// <param name="message">Error message describing the failure.<para>描述失败的错误消息。</para></param>
+    /// <param name="innerException">The exception that caused this failure.<para>导致失败的内部异常。</para></param>
     protected ExecutableException(ErrorCode errorCode, string message, Exception? innerException)
         : base(errorCode, message, innerException)
     {

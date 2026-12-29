@@ -4,10 +4,6 @@ using UotanStudio.Diagnostics;
 
 namespace UotanStudio.Archive;
 
-/// <summary>
-/// Detects the archive container dialect by probing header bytes from a seekable stream.
-/// <para>通过探测可寻址流的头部字节检测归档容器方言。</para>
-/// </summary>
 internal static class ArchiveFormatDetector
 {
     /// <summary>Detects the archive format and restores the stream position before returning.

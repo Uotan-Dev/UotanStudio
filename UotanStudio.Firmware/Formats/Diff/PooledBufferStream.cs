@@ -2,12 +2,6 @@ using System.Buffers;
 
 namespace UotanStudio.Firmware.Formats.Diff;
 
-/// <summary>
-/// Growable write-only buffer backed by <see cref="ArrayPool{Byte}"/> so a decoded blob can be materialized
-/// without a <see cref="MemoryStream"/> repeatedly copying its managed array.
-/// <para>由 <see cref="ArrayPool{Byte}"/> 支撑的可增长只写缓冲，使已解码数据块无需 <see cref="MemoryStream"/>
-/// 反复复制托管数组即可物化。</para>
-/// </summary>
 internal sealed class PooledBufferStream : Stream
 {
     private readonly int _maximumCapacity;
@@ -30,9 +24,6 @@ internal sealed class PooledBufferStream : Stream
         _buffer = ArrayPool<byte>.Shared.Rent(initialCapacity);
     }
 
-    /// <summary>Gets the bytes written so far.
-    /// <para>获取迄今已写入的字节。</para>
-    /// </summary>
     internal ReadOnlySpan<byte> WrittenSpan => _buffer.AsSpan(0, _length);
 
     public override bool CanRead => false;

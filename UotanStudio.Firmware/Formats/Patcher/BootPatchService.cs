@@ -26,8 +26,8 @@ public sealed class BootPatchService
     /// <para>分析 root 包文件，报告其补丁类型、架构与可用模块。</para>
     /// </summary>
     /// <param name="packagePath">
-    /// Path to the Magisk, KernelSU, APatch or KernelPatch package to inspect.
-    /// <para>待检查的 Magisk、KernelSU 或 APatch 包路径。</para>
+    /// Path to the boot patch package to inspect.
+    /// <para>待检查的引导修补包路径。</para>
     /// </param>
     /// <param name="cancellationToken">Cancels the package analysis. <para>取消包的解析过程。</para></param>
     /// <returns>The detection result for the package.
@@ -37,8 +37,8 @@ public sealed class BootPatchService
 
     /// <summary>Applies a root package to an Android boot image and atomically publishes a new image.
     /// <para>将 root 包应用到 Android boot 镜像，并以原子方式发布新镜像。</para></summary>
-    /// <param name="packagePath">Path to the Magisk, KernelSU, APatch or KernelPatch package selected by <see cref="DetectAsync"/>.
-    /// <para>由 <see cref="DetectAsync"/> 选定的 Magisk、KernelSU 或 APatch 包路径。</para></param>
+    /// <param name="packagePath">Path to the boot patch package selected by <see cref="DetectAsync"/>.
+    /// <para>由 <see cref="DetectAsync"/> 选定的引导修补包路径。</para></param>
     /// <param name="bootPath">Source boot image; it is read only and never overwritten.
     /// <para>源 boot 镜像；只读取，不会被覆盖。</para></param>
     /// <param name="outputPath">Destination image path. The result is written to a temporary file first and moved into place only after the full image is packed; the temporary file is removed on failure.
@@ -51,14 +51,14 @@ public sealed class BootPatchService
     /// <para>已发布的输出路径、收敛到实际应用架构的检测结果，以及对 ramdisk 与内核所做变更的有序列表。</para></returns>
     /// <exception cref="InvalidOperationException"><paramref name="bootPath"/> and <paramref name="outputPath"/> resolve to the same file.
     /// <para><paramref name="bootPath"/> 与 <paramref name="outputPath"/> 解析为同一文件。</para></exception>
-    /// <exception cref="InvalidDataException">The package is unsupported, the requested patch mode does not fit the package, the APatch SuperKey is invalid, a KernelPatch run has no SuperKey, the boot image lacks a kernel or a required ramdisk, kernel or ramdisk decompression fails, the KernelSU package has no verified module for the selected KMI or no ksuinit payload, the GKI kernel package carries no kernel image, or the image is already Magisk-patched.
-    /// <para>包不受支持、请求的修补模式与包不匹配、APatch SuperKey 无效、KernelPatch 修补缺少 SuperKey、boot 镜像缺少内核或必需的 ramdisk、内核或 ramdisk 解压失败、 KernelSU 包不含所选 KMI 的已验证模块或不含 ksuinit 负载、GKI 内核包不含内核镜像，或镜像已被 Magisk 打过补丁。</para></exception>
+    /// <exception cref="InvalidDataException">The package is unsupported, the requested patch mode does not fit the package, the script patch SuperKey is invalid, a kernel image patch has no SuperKey, the boot image lacks a kernel or a required ramdisk, kernel or ramdisk decompression fails, the kernel module package has no verified module for the selected KMI or no ksuinit payload, the GKI kernel package carries no kernel image, or the image is already patched through the ramdisk script.
+    /// <para>包不受支持、请求的修补模式与包不匹配、脚本式补丁的 SuperKey 无效、镜像修补缺少 SuperKey、boot 镜像缺少内核或必需的 ramdisk、内核或 ramdisk 解压失败、内核模块包不含所选 KMI 的已验证模块或不含 ksuinit 负载、GKI 内核包不含内核镜像，或镜像已有 ramdisk 脚本补丁。</para></exception>
     /// <exception cref="OperationCanceledException">The token is cancelled during a read or write.
     /// <para>读取或写入期间令牌被取消。</para></exception>
     /// <example>
     /// <code>
     /// var service = new BootPatchService();
-    /// var result = await service.PatchAsync("Magisk-v28.0.apk", "boot.img", "boot_patched.img");
+    /// var result = await service.PatchAsync("patch.apk", "boot.img", "boot_patched.img");
     /// </code>
     /// </example>
     public async Task<BootPatchResult> PatchAsync(string packagePath, string bootPath, string outputPath,
@@ -86,8 +86,8 @@ public sealed class BootPatchService
     /// <para><paramref name="detection"/> 为 <see langword="null"/>。</para></exception>
     /// <exception cref="InvalidOperationException"><paramref name="bootPath"/> and <paramref name="outputPath"/> resolve to the same file.
     /// <para><paramref name="bootPath"/> 与 <paramref name="outputPath"/> 解析为同一文件。</para></exception>
-    /// <exception cref="InvalidDataException">The detection is unsupported, the requested patch mode does not fit the package, the APatch SuperKey is invalid, a KernelPatch run has no SuperKey, the boot image lacks a kernel or a required ramdisk, kernel or ramdisk decompression fails, the KernelSU package has no verified module for the selected KMI or no ksuinit payload, the GKI kernel package carries no kernel image, or the image is already Magisk-patched.
-    /// <para>检测结果不受支持、请求的修补模式与包不匹配、APatch SuperKey 无效、KernelPatch 修补缺少 SuperKey、boot 镜像缺少内核或必需的 ramdisk、内核或 ramdisk 解压失败、 KernelSU 包不含所选 KMI 的已验证模块或不含 ksuinit 负载、GKI 内核包不含内核镜像，或镜像已被 Magisk 打过补丁。</para></exception>
+    /// <exception cref="InvalidDataException">The detection is unsupported, the requested patch mode does not fit the package, the script patch SuperKey is invalid, a kernel image patch has no SuperKey, the boot image lacks a kernel or a required ramdisk, kernel or ramdisk decompression fails, the kernel module package has no verified module for the selected KMI or no ksuinit payload, the GKI kernel package carries no kernel image, or the image is already patched through the ramdisk script.
+    /// <para>检测结果不受支持、请求的修补模式与包不匹配、脚本式补丁的 SuperKey 无效、镜像修补缺少 SuperKey、boot 镜像缺少内核或必需的 ramdisk、内核或 ramdisk 解压失败、内核模块包不含所选 KMI 的已验证模块或不含 ksuinit 负载、GKI 内核包不含内核镜像，或镜像已有 ramdisk 脚本补丁。</para></exception>
     /// <exception cref="OperationCanceledException">The token is cancelled during a read or write.
     /// <para>读取或写入期间令牌被取消。</para></exception>
     public async Task<BootPatchResult> PatchWithDetectionAsync(string packagePath, string bootPath, string outputPath,
@@ -535,9 +535,9 @@ public sealed class BootPatchService
     }
 
     /// <summary>
-    /// Installs the KernelSU init: the stock init moves to
+    /// Installs the replacement init: the stock init moves to
     /// init.real (when present) and ksuinit becomes the root init with 0755.
-    /// <para>安装 KernelSU 的 init：原有 init 移动到 init.real（存在时），ksuinit 以 0755 成为根 init。</para>
+    /// <para>安装替换用的 init：原有 init 移动到 init.real（存在时），ksuinit 以 0755 成为根 init。</para>
     /// </summary>
     private static void InstallKernelSuInit(CpioArchiveEditor editor, string initTarget, List<string> changes)
     {
@@ -599,12 +599,12 @@ public sealed class BootPatchService
     }
 
     /// <summary>
-    /// Resolves the effective patch mode: Auto picks the strategy from the package content — KernelSU
-    /// packages with verified module payloads take the LKM path, KernelSU packages that only carry a
-    /// KernelPatch image take the KPM path, and kernel images or AnyKernel3 packages take the GKI path;
+    /// Resolves the effective patch mode: Auto picks the strategy from the package content — kernel module
+    /// packages with verified module payloads take the LKM path, kernel module packages that only carry a
+    /// kernel patch image take the KPM path, and kernel images or kernel installer packages take the GKI path;
     /// explicit modes are rejected when the package cannot perform them.
-    /// <para>解析实际修补模式：Auto 按包内容选择策略——带已验证模块负载的 KernelSU 包走 LKM，仅携带
-    /// KernelPatch 镜像的 KernelSU 包走 KPM，内核镜像或 AnyKernel3 压缩包走 GKI；包无法执行的显式模式会被拒绝。</para>
+    /// <para>解析实际修补模式：Auto 按包内容选择策略——带已验证模块负载的内核模块包走 LKM，仅携带
+    /// 内核补丁镜像的模块包走 KPM，内核镜像或内核安装包走 GKI；包无法执行的显式模式会被拒绝。</para>
     /// </summary>
     internal static BootPatchMode ResolvePatchMode(BootPatchDetection detection, BootPatchMode requested)
     {
@@ -635,8 +635,8 @@ public sealed class BootPatchService
 
     /// <summary>
     /// Loads the replacement kernel for GKI mode from the package itself: a raw kernel image or the kernel
-    /// entry of an AnyKernel3-style package, decompressed to its raw body.
-    /// <para>从包本身加载 GKI 模式的替换内核：原始内核镜像或 AnyKernel3 风格压缩包中的内核条目，并解压为原始内核体。</para>
+    /// entry of a kernel installer-style package, decompressed to its raw body.
+    /// <para>从包本身加载 GKI 模式的替换内核：原始内核镜像或内核安装包中的内核条目，并解压为原始内核体。</para>
     /// </summary>
     private static async Task<byte[]> LoadGkiKernelAsync(string path, CancellationToken ct)
     {

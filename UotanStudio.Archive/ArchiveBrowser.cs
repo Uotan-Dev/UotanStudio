@@ -28,8 +28,8 @@ public sealed class ArchiveBrowser : IDisposable
     private readonly List<IndexedCpioEntry>? _cpioIndex;
 
     /// <summary>
-    /// Maximum decompressed scratch-file size; the file is deleted when the browser closes.
-    /// <para>解压临时文件的最大容量；浏览器关闭时该文件会被删除。</para>
+    /// Default byte limit for the decompressed scratch file, each member and the sum of member sizes.
+    /// <para>解压临时文件、单个成员和全部成员累计大小的默认字节上限。</para>
     /// </summary>
     public const long MaximumExpandedBytes = 64L * 1024 * 1024 * 1024;
 
@@ -148,8 +148,8 @@ public sealed class ArchiveBrowser : IDisposable
         LinkName = entry.LinkName,
     };
 
-    /// <summary>Recognizes archive extensions and compression extensions supported by the backend. Extensions not claimed fall back to a bounded container-magic sniff (ZIP/RAR/7z), so renamed or extension-less archives still open. The legacy ARJ, ACE, ARC, LZW and compress (.Z) containers have no backend reader and are deliberately not claimed.
-    /// <para>识别后端支持的归档扩展名与压缩扩展名。未被声明的扩展名回退到有界的容器魔数嗅探（ZIP/RAR/7z），因此被改名或无扩展名的归档仍可打开。ARJ、ACE、ARC、LZW 与 compress (.Z) 没有后端读取器，不在声明范围内。</para></summary>
+    /// <summary>Checks archive and compression extensions, then checks ZIP, RAR or 7z signatures for unrecognized extensions. A signature match alone does not guarantee that <see cref="Open"/> can select a reader.
+    /// <para>检查归档与压缩扩展名；扩展名无法识别时检查 ZIP、RAR 或 7z 签名。仅签名匹配不保证 <see cref="Open"/> 能选中读取器。</para></summary>
     /// <param name="path">File path to test; only its extension and first bytes are consulted, and an unreadable file simply fails the magic check.
     /// <para>待检测的文件路径；只读取其扩展名与起始字节，不可读的文件直接判定为魔数不匹配。</para></param>
     /// <returns><see langword="true"/> when the extension claims a supported archive or compression format, or the container magic matches; otherwise <see langword="false"/>.

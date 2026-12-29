@@ -2,10 +2,6 @@ using UotanStudio.Firmware.Formats.Dex.Models;
 
 namespace UotanStudio.Firmware.Formats.Dex.Decompile;
 
-/// <summary>
-/// Basic-block control-flow graph of one DEX method body.
-/// <para>单个 DEX 方法体的基本块控制流图。</para>
-/// </summary>
 internal sealed class Cfg
 {
     /// <summary>Blocks of the method body.
@@ -63,10 +59,6 @@ internal sealed class Cfg
     }
 }
 
-/// <summary>
-/// Splits decoded DEX instructions into basic blocks and wires their successors.
-/// <para>把解码后的 DEX 指令切分为基本块并连接后继关系。</para>
-/// </summary>
 internal static class CfgBuilder
 {
     /// <summary>Builds a control-flow graph from a code item (decoding instructions on demand).

@@ -3,8 +3,6 @@ using UotanStudio.Hash.Crc32c;
 
 namespace UotanStudio.FileSystem.Ext4.Planner;
 
-/// <summary>Checksum helpers shared by the planner metadata writers.
-/// <para>规划器元数据写入共用的校验和辅助。</para></summary>
 internal static class Ext4PlannerChecksums
 {
     /// <summary>Computes the CRC16 group descriptor checksum over UUID, group and descriptor bytes.

@@ -4,13 +4,6 @@ using System.Security.Cryptography;
 
 namespace UotanStudio.Firmware.Formats.Apk.Signing;
 
-/// <summary>
-/// Streaming builder for the APK v2/v3 two-level content digest: bytes are appended section by
-/// section, every 1 MiB chunk is hashed independently (optionally on the thread pool) and the
-/// top-level digest is folded from the per-chunk digests in submission order.
-/// <para>APK v2/v3 两级内容摘要的流式构建器：按区段追加字节，每个 1 MiB 分块独立哈希
-/// （可选在线程池上执行），顶层摘要按提交顺序由各分块摘要折叠而成。</para>
-/// </summary>
 internal sealed class ApkContentDigestBuilder : IDisposable
 {
     private const int ChunkSize = (int)ApkSignatureConstants.ContentDigestChunkSize;

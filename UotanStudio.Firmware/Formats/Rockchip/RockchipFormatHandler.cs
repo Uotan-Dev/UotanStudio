@@ -3,10 +3,6 @@ using UotanStudio.Core;
 
 namespace UotanStudio.Firmware.Formats.Rockchip;
 
-/// <summary>
-/// Inspects, extracts and rebuilds Rockchip RKAF and RKFW firmware containers.
-/// <para>检查、解包并重新打包瑞芯微 RKAF 与 RKFW 固件容器。</para>
-/// </summary>
 internal sealed class RockchipFormatHandler : IFormatHandler
 {
     /// <summary>Display name of the Rockchip firmware family.

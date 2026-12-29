@@ -7,12 +7,6 @@ using UotanStudio.Diagnostics;
 
 namespace UotanStudio.FileSystem.Romfs;
 
-/// <summary>
-/// Read-only parser for RomFS images: big-endian
-/// superblock, hard links, symbolic links, directories, regular files and device entries.
-/// <para>RomFS 镜像的只读解析器：大端超级块、硬链接、
-/// 符号链接、目录、常规文件与设备条目。</para>
-/// </summary>
 internal sealed class RomfsParser
 {
     internal const int MaximumDepth = 64;
@@ -105,17 +99,12 @@ internal sealed class RomfsParser
         }
     }
 
-    /// <summary>Volume name decoded from the superblock. <para>从超级块解码的卷名。</para></summary>
     internal string Name { get; }
 
-    /// <summary>Accessible volume size in bytes. <para>可访问的卷大小（字节）。</para></summary>
     internal long VolumeSize => _volumeSize;
 
-    /// <summary>Root directory entry. <para>根目录条目。</para></summary>
     internal RomfsEntry Root { get; }
 
-    /// <summary>Total byte size of every extractable entry (files, links and hard links).
-    /// <para>所有可解出条目（文件、符号链接与硬链接）的总字节数。</para></summary>
     internal long TotalDataBytes { get; private set; }
 
     /// <summary>Walks the tree and yields every extractable entry with its image path.

@@ -2,11 +2,6 @@ using System.Security.Cryptography.X509Certificates;
 
 namespace UotanStudio.Firmware.Formats.Hap;
 
-/// <summary>
-/// Builds the attached CMS SignedData for a HAP signature block from an externally produced signature value,
-/// as used by the cloud-managed remote-sign flow where the private key never leaves AGC.
-/// <para>使用外部产生的签名值构造 HAP 签名块所需的 attached CMS SignedData，用于私钥不出 AGC 的云托管远端签名流程。</para>
-/// </summary>
 internal static class HapRemoteCmsSigner
 {
     /// <summary>

@@ -5,13 +5,6 @@ using UotanStudio.FileSystem.Erofs.Models;
 
 namespace UotanStudio.FileSystem.Erofs.Planner;
 
-/// <summary>
-/// A compressor that also owns a whole-buffer encoder (<c>alg-&gt;c-&gt;compress != NULL</c>), which is what licenses
-/// the unaligned compressed extent layout of a 48-bit image. Only Zstandard carries one; MicroLZMA has none, so a
-/// 48-bit MicroLZMA build stays aligned.
-/// <para>同时拥有整缓冲编码器的压缩器（<c>alg-&gt;c-&gt;compress != NULL</c>），正是它允许 48 位镜像使用非对齐压缩
-/// extent 布局。只有 Zstandard 携带它；MicroLZMA 没有，因此 48 位 MicroLZMA 构建保持对齐。</para>
-/// </summary>
 internal interface IErofsWholeBufferPclusterCompressor
 {
     /// <summary>Encodes the whole span into one frame (<c>compress</c>).
@@ -23,29 +16,10 @@ internal interface IErofsWholeBufferPclusterCompressor
     int Compress(ReadOnlySpan<byte> source, Span<byte> destination);
 }
 
-/// <summary>
-/// The MicroLZMA compressor. It has no whole-buffer encoder, so it never licenses unaligned extents, and its
-/// destination-size mode encodes the longest source prefix whose frame fits the destination: the encoder ends the
-/// MicroLZMA stream at the byte boundary the output budget reaches, which is why the carried-over input length
-/// decides the pcluster split.
-/// <para>MicroLZMA 压缩器。它没有整缓冲编码器，因此从不允许非对齐 extent；其目标大小模式编码帧能放进
-/// 目标的最长源前缀：编码器在输出预算到达的字节边界结束 MicroLZMA 流，因此其携带的输入长度决定 pcluster 切分。</para>
-/// </summary>
-/// <remarks>
-/// <para>The managed encoder the repository reuses encodes a whole span and reports failure when the frame does
-/// not fit, so the fill-the-destination contract is reconstructed here: the largest fitting prefix is searched
-/// for, and the frame of that prefix is the stream that carried-over length produces.</para>
-/// <para>仓库复用的托管编码器只能编码整段并在帧放不下时报错，因此「填满目标」的契约在此重建：搜索放得下的最长
-/// 前缀，该前缀的帧就是该携带长度所对应的流。</para>
-/// </remarks>
 internal sealed class ErofsMicroLzmaPclusterCompressor : ErofsPclusterCompressor
 {
-    /// <summary>Smallest dictionary the EROFS frame accepts (<c>4096</c>).
-    /// <para>该 EROFS 帧接受的最小字典（<c>4096</c>）。</para></summary>
     internal const int MinimumDictionarySize = 1 << 12;
 
-    /// <summary>Largest dictionary the record can carry (8 MiB).
-    /// <para>记录可携带的最大字典（8 MiB）。</para></summary>
     internal const int MaximumDictionarySize = 8 << 20;
 
     private readonly int _level;
@@ -63,13 +37,10 @@ internal sealed class ErofsMicroLzmaPclusterCompressor : ErofsPclusterCompressor
         _dictionarySize = Math.Clamp(dictionarySize, MinimumDictionarySize, MaximumDictionarySize);
     }
 
-    /// <inheritdoc/>
     internal override byte AlgorithmId => (byte)ErofsAlgorithm.Lzma;
 
-    /// <inheritdoc/>
     internal override bool SupportsUnalignedExtents => false;
 
-    /// <inheritdoc/>
     internal override int DictionarySize => _dictionarySize;
 
     /// <inheritdoc/>
@@ -169,32 +140,15 @@ internal sealed class ErofsMicroLzmaPclusterCompressor : ErofsPclusterCompressor
     }
 }
 
-/// <summary>
-/// The Zstandard compressor. It carries both encoders, so a 48-bit image may store unaligned compressed extents,
-/// and its <c>compress_destsize</c> is a binary search around <c>ZSTD_compress2</c>: every probe compresses a
-/// complete frame, and the search keeps the largest prefix whose frame fits the destination.
-/// <para>Zstandard 压缩器。它同时携带两种编码器，因此 48 位镜像可以存放非对齐压缩 extent；其
-/// <c>compress_destsize</c> 是围绕 <c>ZSTD_compress2</c> 的二分搜索：每次探测都压缩一个完整帧，
-/// 搜索保留帧能装入目标的最长前缀。</para>
-/// </summary>
 internal sealed class ErofsZstdPclusterCompressor : ErofsPclusterCompressor, IErofsWholeBufferPclusterCompressor,
     IDisposable
 {
-    /// <summary>Smallest Zstandard dictionary the EROFS record can name.
-    /// <para>EROFS 记录能够指名的最小 Zstandard 字典。</para></summary>
     internal const int MinimumDictionarySize = 1 << 10;
 
-    /// <summary>Largest dictionary the record can carry (1 MiB).
-    /// <para>记录可携带的最大字典（1 MiB）。</para></summary>
     internal const int MaximumDictionarySize = 1 << 20;
 
-    /// <summary>Offset the compression configuration record subtracts from the window log.
-    /// <para>压缩配置记录从窗口对数中减去的偏移量。</para></summary>
     internal const int WindowLogMinimum = 10;
 
-    /// <summary>Extra destination room one probe compresses into, which is what lets the search see a frame
-    /// that overflows by a few bytes.
-    /// <para>单次探测压缩时多出的目标余量，使搜索能看到仅超出几字节的帧。</para></summary>
     private const int ProbeHeadroom = 32;
 
     private readonly ZstdEncoder _encoder;
@@ -212,17 +166,12 @@ internal sealed class ErofsZstdPclusterCompressor : ErofsPclusterCompressor, IEr
         _encoder = new ZstdEncoder(level, default, checksum: false, windowLog: WindowLog);
     }
 
-    /// <inheritdoc/>
     internal override byte AlgorithmId => (byte)ErofsAlgorithm.Zstd;
 
-    /// <inheritdoc/>
     internal override bool SupportsUnalignedExtents => true;
 
-    /// <inheritdoc/>
     internal override int DictionarySize => _dictionarySize;
 
-    /// <summary>Window log this build records, <c>ilog2(dict_size)</c>.
-    /// <para>本次构建记录的窗口对数，即 <c>ilog2(dict_size)</c>。</para></summary>
     internal int WindowLog => System.Numerics.BitOperations.Log2((uint)_dictionarySize);
 
     /// <inheritdoc/>

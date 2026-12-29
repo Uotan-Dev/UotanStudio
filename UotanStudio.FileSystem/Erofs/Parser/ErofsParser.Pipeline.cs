@@ -12,20 +12,8 @@ namespace UotanStudio.FileSystem.Erofs.Parser;
 /// </summary>
 public sealed partial class ErofsParser
 {
-    /// <summary>
-    /// Smallest compressed inode worth running the pipeline for. At or below this size the fixed cost of a
-    /// worker set exceeds the decode work it can overlap, so the sequential walk writes the pclusters alone.
-    /// <para>值得为流水线启用压缩 inode 的最小大小。不大于该值时，工作者集合的固定开销超过其可重叠的解码工作量，
-    /// 因此由顺序遍历独自写出 pcluster。</para>
-    /// </summary>
     private const int PipelinedDecodeMinInodeBytes = 64 * 1024;
 
-    /// <summary>
-    /// Global decode lane budget: every inode writer holds one lane for itself and may claim spare lanes for its
-    /// decode workers, so concurrent inodes share the worker budget instead of each starting a full worker set.
-    /// <para>全局解码通道预算：每个 inode 写出者自持一个通道，并可为其解码工作者申领空闲通道，使并发 inode
-    /// 共享工作者预算，而不是各自启动一整套工作者。</para>
-    /// </summary>
     private static class DecodeLaneBudget
     {
         private static int _claimedLanes;
@@ -90,14 +78,6 @@ public sealed partial class ErofsParser
         }
     }
 
-    /// <summary>
-    /// Bounded decode pipeline for one compressed inode. The calling thread walks the lcluster index and stages
-    /// each encoded frame into the next ring slot, one long-lived worker per slot decodes the frame staged
-    /// there while the following frames are read, and the calling thread writes every decoded frame in logical
-    /// order.
-    /// <para>单个压缩 inode 的有界解码流水线。调用线程遍历 lcluster 索引并把每个编码帧暂存到下一个环形槽位，
-    /// 每个槽位各有一个长期工作者在后续帧被读取时解码已暂存的帧，调用线程随后按逻辑顺序写出每个已解码帧。</para>
-    /// </summary>
     private sealed class CompressedDecodePipeline : IDisposable
     {
         private readonly ErofsParser _parser;
@@ -234,38 +214,16 @@ public sealed partial class ErofsParser
         }
     }
 
-    /// <summary>
-    /// One ring slot of the decode pipeline: the pooled staging buffers for the frame it currently carries, the
-    /// failure recorded at that frame's logical position, and the signal that wakes the ordered writer once the
-    /// decode finished.
-    /// <para>解码流水线的一个环形槽位：当前帧的池化暂存缓冲、按该帧逻辑位置记录的失败，以及解码完成后唤醒顺序
-    /// 写出器的信号。</para>
-    /// </summary>
     private sealed class DecodeSlot : IDisposable
     {
-        /// <summary>Pooled encoded-input buffer, grown in place while the frame is staged.
-        /// <para>池化的编码输入缓冲，在帧暂存期间按需就地扩容。</para>
-        /// </summary>
         internal byte[] Compressed = [];
 
-        /// <summary>Pooled decoded-output buffer, grown in place while the frame is staged.
-        /// <para>池化的解码输出缓冲，在帧暂存期间按需就地扩容。</para>
-        /// </summary>
         internal byte[] Decoded = [];
 
-        /// <summary>Frame staged in this slot, valid from its publication until the ordered write.
-        /// <para>本槽位暂存的帧，自发布起至顺序写出为止有效。</para>
-        /// </summary>
         internal EncodedPcluster Frame;
 
-        /// <summary>Failure recorded for this slot's decode, or <see langword="null"/> when it decoded.
-        /// <para>本槽位解码记录的失败；解码成功时为 <see langword="null"/>。</para>
-        /// </summary>
         internal ExceptionDispatchInfo? Failure;
 
-        /// <summary>Set once the staged frame is decoded; the ordered writer waits on it.
-        /// <para>暂存帧解码完成后置位；顺序写出器等待该信号。</para>
-        /// </summary>
         internal ManualResetEventSlim Ready { get; } = new(false);
 
         /// <summary>Clears the completion signal before the slot carries another frame.

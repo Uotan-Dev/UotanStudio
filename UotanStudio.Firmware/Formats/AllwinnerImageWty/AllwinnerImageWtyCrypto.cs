@@ -2,10 +2,6 @@ using System.Buffers;
 
 namespace UotanStudio.Firmware.Formats.AllwinnerImageWty;
 
-/// <summary>
-/// Which RC6 context of an encrypted IMAGEWTY container a key belongs to.
-/// <para>加密 IMAGEWTY 容器中某个 RC6 上下文对应的密钥。</para>
-/// </summary>
 internal enum ImageWtyCipherScope
 {
     /// <summary>Container header record (first 1024 bytes). <para>容器头记录（前 1024 字节）。</para></summary>
@@ -18,13 +14,6 @@ internal enum ImageWtyCipherScope
     Content
 }
 
-/// <summary>
-/// RC6 decryption for encrypted IMAGEWTY containers. The three contexts share the 32-byte key
-/// template <c>{filler} × 31 + last byte</c> with distinct fillers and terminators, and payloads are
-/// decrypted block-wise, leaving a trailing partial block untouched.
-/// <para>加密 IMAGEWTY 容器的 RC6 解密。三个上下文共用 32 字节密钥模板 <c>{填充字节} × 31 + 末字节</c>，
-/// 只是填充值与末字节不同；负载按分组解密，末尾不足一个分组的字节保持原样。</para>
-/// </summary>
 internal static class AllwinnerImageWtyCrypto
 {
     private const int KeyLength = 32;

@@ -18,7 +18,6 @@ internal sealed class AabResourceConversionResult
     internal IReadOnlyCollection<string> ProtoXmlFiles { get; init; } = [];
 }
 
-/// <summary>Converts aapt2 proto resource tables from an Android App Bundle into binary ARSC with optional device pruning.</summary>
 internal static class AabResourceTableConverter
 {
     private const int MaximumPackages = 64;

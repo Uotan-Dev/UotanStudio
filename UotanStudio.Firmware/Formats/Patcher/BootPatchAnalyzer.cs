@@ -19,14 +19,14 @@ namespace UotanStudio.Firmware.Formats.Patcher;
 /// </summary>
 public static class BootPatchAnalyzer
 {
-    /// <summary>Returns all ABI/KMI metadata discovered in a KernelSU APK or ZIP.
-    /// <para>返回在 KernelSU 的 APK 或 ZIP 中发现的全部 ABI/KMI 元数据。</para></summary>
+    /// <summary>Returns all ABI/KMI metadata discovered in a kernel module APK or ZIP.
+    /// <para>返回在模块包的 APK 或 ZIP 中发现的全部 ABI/KMI 元数据。</para></summary>
     /// <param name="path">Package file path, opened read-only with FileShare.Read.
     /// <para>包文件路径，以只读且 FileShare.Read 方式打开。</para></param>
     /// <param name="cancellationToken">Checked before opening and between entry scans.
     /// <para>在打开前与条目扫描之间检查。</para></param>
-    /// <returns>Detection metadata plus verified embedded assets; every list is empty when the package is not detected as KernelSU.
-    /// <para>检测元数据与已校验的内置资源；包未被识别为 KernelSU 时各列表均为空。</para></returns>
+    /// <returns>Detection metadata plus verified embedded assets; every list is empty when the package is not a kernel module package.
+    /// <para>检测元数据与已校验的内置资源；包未被识别为内核模块包时各列表均为空。</para></returns>
     /// <exception cref="IOException">The package file cannot be opened.
     /// <para>无法打开包文件。</para></exception>
     /// <exception cref="OperationCanceledException">The token was canceled.
@@ -76,8 +76,8 @@ public static class BootPatchAnalyzer
         return kernel is null ? null : DetectKernelArchitecture(kernel);
     }
 
-    /// <summary>Extracts the KernelSU KMI string from the kernel embedded in an Android boot image, running the parse on the thread pool.
-    /// <para>从 Android boot 镜像内置内核中提取 KernelSU KMI 字符串，解析在线程池上运行。</para></summary>
+    /// <summary>Extracts the KMI string from the kernel embedded in an Android boot image, running the parse on the thread pool.
+    /// <para>从 Android boot 镜像内置内核中提取 KMI 字符串，解析在线程池上运行。</para></summary>
     /// <param name="bootPath">Boot image file path parsed from disk.
     /// <para>从磁盘解析的 boot 镜像文件路径。</para></param>
     /// <param name="cancellationToken">Honored by the thread-pool scheduling and checked after parsing.
@@ -101,8 +101,8 @@ public static class BootPatchAnalyzer
             return kernel is null ? null : KernelVersionExtractor.ExtractKmi(kernel);
         }, cancellationToken);
 
-    /// <summary>Detects the architecture and KernelSU KMI of the kernel embedded in an Android boot image in one parse and one decompression.
-    /// <para>在一次解析与一次解压中同时检测 Android boot 镜像内嵌内核的架构与 KernelSU KMI。</para></summary>
+    /// <summary>Detects the architecture and KMI of the kernel embedded in an Android boot image in one parse and one decompression.
+    /// <para>在一次解析与一次解压中同时检测 Android boot 镜像内嵌内核的架构与 KMI。</para></summary>
     /// <param name="bootPath">Boot image file path parsed from disk.
     /// <para>从磁盘解析的 boot 镜像文件路径。</para></param>
     /// <param name="cancellationToken">Honored by the thread-pool scheduling and checked after parsing.
@@ -194,8 +194,8 @@ public static class BootPatchAnalyzer
         return null;
     }
 
-    /// <summary>Detects the package family, ABIs, Magisk options and KernelSU KMIs from a package file on disk.
-    /// <para>从磁盘上的包文件检测类型族、ABI、Magisk 选项与 KernelSU KMI。</para></summary>
+    /// <summary>Detects the package family, ABIs, ramdisk script options and KMIs from a package file on disk.
+    /// <para>从磁盘上的包文件检测类型族、ABI、ramdisk 修补选项与 KMI。</para></summary>
     /// <param name="path">Package file path, opened read-only with FileShare.Read.
     /// <para>包文件路径，以只读且 FileShare.Read 方式打开。</para></param>
     /// <param name="cancellationToken">Propagated into the stream-based analysis.

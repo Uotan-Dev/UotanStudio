@@ -6,13 +6,6 @@ using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Firmware.Formats.Apk.Signing;
 
-/// <summary>
-/// Produces JAR (v1) signature artifacts for an APK: MANIFEST.MF entry digests, the
-/// signature file (.SF) and the PKCS#7 CMS ContentInfo (.RSA/.EC/.DSA). Pure managed,
-/// AOT-compatible; CMS is built with the platform SignedCms implementation.
-/// <para>生成 APK 的 JAR（v1）签名工件：MANIFEST.MF 条目摘要、签名文件（.SF）与 PKCS#7 CMS
-/// ContentInfo（.RSA/.EC/.DSA）。AOT 兼容；CMS 使用平台 SignedCms 构建。</para>
-/// </summary>
 internal static class ApkV1Signer
 {
     /// <summary>Base name (without extension) of the signature files.
@@ -54,10 +47,8 @@ internal static class ApkV1Signer
 
     /// <summary>
     /// Builds MANIFEST.MF and the matching .SF signature file in one pass over the entry digests:
-    /// each manifest section is hashed once as it is produced instead of being split and rehashed
-    /// from the finished manifest.
-    /// <para>对条目摘要只遍历一次即生成 MANIFEST.MF 与配套的 .SF 签名文件：每个清单段在产出时即完成一次
-    /// 哈希，不再从成品清单切分后重算。</para>
+    /// each manifest section is hashed once as it is produced.
+    /// <para>遍历一次条目摘要即可生成 MANIFEST.MF 与配套的 .SF 签名文件，每个清单段在生成时计算一次哈希。</para>
     /// </summary>
     /// <param name="entries">Entry names and their SHA-256 content digests.
     /// <para>条目名与对应的 SHA-256 内容摘要。</para></param>

@@ -2,16 +2,6 @@ using System.Globalization;
 
 namespace UotanStudio.Firmware.Formats.Dex.Decompile;
 
-/// <summary>
-/// One arm of a try range's encoded catch handler: a typed catch arm or the catch-all arm.
-/// <para>try 区间编码捕获处理程序中的一个分支：带类型的捕获分支或捕获所有异常的分支。</para>
-/// </summary>
-/// <param name="TypeDescriptor">Exception class descriptor as stored in <c>type_ids</c>, or <see langword="null"/> for the catch-all arm.
-/// <para>存储在 <c>type_ids</c> 中的异常类描述符；捕获所有异常的分支为 <see langword="null"/>。</para></param>
-/// <param name="TargetOffset">First byte of the handler bytecode, relative to the method's first instruction.
-/// <para>处理代码首字节相对方法首条指令的偏移。</para></param>
-/// <param name="IsCatchAll">Whether this arm catches every exception not matched by the preceding typed arms.
-/// <para>该分支是否捕获前面带类型分支未匹配的所有异常。</para></param>
 internal sealed record ExceptionHandlerArm(string? TypeDescriptor, int TargetOffset, bool IsCatchAll)
 {
     /// <summary>Basic block the handler bytecode starts at, assigned after the graph is partitioned.
@@ -21,10 +11,6 @@ internal sealed record ExceptionHandlerArm(string? TypeDescriptor, int TargetOff
     public BasicBlock? TargetBlock { get; internal set; }
 }
 
-/// <summary>
-/// One resolved <c>try_item</c>: the protected instruction range in byte offsets and the arms of its handler set.
-/// <para>一条已解析的 <c>try_item</c>：以字节偏移表示的受保护指令区间，以及其处理程序集合的各个分支。</para>
-/// </summary>
 internal sealed class ExceptionRegion
 {
     /// <summary>Creates a region from resolved byte offsets and handler arms in file order.
@@ -85,10 +71,6 @@ internal sealed class ExceptionRegion
     public BasicBlock? EndBlock { get; internal set; }
 }
 
-/// <summary>
-/// Assigns the catch parameter names shared by the register analysis and the structured output.
-/// <para>分配寄存器分析与结构化输出共用的 catch 参数名。</para>
-/// </summary>
 internal static class ExceptionHandlerNames
 {
     /// <summary>Maps every unique handler target offset to a deterministic parameter name.

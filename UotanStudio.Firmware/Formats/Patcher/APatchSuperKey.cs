@@ -1,14 +1,10 @@
 namespace UotanStudio.Firmware.Formats.Patcher;
 
-/// <summary>
-/// Validation rules used by APatch for a user supplied SuperKey.
-/// <para>APatch 对用户提供的 SuperKey 所使用的校验规则。</para>
-/// </summary>
 internal static class APatchSuperKey
 {
     /// <summary>
-    /// APatch accepts 8-63 character keys containing at least one letter and digit.
-    /// <para>APatch 接受长度为 8-63 个字符、且至少包含一个字母和一个数字的密钥。</para>
+    /// The superkey field accepts 8-63 character keys containing at least one letter and digit.
+    /// <para>超级密钥字段接受长度为 8-63 个字符、且至少包含一个字母和一个数字的密钥。</para>
     /// </summary>
     /// <param name="value">Candidate key; <c>null</c> is always rejected. <para>候选密钥；<c>null</c> 一律不通过。</para></param>
     /// <returns><see langword="true"/> when the key satisfies the length and character-class rules.

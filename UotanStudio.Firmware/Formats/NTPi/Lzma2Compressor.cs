@@ -190,11 +190,6 @@ public interface ILzma2Compressor
     }
 }
 
-/// <summary>
-/// Frames payloads with the 112-byte <c>NTDECOMP</c> header and encodes them with LZMA;
-/// decomposition reads the header subtype to select the LZMA1 or LZMA2 decoder.
-/// <para>使用 112 字节的 <c>NTDECOMP</c> 头封装数据并以 LZMA 编码；解压时根据头部子类型选择 LZMA1 或 LZMA2 解码器。</para>
-/// </summary>
 internal sealed class Lzma2Compressor : ILzma2Compressor
 {
     private const int HeaderSize = 112;

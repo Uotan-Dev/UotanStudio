@@ -172,9 +172,6 @@ public static partial class FileSystemPreservation
         throw new FileSystemUnsupportedFeatureException("Filesystem configuration changed. The current writer cannot guarantee preservation of every source feature after this change.");
     }
 
-    /// <summary>Report keys that always describe the published file, so a rebuild search never overrides
-    /// them with its candidate-stream measurements.
-    /// <para>始终描述已发布文件的报告键，重建搜索绝不会用候选流的测量值覆盖它们。</para></summary>
     private static readonly string[] PublishedSizeKeys =
     [
         "RebuiltSize",

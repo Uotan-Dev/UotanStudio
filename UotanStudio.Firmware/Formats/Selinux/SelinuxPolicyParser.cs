@@ -5,15 +5,6 @@ using UotanStudio.Diagnostics;
 
 namespace UotanStudio.Firmware.Formats.Selinux;
 
-/// <summary>
-/// Parses the bounded SELinux policy header and the first policy body sections without enumerating rules.
-/// <para>解析有界 SELinux 策略头部与策略主体的前几个 section，不枚举规则。</para>
-/// </summary>
-/// <remarks>The policy format stores no section index table and reads the body as one sequential little-endian
-/// stream, so this parser consumes only the leading prefix of that order and reports every remaining
-/// byte as one phase-limited span.
-/// <para>策略格式不保存 section 索引表，而是将主体作为单条顺序小端流读取，因此本解析器只消费该顺序
-/// 的前缀，并将全部剩余字节报告为一个 phase 受限区间。</para></remarks>
 internal static class SelinuxPolicyParser
 {
     /// <summary>SELinux kernel policy magic defined by the policy format.
@@ -31,50 +22,24 @@ internal static class SelinuxPolicyParser
     private const long MaxInputBytes = 64L * 1024 * 1024;
     private const uint MlsFlag = 1;
 
-    /// <summary><c>POLICYDB_VERSION_POLCAP</c>: the first kernel version serializing
-    /// <c>policycaps</c>. <para><c>POLICYDB_VERSION_POLCAP</c>：开始序列化 <c>policycaps</c>
-    /// 的最小内核版本。</para></summary>
     private const uint KernelPolicyCapabilitiesVersion = 22;
 
-    /// <summary><c>POLICYDB_VERSION_PERMISSIVE</c>: the first kernel version serializing
-    /// <c>permissive_map</c>. <para><c>POLICYDB_VERSION_PERMISSIVE</c>：开始序列化
-    /// <c>permissive_map</c> 的最小内核版本。</para></summary>
     private const uint KernelPermissiveMapVersion = 23;
 
-    /// <summary><c>MOD_POLICYDB_VERSION_POLCAP</c>: the first module version serializing
-    /// <c>policycaps</c> for both base modules and modules.
-    /// <para><c>MOD_POLICYDB_VERSION_POLCAP</c>：基础模块与普通模块开始序列化
-    /// <c>policycaps</c> 的最小模块版本。</para></summary>
     private const uint ModulePolicyCapabilitiesVersion = 7;
 
-    /// <summary>Parser bound for the module <c>base_name</c> and <c>version</c> strings. The format only
-    /// rejects zero and saturated lengths here, so this bound is imposed by this reader rather than by
-    /// the format. <para>模块 <c>base_name</c> 与 <c>version</c> 字符串的解析器上限。格式在此仅拒绝
-    /// 零值与饱和值，因此该上限由本读取器施加而非格式本身。</para></summary>
     private const uint MaxModuleStringBytes = 1024;
 
-    /// <summary><c>MAPSIZE</c>: bits covered by one ebitmap node map word.
-    /// <para><c>MAPSIZE</c>：单个 ebitmap 节点映射字覆盖的位数。</para></summary>
     private const uint BitmapMapSize = 64;
 
-    /// <summary>Parser bound on the node count declared by one ebitmap, checked before allocation.
-    /// <para>单个 ebitmap 声明节点数的解析器上限，在分配前检查。</para></summary>
     private const uint MaxBitmapNodes = 4096;
 
-    /// <summary>Bytes per serialized ebitmap node: a little-endian <c>u32</c> start bit and
-    /// <c>u64</c> map. <para>序列化 ebitmap 节点的字节数：小端 <c>u32</c> 起始位与 <c>u64</c> 映射。</para></summary>
     private const int BitmapNodeBytes = sizeof(uint) + sizeof(ulong);
 
-    /// <summary>Name of the single span covering everything the phase-one cursor did not parse.
-    /// <para>覆盖 phase-one 游标未解析内容的唯一区间名称。</para></summary>
     private const string PhaseLimitedTailName = "symbol-tables-and-later";
 
-    /// <summary>Message reported when the policy header ends before its fixed fields are complete.
-    /// <para>策略头部在固定字段读完前提前的提示信息。</para></summary>
     private const string HeaderTruncatedMessage = "SELinux policy ended before its metadata header was complete.";
 
-    /// <summary>Message reported when the policy body ends inside a section.
-    /// <para>策略 body 在 section 内部结束时的提示信息。</para></summary>
     private const string BodyTruncatedMessage = "SELinux policy body ended inside a section.";
 
     /// <summary>

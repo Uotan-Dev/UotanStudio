@@ -120,25 +120,10 @@ public sealed partial class F2fsParser : IDisposable
     private int _symlinkFallbacks;
     private int _hardlinkFallbacks;
 
-    /// <summary>
-    /// Bounded cache of NAT blocks keyed by NAT block index; sequential file reads resolve
-    /// many nids that share the same NAT block. Cleared wholesale when over capacity.
-    /// <para>按 NAT 块号缓存 NAT 块的有界缓存——顺序读取大文件时大量 nid 共享同一 NAT 块；
-    /// 超容量时整体清空。</para>
-    /// </summary>
     private readonly Dictionary<ulong, byte[]> _natBlockCache = new();
 
-    /// <summary>
-    /// Bounded cache of node blocks keyed by nid. Guarded by <see cref="_streamLock"/> since node
-    /// reads share the stream lock. Cleared wholesale when over capacity.
-    /// <para>按 nid 缓存节点块的有界缓存；受 <see cref="_streamLock"/> 保护，超容量时整体清空。</para>
-    /// </summary>
     private readonly Dictionary<uint, byte[]> _nodeBlockCache = new();
 
-    /// <summary>
-    /// Maximum number of blocks retained in each parser-level block cache.
-    /// <para>解析器级块缓存各自保留的块数量上限。</para>
-    /// </summary>
     private const int MaxCachedBlocks = 256;
 
     /// <summary>
@@ -335,10 +320,8 @@ public sealed partial class F2fsParser : IDisposable
         return output.ToArray();
     }
 
-    /// <summary>The parsed superblock used for metadata inspection. <para>用于元数据检视的已解析超级块。</para></summary>
     internal F2fsSuperblock Superblock => _superblock;
 
-    /// <summary>The active checkpoint selected by the parser. <para>解析器选定的当前活动检查点。</para></summary>
     internal F2fsCheckpoint Checkpoint => _checkpoint;
 
     /// <summary>
@@ -1778,10 +1761,6 @@ public sealed partial class F2fsParser : IDisposable
         return decompressed;
     }
 
-    /// <summary>
-    /// A cluster whose payload blocks have already been read, together with the length the ordered writer
-    /// needs. <para>载荷块已读取完毕的簇，连同顺序写出所需的长度。</para>
-    /// </summary>
     private readonly record struct GatheredCluster(byte[] Payload, uint Logical, int WriteLength,
         bool IsCompressed, F2fsCompressedCluster? Header);
 

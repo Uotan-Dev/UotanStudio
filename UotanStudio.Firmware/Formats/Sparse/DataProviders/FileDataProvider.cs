@@ -2,25 +2,6 @@ using System.Buffers;
 
 namespace UotanStudio.Firmware.Formats.Sparse.DataProviders;
 
-/// <summary>
-/// Data provider over a byte range of a file on disk. Each full-region copy opens the path freshly and
-/// leaves no handle behind, while random-access reads reuse one cached handle until the provider is
-/// disposed; the file must not be replaced or truncated while it is being read.
-/// <para>基于磁盘文件某个字节范围的提供程序。每次整区复制都会重新打开路径且不保留任何句柄，而随机访问读取则复用
-/// 一个缓存句柄直到提供程序被释放；读取期间不得替换或截断该文件。</para>
-/// </summary>
-/// <param name="filePath">
-/// Path of the file supplying the bytes; it is reopened on each read pass.
-/// <para>提供字节的路径；每轮读取都会重新打开。</para>
-/// </param>
-/// <param name="offset">
-/// Absolute byte offset in the file where the window starts.
-/// <para>窗口起始处文件内的绝对字节偏移。</para>
-/// </param>
-/// <param name="length">
-/// Byte length of the window.
-/// <para>窗口的字节长度。</para>
-/// </param>
 internal class FileDataProvider(string filePath, long offset, long length) : ISparseDataProvider
 {
     private readonly string _filePath = filePath;
@@ -124,12 +105,6 @@ internal class FileDataProvider(string filePath, long offset, long length) : ISp
     /// <para><paramref name="bufferOffset"/> 或 <paramref name="count"/> 超出 <paramref name="buffer"/> 范围。</para></exception>
     public int Read(long inOffset, byte[] buffer, int bufferOffset, int count) => Read(inOffset, buffer.AsSpan(bufferOffset, count));
 
-    /// <summary>
-    /// Lazily opened long-lived stream used by <see cref="Read(long, Span{Byte})"/>; avoids
-    /// opening and closing a FileStream on every read call.
-    /// <para>由 <see cref="Read(long, Span{Byte})"/> 懒打开的长生命周期流，避免每次读取
-    /// 都新建并关闭 FileStream。</para>
-    /// </summary>
     private FileStream? _readStream;
 
     /// <summary>Reads data from the provider into a Span{Byte}.

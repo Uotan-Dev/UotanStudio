@@ -2,17 +2,8 @@ using UotanStudio.Firmware.Formats.Dex.Models;
 
 namespace UotanStudio.Firmware.Formats.Dex.Decompile;
 
-/// <summary>
-/// Recovers structured Java control flow (if, while, do-while, switch) from a DEX method's
-/// control-flow graph.
-/// <para>从 DEX 方法的控制流图还原结构化 Java 控制流（if、while、do-while、switch）。</para>
-/// </summary>
 internal static class ControlFlowStructuring
 {
-    /// <summary>Upper bound on the nesting depth of the recursive region emitters.
-    /// <para>递归区域发射器的嵌套深度上界。</para></summary>
-    /// <remarks>This is a deterministic safety net, not a structural limit: hand-written Java nests well below a hundred levels and obfuscated control flow only rarely passes a few hundred, so 512 sits above every real output while truncating pathological graphs at a fixed depth. The decision reads the depth counter alone and never probes the running stack, so the same method body truncates at the same depth regardless of the caller's thread stack size. One <c>EmitThenRegion</c> to <c>TryEmitIf</c> round trip costs roughly 0.5 KiB of stack in a Debug build (estimated from the overflow trace of the 256 MiB harness stack), so 512 levels stay near 256 KiB and leave most of a default 1 MiB thread stack to the outer decompilation stages.
-    /// <para>该值是确定性的安全网而非结构上限：手写 Java 的嵌套远低于一百层，混淆控制流也很少超过几百层，因此 512 高于任何真实输出，同时把病态控制流截断在固定深度。判定只读取深度计数、从不探测运行中的栈，因此同一方法体在任何线程栈大小下都在同一深度截断。一次 <c>EmitThenRegion</c> 到 <c>TryEmitIf</c> 的往返在 Debug 构建下约占 0.5 KiB 栈（由 256 MiB harness 栈的溢出回溯估算），512 层约 256 KiB，仍为默认 1 MiB 线程栈的外层反编译阶段留出大部分余量。</para></remarks>
     internal const int MaxRegionDepth = 512;
     /// <summary>Structures the method into a complete statement list.
     /// <para>结构化方法的完整语句列表。</para></summary>

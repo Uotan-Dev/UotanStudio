@@ -20,12 +20,6 @@ public sealed record FsConfigRebaseResult(string Text, int PrefixedEntries, int 
 /// </summary>
 public static class FsConfigPatch
 {
-    /// <summary>
-    /// <c>0755</c> directory default appended to a rebased document, held as permission bits so the shared
-    /// <see cref="FsConfigModes"/> formatter owns its spelling.
-    /// <para>改基文档末尾追加的 <c>0755</c> 目录默认值，仅以权限位保存，拼写交由共享的
-    /// <see cref="FsConfigModes"/> 格式化器决定。</para>
-    /// </summary>
     private const ushort DefaultDirectoryMode = 0x1ED;
     /// <summary>Rebases a partition-owned fs_config document under the configured root and partition prefix.
     /// <para>把分区自有的 fs_config 文档改基到配置的根与分区前缀之下。</para></summary>

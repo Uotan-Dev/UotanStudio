@@ -1,9 +1,5 @@
 namespace UotanStudio.FileSystem.F2fs.Planner;
 
-/// <summary>
-/// Fixed on-disk geometry and constants of the F2FS format, restricted to 4 KiB blocks with one segment per section and one section per zone.
-/// <para>F2FS 格式的固定磁盘几何与常量，限定为 4 KiB 块、每 section 一个 segment、每 zone 一个 section。</para>
-/// </summary>
 internal static class F2fsPlannerConstants
 {
     internal const int BlockSize = 4096;

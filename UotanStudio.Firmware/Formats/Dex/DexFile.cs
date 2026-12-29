@@ -121,10 +121,6 @@ public sealed class DexFile
     /// class count. <para>写出捕获的段时原样复用；为零时写出器回退为类数量。</para></value>
     public uint HiddenApiMapSize { get; set; }
 
-    /// <summary>
-    /// Memoized operand names shared by the instruction decoders of this model.
-    /// <para>本模型的指令解码器共享的操作数名称记忆缓存。</para>
-    /// </summary>
     internal InstructionOperandCache InstructionOperands { get; } = new();
 
     /// <summary>Loads a DEX from a file.<para>从文件加载 DEX。</para></summary>

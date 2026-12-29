@@ -92,14 +92,6 @@ public sealed partial class ErofsParser
     }
 }
 
-/// <summary>
-/// Frozen extraction-time view of one EROFS image: the listing the flat export walks, the preservation entries
-/// already projected from it, and the rebuild parameters captured from the same parse. It also owns the live
-/// parser, the primary source stream and the background digest, so capture must dispose it once the metadata is
-/// written; disposing closes the source.
-/// <para>一幅 EROFS 镜像在解包时的冻结视图：扁平导出所遍历的清单、已由其投影的保留条目，以及同一次解析采集的重建
-/// 参数。它还持有活动解析器、主来源流与后台摘要，因此采集必须在元数据写出后释放它；释放即关闭来源。</para>
-/// </summary>
 internal sealed class ErofsPreservationSnapshot : IDisposable
 {
     private readonly ErofsParser _parser;
@@ -119,22 +111,10 @@ internal sealed class ErofsPreservationSnapshot : IDisposable
         Rebuild = rebuild;
     }
 
-    /// <summary>Gets the listing frozen from the parser's own enumeration.
-    /// <para>获取由解析器自身枚举冻结的清单。</para>
-    /// </summary>
-    /// <value>The same entries the parser caches, in traversal order followed by the file listing.
-    /// <para>与解析器缓存的条目相同，按遍历顺序的目录条目在前，文件清单在后。</para></value>
     internal IReadOnlyList<ErofsFileEntry> Entries { get; }
 
-    /// <summary>Gets the preservation entries recorded into the payload.
-    /// <para>获取记录进负载的保留条目。</para>
-    /// </summary>
-    /// <value>One entry per frozen listing entry, in the same order.
-    /// <para>每条冻结清单条目对应一项，顺序一致。</para></value>
     internal IReadOnlyList<PreservedInodeEntry> PreservedEntries { get; }
 
-    /// <summary>Gets the rebuild parameters captured from the same parse.
-    /// <para>获取同一次解析采集的重建参数。</para></summary>
     internal RebuildParameters Rebuild { get; }
 
     /// <summary>

@@ -519,10 +519,6 @@ public sealed class ResType
     }
 }
 
-/// <summary>
-/// Derives the readable configuration qualifier string from raw little-endian config bytes.
-/// <para>从原始小端配置字节推导可读的配置限定符字符串。</para>
-/// </summary>
 internal static class ResConfig
 {
     internal static string Describe(ReadOnlySpan<byte> config)

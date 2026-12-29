@@ -120,20 +120,6 @@ public sealed record ErofsFileEntry(
     public IReadOnlyList<ErofsXattrEntry>? Xattrs { get; init; }
 }
 
-/// <summary>
-/// How the source image stored its metabox container inode. The container is built through the
-/// ordinary compressed-file path, so the container is an ordinary inode and carries its own layout and codec
-/// instead of a metabox-specific encoding; a rebuild replays those two dimensions so re-encoded resident
-/// inodes reproduce the source bytes.
-/// <para>源镜像存储其 metabox 容器 inode 的方式。容器通过普通压缩文件路径构建，因此容器就是普通 inode，
-/// 自带布局与编解码器而不是 metabox 专属编码；重建会重放这两个维度，使重新编码的常驻 inode 复现源字节。</para>
-/// </summary>
-/// <param name="Compressed">Whether the container inode is stored compressed.
-/// <para>容器 inode 是否以压缩方式存储。</para></param>
-/// <param name="DataLayout">Storage layout recorded by the container inode.
-/// <para>容器 inode 记录的存储布局。</para></param>
-/// <param name="Algorithm">Codec named by the container's own map header, or <see langword="null"/> when the
-/// container is not compressed. <para>容器自身映射头指名的编解码器；容器未压缩时为 <see langword="null"/>。</para></param>
 internal readonly record struct ErofsMetaboxContainer(
     bool Compressed,
     UnifiedDataLayout DataLayout,
@@ -143,35 +129,14 @@ public sealed partial class ErofsParser : IDisposable
 {
     private const int CopyBufferSize = 1 << 20;
 
-    /// <summary>
-    /// Bytes gathered per overlapped write chunk. The chunk is rented from the shared pool, so this size costs
-    /// no large-object-heap allocation per file, and it is large enough that one write stays in flight while the
-    /// next chunk is decoded.
-    /// <para>每次重叠写入分块汇集的字节数。分块从共享池租用，因此该尺寸不会让每个文件产生大对象堆分配，
-    /// 同时足够大，使上一块仍在传输时下一块已经在解码。</para>
-    /// </summary>
     private const int ExtractOverlappedChunkSize = 1 << 20;
 
-    /// <summary>
-    /// Largest payload written through the plain buffered file stream. At or below this size the fixed cost of an
-    /// overlapped writer — two pooled one-megabyte chunks and one queued write — exceeds the transfer it can
-    /// overlap, so the payload goes through ordinary buffered writes instead.
-    /// <para>通过普通缓冲文件流写出的最大负载。不大于该值时，重叠写入器的固定开销（两块池化一兆字节分块与一次
-    /// 排队写入）超过其可重叠的传输量，因此改用普通缓冲写入。</para>
-    /// </summary>
     private const int SmallExtractedFileBytes = 1 << 16;
 
-    /// <summary>
-    /// Superblock CRC32c seed used by the EROFS checksum, mirroring the builder.
-    /// <para>超级块 CRC32c 种子，与构建器侧使用相同值。</para>
-    /// </summary>
     private const uint SuperblockChecksumSeed = 0x5045B54Au;
 
     private const long MaxMetadataComponentSize = 512L * 1024 * 1024;
 
-    /// <summary>Maximum length of a symlink target decoded into memory.
-    /// <para>解码入内存的符号链接目标最大长度。</para>
-    /// </summary>
     private const int MaximumSymlinkTargetBytes = 1 << 20;
 
     /// <summary>Default budget for entries visited by a directory walk when the caller supplies none.
@@ -542,9 +507,6 @@ public sealed partial class ErofsParser : IDisposable
     /// <para>即使构造器收到更大的值，也不会超过实现上限。</para></value>
     public long MaximumPathCharacters => _maximumPathCharacters;
 
-    /// <summary>Decoded METABOX container bytes for maintenance inspection, or <see langword="null"/> when the
-    /// image declares no METABOX container.
-    /// <para>供维护检查读取的已解码 METABOX 容器字节；镜像未声明 METABOX 容器时为 <see langword="null"/>。</para></summary>
     internal byte[]? MetaboxBytesForMaintenance => _metaboxData;
 
     /// <summary>Writes a logical byte range of the packed inode for maintenance inspection, bounded by
@@ -691,16 +653,6 @@ public sealed partial class ErofsParser : IDisposable
         return _fileTable;
     }
 
-    /// <summary>
-    /// Root of the unified inode tree the directory walk builds, which carries parent/child links and
-    /// the build-time fields the public listing does not expose.
-    /// <para>目录遍历构建的统一 inode 树根节点，携带父子链接与公开清单不暴露的构建期字段。</para>
-    /// </summary>
-    /// <value><see langword="null"/> when the root inode is not a directory, or when the walk found the
-    /// root already visited; otherwise the root node after <see cref="EnumerateFiles"/> or
-    /// <see cref="EnumerateEntries"/> has run, which this accessor triggers on demand.
-    /// <para>根 inode 不是目录，或遍历发现根已被访问时为 <see langword="null"/>；否则在
-    /// <see cref="EnumerateFiles"/> 或 <see cref="EnumerateEntries"/> 运行后为根节点，本访问器会按需触发遍历。</para></value>
     internal UnifiedInode? RootInode
     {
         get
@@ -722,8 +674,8 @@ public sealed partial class ErofsParser : IDisposable
     /// <para>不存在与该路径逐字匹配的文件。</para></exception>
     /// <exception cref="FileSystemCorruptedException">The file's metadata or data blocks are malformed.
     /// <para>文件的元数据或数据块非法。</para></exception>
-    /// <remarks>The buffer is sized from the inode instead of growing, so decoding writes the payload once rather than leaving a second full copy behind from <c>MemoryStream.ToArray</c>. A malformed inode whose declared size disagrees with what the decoder produces still throws <see cref="FileSystemCorruptedException"/>, because the length check runs after the write completes and this method still allocates from that same length.
-    /// <para>缓冲区按 inode 大小一次分配，解码只写一份负载，不再由 <c>MemoryStream.ToArray</c> 留下第二份完整拷贝。 声明大小与解码结果不一致的非法 inode 仍会抛出 <see cref="FileSystemCorruptedException"/>：长度校验在写完之后 执行，而本方法仍然按同一长度分配。</para></remarks>
+    /// <remarks>Decodes directly into a buffer sized from the inode and checks the final length against the declared size.
+    /// <para>按 inode 声明的大小分配缓冲区，直接解码到其中并核对最终长度。</para></remarks>
     public byte[] ReadFileBytes(string path)
     {
         ArgumentNullException.ThrowIfNull(path);
@@ -1145,8 +1097,6 @@ public sealed partial class ErofsParser : IDisposable
         return true;
     }
 
-    /// <summary>Largest Unix second value a <see cref="DateTime"/> can represent.
-    /// <para><see cref="DateTime"/> 可表示的最大 Unix 秒值。</para></summary>
     private const ulong MaxUnixSeconds = 253_402_300_799UL;
 
     /// <summary>
@@ -1677,23 +1627,8 @@ public sealed partial class ErofsParser : IDisposable
     private static string JoinPath(string prefix, string name)
         => prefix.Length == 0 ? name : prefix + "/" + name;
 
-    /// <summary>
-    /// Reads the inode's xattr list: parses the inline xattr ibody (including shared xattr id resolution).
-    /// <para>读取 inode 的 xattr 列表：解析 inline xattr ibody（含共享 xattr id 引用解析）。</para>
-    /// </summary>
     internal bool RequireCompleteMetadata { get; init; }
 
-    /// <summary>
-    /// Gets how the source image stored its metabox container inode, as recorded while the container payload
-    /// was read. A rebuild consumes this instead of re-deriving the container's compression state, codec and
-    /// layout from the superblock, because the container is an ordinary inode whose own map header is the only
-    /// authority for its codec.
-    /// <para>获取源镜像存储其 metabox 容器 inode 的方式，在读取容器负载时记录。重建消费该信息，而不是从超级块
-    /// 重新推导容器的压缩状态、编解码器与布局，因为容器就是普通 inode，其自身映射头才是编解码器的唯一权威。</para>
-    /// </summary>
-    /// <value>The recorded container shape, or <see langword="null"/> when the source declares no metabox
-    /// container or its payload was never read. <para>记录的容器形态；源未声明 metabox 容器或从未读取其负载时
-    /// 为 <see langword="null"/>。</para></value>
     internal ErofsMetaboxContainer? MetaboxContainer => _metaboxContainer;
 
     private List<ErofsXattrEntry> ReadXattrs(ulong nid, UnifiedInode inode)
@@ -1781,13 +1716,6 @@ public sealed partial class ErofsParser : IDisposable
         return result;
     }
 
-    /// <summary>
-    /// Loads the long xattr name prefix table (feature XATTR_PREFIXES); null without the feature.
-    /// The table is image-level static data and cached after the first load, avoiding one full
-    /// re-read per file during directory walks.
-    /// <para>加载长 xattr 名称前缀表（feature XATTR_PREFIXES）；无特性时返回 null。
-    /// 表内容为镜像级静态数据，首次加载后缓存，避免目录遍历时每文件重读。</para>
-    /// </summary>
     private IReadOnlyList<(byte BaseIndex, string Infix)>? _xattrPrefixTable;
     private bool _xattrPrefixTableLoaded;
 
@@ -2004,11 +1932,6 @@ public sealed partial class ErofsParser : IDisposable
         return data.AsSpan((int)offset, length);
     }
 
-    /// <summary>
-    /// Directory block size. It is the filesystem block size because the constructor rejects a
-    /// <c>dirblkbits</c> that differs from the block size shift.
-    /// <para>目录块大小。构造函数拒绝与块大小位移不同的 <c>dirblkbits</c>，因此它就是文件系统块大小。</para>
-    /// </summary>
     private int DirectoryBlockSize => _blockSize;
 
     private List<ErofsDirectoryEntry> ReadDirectory(ulong nid, UnifiedInode inode)

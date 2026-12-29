@@ -3,10 +3,6 @@ using System.Text;
 
 namespace UotanStudio.FileSystem.F2fs.Planner;
 
-/// <summary>
-/// Encodes the F2FS volume label from UTF-8 into the fixed 512-code-unit UTF-16 field.
-/// <para>把 UTF-8 卷标编码进固定的 512 码元 UTF-16 字段。</para>
-/// </summary>
 internal static class F2fsPlannerLabel
 {
     /// <summary>

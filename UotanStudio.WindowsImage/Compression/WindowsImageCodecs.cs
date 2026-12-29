@@ -6,11 +6,11 @@ namespace UotanStudio.WindowsImage.Compression;
 /// <summary>Identifies managed Windows image block codecs. <para>标识托管 Windows 映像块编解码器。</para></summary>
 public enum WindowsImageCodec
 {
-    /// <summary>XPRESS LZ77. <para>XPRESS LZ77。</para></summary>
+    /// <summary>XPRESS LZ77 compression. <para>XPRESS LZ77 压缩。</para></summary>
     Xpress,
-    /// <summary>XPRESS Huffman. <para>XPRESS Huffman。</para></summary>
+    /// <summary>XPRESS Huffman compression. <para>XPRESS Huffman 压缩。</para></summary>
     XpressHuffman,
-    /// <summary>LZX. <para>LZX。</para></summary>
+    /// <summary>LZX compression. <para>LZX 压缩。</para></summary>
     Lzx,
     /// <summary>LZMS, handled by the managed codec module. <para>LZMS，由托管编解码模块处理。</para></summary>
     Lzms,

@@ -543,10 +543,6 @@ public static class CompoundFileWriter
     }
 }
 
-/// <summary>
-/// Adjacent temporary file helper for atomic container publication.
-/// <para>用于原子发布容器的同目录临时文件辅助。</para>
-/// </summary>
 internal static class TempPathHelper
 {
     /// <summary>Creates an adjacent temporary path for the given target.

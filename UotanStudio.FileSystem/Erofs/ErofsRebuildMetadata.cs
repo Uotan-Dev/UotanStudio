@@ -15,13 +15,6 @@ using UnifiedInode = UotanStudio.FileSystem.Erofs.Models.Inodes.ErofsInode;
 
 namespace UotanStudio.FileSystem.Erofs;
 
-/// <summary>
-/// Captures and restores the verified EROFS rebuild profile. The original image is not retained,
-/// so the structured metadata document must carry the superblock features, compression records and
-/// per-inode storage strategy that <see cref="ErofsParser.ReadRebuildOptions"/> derived from it.
-/// <para>采集并还原经校验的 EROFS 重建档案。档案不保留原始镜像，因此结构化元数据文档必须携带
-/// <see cref="ErofsParser.ReadRebuildOptions"/> 从源镜像推导出的超级块特性、压缩记录与逐 inode 存储策略。</para>
-/// </summary>
 internal static class ErofsRebuildMetadata
 {
     /// <summary>Projects parsed rebuild options into their persisted form. The raw superblock feature words and
@@ -234,29 +227,10 @@ internal static class ErofsRebuildMetadata
 
     /// <summary>
     /// Rebuilds the EROFS options from the persisted profile; the profile is untrusted input and is validated.
-    /// A profile carrying the recorded feature words makes them the authoritative declaration, replayed
-    /// verbatim without adding or clearing a bit, together with the stored dot-omitted dimension; a snapshot
-    /// predating those fields keeps the declaration derived, so such a
-    /// rebuild is byte-identical to the profile-less path. A profile without the all-fragments entry reads that
-    /// advise from the recorded fragments dimension, while a profile without the metabox requirement or without
-    /// the per-inode fragment text restores those dimensions as cleared and single-algorithm. A profile whose
-    /// inode records carry no inode number restores them as zero, which is what such a snapshot was captured
-    /// with. The raw dimensions are restored from their own fields and degrade to the previous derivation when
-    /// absent: a device slot replays its recorded tag bytes instead of re-encoding text, a chunk-based inode
-    /// takes the recorded chunk format word and index table, an inode takes the recorded <c>i_format</c> word
-    /// with the compacted-2B and interlaced shapes, and the superblock takes the recorded extended-slot and
-    /// directory-block geometry only when the document carries them. The per-inode metadata creation type is
-    /// parsed from its recorded member name, so the rebuild honours both where the source record lived and
-    /// whether it was compact or extended; a profile without the entry keeps the derived form.
-    /// <para>根据持久化档案重建 EROFS 选项；该档案属于不可信输入并会校验。记录了特性字的档案会让这两个字成为
-    /// 权威声明，逐字重放且不新增也不清除任何位，并连同保存的 dot-omitted 维度一并还原；早于这些字段的快照仍按
-    /// 推导式声明，使该重建与无档案路径逐字节一致。
-    /// 未记录 all-fragments 的档案从已记录的 fragments 维度读取该 advise；未记录 metabox 要求或未记录逐 inode
-    /// fragment 文本的档案则把这些维度还原为关闭与单算法。未记录 inode 编号的档案把编号还原为零，这正是该类快照
-    /// 被采集时的语义。原始字节维度由各自的字段还原，缺失时退化为先前的推导：设备槽重放其记录的 tag 字节而不是
-    /// 重新编码文本，chunk-based inode 取记录的 chunk 格式字与索引表，inode 取记录的 <c>i_format</c> 字以及紧凑
-    /// 2 字节与交错形态，超级块仅在文档携带时取记录的扩展槽与目录块几何。逐 inode 的元数据创建类型按其记录的
-    /// 成员名解析，使重建同时遵循源记录的位置与紧凑/扩展宽度；未携带该项的档案保持推导形态。</para>
+    /// Replays recorded feature words verbatim and derives missing layout fields. Missing all-fragments advice defaults to the fragments flag; absent metabox requirements, fragment algorithms and inode numbers default to optional, single-algorithm and zero respectively.
+    /// Recorded device tags, chunk indexes, inode formats and superblock geometry take precedence over derived values. The metadata creation type determines each inode record’s location and width when supplied.
+    /// <para>按原值重放特性字，缺失的布局字段按配置推导。未记录 all-fragments 时使用 fragments 标志；未记录 metabox 要求、fragment 算法和 inode 编号时，分别按非必需、单算法和零处理。
+    /// 设备标签、chunk 索引、inode 格式与超级块几何优先使用记录值。若指定元数据创建类型，则按该类型确定各 inode 记录的位置和宽度。</para>
     /// </summary>
     /// <param name="parameters">Persisted profile read from the metadata document.
     /// <para>从元数据文档读出的持久化档案。</para></param>
@@ -555,11 +529,8 @@ internal static class ErofsRebuildMetadata
             : algorithm == options.Algorithm;
 
     /// <summary>
-    /// Infers the LZ4 encoder identity for a profile that predates the recorded dimension: a level above the
-    /// fast encoder's only value can only have been produced by the HC search, so such a profile keeps the
-    /// encoder it was captured with instead of silently downgrading to the fast matcher.
-    /// <para>为早于该记录维度的档案推断 LZ4 编码器身份：高于快速编码器唯一取值的等级只能由 HC 搜索产生，
-    /// 因此这类档案保留其被采集时所用的编码器，而不是静默降级到快速匹配器。</para>
+    /// Infers the LZ4HC flag from the compression level when the profile omits the encoder identity.
+    /// <para>档案未指定编码器时，按压缩等级推导 LZ4HC 标志。</para>
     /// </summary>
     /// <param name="compressionLevel">The recorded primary encoder level.
     /// <para>记录的主编码级别。</para></param>
@@ -573,8 +544,8 @@ internal static class ErofsRebuildMetadata
     /// <para>读取为 dot-omitted advise 维度保存的 <c>ErofsTriStateFeature</c> 成员名；解包阶段以文本记录，
     /// 使文档不依赖语言环境。</para>
     /// </summary>
-    /// <param name="name">Stored member name, or <see langword="null"/> when the snapshot predates the field.
-    /// <para>保存的成员名；快照早于该字段时为 <see langword="null"/>。</para></param>
+    /// <param name="name">The stored member name, or <see langword="null"/> if absent.
+    /// <para>保存的成员名；未记录时为 <see langword="null"/>。</para></param>
     /// <returns>The declared dimension; <see cref="ErofsTriStateFeature.Auto"/> when nothing was stored.
     /// <para>声明的维度；未记录时返回 <see cref="ErofsTriStateFeature.Auto"/>。</para></returns>
     /// <exception cref="FileSystemCorruptedException">The stored text is not a member name.
@@ -625,11 +596,8 @@ internal static class ErofsRebuildMetadata
     }
 
     /// <summary>
-    /// Reads the stored <c>ErofsDedupeMode</c> member name for the dedupe dimension of one preserved profile.
-    /// A profile that predates the field restores the repository's existing whole-file comparison, which is
-    /// exactly what such a profile was captured with.
-    /// <para>读取单个保留档案去重维度保存的 <c>ErofsDedupeMode</c> 成员名。早于该字段的档案还原为仓库既有的
-    /// 整文件比较，因为这正是该档案被采集时所使用的语义。</para>
+    /// Reads the <c>ErofsDedupeMode</c> member name from a preserved profile.
+    /// <para>读取保留档案中的 <c>ErofsDedupeMode</c> 成员名。</para>
     /// </summary>
     /// <param name="name">Stored member name, or <see langword="null"/> when absent.
     /// <para>保存的成员名；缺失时为 <see langword="null"/>。</para></param>
@@ -698,13 +666,8 @@ internal static class ErofsRebuildMetadata
     }
 
     /// <summary>
-    /// Reads one device slot's tag as raw bytes: the recorded base64 field is authoritative, and the padded
-    /// <see cref="ErofsRebuildDevice.Tag"/> array is the fallback a snapshot predating that field carries. A tag
-    /// is never re-encoded, so a digest keeps every byte; only the on-disk slot width bounds it, and a value that
-    /// exceeds it is refused instead of being truncated.
-    /// <para>读取一个设备槽 tag 的原始字节：记录的 base64 字段为权威，早于该字段的快照则回退到已补零的
-    /// <see cref="ErofsRebuildDevice.Tag"/> 数组。tag 从不被重新编码，因此摘要的每个字节都得以保留；仅磁盘槽位
-    /// 宽度构成上限，超出的值会被拒绝而不是被截断。</para>
+    /// Reads the device tag from the Base64 field or, if absent, the padded <see cref="ErofsRebuildDevice.Tag"/> array. Rejects tags wider than the on-disk slot without truncating or re-encoding them.
+    /// <para>从 Base64 字段读取设备标签，字段缺失时读取补零的 <see cref="ErofsRebuildDevice.Tag"/> 数组。超出磁盘槽位宽度的标签会被拒绝，不截断或重新编码。</para>
     /// </summary>
     /// <param name="device">Untrusted recorded device slot. <para>不可信的已记录设备槽。</para></param>
     /// <returns>The slot tag bytes, at most <see cref="ErofsDeviceSlot.TagSize"/> long.

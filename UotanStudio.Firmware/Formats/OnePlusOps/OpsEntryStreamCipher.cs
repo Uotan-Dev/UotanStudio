@@ -4,10 +4,6 @@ using UotanStudio.Hash.Simd;
 
 namespace UotanStudio.Firmware.Formats.OnePlusOps;
 
-/// <summary>
-/// Decryption kind selected for one OPS entry payload by probing only its head and tail windows.
-/// <para>仅探测头部与尾部窗口后为单个 OPS 条目负载选定的解密方式。</para>
-/// </summary>
 internal enum OpsEntryCipherKind
 {
     /// <summary>No accepted key produced recognisable plaintext. <para>没有密钥产出可识别明文。</para></summary>
@@ -23,11 +19,6 @@ internal enum OpsEntryCipherKind
     SBox
 }
 
-/// <summary>
-/// Streaming detection and decryption for one stored OPS entry. Payload bytes are copied through
-/// bounded pooled buffers, so an entry of any size is never held in memory as a whole.
-/// <para>针对单条已存储 OPS 条目的流式探测与解密。负载字节经有界池化缓冲复制，任意大小的条目都不会整体驻留内存。</para>
-/// </summary>
 internal static class OpsEntryStreamCipher
 {
     private const int BufferSize = 81920;

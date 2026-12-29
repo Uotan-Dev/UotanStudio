@@ -3,12 +3,6 @@ using UotanStudio.Firmware.Formats.Dex.Models;
 
 namespace UotanStudio.Firmware.Formats.Dex;
 
-/// <summary>
-/// Decodes raw Dalvik code units into high-level instructions, resolving constant-pool references through
-/// the owning DEX file and emitting switch and array-data payloads as their own entries.
-/// <para>将原始 Dalvik 代码单元解码为高层指令，经所属 DEX 文件解析常量池引用，
-/// 并把 switch 与数组数据有效负载作为独立条目输出。</para>
-/// </summary>
 internal static class InstructionDecoder
 {
     /// <summary>Decodes a raw instruction stream into an instruction list.
@@ -366,14 +360,6 @@ internal static class InstructionDecoder
         => (object?)dex.InstructionOperands.ResolveProto(dex, index) ?? index;
 }
 
-/// <summary>
-/// Per-model memo of resolved reference operands, so decoding a large image formats each type, field, method
-/// and prototype name once instead of once per referencing instruction. Entries are rebuilt whenever the
-/// string, type, prototype, field or method table count changes; the cached operands are immutable records.
-/// <para>每个模型一份已解析引用操作数的记忆缓存，使解码大型镜像时每个类型、字段、方法与原型名称只格式化一次，
-/// 而不是每条引用指令各格式化一次。字符串、类型、原型、字段或方法表的数量变化时缓存重建；
-/// 缓存内容是记录类型，本身不可变。</para>
-/// </summary>
 internal sealed class InstructionOperandCache
 {
     private readonly Lock _gate = new();

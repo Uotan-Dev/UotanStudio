@@ -5,29 +5,11 @@ using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Firmware.Formats.Avb.Verification;
 
-/// <summary>
-/// Verifies raw partition bytes against hash or dm-verity version-one descriptors using bounded buffers.
-/// <para>使用有界缓冲，按哈希或 dm-verity 第一版描述符验证原始分区字节。</para>
-/// </summary>
-/// <remarks>
-/// Descriptors must be authenticated separately. Sparse containers must first be exposed as a logical raw stream.
-/// Persistent digests, zeroed trees and FEC parity are not silently accepted as verified. Hashtree content is read
-/// through one bounded prefetch window per cursor (data blocks and stored tree blocks keep separate windows), while
-/// every data block is still hashed individually; the level-0 blocks are hashed in bounded parallel batches with one
-/// digest accumulator per slot and the higher levels scalarly.
-/// <para>描述符须单独认证。Sparse 容器必须先暴露为逻辑原始流。持久化摘要、清零树和 FEC 校验码不会被静默视为已验证。
-/// 哈希树内容按每个游标一个有界预取窗口读取（数据块与存储树块各自持有窗口），但每个数据块仍单独哈希；
-/// level-0 各块以有界并行批次哈希（每槽一个摘要累加器），更高层保持标量处理。</para>
-/// </remarks>
 internal static class AvbPartitionVerifier
 {
     private const int MaximumBlockSize = 1024 * 1024;
     private const int MaximumSaltSize = 16 * 1024 * 1024;
-    /// <summary>Byte budget of one level-0 hash batch, matching the builder's read buffer size.
-    /// <para>单次 level-0 哈希批次的字节预算，与构建器的读取缓冲大小一致。</para></summary>
     private const int Level0BatchBytes = 4 * 1024 * 1024;
-    /// <summary>Upper bound of data blocks hashed in one parallel batch.
-    /// <para>单次并行批次哈希的数据块数上限。</para></summary>
     private const int Level0BatchBlocks = 256;
     private sealed record TreeLevel(long Offset, long Size);
 

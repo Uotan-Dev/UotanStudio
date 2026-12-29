@@ -2,11 +2,6 @@ using UotanStudio.Core;
 
 namespace UotanStudio.Firmware.Formats.LogoPartition;
 
-/// <summary>
-/// Detection, metadata reading and unpacking entry point for boot logo and splash partitions.
-/// OPPO SPLASH LOGO! images are left to their dedicated handler.
-/// <para>开机 Logo 与 splash 分区的检测、元数据读取与解包入口；OPPO SPLASH LOGO! 镜像仍交由其专用处理器。</para>
-/// </summary>
 internal sealed class LogoPartitionFormatHandler : IReadonlyFormatHandler, IFormatProbeHints
 {
     private const int LogoTableOffset = 0x4000;

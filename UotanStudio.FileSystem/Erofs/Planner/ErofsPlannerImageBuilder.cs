@@ -4,28 +4,6 @@ using UotanStudio.FileSystem.Erofs.Models.Inodes;
 
 namespace UotanStudio.FileSystem.Erofs.Planner;
 
-/// <summary>
-/// Assembles one planned EROFS image from a host directory in this fixed order: reserve block 0, write the
-/// compression configuration records, reserve the device table, take the shared-xattr census and write the two
-/// xattr byte areas, walk the tree, publish the primary-device block count and the device table, flush every
-/// buffer, and write the superblock last so its checksum covers the final block-0 content.
-/// <para>从宿主目录按以下固定顺序装配一张规划好的 EROFS 镜像：预留块 0，写出压缩配置记录，预留设备表，进行共享
-/// xattr 普查并写出两段 xattr 字节区，遍历树，发布主设备块数与设备表，刷出所有缓冲，最后写超级块，使校验和覆盖
-/// 块 0 的最终内容。</para>
-/// </summary>
-/// <remarks>
-/// <para>Scope of this assembly: a host directory with no extra devices, no metadata box and no second algorithm.
-/// Fragments and encoded-pcluster deduplication are planned: the staged packed data becomes the synthetic packed
-/// inode after the walk. Extended attributes come from host attributes where the host exposes them plus the explicit per-path
-/// mapping the caller supplies. Long name prefixes and the ishare prefix named by <see cref="ErofsOptions.IshareXattrPrefix"/> are
-/// registered before the shared-attribute census, so the census sees the shortened names and the files carry the
-/// <c>sha256:</c> fingerprint attribute. Every branch outside that scope is refused with a negative status instead
-/// of being emitted approximately.</para>
-/// <para>本轮装配的范围：从宿主目录构建、无额外设备、无元数据盒、无第二算法。fragments 与编码后 pcluster 去重已
-/// 纳入规划：暂存的 packed 数据在遍历之后成为合成的 packed inode。扩展属性来自宿主提供的属性（宿主支持时）加调用方给出的
-/// 按路径显式映射。长名字前缀与 <see cref="ErofsOptions.IshareXattrPrefix"/> 指定的 ishare 前缀在共享属性普查之前注册，因此普查
-/// 看到的是截短后的名字，文件携带 <c>sha256:</c> 指纹属性。该范围之外的每个分支都以负状态拒绝，而不是近似写出。</para>
-/// </remarks>
 internal static class ErofsPlannerImageBuilder
 {
     /// <summary>Builds one image from a host directory in the fixed assembly order.

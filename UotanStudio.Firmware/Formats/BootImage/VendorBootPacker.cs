@@ -7,11 +7,6 @@ using UotanStudio.Firmware.Formats.BootImage.Parser;
 
 namespace UotanStudio.Firmware.Formats.BootImage;
 
-/// <summary>
-/// Builds vendor boot images with the <c>VNDRBOOT</c> magic for header versions 3 and 4, writing the header, vendor
-/// ramdisk, DTB, optional ramdisk table and bootconfig as page-aligned segments directly to the output stream.
-/// <para>构建魔数为 <c>VNDRBOOT</c>、头部版本 3/4 的 Vendor Boot 镜像：将头部、vendor ramdisk、DTB、可选 ramdisk 表和 bootconfig 按页对齐直接写出到输出流。</para>
-/// </summary>
 internal class VendorBootPacker
 {
     private const string VendorBootMagic = "VNDRBOOT";

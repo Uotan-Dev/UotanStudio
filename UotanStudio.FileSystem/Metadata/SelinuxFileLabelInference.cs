@@ -5,9 +5,6 @@ using UotanStudio.FileSystem.Rebuilding;
 
 namespace UotanStudio.FileSystem.Metadata;
 
-/// <summary>Infers file object contexts for edited or newly added entries through the shared file_contexts
-/// engine without inventing process domains or executable entrypoint types.
-/// <para>通过共享 file_contexts 引擎为编辑或新增条目推断文件对象上下文，不虚构进程域或可执行入口类型。</para></summary>
 internal sealed class SelinuxFileLabelInference
 {
     private readonly Dictionary<string, PreservedInodeEntry> originals;

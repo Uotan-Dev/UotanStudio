@@ -8,10 +8,6 @@ using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Firmware.Formats.Patcher.Kernel;
 
-/// <summary>
-/// Managed implementation of the image part of KernelPatch/APatch. It prepares the kpimg preset, appends it to an Android arm64 Image and redirects the entry point to the KernelPatch trampoline.
-/// <para>KernelPatch/APatch 镜像部分的托管实现：准备 kpimg 预设、追加到 Android arm64 Image 并把入口重定向到 KernelPatch 跳板。</para>
-/// </summary>
 internal static class KernelPatchInjector
 {
     private const int PageAlignment = 0x1000;
@@ -28,15 +24,14 @@ internal static class KernelPatchInjector
     private const int SetupRootSuperKey = SetupOffset + 0xE8;
     private const int ExtraItemSentinelSize = 0x80;
 
-    /// <summary><para>把 KernelPatch kpimg 追加到内核镜像末尾并重定向入口到 KernelPatch 跳板，返回组合后的镜像。</para>Appends the
-    /// kpimg to the end of the kernel image, redirects the entry point to the KernelPatch trampoline
-    /// and returns the combined image.</summary>
-    /// <param name="kernel">原始 Android arm64 Image 内核字节。</param>
-    /// <param name="kpimg">KernelPatch 补丁镜像字节。</param>
-    /// <param name="superKey">用于生成 Supervisor/root 密钥的超级密码。</param>
-    /// <returns>组合后的补丁内核镜像字节。</returns>
-    /// <exception cref="InvalidDataException">内核过小、缺少 kallsyms、已被补丁或 kpimg 无效时抛出。</exception>
-    /// <exception cref="NotSupportedException">kpimg 目标架构或内核格式不受支持时抛出。</exception>
+    /// <summary>Appends <c>kpimg</c> to the kernel image and redirects the entry point to its trampoline.
+    /// <para>把 <c>kpimg</c> 追加到内核镜像末尾并将入口重定向至跳板。</para></summary>
+    /// <param name="kernel">Original Android arm64 kernel image.<para>原始 Android arm64 Image 内核字节。</para></param>
+    /// <param name="kpimg">Patch image bytes.<para>补丁镜像字节。</para></param>
+    /// <param name="superKey">Superkey for generating the Supervisor/root key.<para>用于生成 Supervisor/root 密钥的超级密码。</para></param>
+    /// <returns>Combined kernel image bytes.<para>组合后的补丁内核镜像字节。</para></returns>
+    /// <exception cref="InvalidDataException">The kernel is too small, lacks kallsyms, is already patched, or the patch image is invalid.<para>内核过小、缺少 kallsyms、已被补丁或 kpimg 无效时抛出。</para></exception>
+    /// <exception cref="NotSupportedException">The patch architecture or kernel format is unsupported.<para>kpimg 目标架构或内核格式不受支持时抛出。</para></exception>
     /// <remarks>
     /// The in-memory image_size can exceed the bytes actually present, so it is used only as an in-file prefix; kernel_size mirrors the arm64 Image header field rather than the trimmed prefix, and start_offset is an address-space value where the tail alignment wins once extra items push the file past it.
     /// <para>image_size 描述内存中的镜像大小，可能超过引导镜像实际存在的字节数，故只用于文件内前缀；kernel_size 与 arm64 Image 头部同字段一致，而不采用裁剪后的文件前缀；start_offset 是地址空间值，指向取整后 kernel_size 之后的内核区结尾，当末尾附加项把文件推过该点时以末尾对齐为准。</para>
@@ -120,11 +115,11 @@ internal static class KernelPatchInjector
     /// Reports whether the kernel advertises CONFIG_KALLSYMS, either as plaintext bytes or inside the gzip payload framed by the IKCFG_ST and IKCFG_ED markers.
     /// <para>判断内核是否声明 CONFIG_KALLSYMS，既接受明文匹配，也解压 IKCFG_ST 与 IKCFG_ED 标记包裹的 gzip 配置块后判断。</para>
     /// </summary>
-    /// <param name="kernel">待检测的内核镜像字节。</param>
-    /// <returns>内核明文或解压后的 IKCFG 配置块中存在 CONFIG_KALLSYMS=y 时为 true。</returns>
+    /// <param name="kernel">Kernel image bytes to inspect.<para>待检测的内核镜像字节。</para></param>
+    /// <returns>True if the kernel or decompressed IKCFG contains CONFIG_KALLSYMS=y.<para>内核明文或解压后的 IKCFG 配置块中存在 CONFIG_KALLSYMS=y 时为 true。</para></returns>
     /// <remarks>
-    /// The payload is decoded through CompressionService.CreateDecompressionStream, the repository's authoritative compression entry. A malformed gzip stream surfaces either as an InvalidDataException from the reader or as a CompressionException when the codec fails, and both simply mean the kernel carries no usable IKCFG config, so they are reported as false instead of propagating.
-    /// <para>该数据块经由仓库权威压缩入口 CompressionService.CreateDecompressionStream 解码。损坏的 gzip 流会以读取器抛出的 InvalidDataException 或编解码失败时抛出的 CompressionException 呈现，两者都说明内核没有可用的 IKCFG 配置，因此返回 false 而不是继续向上抛出。</para>
+    /// The payload is decoded through CompressionService.CreateDecompressionStream, the compression stream entry point. A malformed gzip stream surfaces either as an InvalidDataException from the reader or as a CompressionException when the codec fails, and both simply mean the kernel carries no usable IKCFG config, so they are reported as false instead of propagating.
+    /// <para>该数据块经由压缩流入口 CompressionService.CreateDecompressionStream 解码。损坏的 gzip 流会以读取器抛出的 InvalidDataException 或编解码失败时抛出的 CompressionException 呈现，两者都说明内核没有可用的 IKCFG 配置，因此返回 false 而不是继续向上抛出。</para>
     /// </remarks>
     internal static bool HasKallsyms(ReadOnlySpan<byte> kernel)
     {

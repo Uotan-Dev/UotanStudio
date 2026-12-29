@@ -3,8 +3,6 @@ using System.Text;
 
 namespace UotanStudio.FileSystem.Ext4.Planner;
 
-/// <summary>Host metadata and extended-attribute access for Unix-like hosts.
-/// <para>类 Unix 宿主上的元数据与扩展属性访问。</para></summary>
 internal static unsafe partial class Ext4PlannerHostUnix
 {
     private const int AtFdCwd = -100;

@@ -4,8 +4,6 @@ using UotanStudio.FileSystem.Metadata;
 
 namespace UotanStudio.FileSystem.Rebuilding;
 
-/// <summary>Resolves image paths and inherited Linux attributes independently of host filesystem metadata.
-/// <para>独立于宿主文件系统元数据解析镜像路径与继承的 Linux 属性。</para></summary>
 internal sealed class FileSystemEditPlan
 {
     internal const uint Ext4SemanticFlagMask = 0x600304F8u;
@@ -246,14 +244,6 @@ internal sealed class FileSystemEditPlan
         => Path.Combine(Root, (hostPathsByImage.GetValueOrDefault(imagePath, imagePath))
             .Replace('/', Path.DirectorySeparatorChar));
 
-    /// <summary>
-    /// Projects the plan onto the manifest entries the planners consume, including every edit already applied, so a
-    /// planner never has to read a kind, an owner, a mode, a timestamp or an attribute from the host.
-    /// <para>把计划投影为规划器消费的清单条目，其中包含已经应用的每个编辑，使规划器永远不必从宿主读取类型、
-    /// 属主、权限、时间戳或属性。</para>
-    /// </summary>
-    /// <value>One entry per planned path in insertion order, starting with the root.
-    /// <para>每个已计划路径一个条目，按插入顺序，根在前。</para></value>
     internal IReadOnlyList<FileSystemSourceEntry> SourceEntries
     {
         get

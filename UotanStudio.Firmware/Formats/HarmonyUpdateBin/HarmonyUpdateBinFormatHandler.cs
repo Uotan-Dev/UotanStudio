@@ -5,13 +5,6 @@ using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Firmware.Formats.HarmonyUpdateBin;
 
-/// <summary>
-/// Reads and extracts HarmonyOS <c>update.bin</c> packages: the component table is validated against its L1/L2
-/// layout, every component is written under the package's own output name, and the recorded SHA-256 digest can be
-/// verified while streaming. Packing is not supported because the container carries a signed metadata TLV.
-/// <para>读取并解包 HarmonyOS <c>update.bin</c> 包：组件表按 L1/L2 布局校验，每个组件按包自身的输出名写出，
-/// 并可在流式写出时验证已记录的 SHA-256 摘要。容器带有签名元数据 TLV，因此不支持打包。</para>
-/// </summary>
 internal sealed class HarmonyUpdateBinFormatHandler : IReadonlyFormatHandler, IRepackMetadataProvider
 {
     private const int CopyBufferBytes = 128 * 1024;

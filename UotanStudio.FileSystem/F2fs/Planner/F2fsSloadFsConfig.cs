@@ -1,13 +1,5 @@
 namespace UotanStudio.FileSystem.F2fs.Planner;
 
-/// <summary>
-/// Built-in Android <c>fs_config</c> defaults used when the Android profile is enabled and no canned fs_config table is supplied.
-/// <para>Android 配置档启用且未提供 canned fs_config 表时使用的内置 Android <c>fs_config</c> 默认表。</para>
-/// </summary>
-/// <remarks>
-/// Patterns are matched in table order with first-match semantics; directory queries append a trailing slash and a <c>/*</c> suffix to the pattern, and logical partition aliases such as <c>system/product/...</c> fall back to the partition-relative path. Separate <c>fs_config_files</c>/<c>fs_config_dirs</c> files belong to target-output packaging and are not read here.
-/// <para>模式按表顺序以首匹配规则匹配；目录查询追加尾斜杠与 <c>/*</c> 后缀，<c>system/product/...</c> 等逻辑分区别名回退到分区相对路径。独立的 <c>fs_config_files</c>/<c>fs_config_dirs</c> 文件属于目标输出打包职责，此处不读取。</para>
-/// </remarks>
 internal static class F2fsSloadDefaultFsConfig
 {
     private const uint AidRoot = 0;

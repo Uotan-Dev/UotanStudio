@@ -11,16 +11,16 @@ public enum HapSigningKeyType
     /// <summary>ECDSA P-256, the HarmonyOS debug default. <para>ECDSA P-256，HarmonyOS 调试默认。</para></summary>
     EcP256,
 
-    /// <summary>ECDSA P-384. <para>ECDSA P-384。</para></summary>
+    /// <summary>ECDSA P-384. <para>使用 P-384 曲线的 ECDSA 密钥。</para></summary>
     EcP384,
 
-    /// <summary>RSA 2048. <para>RSA 2048。</para></summary>
+    /// <summary>RSA 2048. <para>使用 2048 位 RSA 密钥。</para></summary>
     Rsa2048,
 
-    /// <summary>RSA 3072. <para>RSA 3072。</para></summary>
+    /// <summary>RSA 3072. <para>使用 3072 位 RSA 密钥。</para></summary>
     Rsa3072,
 
-    /// <summary>RSA 4096. <para>RSA 4096。</para></summary>
+    /// <summary>RSA 4096. <para>使用 4096 位 RSA 密钥。</para></summary>
     Rsa4096,
 }
 
@@ -41,8 +41,6 @@ public sealed record HapSigningKeyOptions(
     string KeyPassword = "",
     int ValidityYears = 25)
 {
-    /// <summary>Gets the hash algorithm matching the key strength.
-    /// <para>与密钥强度匹配的哈希算法。</para></summary>
     internal HashAlgorithmName Hash => KeyType is HapSigningKeyType.Rsa4096 or HapSigningKeyType.EcP384
         ? HashAlgorithmName.SHA384
         : HashAlgorithmName.SHA256;

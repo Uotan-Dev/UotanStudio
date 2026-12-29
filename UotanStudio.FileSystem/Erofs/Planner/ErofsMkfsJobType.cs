@@ -1,12 +1,5 @@
 namespace UotanStudio.FileSystem.Erofs.Planner;
 
-/// <summary>
-/// Ordered job kinds of the planning tree walk. The order of these values matters:
-/// the walk enqueues a directory before its children and writes a directory's data and record only after its
-/// subtree has been queued.
-/// <para>规划目录树遍历的有序作业种类。取值顺序很重要：遍历先入队目录、
-/// 再入队其子项，而目录的数据与记录只在其子树入队之后才写出。</para>
-/// </summary>
 internal enum ErofsMkfsJobType
 {
     /// <summary>Write one non-directory: data blocks first, then its record.

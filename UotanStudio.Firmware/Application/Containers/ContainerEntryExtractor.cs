@@ -32,12 +32,8 @@ public static class ContainerEntryExtractor
     /// <para>默认提取预算：每次调用最多 64 GiB 解压输出。</para></summary>
     public const long DefaultMaximumOutputBytes = 64L * 1024 * 1024 * 1024;
 
-    /// <summary>Deepest sub-directory the produced-file lookup walks below the output directory.
-    /// <para>产物文件查找在输出目录下允许下探的最深层级。</para></summary>
     private const int MaximumProducedPathDepth = 4;
 
-    /// <summary>Number of directory entries the produced-file lookup may inspect per call.
-    /// <para>单次调用中产物文件查找最多检查的目录项数量。</para></summary>
     private const int MaximumProducedFileCandidates = 4096;
 
     /// <summary>Extracts the selected entries from a container (sync wrapper for background threads).
@@ -268,10 +264,6 @@ public static class ContainerEntryExtractor
         return new ContainerExtractionResult([.. unpacked.Entries], outputPaths);
     }
 
-    /// <summary>
-    /// Maps the update.bin handler's percentage reports to the container extractor's percent and byte sinks.
-    /// <para>把 update.bin 处理器的百分比报告映射到容器提取器的百分比与字节输出槽。</para>
-    /// </summary>
     private sealed class UpdateBinProgress(
         IProgress<double>? percent,
         IProgress<(long Processed, long Total)>? bytes,
@@ -401,8 +393,6 @@ public static class ContainerEntryExtractor
             || File.Exists(Path.Combine(outputDirectory, baseName));
     }
 
-    /// <summary>Platform-appropriate path equality for the produced-file bookkeeping.
-    /// <para>产物文件记账所用的与平台一致的路径相等比较。</para></summary>
     private static StringComparer PathComparer => OperatingSystem.IsWindows()
         ? StringComparer.OrdinalIgnoreCase
         : StringComparer.Ordinal;
@@ -515,12 +505,6 @@ public static class ContainerEntryExtractor
         return null;
     }
 
-    /// <summary>
-    /// Maps a handler's percentage reports onto the container extractor's percent and byte sinks; the byte
-    /// sink reports the percentage itself because a vendor handler does not expose its own totals.
-    /// <para>把处理器的百分比报告映射到容器提取器的百分比与字节输出槽；厂商处理器不暴露自身总量，
-    /// 因此字节槽直接回报百分比。</para>
-    /// </summary>
     private sealed class ContainerUnpackProgress(
         IProgress<double>? percent,
         IProgress<(long Processed, long Total)>? bytes) : IFirmwareProgress

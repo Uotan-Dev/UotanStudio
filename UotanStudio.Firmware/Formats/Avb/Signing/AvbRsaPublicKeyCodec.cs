@@ -19,8 +19,8 @@ namespace UotanStudio.Firmware.Formats.Avb.Signing;
 /// </remarks>
 public static class AvbRsaPublicKeyCodec
 {
-    /// <summary>Exports an RSA key in libavb's big-endian public-key format.
-    /// <para>以 libavb 的大端公钥格式导出 RSA 公钥。</para></summary>
+    /// <summary>Exports an RSA key in the AVB big-endian public-key format.
+    /// <para>以 AVB 的大端公钥格式导出 RSA 公钥。</para></summary>
     /// <param name="key">RSA public key with 2048-, 4096- or 8192-bit modulus and exponent 65537.
     /// <para>模数为 2048、4096 或 8192 位且公钥指数为 65537 的 RSA 公钥。</para></param>
     /// <returns>The encoded public-key blob.<para>编码后的公钥 Blob。</para></returns>
@@ -39,8 +39,8 @@ public static class AvbRsaPublicKeyCodec
         return Export(parameters.Modulus, key.KeySize);
     }
 
-    /// <summary>Imports and validates a libavb RSA public-key blob.
-    /// <para>导入并校验 libavb RSA 公钥 Blob。</para></summary>
+    /// <summary>Imports and validates an AVB RSA public-key blob.
+    /// <para>导入并校验 AVB RSA 公钥 Blob。</para></summary>
     /// <param name="blob">Complete public-key blob bytes.<para>完整的公钥 Blob 字节。</para></param>
     /// <returns>A fresh <see cref="RSA"/> instance carrying the parsed modulus; the caller owns and must dispose it.
     /// <para>携带已解析模数的新 <see cref="RSA"/> 实例；由调用方持有并负责释放。</para></returns>
@@ -49,8 +49,8 @@ public static class AvbRsaPublicKeyCodec
     public static RSA Import(ReadOnlySpan<byte> blob)
         => TryImport(blob) ?? throw ErrorCodeTag.Tag(new InvalidDataException("The AVB RSA public-key blob is invalid."), FirmwareErrorCodes.SignatureInvalid);
 
-    /// <summary>Attempts to import a libavb RSA public-key blob, including Montgomery-field validation.
-    /// <para>尝试导入 libavb RSA 公钥 Blob，包含 Montgomery 域校验。</para></summary>
+    /// <summary>Attempts to import an AVB RSA public-key blob, including Montgomery-field validation.
+    /// <para>尝试导入 AVB RSA 公钥 Blob，包含 Montgomery 域校验。</para></summary>
     /// <param name="blob">Candidate blob; it must be exactly 8 + 2 * (key bits / 8) bytes with key bits of 2048, 4096 or 8192.
     /// <para>候选 Blob；长度必须恰为 8 + 2 * (密钥位数 / 8)，且密钥位数为 2048、4096 或 8192。</para></param>
     /// <returns>An <see cref="RSA"/> instance to dispose after use, or <see langword="null"/> when the size, modulus top bit or parity, stored <c>n0inv</c>, or constant-time compared <c>R^2 mod N</c> fails validation.

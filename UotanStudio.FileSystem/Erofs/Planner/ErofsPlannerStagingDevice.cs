@@ -1,12 +1,5 @@
 namespace UotanStudio.FileSystem.Erofs.Planner;
 
-/// <summary>
-/// Zero-filling device that pads blocks by writing into a staging stream: the padding goes out of a reusable
-/// zero buffer, and a punch-hole shortcut is unnecessary because padding bytes are always requested
-/// zero-filled.
-/// <para>通过写入暂存流来填充块的零填充设备：填充经复用的零缓冲写出；由于填充字节总被要求为零，
-/// 打洞快捷路径并不需要。</para>
-/// </summary>
 internal sealed class ErofsPlannerStagingDevice : IErofsPlannerDevice
 {
     private readonly Stream _stream;

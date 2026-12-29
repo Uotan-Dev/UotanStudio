@@ -3,10 +3,6 @@ using UotanStudio.Hash.F2fsDentryHash;
 
 namespace UotanStudio.FileSystem.F2fs.Planner;
 
-/// <summary>
-/// Runtime metadata of one tree-loading input entry resolved from the manifest, carrying the inode and parent numbers assigned while building.
-/// <para>从清单解析出的一个目录树装载输入条目的运行时元数据，携带构建时分配的 inode 与父目录号。</para>
-/// </summary>
 internal sealed class F2fsSloadBuildEntry
 {
     public required F2fsSloadEntry Source { get; init; }
@@ -60,10 +56,6 @@ internal sealed class F2fsSloadBuildEntry
     public uint Pino { get; init; }
 }
 
-/// <summary>
-/// Tree loading of the tree-loading stage: inode creation, directory link insertion, file data writes and inode initialization.
-/// <para>目录树装载阶段的树加载：inode 创建、目录链接写入、文件数据写入与 inode 初始化。</para>
-/// </summary>
 internal sealed partial class F2fsSloadState
 {
     private const uint InodeFlagCasefold = 0x4000_0000;

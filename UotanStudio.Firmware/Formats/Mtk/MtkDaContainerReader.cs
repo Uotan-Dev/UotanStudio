@@ -3,10 +3,6 @@ using UotanStudio.Diagnostics;
 
 namespace UotanStudio.Firmware.Formats.Mtk;
 
-/// <summary>
-/// Bounded metadata-only reader for MTK all-in-one download-agent containers.
-/// <para>MTK all-in-one 下载代理容器的有界、仅元数据读取器。</para>
-/// </summary>
 internal static class MtkDaContainerReader
 {
     /// <summary>Reads metadata from the beginning of a seekable stream and restores its original position. Region data and signatures are not read or cryptographically verified.

@@ -1,9 +1,5 @@
 namespace UotanStudio.FileSystem.F2fs.Planner;
 
-/// <summary>
-/// Mutable allocation and metadata state shared by the format and tree-loading planners: curseg pointers, cached summaries, the NAT and SIT journals, and inode writes.
-/// <para>格式化与目录树装载规划器共享的可变分配与元数据状态：curseg 指针、缓存摘要、NAT 与 SIT 日志以及 inode 写入。</para>
-/// </summary>
 internal sealed class F2fsPlannerMetadataWriter
 {
     private readonly F2fsPlannerBlockDevice _device;

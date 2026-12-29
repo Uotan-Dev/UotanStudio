@@ -18,12 +18,6 @@ public sealed class Nb0EntryHeader
     /// <summary>Width of the fixed name field in bytes. <para>定长名称字段的字节宽度。</para></summary>
     public const int NameLength = 48;
 
-    /// <summary>
-    /// Bytes a name may occupy: the <see cref="NameLength"/>-byte slot minus the NUL byte that must stay
-    /// inside it, because readers treat the field as a terminated C string.
-    /// <para>名称可占用的字节数：<see cref="NameLength"/> 字节槽位减去必须保留在同一槽位内的 NUL 结束字节，
-    /// 因为读取器把该字段视为以 NUL 结尾的 C 字符串。</para>
-    /// </summary>
     private const int UsableNameBytes = NameLength - 1;
 
     /// <summary>Low 32 bits of the data offset as stored on disk. <para>磁盘上存储的数据偏移低 32 位。</para></summary>

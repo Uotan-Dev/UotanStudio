@@ -7,7 +7,7 @@ public static partial class DatWriter
     /// <summary>Writes an incremental classic block OTA from a source and target image.
     /// <para>由源镜像与目标镜像写出增量经典块 OTA。</para></summary>
     /// <remarks>A dataset without source-dependent commands (<c>imgdiff</c>, <c>diff</c>, <c>move</c> or <c>stash</c>) cannot be seeded from the base image by the reader, so the writer ships the target as a plain full image instead.
-    /// <para>不含源依赖命令（<c>imgdiff</c>、<c>diff</c>、<c>move</c> 或 <c>stash</c>）的数据集无法由 读取器从基座镜像预置，因此此时把目标作为普通全量镜像发布。</para><para>Both images are read once: the encode pipeline overlaps piece encoding with classification, so the patches are never derived from a second read of the same bytes. At most two pending pieces plus the piece being filled are buffered per side, each capped at the 16 MiB a single command may cover.</para><para>两侧镜像只读一遍：编码流水线让片段编码与分类重叠，补丁不会由同一批字节的第二次读取 推导。每侧最多缓冲两个待编码片段加上正在填充的片段，每段上限为单条命令可覆盖的 16 MiB。</para></remarks>
+    /// <para>不含源依赖命令（<c>imgdiff</c>、<c>diff</c>、<c>move</c> 或 <c>stash</c>）的数据集无法由读取器从基座镜像预置，因此此时把目标作为普通全量镜像发布。</para><para>Both images are read once: the encode pipeline overlaps piece encoding with classification, so the patches are never derived from a second read of the same bytes. At most two pending pieces plus the piece being filled are buffered per side, each capped at the 16 MiB a single command may cover.</para><para>两侧镜像只读一遍：编码流水线让片段编码与分类重叠，补丁不会由同一批字节的第二次读取推导。每侧最多缓冲两个待编码片段加上正在填充的片段，每段上限为单条命令可覆盖的 16 MiB。</para></remarks>
     /// <param name="sourceImagePath">Base image the updater seeds the target from; the file must exist.
     /// <para>updater 用于预置目标的基座镜像；文件必须存在。</para></param>
     /// <param name="targetImagePath">Desired image compared block by block against the source; the file must exist.
@@ -231,16 +231,6 @@ public static partial class DatWriter
             : (TransferListCommandKind.Diff, bsdiffBytes);
     }
 
-    /// <summary>
-    /// Emits incremental commands while the classification pass runs: accumulates one piece of an <c>imgdiff</c>
-    /// run, hands it to a bounded encode pipeline as soon as the piece is full or the run ends, and consumes the
-    /// encoded pieces in production order so commands and patch offsets stay identical to a serial pass. Output
-    /// files are created lazily, and <see cref="OpenOutputs"/> publishes them empty for datasets whose commands
-    /// never write to them.
-    /// <para>在分类趟运行时发射增量命令：累积 <c>imgdiff</c> 区段的一个片段，在片段填满或区段结束时交给有界编码
-    /// 流水线，并按产生顺序消费已编码片段，使命令与补丁偏移与串行趟完全一致。输出文件按需创建，命令从不写入的
-    /// 文件由 <see cref="OpenOutputs"/> 以空文件发布。</para>
-    /// </summary>
     private sealed class IncrementalRunWriter : IDisposable
     {
         private readonly string _newDataPath;

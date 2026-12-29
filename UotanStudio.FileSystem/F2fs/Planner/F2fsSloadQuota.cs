@@ -2,10 +2,6 @@ using System.Buffers.Binary;
 
 namespace UotanStudio.FileSystem.F2fs.Planner;
 
-/// <summary>
-/// One 72-byte v2 quota dquot record with the usage and limit fields the post-load rebuild writes.
-/// <para>一条 72 字节 v2 quota dquot 记录，携带装载后重建阶段写入的用量与限制字段。</para>
-/// </summary>
 internal sealed class F2fsSloadQuotaEntry
 {
     public uint Id { get; set; }
@@ -39,7 +35,6 @@ internal sealed class F2fsSloadQuotaEntry
     public bool IsZeroUsageAndLimits() => CurSpace == 0 && CurInodes == 0 && SoftSpace == 0 && SoftInodes == 0 && HardSpace == 0 && HardInodes == 0;
 }
 
-/// <summary>Parsed or built v2 quota file metadata plus its dquots keyed by identifier. <para>已解析或构建的 v2 quota 文件元数据，以及按标识符索引的 dquot。</para></summary>
 internal sealed class F2fsSloadQuotaFileInfo
 {
     public uint Blocks { get; set; }
@@ -51,10 +46,6 @@ internal sealed class F2fsSloadQuotaFileInfo
     public Dictionary<uint, F2fsSloadQuotaEntry> Entries { get; } = [];
 }
 
-/// <summary>
-/// Reads and builds Linux v2 quota files: 1024-byte blocks, four-level quota tree rooted at block 1, 72-byte dquot entries and the 16-byte data-block header.
-/// <para>读取并构建 Linux v2 quota 文件：1024 字节块、根在块 1 的四层配额树、72 字节 dquot 条目与 16 字节数据块头。</para>
-/// </summary>
 internal static class F2fsSloadQuotaFile
 {
     internal const int BlockSize = 1024;

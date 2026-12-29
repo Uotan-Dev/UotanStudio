@@ -52,8 +52,8 @@ public sealed class GptTable
     /// <para>获取两个头部共同持有的磁盘标识符。</para>
     /// </summary>
     /// <value>
-    /// The GUID read from the validated headers; never <see cref="Guid.Empty"/>, which validation rejects.
-    /// <para>从已校验头部读取的 GUID；校验会拒绝 <see cref="Guid.Empty"/>。</para>
+    /// The GUID read from the validated headers; may be <see cref="Guid.Empty"/> when the firmware leaves the disk identifier unset, because read validation accepts an empty identifier.
+    /// <para>从已校验头部读取的 GUID；固件未设置磁盘标识符时可为 <see cref="Guid.Empty"/>，因为读取校验接受空标识符。</para>
     /// </value>
     public Guid DiskId { get; }
 
@@ -212,8 +212,6 @@ public sealed class GptTable
         return match ?? throw new KeyNotFoundException(DescribeMissingName(name));
     }
 
-    /// <summary>The largest number of listed partition names carried by a missing-name report.
-    /// <para>缺失名称报告中列举的分区名上限。</para></summary>
     private const int ListedNameLimit = 8;
 
     private string DescribeMissingName(string name)

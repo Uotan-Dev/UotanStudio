@@ -325,11 +325,6 @@ public sealed class OnePlusOpsFormatHandler(IOnePlusLogger? logger = null) : IFo
         return null;
     }
 
-    /// <summary>
-    /// Probe window in bytes; covers every magic offset checked by
-    /// <see cref="LooksLikeDecrypted"/> (the largest is 0x404 + 4).
-    /// <para>试探窗口（字节），覆盖 <see cref="LooksLikeDecrypted"/> 检查的全部魔数偏移（最大 0x404+4）。</para>
-    /// </summary>
     private const int DecryptProbeLength = 0x440;
 
     /// <summary>

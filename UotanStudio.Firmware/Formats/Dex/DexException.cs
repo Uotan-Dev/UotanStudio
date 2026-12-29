@@ -1,9 +1,5 @@
 namespace UotanStudio.Firmware.Formats.Dex;
 
-/// <summary>
-/// Error raised when DEX bytes violate the format, carrying a message and optionally the underlying failure without additional payload.
-/// <para>DEX 字节违反格式时抛出的错误，仅携带消息与可选的内部异常，不附加其他数据。</para>
-/// </summary>
 internal sealed class DexException : Exception
 {
     /// <summary>

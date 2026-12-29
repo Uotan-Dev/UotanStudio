@@ -3,11 +3,6 @@ using UotanStudio.Core.Repacking;
 
 namespace UotanStudio.Firmware.Formats.UpdateApp;
 
-/// <summary>
-/// Inspects, extracts, and rebuilds Huawei-style <c>update.app</c> packages: packing an extraction directory
-/// restores the source byte for byte, and packing any other directory builds the canonical unsigned container.
-/// <para>检查并解包华为风格 <c>update.app</c> 升级包；打包解包目录时按字节还原源容器，打包其它目录则生成标准无签名容器。</para>
-/// </summary>
 internal sealed partial class UpdateAppFormatHandler : IFormatHandler, IRepackMetadataProvider
 {
     /// <summary>Display name of the Huawei update.app package family.

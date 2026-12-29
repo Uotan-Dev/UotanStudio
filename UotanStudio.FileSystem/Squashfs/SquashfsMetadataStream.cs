@@ -4,13 +4,6 @@ using UotanStudio.Core.Streams;
 
 namespace UotanStudio.FileSystem.Squashfs;
 
-/// <summary>
-/// Streams the metadata window chain of one SquashFS table (inode or directory). Windows are addressed by
-/// their byte offset relative to the table start; each window carries a two-byte header followed by stored
-/// or compressor-encoded bytes and expands to at most 8 KiB of table content.
-/// <para>按序流出 SquashFS 单个表（inode 或 directory）的元数据窗口链。窗口以相对表起始的字节偏移寻址；
-/// 每个窗口含两字节头，其后为存储或压缩编码字节，展开后最多承载 8 KiB 表内容。</para>
-/// </summary>
 internal sealed class SquashfsMetadataStream
 {
     private const int MaximumWindows = 1 << 20;
@@ -56,7 +49,6 @@ internal sealed class SquashfsMetadataStream
         TableStart = tableStart;
     }
 
-    /// <summary>Absolute image offset of the first window header. <para>首个窗口头的绝对镜像偏移。</para></summary>
     internal long TableStart { get; }
 
     /// <summary>
@@ -199,8 +191,6 @@ internal sealed class SquashfsMetadataStream
         }
     }
 
-    /// <summary>Forward-only byte cursor over one metadata table, crossing window boundaries transparently.
-    /// <para>单表仅向前的字节游标，透明跨越窗口边界。</para></summary>
     internal sealed class Cursor
     {
         private readonly SquashfsMetadataStream _table;

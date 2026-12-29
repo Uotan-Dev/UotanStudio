@@ -11,7 +11,6 @@ using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Firmware.Formats.Dat;
 
-/// <summary>Reconstructs Android block OTA images with bounded streams. <para>通过有界流重建 Android 块 OTA 镜像。</para></summary>
 internal static class DatReader
 {
     /// <summary>Gets the Android transfer block size. <para>获取 Android 传输块大小。</para></summary>

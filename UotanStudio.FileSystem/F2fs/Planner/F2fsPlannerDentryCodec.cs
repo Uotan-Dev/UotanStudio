@@ -4,10 +4,6 @@ using UotanStudio.Hash.F2fsDentryHash;
 
 namespace UotanStudio.FileSystem.F2fs.Planner;
 
-/// <summary>
-/// Builds 4096-byte F2FS directory blocks: hash codes, 11-byte entries, LSB-first slot bitmap and 8-byte name slots.
-/// <para>构造 4096 字节 F2FS 目录块：哈希码、11 字节条目、每字节低位在前的槽位位图与 8 字节名称槽。</para>
-/// </summary>
 internal static class F2fsPlannerDentryCodec
 {
     /// <summary>

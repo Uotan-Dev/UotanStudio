@@ -7,10 +7,6 @@ using UotanStudio.Hash.Crc32Ieee;
 
 namespace UotanStudio.Firmware.Formats.Sparse.IO;
 
-/// <summary>
-/// Serializes a <see cref="SparseFile"/> into Android sparse-image bytes, normalizing chunk geometry on the way out.
-/// <para>将 <see cref="SparseFile"/> 序列化为 Android 稀疏镜像字节，并在输出时规范化数据块几何。</para>
-/// </summary>
 internal static class SparseWriter
 {
     private const int BufferSize = 1024 * 1024;

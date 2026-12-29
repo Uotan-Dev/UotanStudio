@@ -2,20 +2,6 @@ using UotanStudio.FileSystem.Erofs.Models.Inodes;
 
 namespace UotanStudio.FileSystem.Erofs.Planner;
 
-/// <summary>
-/// Allocates inode records. One call decides, together and in this order: the record width, the buffer head
-/// that reserves the record (and therefore the nid), the optional inline tail attached behind it, and the
-/// inode serial number taken from the shared counter.
-/// <para>分配 inode 记录。一次调用按下列顺序同时决定：记录宽度、预留记录（从而决定 nid）的缓冲头、
-/// 附在其后的可选内联尾部，以及取自共享计数器的 inode 序号。</para>
-/// </summary>
-/// <remarks>
-/// <para>The nid is not computed here: the nid allocator derives it when a dentry first needs it; because that
-/// lookup maps the record's block, the moment it happens also affects later block placement. The record head
-/// fixes the position, and nothing may move the record afterwards.</para>
-/// <para>nid 不在此计算：由 nid 分配器在目录项首次需要时得出；由于该查找会映射记录所在的块，
-/// 查找发生的时刻同样影响后续块放置。记录头固定了位置，此后记录不可移动。</para>
-/// </remarks>
 internal static class ErofsInodeRecordAllocator
 {
     /// <summary>Reserves a tail block for inline data that did not fit beside the record.

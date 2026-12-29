@@ -32,43 +32,20 @@ public enum ErofsCompressionAlgorithm
     Zstd = 3,
 }
 
-/// <summary>Selects the DEFLATE encoder this build asks for. Every encoder emits a raw DEFLATE stream (RFC 1951),
-/// which is the only form an EROFS image stores, so the choice changes the emitted bytes' density and speed
-/// but never the on-disk algorithm id. <c>Kite</c> is the in-house <c>kite_deflate</c> encoder, <c>Zlib</c> is the
-/// in-box zlib engine, and <c>LibDeflate</c> names an alternative DEFLATE encoder; this build accepts it for
-/// caller compatibility and still routes it through the in-box zlib engine because no libdeflate binding exists
-/// in this stack.
-/// <para>选择本次构建使用的 DEFLATE 编码器。所有编码器都输出 EROFS 镜像唯一存放的原始 DEFLATE 流（RFC 1951），
-/// 因此该选择只改变输出字节的密度与速度，不改变磁盘算法 id。<c>Kite</c> 即内置的 <c>kite_deflate</c> 编码器，
-/// <c>Zlib</c> 为内置 zlib 引擎，<c>LibDeflate</c> 是另一种 DEFLATE 编码器名称；本次构建为兼容调用方而接受它，
-/// 但由于本技术栈没有 libdeflate 绑定，仍让它走内置 zlib 引擎。</para></summary>
+/// <summary>Selects a raw DEFLATE encoder. All values use the same on-disk algorithm identifier (RFC 1951).
+/// <para>选择原始 DEFLATE 编码器。所有取值均使用同一磁盘算法标识（RFC 1951）。</para></summary>
 public enum ErofsDeflateEncoder
 {
-    /// <summary>The in-box zlib engine.<para>内置 zlib 引擎。</para></summary>
+    /// <summary>Uses the stream encoder. <para>使用流式编码器。</para></summary>
     Zlib = 0,
 
-    /// <summary>The alternative DEFLATE encoder name; currently backed by the same engine.
-    /// <para>另一种 DEFLATE 编码器名称；当前由同一引擎承载。</para></summary>
+    /// <summary>Uses the same stream encoder as <see cref="Zlib"/>. <para>使用与 <see cref="Zlib"/> 相同的流式编码器。</para></summary>
     LibDeflate = 1,
 
-    /// <summary>The in-house <c>kite_deflate</c> encoder, the default.
-    /// <para>内置的 <c>kite_deflate</c> 编码器，默认值。</para></summary>
+    /// <summary>Uses the default direct-buffer encoder. <para>使用默认的直接缓冲区编码器。</para></summary>
     Kite = 2,
 }
 
-/// <summary>
-/// One resolved codec selection: the on-disk algorithm plus the encoder parameters a build applies to it.
-/// It is what the planners pass around, so a dual-algorithm build can plan one node with the primary codec and
-/// the same node with the secondary codec without cloning the whole option object.
-/// <para>一次已解析的编解码器选择：磁盘算法与该构建应用于它的编码参数。规划器传递该值，使双算法构建可以用主编解码器
-/// 规划一个节点、再用次编解码器规划同一节点，而无需克隆整个选项对象。</para>
-/// </summary>
-/// <param name="Algorithm">On-disk algorithm this selection encodes with.<para>该选择用于编码的磁盘算法。</para></param>
-/// <param name="Level">Requested level, validated against the algorithm's range.<para>请求的等级，已按算法范围校验。</para></param>
-/// <param name="Lz4HighCompression">Whether LZ4 uses the HC searcher.<para>LZ4 是否使用 HC 搜索器。</para></param>
-/// <param name="DictionarySize">Configured dictionary in bytes, or <c>0</c> for the codec default.<para>配置的字典字节数；<c>0</c> 表示编解码器默认。</para></param>
-/// <param name="WindowBits">Configured DEFLATE window bits or ZSTD window log, or <c>0</c> for the codec default.<para>配置的 DEFLATE 窗口位数或 ZSTD 窗口对数；<c>0</c> 表示编解码器默认。</para></param>
-/// <param name="DeflateEncoder">DEFLATE encoder name to honour.<para>要兑现的 DEFLATE 编码器名称。</para></param>
 internal readonly record struct ErofsCodec(
     ErofsCompressionAlgorithm Algorithm,
     int Level,
@@ -102,10 +79,6 @@ internal readonly record struct ErofsCodec(
             options.DeflateEncoder);
     }
 
-    /// <summary>Reports whether the selection encodes with the HC LZ4 searcher.
-    /// <para>判断该选择是否使用 HC LZ4 搜索器。</para></summary>
-    /// <value><see langword="true"/> only for an LZ4 selection carrying the HC flag.
-    /// <para>仅当 LZ4 选择携带 HC 标志时为 <see langword="true"/>。</para></value>
     internal bool UsesLz4HighCompression
         => Algorithm == ErofsCompressionAlgorithm.Lz4 && Lz4HighCompression;
 }
@@ -240,10 +213,8 @@ internal static class ErofsCompression
     }
 
     /// <summary>Algorithm-dispatched compression (dictSize/windowBits use the codec defaults).
-    /// <para>按算法分派压缩（dictSize/windowBits 使用算法默认值）。</para>
-    /// The DEFLATE branch uses <see cref="ErofsDeflateEncoder.Kite"/>; only the overloads taking <see cref="ErofsOptions"/>
-    /// can select another encoder. <para>DEFLATE 分支使用 <see cref="ErofsDeflateEncoder.Kite"/>；只有接受
-    /// <see cref="ErofsOptions"/> 的重载才能选择其他编码器。</para></summary>
+    /// DEFLATE uses <see cref="ErofsDeflateEncoder.Kite"/>.
+    /// <para>按算法分派压缩（dictSize/windowBits 使用算法默认值）。DEFLATE 使用 <see cref="ErofsDeflateEncoder.Kite"/>。</para></summary>
     /// <param name="algorithm">EROFS codec branch selected for this call.
     /// <para>本次调用选择的 EROFS 编解码分支。</para></param>
     /// <param name="source">Buffer holding the uncompressed input.<para>存放未压缩输入的缓冲区。</para></param>
@@ -274,10 +245,8 @@ internal static class ErofsCompression
             compressionLevel, 0, 0);
 
     /// <summary>Algorithm-dispatched compression, returning the compressed byte count.
-    /// <para>按算法分派压缩，返回压缩字节数。</para>
-    /// The DEFLATE branch uses <see cref="ErofsDeflateEncoder.Kite"/>; only the overloads taking <see cref="ErofsOptions"/>
-    /// can select another encoder. <para>DEFLATE 分支使用 <see cref="ErofsDeflateEncoder.Kite"/>；只有接受
-    /// <see cref="ErofsOptions"/> 的重载才能选择其他编码器。</para></summary>
+    /// DEFLATE uses <see cref="ErofsDeflateEncoder.Kite"/>.
+    /// <para>按算法分派压缩，返回压缩字节数。DEFLATE 使用 <see cref="ErofsDeflateEncoder.Kite"/>。</para></summary>
     /// <param name="algorithm">EROFS codec branch selected for this call.
     /// <para>本次调用选择的 EROFS 编解码分支。</para></param>
     /// <param name="source">Buffer holding the uncompressed input.<para>存放未压缩输入的缓冲区。</para></param>
@@ -314,10 +283,8 @@ internal static class ErofsCompression
             compressionLevel, highCompression: false, dictSize, windowBits);
 
     /// <summary>Algorithm-dispatched compression with an explicit LZ4 encoder identity.
-    /// <para>按算法分派压缩，并显式指定 LZ4 编码器身份。</para>
-    /// The DEFLATE branch uses <see cref="ErofsDeflateEncoder.Kite"/>; only the overloads taking <see cref="ErofsOptions"/>
-    /// can select another encoder. <para>DEFLATE 分支使用 <see cref="ErofsDeflateEncoder.Kite"/>；只有接受
-    /// <see cref="ErofsOptions"/> 的重载才能选择其他编码器。</para></summary>
+    /// DEFLATE uses <see cref="ErofsDeflateEncoder.Kite"/>.
+    /// <para>按算法分派压缩，并显式指定 LZ4 编码器身份。DEFLATE 使用 <see cref="ErofsDeflateEncoder.Kite"/>。</para></summary>
     /// <param name="algorithm">EROFS codec branch selected for this call.
     /// <para>本次调用选择的 EROFS 编解码分支。</para></param>
     /// <param name="source">Buffer holding the uncompressed input.<para>存放未压缩输入的缓冲区。</para></param>
@@ -668,13 +635,10 @@ internal static class ErofsCompression
     }
 
     /// <summary>
-    /// Resolves the level the EROFS LZ4 path hands to the selected searcher. The fast path always runs at
-    /// acceleration 1; the high-complexity path uses the level directly, capped
-    /// at <see cref="ErofsCompressionLevel.Lz4HighCompressionBest"/>. Levels 10 through 12 select the optimal parser,
-    /// which byte-matches liblz4 1.10.0, so no cap is needed to keep it off the format path.
-    /// <para>解析 EROFS LZ4 路径交给所选搜索器的等级。快速路径恒以加速度 1 运行；
-    /// 高复杂度路径直接使用该等级，上限为 <see cref="ErofsCompressionLevel.Lz4HighCompressionBest"/>。10 至 12 级
-    /// 选择最优解析器，其输出与 liblz4 1.10.0 逐字节相同，因此无需再用等级上限把它挡在格式路径之外。</para>
+    /// Resolves the LZ4 search level. Fast mode uses acceleration 1. LZ4HC is capped at
+    /// <see cref="ErofsCompressionLevel.Lz4HighCompressionBest"/> and uses optimal parsing at levels 10–12.
+    /// <para>解析 LZ4 搜索等级。快速模式使用加速度 1。LZ4HC 等级上限为
+    /// <see cref="ErofsCompressionLevel.Lz4HighCompressionBest"/>，10 至 12 级使用最优解析。</para>
     /// </summary>
     /// <param name="highCompression"><see langword="true"/> for the LZ4HC searcher.
     /// <para>为 <see langword="true"/> 时使用 LZ4HC 搜索器。</para></param>
@@ -1033,16 +997,8 @@ internal static class ErofsCompression
     }
 
     /// <summary>
-    /// DEFLATE compression producing a raw DEFLATE stream (no zlib header/footer, RFC 1951, negative-window
-    /// semantics) through the requested <paramref name="encoder"/>. The <see cref="ErofsDeflateEncoder.Kite"/>
-    /// branch encodes straight into <paramref name="target"/> and returns <c>0</c> unless the encoder consumed the
-    /// whole input, because a partial frame would leave the recorded pcluster length disagreeing with the span the
-    /// decoder reads. The zlib branches encode into a private worst-case buffer and copy it only when it fits.
-    /// Every branch therefore reports <c>0</c> for "does not fit", which is the planner's no-fit signal.
-    /// <para>DEFLATE 压缩，经请求的 <paramref name="encoder"/> 输出原始 DEFLATE 流（无 zlib 头/尾，RFC 1951，负
-    /// windowBits 语义）。<see cref="ErofsDeflateEncoder.Kite"/> 分支直接编码进 <paramref name="target"/>，只要编码器
-    /// 未消耗全部输入就返回 <c>0</c>，因为不完整的帧会让记录下来的 pcluster 长度与解码器读取的跨度不一致。zlib 分支
-    /// 先写入私有的最坏情况缓冲，仅在放得下时复制。因此每个分支都以 <c>0</c> 表示「放不下」，这正是规划器的信号。</para>
+    /// Writes a raw DEFLATE stream (RFC 1951) with <paramref name="encoder"/>. A partial frame is not accepted.
+    /// <para>使用 <paramref name="encoder"/> 写入原始 DEFLATE 流（RFC 1951），不接受不完整的帧。</para>
     /// </summary>
     /// <param name="source">Buffer holding the uncompressed input.<para>存放未压缩输入的缓冲区。</para></param>
     /// <param name="sourceIndex">Offset in <paramref name="source"/> where the input region starts.
@@ -1056,26 +1012,14 @@ internal static class ErofsCompression
     /// <para><paramref name="target"/> 中流的起始偏移。</para></param>
     /// <param name="targetLength">Number of bytes reserved for the stream; a stream larger than this returns
     /// <c>0</c>. <para>为流预留的字节数；流大于该值时返回 <c>0</c>。</para></param>
-    /// <param name="compressionLevel">Requested level: clamped to the 0-9 range the zlib engine accepts, and mapped
-    /// onto the kite encoder's 1-9 range where <c>0</c> (store-only for zlib) becomes <c>1</c>, because the kite
-    /// encoder has no store-only level. <para>请求的等级：zlib 引擎截断到 0-9；交给 kite 时映射到其 1-9 区间，其中
-    /// <c>0</c>（对 zlib 表示仅存储）变为 <c>1</c>，因为 kite 编码器没有仅存储等级。</para></param>
-    /// <param name="windowBits">Validated DEFLATE window size. The zlib branches also use a value in 1-14 to select
-    /// Huffman-only encoding; the kite encoder has no such mode, so the value is only recorded in the compression
-    /// configuration and never changes its output. <para>已校验的 DEFLATE 窗口大小。zlib 分支还用它选择 Huffman-only
-    /// 编码（取值 1-14）；kite 编码器没有该模式，因此该值只记录进压缩配置，绝不影响其输出。</para></param>
-    /// <param name="encoder">Encoder to run: <see cref="ErofsDeflateEncoder.Kite"/> for the in-house
-    /// <c>kite_deflate</c>, otherwise the in-box zlib engine, which also backs the <c>libdeflate</c> option name.
-    /// <para>要运行的编码器：<see cref="ErofsDeflateEncoder.Kite"/> 对应内置的 <c>kite_deflate</c>，
-    /// 否则为内置 zlib 引擎，<c>libdeflate</c> 选项名同样由它承载。</para></param>
-    /// <param name="context">Encoder state borrowed by the calling planner, so consecutive probes reuse one kite
-    /// encoder per level instead of allocating a match finder per probe; <see langword="null"/> allocates a
-    /// throw-away encoder for this call. <para>调用规划器借用的编码器状态，使相邻探测按级别复用一个 kite 编码器，
-    /// 而不是每次探测都分配匹配表；为 <see langword="null"/> 时仅为本调用新建一次性编码器。</para></param>
-    /// <returns>Bytes written at <paramref name="targetIndex"/>, or <c>0</c> when the stream does not fit, the
-    /// kite encoder did not consume the whole input, or the input is empty.
-    /// <para>写入 <paramref name="targetIndex"/> 处的字节数；流放不下、kite 编码器未消耗全部输入或输入为空时为
-    /// <c>0</c>。</para></returns>
+    /// <param name="compressionLevel">The requested level. The direct encoder clamps it to 1–9.
+    /// <para>请求的等级。直接编码器将其限制为 1–9。</para></param>
+    /// <param name="windowBits">Window setting. Positive values below 15 select Huffman-only mode for the stream encoder.
+    /// <para>窗口设置。对流式编码器，小于 15 的正值选择仅 Huffman 编码模式。</para></param>
+    /// <param name="encoder">The direct or stream encoder. <para>直接编码器或流式编码器。</para></param>
+    /// <param name="context">Optional reusable encoder state. <para>可选的可复用编码器状态。</para></param>
+    /// <returns>Bytes written, or zero for empty input, insufficient output space or incomplete consumption.
+    /// <para>写入的字节数；输入为空、输出空间不足或输入未全部消耗时返回零。</para></returns>
     private static int CompressDeflate(
         byte[] source,
         int sourceIndex,
@@ -1294,13 +1238,8 @@ internal static class ErofsCompression
     private static int LzmaMaximumOutputSize(int length) => LzmaHeaderSize + length + (length >> 2) + 128;
 
     /// <summary>
-    /// Raw-DEFLATE worst-case bound: the larger of the stored-block form (one five-byte block header per
-    /// at most 65535 input bytes) and zlib's certified one-shot bound, plus a safety margin for a final
-    /// partial block and the Huffman-only strategy. The result never exceeds
-    /// <see cref="int.MaxValue"/>.
-    /// <para>原始 DEFLATE 的最坏情况上界：取「每至多 65535 输入字节一个 5 字节块头」的存储块形式与 zlib
-    /// 经认证的一次性上界中的较大者，再加一段安全余量以覆盖末尾不完整块与 Huffman-only 策略；结果不超过
-    /// <see cref="int.MaxValue"/>。</para>
+    /// Returns the larger of the stored-block and dynamic encoding bounds, capped at <see cref="int.MaxValue"/>.
+    /// <para>返回存储块和动态编码两种上界中的较大值，最大为 <see cref="int.MaxValue"/>。</para>
     /// </summary>
     /// <param name="length">Number of uncompressed input bytes. <para>未压缩输入的字节数。</para></param>
     /// <returns>Destination bytes guaranteed to hold the encoded raw DEFLATE stream.
@@ -1348,13 +1287,6 @@ internal static class ErofsCompression
         }
     }
 
-    /// <summary>
-    /// Read-only stream presenting one EROFS MicroLZMA frame to <see cref="ErofsLzmaDecoder"/> without copying it: the
-    /// stream yields the synthetic leading zero byte the LZMA range coder expects, then the frame bytes after
-    /// the property byte, exactly the sequence a rented copy would expose.
-    /// <para>向 <see cref="ErofsLzmaDecoder"/> 呈现单个 EROFS MicroLZMA 帧而不复制它的只读流：先产出 LZMA 区间编码器
-    /// 期望的前导零字节，随后是属性字节之后的帧字节，与租借缓冲复制出的序列完全一致。</para>
-    /// </summary>
     private sealed class MicroLzmaInputStream(byte[] source, int sourceIndex, int length) : Stream
     {
         private int _position;

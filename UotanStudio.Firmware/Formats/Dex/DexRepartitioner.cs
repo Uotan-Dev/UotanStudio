@@ -223,7 +223,5 @@ public static class DexRepartitioner
         return copy;
     }
 
-    /// <summary>One disassembled class plus its declared member counts used by the greedy packer.
-    /// <para>单个反汇编类及其声明成员计数，供贪心装包使用。</para></summary>
     private readonly record struct ClassBlock(string Text, int DeclaredMethods, int DeclaredFields);
 }

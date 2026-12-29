@@ -7,51 +7,12 @@ using UotanStudio.Hash.Xxh32;
 
 namespace UotanStudio.FileSystem.Erofs.Planner;
 
-/// <summary>
-/// Plans the extended-attribute areas of one image: the inline body that follows each inode record, the shared
-/// attribute area, and the long name-prefix table. Decisions and their timing stay as the format requires, because
-/// both the record width and the block positions depend on them: the body is sized before the record is reserved,
-/// serialized afterwards, the shared area is reserved before any inode exists, and the prefix table is reserved
-/// right after it.
-/// <para>规划单个镜像的扩展属性区：每个 inode 记录之后的内联体、共享属性区，以及长名称前缀表。判定与时序保持格式
-/// 要求：内联体在记录预留之前定出尺寸、之后序列化，共享区在任何 inode 存在之前预留，前缀表紧随其后预留。</para>
-/// </summary>
-/// <remarks>
-/// <para>The call order is: <see cref="RegisterNamePrefix"/> / <see cref="SetIshareXattrPrefix"/> first, then
-/// <see cref="LoadSharedXattrs"/> and <see cref="FlushNamePrefixes"/> before the tree is walked,
-/// <see cref="WriteXattrAreas"/> right after them to persist both byte areas, and finally
-/// <see cref="PrepareXattrIbody"/> and <see cref="ExportXattrIbody"/> per inode. The planner device only pads blocks,
-/// so this class implements <see cref="IErofsPlannerXattrAreaWriter"/> and writes both areas at their reserved offsets
-/// through <see cref="IErofsPlannerByteSink"/>. A fragment build is the exception: the prefix table is appended to the
-/// staged packed data there and later enters the image as the packed inode's payload, so
-/// <see cref="WriteXattrAreas"/> writes the shared area only.</para>
-/// <para>调用顺序为：先 <see cref="RegisterNamePrefix"/> / <see cref="SetIshareXattrPrefix"/>，再在建树之前
-/// <see cref="LoadSharedXattrs"/> 与 <see cref="FlushNamePrefixes"/>，紧随其后 <see cref="WriteXattrAreas"/> 落盘
-/// 这两段字节，最后逐 inode 调用 <see cref="PrepareXattrIbody"/> 与 <see cref="ExportXattrIbody"/>。规划器设备只
-/// 负责块填充，因此本类实现 <see cref="IErofsPlannerXattrAreaWriter"/>，经 <see cref="IErofsPlannerByteSink"/> 把
-/// 两段字节写到各自的预留偏移。fragment 构建是例外：前缀表那时被追加进暂存的 packed 数据，随后作为 packed inode
-/// 的负载进入镜像，因此 <see cref="WriteXattrAreas"/> 只写共享区。</para>
-/// <para>The shared-area census counts by path: the root itself does not count, and every hard-link alias counts
-/// once. The walk order does not affect the result, only the counts compared against
-/// <c>inlinexattr_tolerance</c>.</para>
-/// <para>共享区普查按“路径”计数：根目录自身不计入，硬链接的每个别名各计一次。遍历顺序不影响结果，只有与
-/// <c>inlinexattr_tolerance</c> 比较的计数影响结果。</para>
-/// </remarks>
 internal sealed class ErofsXattrPlanner : IErofsXattrPlanner, IErofsPlannerXattrAreaWriter
 {
-    /// <summary>Default inline xattr sharing tolerance: an attribute must appear on at
-    /// least three paths before it is moved into the shared area.
-    /// <para>默认的内联 xattr 共享容差：属性至少出现在三条路径上才会被移入
-    /// 共享区。</para></summary>
     internal const long DefaultInlineXattrTolerance = 2;
 
-    /// <summary>Bytes digested per read while a fingerprint is computed, the 32 KiB buffer
-    /// the digest loop fills.
-    /// <para>计算指纹时每次读取的字节数，即摘要循环填充的 32 KiB 缓冲区。</para></summary>
     private const int FingerprintChunkBytes = 32768;
 
-    /// <summary>Value prefix every fingerprint carries, the literal <c>sha256:</c> that precedes the raw digest.
-    /// <para>每个指纹携带的值前缀，即原始摘要之前的字面量 <c>sha256:</c>。</para></summary>
     private static readonly byte[] FingerprintValuePrefix = "sha256:"u8.ToArray();
 
     private readonly ErofsXattrManager _manager = new();
@@ -130,67 +91,30 @@ internal sealed class ErofsXattrPlanner : IErofsXattrPlanner, IErofsPlannerXattr
         _metadata = metadata;
     }
 
-    /// <summary>First block of the shared xattr area, or zero while no area was reserved.
-    /// <para>共享 xattr 区的首个块；尚未预留任何区时为零。</para></summary>
     internal uint SharedXattrBlockAddress { get; private set; }
 
-    /// <summary>Absolute byte position the shared xattr area starts at, which is where the caller writes
-    /// <see cref="SharedXattrArea"/>.
-    /// <para>共享 xattr 区起始的绝对字节位置，即调用方写入 <see cref="SharedXattrArea"/> 的位置。</para></summary>
     internal ulong SharedXattrByteOffset { get; private set; }
 
-    /// <summary>Serialized shared xattr entries, empty when nothing is shared.
-    /// <para>序列化后的共享 xattr 条目；没有共享项时为空。</para></summary>
     internal ReadOnlyMemory<byte> SharedXattrArea => _sharedArea;
 
-    /// <summary>Superblock <c>xattr_prefix_start</c>, the absolute table byte position in four-byte units.
-    /// <para>超级块的 <c>xattr_prefix_start</c>，即以四字节为单位的表绝对字节位置。</para></summary>
     internal uint PrefixStartDword { get; private set; }
 
-    /// <summary>Superblock <c>xattr_prefix_count</c>, the number of long-prefix records.
-    /// <para>超级块的 <c>xattr_prefix_count</c>，即长前缀记录数。</para></summary>
     internal byte PrefixCount { get; private set; }
 
-    /// <summary>Absolute byte position the long-prefix table starts at, which is where the caller writes
-    /// <see cref="PrefixTableBytes"/>. <para>长前缀表起始的绝对字节位置，即调用方写入
-    /// <see cref="PrefixTableBytes"/> 的位置。</para></summary>
     internal ulong PrefixTableByteOffset { get; private set; }
 
-    /// <summary>Serialized long-prefix table, empty when no prefix was registered.
-    /// <para>序列化后的长前缀表；未登记任何前缀时为空。</para></summary>
     internal ReadOnlyMemory<byte> PrefixTableBytes => _prefixTable;
 
-    /// <summary>Whether an exported ibody raised the compat xattr-filter bit.
-    /// <para>是否有已导出的 ibody 置起了兼容 xattr 过滤位。</para></summary>
     internal bool RaisedXattrFilter { get; private set; }
 
-    /// <summary>Whether the prefix table went through the plain branch and therefore advertised the compat
-    /// plain-xattr-prefix bit.
-    /// <para>前缀表是否走了普通分支，并因此声明兼容普通 xattr 前缀位。</para></summary>
     internal bool MarkedPlainXattrPrefix { get; private set; }
 
-    /// <summary>Whether a prefix table was written and therefore advertised the incompat xattr-prefixes bit.
-    /// <para>是否写出了前缀表，并因此声明不兼容 xattr 前缀位。</para></summary>
     internal bool MarkedXattrPrefixes { get; private set; }
 
-    /// <summary>Whether the prefix table was appended to the packed inode's staged data and therefore required the
-    /// incompat <c>fragments</c> bit. The bit itself lives on the
-    /// compression module, which owns the packed inode, so the
-    /// caller raises it there once this property is set.
-    /// <para>前缀表是否被追加进 packed inode 的暂存数据，并因此需要 incompat <c>fragments</c> 位。
-    /// 该位本身属于拥有 packed inode 的压缩模块，因此调用方在本属性置起后到那里补置该位。</para></summary>
     internal bool RaisedFragments { get; private set; }
 
-    /// <summary>Whether the ishare prefix was registered and therefore advertised the compat ishare-xattrs
-    /// bit, i.e. the on-disk id assigned to it.
-    /// <para>是否登记了 ishare 前缀并因此声明兼容 ishare xattr 位，即分配给它的盘上 id。</para></summary>
     internal uint? IshareXattrPrefixId { get; private set; }
 
-    /// <summary>Whole text of the ishare prefix registered by <see cref="SetIshareXattrPrefix"/>, which is also the
-    /// attribute name each fingerprint is written under, or <see langword="null"/> while no fingerprints are
-    /// recorded.
-    /// <para><see cref="SetIshareXattrPrefix"/> 登记的 ishare 前缀全文，同时也是每个指纹写出的属性名；
-    /// 尚未记录指纹时为 <see langword="null"/>。</para></summary>
     private string? IsharePrefixText { get; set; }
 
     /// <summary>Registers a long name prefix; call this
@@ -869,12 +793,6 @@ internal sealed class ErofsXattrPlanner : IErofsXattrPlanner, IErofsPlannerXattr
         return ~bits;
     }
 
-    /// <summary>
-    /// One prepared inline body: the size and name filter the record reservation needs, plus the attribute split
-    /// <see cref="ExportXattrIbody"/> writes out.
-    /// <para>一个已准备的内联体：记录预留所需的尺寸与名称过滤字，以及 <see cref="ExportXattrIbody"/> 写出的属性
-    /// 划分。</para>
-    /// </summary>
     private sealed class ErofsXattrIbodyPlan
     {
         /// <summary>Creates a plan for one node.
@@ -898,20 +816,12 @@ internal sealed class ErofsXattrPlanner : IErofsXattrPlanner, IErofsPlannerXattr
             Inline = inline;
         }
 
-        /// <summary>Inline body size in bytes.
-        /// <para>以字节计的内联体尺寸。</para></summary>
         internal int Size { get; }
 
-        /// <summary><c>h_name_filter</c> word, zero when filtering is off.
-        /// <para><c>h_name_filter</c> 字；未启用过滤时为零。</para></summary>
         internal uint NameFilter { get; }
 
-        /// <summary>Attributes written as four-byte shared ids, in list order.
-        /// <para>写为四字节共享 id 的属性，按表序。</para></summary>
         internal List<ErofsXattrItem> Shared { get; }
 
-        /// <summary>Attributes written as inline entries, in list order.
-        /// <para>写为内联条目的属性，按表序。</para></summary>
         internal List<ErofsXattrItem> Inline { get; }
     }
 }

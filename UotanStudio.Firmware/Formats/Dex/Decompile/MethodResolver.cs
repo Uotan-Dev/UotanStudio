@@ -2,8 +2,6 @@ using UotanStudio.Firmware.Formats.Dex.Models;
 
 namespace UotanStudio.Firmware.Formats.Dex.Decompile;
 
-/// <summary>Method signature collected by the whole-DEX index for overload resolution.
-/// <para>由全 DEX 索引收集、用于重载解析的方法签名。</para></summary>
 internal sealed class MethodCandidate
 {
     /// <summary>Human-readable name of the declaring class. <para>声明类的可读名称。</para></summary>
@@ -48,8 +46,6 @@ internal sealed class MethodCandidate
     public bool IsPrivate { get; init; }
 }
 
-/// <summary>Overload-resolution verdict that rewrites a call site with argument casts.
-/// <para>需要为调用点施加实参转型的重载解析结论。</para></summary>
 internal sealed class ResolvedCall
 {
     /// <summary>Most specific candidate chosen for the call.
@@ -71,9 +67,6 @@ internal sealed class ResolvedCall
     public bool Changed { get; init; }
 }
 
-/// <summary>Whole-DEX overload resolver: indexes every declared method and picks the most specific candidate
-/// for a call site from inferred argument types.
-/// <para>全 DEX 重载解析器：索引所有已声明方法，并按推断实参类型为调用点挑选最特定的候选。</para></summary>
 internal sealed class MethodResolver
 {
     private readonly DexFile _dex;

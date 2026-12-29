@@ -3,10 +3,6 @@ using UotanStudio.Core.Streams;
 
 namespace UotanStudio.Firmware.Formats.Avb.Signing;
 
-/// <summary>
-/// Removes a validated AVB footer, VBMeta payload, and alignment padding from a partition image.
-/// <para>从分区镜像中移除已校验的 AVB 尾部、VBMeta 载荷与对齐填充。</para>
-/// </summary>
 internal static class AvbFooterEditor
 {
     /// <summary>Publishes the original unsigned image bytes recorded by a valid trailing AVB footer.

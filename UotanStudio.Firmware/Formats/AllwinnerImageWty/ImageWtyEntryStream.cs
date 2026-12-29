@@ -2,13 +2,6 @@ using System.Buffers;
 
 namespace UotanStudio.Firmware.Formats.AllwinnerImageWty;
 
-/// <summary>
-/// Seekable read-only view of one IMAGEWTY entry payload. Reads are translated to absolute container
-/// offsets and decrypted in complete 16-byte blocks relative to the entry start, which is the same
-/// alignment the whole-entry extraction uses, so random-access reads return the same bytes.
-/// <para>单个 IMAGEWTY 条目负载的可寻址只读视图。读取会换算为容器绝对偏移，并按相对条目起点的完整 16 字节
-/// 分组解密，与整条目提取使用相同对齐，因此随机访问返回相同字节。</para>
-/// </summary>
 internal sealed class ImageWtyEntryStream : Stream
 {
     private const int CipherBlockSize = 16;

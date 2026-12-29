@@ -1,11 +1,6 @@
 using UotanStudio.Firmware.Formats.Sparse.Models;
 namespace UotanStudio.Firmware.Formats.Sparse.IO;
 
-/// <summary>
-/// Derives on-disk and header byte sizes for Android sparse chunks from raw chunk fields, so every
-/// chunk type is measured by one rule set.
-/// <para>从原始数据块字段推导 Android 稀疏数据块的磁盘占用与头部字节大小，使所有数据块类型使用同一套规则。</para>
-/// </summary>
 internal static class ChunkHelper
 {
     /// <summary>Calculates the on-disk size (in bytes) of a sparse chunk, including its header.

@@ -4,84 +4,42 @@ using UotanStudio.Diagnostics;
 
 namespace UotanStudio.Firmware.Formats.HarmonyUpdateBin;
 
-/// <summary>
-/// Bounded reader for the HarmonyOS <c>update.bin</c> container: it validates the 180-byte header, the component
-/// table, the reserved field and the metadata TLVs, and resolves every component to its payload range.
-/// <para>HarmonyOS <c>update.bin</c> 容器的有界读取器：校验 180 字节头部、组件表、保留字段与元数据 TLV，
-/// 并把每个组件解析到其载荷区间。</para>
-/// </summary>
 internal static class HarmonyUpdateBinReader
 {
-    /// <summary>Fixed header length that precedes the component table.
-    /// <para>组件表之前的固定头部长度。</para></summary>
     internal const int HeaderLength = 180;
 
-    /// <summary>Offset of the component-table length inside the fixed header.
-    /// <para>固定头部内组件表长度所在的偏移。</para></summary>
     internal const int ComponentTableLengthOffset = 178;
 
-    /// <summary>Reserved field length between the component table and the metadata TLVs.
-    /// <para>组件表与元数据 TLV 之间的保留字段长度。</para></summary>
     internal const int ReserveLength = 16;
 
-    /// <summary>Component-name field width of an L1 record.
-    /// <para>L1 记录的组件名字段宽度。</para></summary>
     internal const int L1NameLength = 16;
 
-    /// <summary>Component-name field width of an L2 record.
-    /// <para>L2 记录的组件名字段宽度。</para></summary>
     internal const int L2NameLength = 32;
 
-    /// <summary>Byte width of an L1 component record.
-    /// <para>L1 组件记录的字节宽度。</para></summary>
     internal const int L1RecordLength = 71;
 
-    /// <summary>Byte width of an L2 component record.
-    /// <para>L2 组件记录的字节宽度。</para></summary>
     internal const int L2RecordLength = 87;
 
-    /// <summary>Offset of the component type inside a record, relative to the name-field end.
-    /// <para>记录内组件类型相对名称字段末尾的偏移。</para></summary>
     private const int ComponentTypeOffset = 4;
 
-    /// <summary>Offset of the declared payload length inside a record, relative to the name-field end.
-    /// <para>记录内声明载荷长度相对名称字段末尾的偏移。</para></summary>
     private const int SizeOffset = 15;
 
-    /// <summary>Offset of the recorded digest inside a record, relative to the name-field end.
-    /// <para>记录内已记录摘要相对名称字段末尾的偏移。</para></summary>
     private const int DigestOffset = 23;
 
-    /// <summary>Recorded digest width in bytes.
-    /// <para>已记录摘要的字节宽度。</para></summary>
     private const int DigestLength = 32;
 
-    /// <summary>Upper bound on the component count that keeps a hostile table from consuming unbounded memory.
-    /// <para>组件数量上限，避免恶意组件表占用无界内存。</para></summary>
     internal const int MaximumComponents = 4096;
 
-    /// <summary>Upper bound on one metadata TLV payload.
-    /// <para>单个元数据 TLV 载荷上限。</para></summary>
     internal const long MaximumMetadataLength = 512L * 1024 * 1024;
 
-    /// <summary>Upper bound on a package-version component that is decoded as text.
-    /// <para>作为文本解码的包版本组件上限。</para></summary>
     internal const int MaximumVersionBytes = 64 * 1024;
 
-    /// <summary>Upper bound on one component file name.
-    /// <para>单个组件文件名上限。</para></summary>
     private const int MaximumNameLength = 255;
 
-    /// <summary>Smallest file length that can hold the header, one L1 record, the reserved field and one TLV header.
-    /// <para>可容纳头部、一条 L1 记录、保留字段与一个 TLV 头部的最小文件长度。</para></summary>
     internal const int MinimumFileLength = HeaderLength + ReserveLength + L1RecordLength + 6;
 
-    /// <summary>Layout hint stored at the start of the header for an L2 table.
-    /// <para>头部起始处表示 L2 表的布局提示。</para></summary>
     private const ushort L2LayoutHint = 0x01;
 
-    /// <summary>Layout hint stored at the start of the header for an L1 table.
-    /// <para>头部起始处表示 L1 表的布局提示。</para></summary>
     private const ushort L1LayoutHint = 0x11;
 
     private static readonly UTF8Encoding StrictUtf8 =

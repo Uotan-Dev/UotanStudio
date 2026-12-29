@@ -37,12 +37,6 @@ public class ZucchiniException : Exception
     }
 }
 
-/// <summary>
-/// Raised when a Zucchini container violates its own layout rules: bad magic or version, a truncated stream, an
-/// element range outside the images, leftover patch data, or a reference pool inside a NoOp element.
-/// <para>当 Zucchini 容器违反自身布局规则时抛出：魔数或版本不符、流被截断、元素范围越出镜像、补丁数据有残留，
-/// 或 NoOp 元素中含引用池。</para>
-/// </summary>
 internal class ZucchiniFormatException : ZucchiniException
 {
     /// <summary>
@@ -76,11 +70,6 @@ internal class ZucchiniFormatException : ZucchiniException
     }
 }
 
-/// <summary>
-/// Raised when the CRC-32 stored in a Zucchini header disagrees with the old or the new image, which means the
-/// inputs do not match the pair the patch was created from.
-/// <para>当 Zucchini 头部记录的 CRC-32 与旧镜像或新镜像不一致时抛出，说明输入与该补丁创建时所用的镜像对不匹配。</para>
-/// </summary>
 internal class ZucchiniChecksumException : ZucchiniException
 {
     /// <summary>
@@ -114,11 +103,6 @@ internal class ZucchiniChecksumException : ZucchiniException
     }
 }
 
-/// <summary>
-/// Raised when a Zucchini element declares an executable type other than the supported NoOp element, so its
-/// equivalence data would have to be interpreted by a model this applier does not implement.
-/// <para>当 Zucchini 元素声明的类型不是受支持的 NoOp 元素时抛出，因为其等价数据需要由本应用器未实现的模型来解释。</para>
-/// </summary>
 internal class ZucchiniUnsupportedExecutableTypeException : ZucchiniException
 {
     /// <summary>The executable-type identifier read from the element header.

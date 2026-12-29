@@ -47,18 +47,6 @@ public static class MetadataFormat
     /// </summary>
     public const int LP_PARTITION_RESERVED_BYTES = 4096;
 
-    /// <summary>
-    /// On-disk byte width of the fixed name field shared by the three LP name kinds, namely the
-    /// partition name, the partition-group name and the block-device partition name; a
-    /// value that does not fit cannot be stored at all and must never be clipped into the field.
-    /// <para>LP 三种名称（分区名、分区组名、块设备分区名）共用的定宽名称字段磁盘字节数。
-    /// 放不下的值根本无法存储，绝不能再裁剪写入字段。</para>
-    /// </summary>
-    /// <value>
-    /// The 36 bytes each name field occupies: bytes 0..35 of a partition or group entry and bytes
-    /// 24..59 of a block-device entry.
-    /// <para>每个名称字段占据的 36 字节：分区或组条目的第 0..35 字节，块设备条目的第 24..59 字节。</para>
-    /// </value>
     internal const int NameFieldBytes = 36;
 
     /// <summary>

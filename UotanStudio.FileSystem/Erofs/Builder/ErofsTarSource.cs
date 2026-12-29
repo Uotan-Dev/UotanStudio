@@ -6,17 +6,6 @@ using UotanStudio.FileSystem.Metadata;
 
 namespace UotanStudio.FileSystem.Erofs.Builder;
 
-/// <summary>
-/// Reads one uncompressed tar archive from a stream and materializes it as a host tree plus the source manifest
-/// that describes every entry. The reader supports POSIX ustar headers, PAX extended headers, the long-name and
-/// long-link extension headers, regular files, directories, symbolic links, hard links, character and block devices,
-/// FIFOs and the <c>.wh.</c> whiteout naming when requested. Entries are bounded in count, path length and metadata
-/// size; every regular-file payload is streamed into the tree without being held in memory.
-/// <para>从流读取一个未压缩 tar 归档，并把它展开为宿主目录树以及描述每个条目的源清单。读取器支持 POSIX ustar 头部、
-/// PAX 扩展头、长名称与长链接扩展头、常规文件、目录、符号链接、硬链接、字符与块设备、FIFO，以及在请求时解释
-/// <c>.wh.</c> whiteout 命名。条目数量、路径长度与元数据大小都有上限；每个常规文件负载流式写入目录树，不在内存中
-/// 整体持有。</para>
-/// </summary>
 internal static class ErofsTarSource
 {
     private const int BlockSize = 512;
@@ -1069,8 +1058,6 @@ internal static class ErofsTarSource
         return true;
     }
 
-    /// <summary>Owns the decoding wrappers opened for one tar stream and exposes the bounded tar byte stream.
-    /// <para>拥有为单个 tar 流打开的解码包装并暴露有界的 tar 字节流。</para></summary>
     internal sealed class TarInputLease : IDisposable
     {
         private readonly Stream[] _owned;

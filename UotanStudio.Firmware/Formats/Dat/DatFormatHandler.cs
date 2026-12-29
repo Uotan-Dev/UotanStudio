@@ -7,11 +7,6 @@ using UotanStudio.Firmware.Formats.Sparse;
 
 namespace UotanStudio.Firmware.Formats.Dat;
 
-/// <summary>
-/// Inspects, reads and writes Android block-OTA DAT image pairs (a transfer list plus its companion
-/// new/patch data file, optionally Brotli-compressed).
-/// <para>检查、读取并写入 Android 块 OTA DAT 镜像对（transfer list 及配套的新镜像/补丁数据文件，可选 Brotli 压缩）。</para>
-/// </summary>
 internal sealed class DatFormatHandler : IFormatHandler
 {
     private static readonly string[] DataFileSuffixes = DatFileSet.DataSuffixes;

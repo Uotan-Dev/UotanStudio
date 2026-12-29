@@ -4,10 +4,6 @@ using UotanStudio.Firmware.Formats.Oppo.Parsers;
 
 namespace UotanStudio.Firmware.Formats.Oppo;
 
-/// <summary>
-/// One-time bootstrap that registers Oppo parsers, crypto providers and format detectors.
-/// <para>一次性引导：注册 Oppo 解析器、加密提供者与格式检测器。</para>
-/// </summary>
 internal static class OppoInitializer
 {
     private static readonly Lock Lock = new();

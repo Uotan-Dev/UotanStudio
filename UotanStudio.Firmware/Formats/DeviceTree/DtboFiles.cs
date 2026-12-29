@@ -432,6 +432,8 @@ public static partial class DtboFormat
         _ => null
     };
 
+    /// <summary>Decodes an overlay, checks its size and compression trailer, and returns its digest.
+    /// <para>解码叠加层，检查大小和压缩尾部并返回摘要。</para></summary>
     /// <remarks>
     /// A zlib blob is authenticated by folding every decoded block into a running Adler-32 value with
     /// <see cref="Adler32.Compute(ReadOnlySpan{byte}, uint)"/>, which the hash library seeds with the previous packed

@@ -2,12 +2,6 @@ using UotanStudio.Core;
 
 namespace UotanStudio.Firmware.Formats.Gpt;
 
-/// <summary>
-/// Carves a validated GPT whole-disk image into the primary GPT table image, one <c>.img</c> per partition and the
-/// backup GPT table image, publishing each output atomically and respecting the output budget and overwrite policy.
-/// <para>把已校验的 GPT 整盘镜像切分为主 GPT 表镜像、每个分区一份 <c>.img</c> 与备份 GPT 表镜像；
-/// 每个产物原子发布，并遵守输出预算与覆盖策略。</para>
-/// </summary>
 internal static class GptImageCarver
 {
     private const int CopyBufferSize = 64 * 1024;

@@ -2,26 +2,6 @@ using UotanStudio.Hash.Sums;
 
 namespace UotanStudio.Archive.Tar;
 
-/// <summary>
-/// Forward-only pass-through stream that validates every TAR header block's octal checksum while the
-/// archive is being read, so a corrupted header is rejected on every target framework instead of only on
-/// the runtimes whose <c>System.Formats.Tar</c> reader performs that check itself.
-/// <para>只进先出的透传流，在读取归档期间校验每个 TAR 头块的八进制校验和，使损坏的头块在所有目标框架上
-/// 都被拒绝，而不是仅在 <c>System.Formats.Tar</c> 自带该检查的运行时上才被拒绝。</para>
-/// </summary>
-/// <remarks>
-/// A header block starts every 512-byte record chain: its own bytes, then
-/// <c>ceil(Size / 512)</c> data records, then the next header. The checksum field at offset 148 is
-/// treated as spaces when the sum is computed, exactly as the writer does. A zero-filled block ends
-/// the archive and everything after it is passed through unchecked.
-/// <para>头块位于 512 字节记录链的起点：头部本身、随后 <c>ceil(Size / 512)</c> 条数据记录、再接下一个头部。
-/// 计算校验和时，偏移 148 的校验和字段按空格处理，与写入器一致。全零块表示归档结束，其后的字节不再校验。</para>
-/// <para>A seek is reinterpreted against the record range already parsed: landing on the next header or
-/// inside the current payload keeps validation aligned, while an offset outside both ranges stops it
-/// because the record boundaries cannot be derived from it.
-/// 定位请求会按已解析的记录范围重新解释：落在下一个头块或当前负载范围内时校验保持对齐，
-/// 超出两者范围的偏移无法据此推断记录边界，校验随之中断。</para>
-/// </remarks>
 internal sealed class TarHeaderChecksumStream(Stream inner) : Stream
 {
     private const int BlockSize = 512;

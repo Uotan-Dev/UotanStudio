@@ -5,27 +5,9 @@ using UotanStudio.FileSystem.Erofs.Models.Inodes;
 
 namespace UotanStudio.FileSystem.Erofs.Planner;
 
-/// <summary>
-/// Byte geometry the index writer needs: the block shift and size, whether the image uses the 48-bit layout and
-/// whether the big-pcluster feature is declared.
-/// <para>索引写出方所需的字节几何：块位移与块大小、镜像是否使用 48 位布局，以及是否声明了 big pcluster 特性。</para>
-/// </summary>
-/// <param name="BlockBits">Block size as a bit shift.
-/// <para>以位移表示的块大小。</para></param>
-/// <param name="BlockSize">Block size in bytes.
-/// <para>以字节计的块大小。</para></param>
-/// <param name="Has48Bit">Whether holds. <para> 是否成立。</para></param>
-/// <param name="HasBigPcluster">Whether holds.
-/// <para> 是否成立。</para></param>
 internal readonly record struct ErofsCompressGeometry(int BlockBits, int BlockSize, bool Has48Bit,
     bool HasBigPcluster);
 
-/// <summary>
-/// The compression metadata one commit produced: the buffer carrying it and the full (pre-conversion) length
-/// that measures with.
-/// <para>一次提交产生的压缩元数据：承载它的缓冲区，以及 用
-/// 量出的转换前长度。</para>
-/// </summary>
 internal readonly struct ErofsCompressIndexes
 {
     /// <summary>Creates the result of one index pass.
@@ -39,37 +21,19 @@ internal readonly struct ErofsCompressIndexes
         LegacySize = legacySize;
     }
 
-    /// <summary>Buffer holding the map header and its index rows.
-    /// <para>承载映射头与其索引行的缓冲区。</para></summary>
     internal byte[] Buffer { get; }
 
-    /// <summary>Bytes the full form occupied.
-    /// <para>完整形态占用的字节数。</para></summary>
     internal int LegacySize { get; }
 }
 
-/// <summary>
-/// The compression index writer: it decides the datalayout, the advise word and the exact bytes behind the inode
-/// record, covering the extent rows, the full rows, the map header and the compacted and full index forms. Its
-/// output fixes the record width of the inode and therefore every later nid.
-/// <para>压缩索引写出方：决定数据布局、advise 字与 inode 记录之后的精确字节，覆盖 extent 行、完整行、映射头以及
-/// 紧凑与完整索引形态。它的输出固定了 inode 的记录宽度，从而固定了之后每个 nid。</para>
-/// </summary>
 internal static class ErofsCompressIndexWriter
 {
-    /// <summary>The eight-byte map header plus the eight-byte gap the full form starts its rows after.
-    /// <para>八字节映射头加上完整形态开始写行之前的八字节间隔。</para></summary>
     internal const int LegacyMapHeaderSize = 16;
 
-    /// <summary>Size of. <para> 的大小。</para></summary>
     private const int MapHeaderSize = 8;
 
-    /// <summary>Size of one row.
-    /// <para>一条 行的大小。</para></summary>
     private const int LclusterIndexSize = 8;
 
-    /// <summary>Largest number of index vectors one compacted pack holds (<c>cv[16]</c>).
-    /// <para>一个紧凑包最多容纳的索引向量数（<c>cv[16]</c>）。</para></summary>
     private const int VectorCount = 16;
 
     /// <summary>Writes the indexes of one inode.
@@ -616,19 +580,12 @@ internal static class ErofsCompressIndexWriter
         return output + (destinationSize * vectorCount);
     }
 
-    /// <summary>One vector of the compacted pack.
-    /// <para>紧凑包中的一个向量。</para></summary>
     private struct ErofsCompressIndexVector
     {
-        /// <summary>Block address for a head row, or <c>delta[0] | delta[1] &lt;&lt; 16</c> for a non-head row.
-        /// <para>头行的块地址，或 non-head 行的 <c>delta[0] | delta[1] &lt;&lt; 16</c>。</para></summary>
         internal uint Value;
 
-        /// <summary>Logical offset inside the head lcluster (<c>di_clusterofs</c>).
-        /// <para>头逻辑簇内的逻辑偏移（<c>di_clusterofs</c>）。</para></summary>
         internal ushort ClusterOfs;
 
-        /// <summary>Lcluster type of the row. <para>该行的逻辑簇类型。</para></summary>
         internal byte ClusterType;
     }
 

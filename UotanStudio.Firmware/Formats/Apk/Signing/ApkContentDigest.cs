@@ -6,11 +6,6 @@ using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Firmware.Formats.Apk.Signing;
 
-/// <summary>
-/// Computes the two-level chunked content digests protecting the ZIP entries, central directory
-/// and EOCD sections of an APK (APK v2/v3 digest algorithm).
-/// <para>按 APK v2/v3 摘要算法计算保护 ZIP 条目、中央目录与 EOCD 的两级分块内容摘要。</para>
-/// </summary>
 internal static class ApkContentDigest
 {
     /// <summary>Computes the full APK digest over the ZIP content plus EOCD of an APK file. The EOCD central-directory offset field is patched to the signing-block offset during hashing without mutating the source file.

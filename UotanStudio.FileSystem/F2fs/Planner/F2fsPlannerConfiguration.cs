@@ -1,14 +1,5 @@
 namespace UotanStudio.FileSystem.F2fs.Planner;
-/// <summary>
-/// Inputs for formatting an empty F2FS image: every option that affects the on-disk bytes.
-/// <para>格式化空 F2FS 镜像的输入：所有影响落盘字节的选项。</para>
-/// </summary>
-/// <remarks>
-/// Blocks are fixed at 4096 bytes, sectors at 512 bytes, one segment per section and one section per zone. Options outside this surface
-/// (multiple devices, zoned block devices, device aliasing, sparse mode output and custom block sizes) are rejected explicitly.
-/// <para>块大小固定 4096 字节、扇区 512 字节、每 section 一个 segment、每 zone 一个 section。此范围之外的选项
-/// （多设备、zoned 块设备、设备别名、sparse 输出与自定义块大小）会被明确拒绝。</para>
-/// </remarks>
+
 internal sealed record F2fsPlannerConfiguration
 {
     /// <summary>

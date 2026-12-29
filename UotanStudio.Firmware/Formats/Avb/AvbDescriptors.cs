@@ -87,16 +87,6 @@ public sealed class AvbHashtreeDescriptor
     public uint Flags { get; init; }
 }
 
-/// <summary>
-/// Verified-boot chain partition descriptor: delegates verification of another partition to a public key carried
-/// in this descriptor.
-/// <para>验证启动链式分区描述符：将另一个分区的校验委托给本描述符携带的公钥。</para>
-/// </summary>
-/// <remarks>
-/// Signing writes a 16-byte big-endian header, a 76-byte body, the ASCII partition name and the raw public-key
-/// bytes, padded to an 8-byte boundary.
-/// <para>签名时写出 16 字节大端头部、76 字节主体、ASCII 分区名与原始公钥字节，并对齐到 8 字节边界。</para>
-/// </remarks>
 internal sealed class AvbChainPartitionDescriptor
 {
     /// <summary>Controls chain partition slot suffix handling. <para>控制链分区的槽位后缀处理。</para></summary>
@@ -123,11 +113,6 @@ internal sealed class AvbChainPartitionDescriptor
     public byte[] PublicKey { get; init; } = [];
 }
 
-/// <summary>
-/// Verified-boot kernel command line descriptor: extra parameters injected into the kernel command line when the
-/// chain verifies successfully.
-/// <para>验证启动内核命令行描述符：在验证链通过后注入内核命令行的附加参数。</para>
-/// </summary>
 internal sealed class AvbKernelCmdlineDescriptor
 {
     /// <summary>Descriptor flags written verbatim as a big-endian 32-bit field.

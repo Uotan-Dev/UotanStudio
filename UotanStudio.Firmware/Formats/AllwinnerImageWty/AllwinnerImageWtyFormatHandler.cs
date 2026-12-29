@@ -2,10 +2,6 @@ using UotanStudio.Core;
 
 namespace UotanStudio.Firmware.Formats.AllwinnerImageWty;
 
-/// <summary>
-/// Detection, metadata reading and unpacking entry point for Allwinner IMAGEWTY boot containers.
-/// <para>Allwinner IMAGEWTY 启动容器的检测、元数据读取与解包入口。</para>
-/// </summary>
 internal sealed class AllwinnerImageWtyFormatHandler : IReadonlyFormatHandler
 {
     /// <summary>Display name of the IMAGEWTY container format.

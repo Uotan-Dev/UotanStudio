@@ -2,23 +2,6 @@ using System.Numerics;
 
 namespace UotanStudio.FileSystem.Erofs.Planner;
 
-/// <summary>
-/// The block allocator. The manager never precomputes offsets; it hands out buffer heads that reserve space inside
-/// buffer blocks, balloons them as their owners learn their real size, and flushes blocks in allocation order, which
-/// is exactly the order that decides the image bytes.
-/// <para>块分配器。管理器从不预先计算偏移；它发放缓冲头，由头在缓冲块内预留空间、随所有者得知真实大小而气球
-/// 扩张，并按分配顺序刷出块，而正是这个顺序决定镜像字节。</para>
-/// </summary>
-/// <remarks>
-/// <para>Allocation order semantics: a data buffer is inserted right
-/// after the last mapped block, a metadata buffer at the tail; a fresh block is only created when no existing
-/// block can take the request, and the best existing block is the one with the largest occupancy after the
-/// request, not the first that fits. Flushing walks the block list from the oldest block and stops at the
-/// requested block (exclusive), so a later allocation can only be flushed after everything before it.</para>
-/// <para>分配顺序语义：数据缓冲插在最后一个已映射块之后，元数据缓冲插在表尾；只有当没有
-/// 现存块能容纳请求时才新建块，且最优块是容纳请求后占用最大的块，而不是第一个装得下的块。刷出从最旧的
-/// 块开始遍历块链表，并在指定位块（不含）处停止，因此后分配的块只能在前面的块之后刷出。</para>
-/// </remarks>
 internal sealed class ErofsBufferManager
 {
     private const int BitsPerLong = 64;
@@ -80,20 +63,12 @@ internal sealed class ErofsBufferManager
         return manager;
     }
 
-    /// <summary>Planning state this manager advances.
-    /// <para>本管理器推进的规划状态。</para></summary>
     internal ErofsPlanContext Context => _context;
 
-    /// <summary>First block past every mapped block.
-    /// <para>所有已映射块之后的第一个块。</para></summary>
     internal ulong TailBlockAddress => _tailBlockAddress;
 
-    /// <summary>Number of metadata blocks flushed or dropped so far.
-    /// <para>至今已刷出或丢弃的元数据块数。</para></summary>
     internal ulong MetadataBlockCount => _metadataBlockCount;
 
-    /// <summary>Block multiple data blocks are aligned to; <c>0</c> or <c>1</c> disables
-    /// the alignment. <para>数据块对齐到的块倍数；<c>0</c> 或 <c>1</c> 关闭该对齐。</para></summary>
     internal int DataUnit { get; set; }
 
     /// <summary>Byte position of a head's data, or of the end of its data.

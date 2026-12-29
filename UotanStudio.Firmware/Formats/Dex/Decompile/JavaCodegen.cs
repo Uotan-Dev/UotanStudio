@@ -3,10 +3,6 @@ using UotanStudio.Firmware.Formats.Dex.Models;
 
 namespace UotanStudio.Firmware.Formats.Dex.Decompile;
 
-/// <summary>
-/// Emits Java-like source text for decompiled DEX classes and methods.
-/// <para>为反编译的 DEX 类与方法输出 Java 风格的源码文本。</para>
-/// </summary>
 internal static class JavaCodegen
 {
     /// <summary>Renders a whole class (header + fields + methods).

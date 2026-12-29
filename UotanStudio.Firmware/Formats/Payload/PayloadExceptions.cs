@@ -170,10 +170,6 @@ public class InvalidManifestException : PayloadException
     }
 }
 
-/// <summary>
-/// Thrown when a payload contains an install operation this library cannot apply.
-/// <para>当 payload 包含本库无法应用的安装操作时抛出。</para>
-/// </summary>
 internal class PayloadUnsupportedOperationException : PayloadException
 {
     /// <summary>
@@ -285,10 +281,6 @@ public class DeltaPayloadNotSupportedException : PayloadException
     }
 }
 
-/// <summary>
-/// Thrown when extracting a partition image out of a payload fails.
-/// <para>当从 payload 中提取分区镜像失败时抛出。</para>
-/// </summary>
 internal class PartitionExtractionException : PayloadException
 {
     /// <summary>
@@ -349,10 +341,6 @@ internal class PartitionExtractionException : PayloadException
     }
 }
 
-/// <summary>
-/// Thrown when building or writing a payload violates a supported limit or fails.
-/// <para>当构建或写入 payload 超出支持的限制或失败时抛出。</para>
-/// </summary>
 internal class PayloadGenerationException : PayloadException
 {
     /// <summary>

@@ -9,115 +9,68 @@ using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Firmware.Formats.Amlogic;
 
-/// <summary>
-/// On-disk field offsets and size limits of the AMLogic ampack container. Both header generations share one
-/// field order; only the item type-name width differs (32 bytes for v1, 256 bytes for v2).
-/// <para>AMLogic ampack 容器的落盘字段偏移与大小限制。
-/// 两代头部共用同一字段顺序，只有条目类型名宽度不同（v1 为 32 字节，v2 为 256 字节）。</para>
-/// </summary>
 internal static class AmlogicImageLayout
 {
-    /// <summary>The magic word stored at byte offset 8.<para>存放于偏移 8 字节处的魔数。</para></summary>
     internal const uint Magic = 0x27B51956;
 
-    /// <summary>Size of the fixed image header; identical for v1 and v2.<para>固定镜像头部大小；v1 与 v2 相同。</para></summary>
     internal const int HeaderSize = 64;
 
-    /// <summary>Byte offset of the first item info record, directly after the header.
-    /// <para>首条条目信息记录的字节偏移，紧随头部之后。</para></summary>
     internal const int ItemTableOffset = HeaderSize;
 
-    /// <summary>Size of one v1 item info record.<para>单条 v1 条目信息记录的大小。</para></summary>
     internal const int ItemRecordSizeV1 = 128;
 
-    /// <summary>Size of one v2 item info record.<para>单条 v2 条目信息记录的大小。</para></summary>
     internal const int ItemRecordSizeV2 = 576;
 
-    /// <summary>Type-name capacity of a v1 record.<para>v1 记录的类型名容量。</para></summary>
     internal const int TypeLengthV1 = 32;
 
-    /// <summary>Type-name capacity of a v2 record.<para>v2 记录的类型名容量。</para></summary>
     internal const int TypeLengthV2 = 256;
 
-    /// <summary>Offset of the CRC-32 field inside the image header.<para>镜像头部内 CRC-32 字段的偏移。</para></summary>
     internal const int HeaderCrcOffset = 0;
 
-    /// <summary>Offset of the version field inside the image header.<para>镜像头部内版本字段的偏移。</para></summary>
     internal const int HeaderVersionOffset = 4;
 
-    /// <summary>Offset of the magic field inside the image header.<para>镜像头部内魔数字段的偏移。</para></summary>
     internal const int HeaderMagicOffset = 8;
 
-    /// <summary>Offset of the declared image length inside the image header.<para>镜像头部内声明镜像长度的偏移。</para></summary>
     internal const int HeaderLengthOffset = 12;
 
-    /// <summary>Offset of the item alignment inside the image header.<para>镜像头部内条目对齐的偏移。</para></summary>
     internal const int HeaderAlignmentOffset = 20;
 
-    /// <summary>Offset of the item count inside the image header.<para>镜像头部内条目数的偏移。</para></summary>
     internal const int HeaderItemCountOffset = 24;
 
-    /// <summary>The CRC-32 register seed and the first byte covered by the checksum; the four CRC bytes
-    /// themselves are excluded.<para>CRC-32 寄存器初值与校验覆盖的首字节；四个 CRC 字节本身不参与。</para></summary>
     internal const uint CrcSeed = uint.MaxValue;
 
-    /// <summary>First byte covered by the image CRC-32, counted from the start of the image.
-    /// <para>镜像 CRC-32 覆盖的首字节，从镜像起始处计算。</para></summary>
     internal const int CrcCoveredOffset = 4;
 
-    /// <summary>Item info field: identifier.<para>条目信息字段：标识。</para></summary>
     internal const int ItemIdOffset = 0;
 
-    /// <summary>Item info field: file type (0 normal, 0xFE sparse, 0x1FE UBI, 0x2FE UBIFS).
-    /// <para>条目信息字段：文件类型（0 普通、0xFE 稀疏、0x1FE UBI、0x2FE UBIFS）。</para></summary>
     internal const int ItemFileTypeOffset = 4;
 
-    /// <summary>Item info field: read cursor inside the item, zero in a freshly packed image.
-    /// <para>条目信息字段：条目内读取游标，新打包的镜像中为 0。</para></summary>
     internal const int ItemCurrentOffsetOffset = 8;
 
-    /// <summary>Item info field: byte offset of the item data inside the image.
-    /// <para>条目信息字段：条目数据在镜像内的字节偏移。</para></summary>
     internal const int ItemOffsetOffset = 16;
 
-    /// <summary>Item info field: item data size in bytes.<para>条目信息字段：条目数据的字节大小。</para></summary>
     internal const int ItemSizeOffset = 24;
 
-    /// <summary>Item info field: main type name.<para>条目信息字段：主类型名。</para></summary>
     internal const int ItemMainTypeOffset = 32;
 
-    /// <summary>Item info field: verify flag.<para>条目信息字段：校验标记。</para></summary>
     internal const int ItemVerifyOffsetV1 = 96;
 
-    /// <summary>Item info field: verify flag.<para>条目信息字段：校验标记。</para></summary>
     internal const int ItemVerifyOffsetV2 = 544;
 
-    /// <summary>Item info field: backup marker.<para>条目信息字段：备份标记。</para></summary>
     internal const int ItemIsBackupOffsetV1 = 100;
 
-    /// <summary>Item info field: backup marker.<para>条目信息字段：备份标记。</para></summary>
     internal const int ItemIsBackupOffsetV2 = 548;
 
-    /// <summary>Item info field: identifier of the item whose data this backup reuses.
-    /// <para>条目信息字段：该备份复用其数据的条目标识。</para></summary>
     internal const int ItemBackupIdOffsetV1 = 102;
 
-    /// <summary>Item info field: identifier of the item whose data this backup reuses.
-    /// <para>条目信息字段：该备份复用其数据的条目标识。</para></summary>
     internal const int ItemBackupIdOffsetV2 = 550;
 
-    /// <summary>Size in bytes of one SHA-1 VERIFY record payload.<para>单条 SHA-1 VERIFY 记录负载的字节大小。</para></summary>
     internal const int VerifyRecordSize = 48;
 
-    /// <summary>Upper bound on the payload size of one item; a larger declared size is rejected as untrusted input.
-    /// <para>单个条目负载大小的上限；更大的声明值按不可信输入拒绝。</para></summary>
     internal const long MaximumItemBytes = 16L * 1024 * 1024 * 1024;
 
-    /// <summary>Upper bound on the item count declared by a header.<para>头部可声明条目数的上限。</para></summary>
     internal const int MaximumItems = 65_536;
 
-    /// <summary>Upper bound on the accepted item alignment; the format accepts any multiple of four.
-    /// <para>可接受条目对齐的上限；格式接受任意 4 的倍数。</para></summary>
     internal const uint MaximumAlignment = 4096;
 
     /// <summary>Returns the item info record size of a header generation.
@@ -170,91 +123,52 @@ internal static class AmlogicImageLayout
     internal static long Align(long value, uint alignment) => checked((value + alignment - 1) / alignment * alignment);
 }
 
-/// <summary>
-/// One verified item info record of a parsed AMLogic ampack image, including the identity and geometry
-/// facts the metadata reader and the public reader report.
-/// <para>解析出的 AMLogic ampack 镜像中的单条条目信息记录，包含元数据读取器与公共读取器上报的身份与几何事实。</para>
-/// </summary>
 internal sealed class AmlogicItem
 {
-    /// <summary>Declared item identifier.<para>声明的条目标识。</para></summary>
     internal required int Id { get; init; }
 
-    /// <summary>Declared file type: <c>0</c> normal, <c>0xFE</c> sparse, <c>0x1FE</c> UBI, <c>0x2FE</c> UBIFS.
-    /// <para>声明的文件类型：<c>0</c> 普通、<c>0xFE</c> 稀疏、<c>0x1FE</c> UBI、<c>0x2FE</c> UBIFS。</para></summary>
     internal required uint FileType { get; init; }
 
-    /// <summary>Declared read cursor inside the item; zero in a freshly packed image.
-    /// <para>声明的条目内读取游标；新打包的镜像中为 0。</para></summary>
     internal required ulong CurrentOffset { get; init; }
 
-    /// <summary>Byte offset of the item data inside the image.<para>条目数据在镜像内的字节偏移。</para></summary>
     internal required long Offset { get; init; }
 
-    /// <summary>Item data size in bytes.<para>条目数据的字节大小。</para></summary>
     internal required long Size { get; init; }
 
-    /// <summary>Main type name as stored.<para>落盘的主类型名。</para></summary>
     internal required string MainType { get; init; }
 
-    /// <summary>Sub type name as stored.<para>落盘的子类型名。</para></summary>
     internal required string SubType { get; init; }
 
-    /// <summary>Raw verify flag; in v2 a non-zero value marks a payload item that owns a SHA-1 record.
-    /// <para>原始校验标记；v2 中非零值标记该负载条目拥有 SHA-1 记录。</para></summary>
     internal required uint VerifyFlag { get; init; }
 
-    /// <summary>Whether the record reuses another item's data.<para>该记录是否复用其他条目的数据。</para></summary>
     internal required bool IsBackup { get; init; }
 
-    /// <summary>Identifier of the reused item; <c>0</c> when the record is not a backup.
-    /// <para>被复用条目的标识；不是备份时为 <c>0</c>。</para></summary>
     internal required ushort BackupId { get; init; }
 
-    /// <summary>Whether this record is the SHA-1 VERIFY record itself, decided solely by the main type.
-    /// <para>该记录本身是否 SHA-1 VERIFY 记录，仅由主类型判定。</para></summary>
     internal bool IsVerify => MainType.Equals("VERIFY", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Whether a VERIFY record with the same sub type exists for this payload item.
-    /// <para>是否存在同子类型的 VERIFY 记录覆盖该负载条目。</para></summary>
     internal bool HasVerifyRecord { get; set; }
 
-    /// <summary>Stable display and file identity: <c>sub.main</c>.<para>稳定的显示与文件身份：<c>sub.main</c>。</para></summary>
     internal string Name => $"{SubType}.{MainType}";
 }
 
-/// <summary>Header facts of a parsed AMLogic ampack image without any item data read.
-/// <para>解析出的 AMLogic ampack 镜像头部事实，未读取任何条目数据。</para></summary>
 internal sealed class AmlogicImage
 {
-    /// <summary>Header generation.<para>头部版本。</para></summary>
     internal required AmlogicImageVersion Version { get; init; }
 
-    /// <summary>Stored CRC-32 value covering bytes <c>[4, EOF)</c>.<para>覆盖 <c>[4, EOF)</c> 字节的已存 CRC-32 值。</para></summary>
     internal required uint Crc32 { get; init; }
 
-    /// <summary>Declared total image length.<para>声明的镜像总长度。</para></summary>
     internal required ulong DeclaredSize { get; init; }
 
-    /// <summary>Item data alignment.<para>条目数据对齐。</para></summary>
     internal required uint Alignment { get; init; }
 
-    /// <summary>Parsed item records in on-disk order.<para>按落盘顺序解析出的条目记录。</para></summary>
     internal required IReadOnlyList<AmlogicItem> Items { get; init; }
 
-    /// <summary>Actual file length.<para>实际文件长度。</para></summary>
     internal required long Length { get; init; }
 
-    /// <summary>Byte offset where the item data area starts.<para>条目数据区的起始字节偏移。</para></summary>
     internal long ItemTableEnd => AmlogicImageLayout.ItemTableOffset + (long)Items.Count * AmlogicImageLayout.GetItemRecordSize(Version);
 }
 
-/// <summary>
-/// Shared, bounded parser and validator for AMLogic ampack images; both the format handler and the
-/// public <see cref="AmlogicImageReader"/> consume it so the byte conventions live in exactly one place.
-/// <para>AMLogic ampack 镜像的共享有界解析器与校验器；格式处理器与公共 <see cref="AmlogicImageReader"/> 都消费它，
-/// 使字节约定只存在于一处。</para>
-/// </summary>
 internal static class AmlogicImageParser
 {
     /// <summary>Parses the header and item table of an image without touching item data.

@@ -860,10 +860,6 @@ public static partial class PayloadParser
         }
     }
 
-    /// <summary>
-    /// Buffer size used when reopening payload files for the random-access reads performed during extraction.
-    /// <para>提取期间以随机访问方式重新打开载荷文件时使用的缓冲区大小。</para>
-    /// </summary>
     private const int PlanStreamBufferSize = 81920;
 
     private static Func<Stream> RandomAccessOpener(string path)
@@ -1106,11 +1102,6 @@ public static partial class PayloadParser
         return true;
     }
 
-    /// <summary>
-    /// Offsets partition-extraction byte progress past a container (ZIP materialization) phase so a
-    /// single continuous job progress can be reported.
-    /// <para>把分区提取字节进度偏移到容器（ZIP 物化）阶段之后，从而上报单一连续的作业进度。</para>
-    /// </summary>
     private sealed class OffsetByteProgress(IProgress<(long Processed, long Total)> sink, long offset, long total)
         : IProgress<(long Processed, long Total)>
     {
@@ -1119,12 +1110,6 @@ public static partial class PayloadParser
             => sink.Report((offset + sample.Processed, total));
     }
 
-    /// <summary>
-    /// Holds the resolved payload source and cleaning contracts for an extract operation. The outer
-    /// stream is a placeholder when per-partition handles (<see cref="OpenPayloadStream"/>) are used.
-    /// <para>持有一次提取操作已解析的载荷来源与清理约定。当使用每分区句柄
-    /// （<see cref="OpenPayloadStream"/>）时，外层流仅为占位。</para>
-    /// </summary>
     private sealed class ExtractPlan : IDisposable
     {
         /// <summary>Gets the extracted manifest. <para>获取已解析的清单。</para></summary>

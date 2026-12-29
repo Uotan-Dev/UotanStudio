@@ -4,13 +4,6 @@ using UotanStudio.Firmware.Formats.Nb0.Models;
 
 namespace UotanStudio.Firmware.Formats.Nb0;
 
-/// <summary>
-/// Writes NB0 firmware containers: a little-endian uint32 entry count, a table of 64-byte entry
-/// headers, then the data section with each entry padded to a 4-byte boundary. The packer assigns
-/// each entry's <c>DataOffset</c> in the header table, mutating the supplied entry headers.
-/// <para>写入 NB0 固件容器：小端 uint32 条目数、64 字节条目头表，随后是数据区，每个条目补齐到 4 字节边界。
-/// 打包器会在头部表中分配各条目的 <c>DataOffset</c>，并修改传入的条目头。</para>
-/// </summary>
 internal sealed class Nb0Packer
 {
     private const int DefaultBufferSize = 1024 * 1024;

@@ -3,8 +3,6 @@ using UotanStudio.Hash.Crc32c;
 
 namespace UotanStudio.FileSystem.Ext4.Planner;
 
-/// <summary>Creates the special inodes (root, lost+found, reserved, bad blocks, resize, journal and orphan file) in layout order.
-/// <para>按布局顺序创建特殊 inode（root、lost+found、保留 inode、坏块、resize、journal 与 orphan file）。</para></summary>
 internal static class Ext4PlannerSpecialInodes
 {
     private readonly record struct ExtentRec(uint Logical, int Length, long Physical);

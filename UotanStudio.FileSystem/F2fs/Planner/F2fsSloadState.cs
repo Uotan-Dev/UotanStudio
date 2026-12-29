@@ -2,10 +2,6 @@ using System.Buffers.Binary;
 
 namespace UotanStudio.FileSystem.F2fs.Planner;
 
-/// <summary>
-/// Mutable in-memory SIT entry of one main segment: validity map with MSB-first bits, type, dirty flag and age.
-/// <para>一个主段的可变内存 SIT 条目：每字节高位在前的有效位图、类型、脏标志与时间。</para>
-/// </summary>
 internal sealed class F2fsSloadSegment
 {
     public ushort ValidBlocks { get; set; }
@@ -21,10 +17,6 @@ internal sealed class F2fsSloadSegment
     public byte[] CurValidMap { get; } = new byte[F2fsPlannerConstants.SitValidMapSize];
 }
 
-/// <summary>
-/// Loaded tree-loading state of an already formatted F2FS image and the low-level segment, NAT and SIT primitives shared by the tree-loading stages.
-/// <para>已格式化的 F2FS 镜像的目录树装载状态，以及各装载阶段共享的段、NAT 与 SIT 底层原语。</para>
-/// </summary>
 internal sealed partial class F2fsSloadState
 {
     internal const uint CpFlagOrphanPresent = 0x0000_0002;

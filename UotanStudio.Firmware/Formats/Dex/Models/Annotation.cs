@@ -22,10 +22,6 @@ public sealed class AnnotationElement
     public EncodedValue Value { get; set; } = EncodedValue.Null();
 }
 
-/// <summary>
-/// Visibility bytes recorded in an <c>annotation_item</c>.
-/// <para><c>annotation_item</c> 中记录的可见性字节。</para>
-/// </summary>
 internal static class AnnotationVisibility
 {
     /// <summary>Visibility <c>0x00</c>: kept for build tooling only. <para>可见性 <c>0x00</c>：仅供构建工具保留。</para></summary>

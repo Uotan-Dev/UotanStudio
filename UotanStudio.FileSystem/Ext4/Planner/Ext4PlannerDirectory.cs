@@ -5,42 +5,26 @@ using UotanStudio.Hash.HalfMd4Hash;
 
 namespace UotanStudio.FileSystem.Ext4.Planner;
 
-/// <summary>Outcome of applying the directory linking logic to one directory block. <para>对一个目录块应用目录链接逻辑的结果。</para></summary>
-/// <param name="Changed">The block bytes changed and must be checksummed and written back. <para>块字节已改变，必须重新计算校验和并写回。</para></param>
-/// <param name="Linked">The new entry was inserted; <paramref name="Changed"/> is also true. <para>新目录项已插入；此时 <paramref name="Changed"/> 也为真。</para></param>
 internal readonly record struct Ext4DirLinkBlockResult(bool Changed, bool Linked);
 
-/// <summary>
-/// Byte-level ext4 directory block codec, checksum handling and linking logic.
-/// <para>字节级 ext4 目录块编解码、校验和处理与链接逻辑。</para>
-/// </summary>
 internal static class Ext4PlannerDirectory
 {
-    /// <summary>Size of the fixed part of a directory entry. <para>目录项固定头部的字节数。</para></summary>
     internal const int EntryHeaderLength = 8;
 
-    /// <summary>Size of the metadata checksum trailer in a leaf directory block. <para>叶目录块中元数据校验和尾部的字节数。</para></summary>
     internal const int ChecksumTailLength = 12;
 
-    /// <summary>Fake <c>rec_len</c> used by the checksum trailer. <para>校验和尾部使用的伪 <c>rec_len</c>。</para></summary>
     internal const int ChecksumTailRecLen = 12;
 
-    /// <summary>Fake <c>name_len</c>/<c>file_type</c> word (<c>0xDE00</c>) marking the checksum trailer. <para>标记校验和尾部的伪 <c>name_len</c>/<c>file_type</c> 字（<c>0xDE00</c>）。</para></summary>
     internal const ushort NameLenCsum = 0xDE00;
 
-    /// <summary>Size of the dx checksum trailer. <para>dx 校验和尾部的字节数。</para></summary>
     internal const int DxTailLength = 8;
 
-    /// <summary>Offset of the dx root block's count/limit structure. <para>dx 根块 count/limit 结构的偏移。</para></summary>
     internal const int DxRootCountOffset = 32;
 
-    /// <summary>Directory file type for regular files. <para>普通文件的目录文件类型。</para></summary>
     internal const byte TypeRegularFile = 1;
 
-    /// <summary>Directory file type for directories. <para>目录的目录文件类型。</para></summary>
     internal const byte TypeDirectory = 2;
 
-    /// <summary>Directory file type for symlinks. <para>符号链接的目录文件类型。</para></summary>
     internal const byte TypeSymlink = 7;
 
     /// <summary>Fixed directory record length for a name length, rounded to four bytes. <para>按名称长度计算并四字节对齐的目录项记录长度。</para></summary>
@@ -493,30 +477,18 @@ internal static class Ext4PlannerDirectory
     }
 }
 
-/// <summary>
-/// Implements the directory name hash versions (<c>legacy</c>, <c>half_md4</c> and <c>tea</c>, signed and
-/// unsigned). Half-MD4 unsigned hashing delegates to <see cref="HalfMd4Hash"/>.
-/// <para>实现目录名称哈希版本（<c>legacy</c>、<c>half_md4</c> 与 <c>tea</c>，含符号与无符号）。无符号 Half-MD4
-/// 委托给 <see cref="HalfMd4Hash"/>。</para>
-/// </summary>
 internal static class Ext4PlannerDirHash
 {
-    /// <summary>Signed legacy directory hash version. <para><c>legacy</c> 有符号目录哈希版本。</para></summary>
     internal const int Legacy = 0;
 
-    /// <summary>Signed Half-MD4 directory hash version. <para>有符号 Half-MD4 目录哈希版本。</para></summary>
     internal const int HalfMd4 = 1;
 
-    /// <summary>Signed TEA directory hash version. <para>有符号 TEA 目录哈希版本。</para></summary>
     internal const int Tea = 2;
 
-    /// <summary>Unsigned legacy directory hash version. <para><c>legacy</c> 无符号目录哈希版本。</para></summary>
     internal const int LegacyUnsigned = 3;
 
-    /// <summary>Unsigned Half-MD4 directory hash version. <para>无符号 Half-MD4 目录哈希版本。</para></summary>
     internal const int HalfMd4Unsigned = 4;
 
-    /// <summary>Unsigned TEA directory hash version. <para>无符号 TEA 目录哈希版本。</para></summary>
     internal const int TeaUnsigned = 5;
 
     private static readonly uint[] DefaultSeed = [0x67452301, 0xEFCDAB89, 0x98BADCFE, 0x10325476];

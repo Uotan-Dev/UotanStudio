@@ -12,7 +12,6 @@ internal static class OppOpsParser
 {
     private const int OpsSectorSize = 0x200;
 
-    /// <summary>Maximum encrypted XML region read from an OPS tail page. <para>从 OPS 尾页读取的加密 XML 区域上限。</para></summary>
     internal const int MaximumXmlBytes = 16 * 1024 * 1024;
 
     /// <summary>

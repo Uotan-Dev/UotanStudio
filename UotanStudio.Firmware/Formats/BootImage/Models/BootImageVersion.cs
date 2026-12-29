@@ -9,7 +9,7 @@ public enum BootImageVersion
     /// <summary>Sentinel for a header whose version could not be matched to a known generation. <para>头部版本无法匹配到已知代际时的哨兵值。</para></summary>
     Unknown = -1,
 
-    /// <summary>Header version 0, the original Android boot image layout. <para>头部版本 0，即最初的 Android 引导镜像布局。</para></summary>
+    /// <summary>Android boot image header version 0. <para>Android 引导镜像头部版本 0。</para></summary>
     V0 = 0,
 
     /// <summary>Header version 1. <para>头部版本 1。</para></summary>

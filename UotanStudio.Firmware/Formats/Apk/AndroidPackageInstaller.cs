@@ -8,12 +8,12 @@ namespace UotanStudio.Firmware.Formats.Apk;
 
 /// <summary>
 /// Resolves and extracts the installable APK set of an Android package without mixing mutually exclusive
-/// bundletool variants such as <c>instant/</c>, <c>splits/</c> and <c>standalones/</c>. Split candidate sets are
+/// APK variants such as <c>instant/</c>, <c>splits/</c> and <c>standalones/</c>. Split candidate sets are
 /// validated and classified by <see cref="AndroidSplitSetResolver"/>, an AAB is converted through
 /// <see cref="AabApkConverter"/>, and an optional device profile selects the best ABI, locale and density
 /// configuration splits per module.
 /// <para>解析并提取 Android 包的可安装 APK 集合，不混用 <c>instant/</c>、<c>splits/</c> 与 <c>standalones/</c>
-/// 等互斥的 bundletool 变体。split 候选集由 <see cref="AndroidSplitSetResolver"/> 校验并分类，AAB 经
+/// 等互斥的 APK 变体。split 候选集由 <see cref="AndroidSplitSetResolver"/> 校验并分类，AAB 经
 /// <see cref="AabApkConverter"/> 转换，可选设备画像按模块选择最佳 ABI、语言与密度配置 split。</para>
 /// </summary>
 public static class AndroidPackageInstaller
@@ -69,11 +69,11 @@ public static class AndroidPackageInstaller
     /// The APK full paths: the input APK path for an APK; base split first and one signed split per module for an AAB; extracted split full paths
     /// in outer archive order (or manifest <c>split_apks</c> order for XAPK) for XAPK/APKS. XAPK selects root <c>manifest.json</c>
     /// <c>split_apks</c> entries when present, otherwise root-level <c>.apk</c> entries; APKS selects non-instant <c>splits/*.apk</c>, otherwise a root
-    /// <c>universal.apk</c>, otherwise one <c>standalones/*.apk</c>, otherwise root-level <c>.apk</c> entries (SAI-exported layout);
+    /// <c>universal.apk</c>, otherwise one <c>standalones/*.apk</c>, otherwise root-level <c>.apk</c> entries;
     /// <c>instant/</c> entries are never mixed into an install set.
     /// <para>APK 全路径列表：APK 输入返回其原路径；AAB 为 base 在首、每模块一个已签名 split；XAPK/APKS 按外层归档顺序（XAPK 按清单 <c>split_apks</c> 顺序）
     /// 返回已提取 split 全路径。XAPK 优先选择根 <c>manifest.json</c> 的 <c>split_apks</c> 条目，否则根级 <c>.apk</c> 条目；APKS 选择非 instant 的
-    /// <c>splits/*.apk</c>，否则根级 <c>universal.apk</c>，否则一个 <c>standalones/*.apk</c>，否则根级 <c>.apk</c> 条目（SAI 导出布局）；
+    /// <c>splits/*.apk</c>，否则根级 <c>universal.apk</c>，否则一个 <c>standalones/*.apk</c>，否则根级 <c>.apk</c> 条目；
     /// <c>instant/</c> 条目绝不混入安装集。</para>
     /// </returns>
     /// <exception cref="ArgumentNullException"><paramref name="packagePath"/> or <paramref name="outputDirectory"/> is <see langword="null"/>.

@@ -2,10 +2,6 @@ using UotanStudio.Core;
 
 namespace UotanStudio.Firmware.Formats.Oppo;
 
-/// <summary>
-/// Detection, metadata reading and unpacking entry point for OPPO/OnePlus splash logo images.
-/// <para>OPPO/OnePlus splash 开机图镜像的检测、元数据读取与解包入口。</para>
-/// </summary>
 internal sealed class OppoSplashFormatHandler : IReadonlyFormatHandler
 {
     /// <summary>Display name of the splash image format.

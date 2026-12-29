@@ -305,8 +305,8 @@ public static partial class AvbSignatureVerifier
     /// <para>将 AVB 格式 RSA 公钥数据块导入 RSA 实例。</para>
     /// </summary>
     /// <param name="avbRsaPublicKeyBlob">
-    /// libavb public-key blob: 8-byte header plus modulus and R² words; <see langword="null"/> yields <see langword="null"/>.
-    /// <para>libavb 公钥数据块：8 字节头加模数与 R² 字；传入 <see langword="null"/> 返回 <see langword="null"/>。</para>
+    /// AVB public-key blob: 8-byte header plus modulus and R² words; <see langword="null"/> yields <see langword="null"/>.
+    /// <para>AVB 公钥数据块：8 字节头加模数与 R² 字；传入 <see langword="null"/> 返回 <see langword="null"/>。</para>
     /// </param>
     /// <returns>An <see cref="RSA"/> instance to dispose after use, or <see langword="null"/> when the blob fails structural or Montgomery-field validation.
     /// <para>用后需释放的 <see cref="RSA"/> 实例；数据块未通过结构或 Montgomery 域校验时返回 <see langword="null"/>。</para></returns>
@@ -492,8 +492,8 @@ public static partial class AvbSignatureVerifier
     /// <para>完整 vbmeta 缓冲区；至少 256 字节且带 AVB0 魔数，否则返回错误结果。</para></param>
     /// <param name="signature">Raw RSA signature bytes; a length other than key-size/8 fails verification.
     /// <para>原始 RSA 签名字节；长度不等于密钥字节数时验证失败。</para></param>
-    /// <param name="avbRsaPublicKeyBlob">libavb RSA public-key blob to import and verify against.
-    /// <para>用于导入并验证的 libavb RSA 公钥数据块。</para></param>
+    /// <param name="avbRsaPublicKeyBlob">AVB RSA public-key blob to import and verify against.
+    /// <para>用于导入并验证的 AVB RSA 公钥数据块。</para></param>
     /// <param name="algorithmType">Algorithm type selecting the digest and expected key size.
     /// <para>算法类型，决定摘要算法与预期密钥大小。</para></param>
     /// <returns>Result with <see cref="AvbSignatureVerifyResult.IsSigned"/> set and <see cref="AvbSignatureVerifyResult.SignatureIsValid"/> reflecting the check; error results for bad magic, a failed key import, or a too-short buffer.

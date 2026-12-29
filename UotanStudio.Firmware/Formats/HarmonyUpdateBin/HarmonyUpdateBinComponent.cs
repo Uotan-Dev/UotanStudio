@@ -1,9 +1,5 @@
 namespace UotanStudio.Firmware.Formats.HarmonyUpdateBin;
 
-/// <summary>
-/// One component entry of a HarmonyOS <c>update.bin</c> package, resolved to its payload range inside the container.
-/// <para>HarmonyOS <c>update.bin</c> 包中的一个组件条目，已解析到容器内的载荷区间。</para>
-/// </summary>
 internal sealed class HarmonyUpdateBinComponent
 {
     /// <summary>Component name as stored in the table, with the leading and trailing slashes removed.

@@ -2,83 +2,30 @@ using UotanStudio.FileSystem.Erofs.Models.Inodes;
 
 namespace UotanStudio.FileSystem.Erofs.Planner;
 
-/// <summary>
-/// Build switches of the tree walk: the flags that
-/// change which jobs are queued and when their payload is written.
-/// <para>目录树遍历的构建开关：改变作业入队与
-/// 负载写出时机的标志。</para>
-/// </summary>
 internal sealed class ErofsPlannerTreeOptions
 {
-    /// <summary>Whether directory data writes are deferred until the whole tree has been walked.
-    /// <para>目录数据是否延后到整棵树遍历完成后再写。</para></summary>
     internal bool GroupedDirectoryData { get; init; }
 
-    /// <summary>Whether the build is incremental, which leaves the root nid to the rebuild phase.
-    /// <para>构建是否为增量式；增量构建把根 nid 留给重建阶段。</para></summary>
     internal bool Incremental { get; init; }
 
-    /// <summary>Whether the tree comes from a source image instead of the host, which suppresses client-side
-    /// directory import. <para>树是否来自源镜像而不是宿主；为真时不再从宿主导入目录。</para></summary>
     internal bool Rebuild { get; init; }
 
 
-    /// <summary>Whether jobs wait in the FIFO instead of running at their call site, mirroring the
-    /// multi-threaded build's single worker. <para>作业是否在 FIFO 中等待而不是在调用点执行，对应多线程构建的
-    /// 单个工作者。</para></summary>
     internal bool Asynchronous { get; init; }
 
-    /// <summary>Whether a regular file's data may not be inlined; the
-    /// value is mirrored into every node's record state. <para>常规文件的数据是否不得内联；
-    /// 该值被复制进每个节点的记录状态。</para></summary>
     internal bool NoDataInline { get; init; }
 
-    /// <summary>Whether directories really omit their <c>.</c> entry.
-    /// The directory module reads the flag from the inode rather than from the options. It must stay
-    /// <see langword="false"/> unless that option was requested: the shared nlink-one/dot-omitted bit declared
-    /// through <see cref="ErofsOptions.DotOmitted"/> is an advise declaration for a capable target and never
-    /// removes the <c>.</c> entry from the payload, which the default build still writes.
-    /// <para>目录是否真的省略 <c>.</c> 条目。
-    /// 目录模块从 inode 而不是从选项读取该标志。除非请求了该选项，它必须保持 <see langword="false"/>：
-    /// <see cref="ErofsOptions.DotOmitted"/> 声明的共用单链接/省略点项位是对支持该位的目标的 advise 声明，
-    /// 从不删除负载里的 <c>.</c> 条目，默认构建仍会写出它。</para></summary>
     internal bool DotOmitted { get; init; }
 
-    /// <summary>Whether directories are handed to the compression module.
-    /// Without a compression planner a set value stops at the call point with
-    /// <see cref="ErofsPlannerStatus.NotSupported"/>; with one, the directory payload still has to come through
-    /// <see cref="IErofsDirectoryPayloadSource"/>, because the compression module cannot generate it.
-    /// <para>目录是否交给压缩模块。没有压缩规划器时，置位会在调用点以
-    /// <see cref="ErofsPlannerStatus.NotSupported"/> 停止；有压缩规划器时，目录负载仍必须经
-    /// <see cref="IErofsDirectoryPayloadSource"/> 交出，因为压缩模块无法生成它。</para></summary>
     internal bool CompressDirectories { get; init; }
 
-    /// <summary>Whether the caller attached every extended attribute to the already imported tree, so the
-    /// walk must run the pre-walk shared-xattr and prefix-table phases before the root record is reserved.
-    /// <para>调用方是否已把全部扩展属性挂到已导入的树上，遍历是否必须在预留根记录之前执行遍历前的共享 xattr 与
-    /// 前缀表阶段。</para></summary>
     internal bool PrepareXattrAreas { get; init; }
 
-    /// <summary>Whether regular files are handed to the compression module before their plain data is
-    /// written. Without a compression planner a set value stops at the call point with
-    /// <see cref="ErofsPlannerStatus.NotSupported"/>. <para>常规文件是否在写出平坦数据之前交给压缩模块。
-    /// 没有压缩规划器时，置位会在调用点以 <see cref="ErofsPlannerStatus.NotSupported"/> 停止。</para></summary>
     internal bool CompressFiles { get; init; }
 }
 
-/// <summary>
-/// The planning tree walk. It reproduces the observable allocation order by combining the directory chain of
-/// <see cref="ErofsDirectoryQueue"/> with the FIFO of <see cref="ErofsMkfsJobQueue"/>: directories are visited
-/// depth-first in pre-order, jobs run in submission order, and a directory's record is reserved before its
-/// data blocks while a non-directory's data blocks come first.
-/// <para>规划目录树遍历。它把 <see cref="ErofsDirectoryQueue"/> 的目录链与 <see cref="ErofsMkfsJobQueue"/> 的 FIFO
-/// 结合起来复现可观测的分配顺序：目录按深度优先前序访问、作业按提交顺序执行，目录的记录先于其数据块预留，
-/// 而非目录的数据块在前。</para>
-/// </summary>
 internal sealed class ErofsPlannerTreeDriver
 {
-    /// <summary>The undecided-layout sentinel a prepared directory carries until it is turned into a real layout.
-    /// <para>已准备目录在变成真实布局之前携带的布局未决定哨兵。</para></summary>
     private const ErofsDataLayout DirectoryLayoutUndecided = (ErofsDataLayout)5;
 
     private readonly ErofsPlanContext _context;
@@ -133,12 +80,8 @@ internal sealed class ErofsPlannerTreeDriver
         _jobs = new ErofsMkfsJobQueue(Execute, options.Asynchronous);
     }
 
-    /// <summary>Root directory of the walk, or <see langword="null"/> before <see cref="Run(string)"/>.
-    /// <para>遍历的根目录；<see cref="Run(string)"/> 之前为 <see langword="null"/>。</para></summary>
     internal ErofsInode? Root => _root;
 
-    /// <summary>Per-node record state of every inode the walk touched.
-    /// <para>遍历触及的每个 inode 的逐节点记录状态。</para></summary>
     internal IReadOnlyDictionary<ErofsInode, ErofsInodeRecordState> RecordStates => _states;
 
     /// <summary>Walks one host directory into the planned image.
@@ -786,8 +729,6 @@ internal sealed class ErofsPlannerTreeDriver
 
     private static bool IsUndecidedLayout(ErofsDataLayout layout) => (byte)layout >= (byte)DirectoryLayoutUndecided;
 
-    /// <summary>Link in the single directory-write chain the walk advances.
-    /// <para>遍历推进的唯一目录写出链中的链接。</para></summary>
     private sealed class DirectoryLink : IErofsDirectoryQueueNode
     {
         internal DirectoryLink(ErofsInode inode)
@@ -800,10 +741,6 @@ internal sealed class ErofsPlannerTreeDriver
         public IErofsDirectoryQueueNode? NextDirectory { get; set; }
     }
 
-    /// <summary>Record writer installed after a directory's data and tail have been written; it defers
-    /// the serialization to <see cref="IErofsInodePlanner.FlushInode"/>.
-    /// <para>在目录数据与尾部写出之后安装的记录写入器；它把序列化推迟到
-    /// <see cref="IErofsInodePlanner.FlushInode"/>。</para></summary>
     private sealed class DeferredRecordWriter : ErofsBufferOps
     {
         private readonly IErofsInodePlanner _planner;

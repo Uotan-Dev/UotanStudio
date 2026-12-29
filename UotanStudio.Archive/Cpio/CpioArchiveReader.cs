@@ -7,10 +7,6 @@ using UotanStudio.Diagnostics;
 
 namespace UotanStudio.Archive.Cpio;
 
-/// <summary>
-/// Reads newc, crc, old ASCII, HP old ASCII, binary and HP binary CPIO archives with bounded, streaming payload views.
-/// <para>读取 newc、crc、old ASCII、HP old ASCII、binary 与 HP binary CPIO 归档，负载视图有界且流式。</para>
-/// </summary>
 internal sealed class CpioArchiveReader
 {
     /// <summary>Reads all archive entries from a stream into memory.
@@ -53,8 +49,8 @@ internal sealed class CpioArchiveReader
         }
     }
 
-    /// <summary>Reads bounded payload views whose source remains valid during enumeration.
-    /// <para>读取有界负载视图，源流须在枚举期间保持有效。</para>Non-seekable input is spooled to disk with a 64 GiB limit.<para>不可定位输入暂存到磁盘，上限为 64 GiB。</para></summary>
+    /// <summary>Reads bounded payload views while the source remains open. Non-seekable input is spooled to disk with a 64 GiB limit.
+    /// <para>读取有界负载视图，源流须在枚举期间保持有效。不可定位输入暂存到磁盘，上限为 64 GiB。</para></summary>
     /// <param name="stream">Readable archive source kept open by the reader.
     /// <para>可读的归档源流，读取器不会将其关闭。</para></param>
     /// <param name="formatHint">Optional format override; <see langword="null"/> detects the format per record from stream bytes.
@@ -601,8 +597,4 @@ internal sealed class CpioArchiveReader
     }
 }
 
-/// <summary>
-/// One CPIO entry together with the absolute offset of the payload its stream factory reads from.
-/// <para>单个 CPIO 条目，以及其流工厂读取的负载绝对偏移。</para>
-/// </summary>
 internal readonly record struct CpioEntryOffset(ArchiveEntry Entry, long PayloadOffset);

@@ -705,14 +705,6 @@ public static class LogoPartitionFormat
             0, length, entries, metadata);
     }
 
-    /// <summary>Validated header facts of one Oplus splash frame. <para>单个 Oplus splash 帧经过校验的头部信息。</para></summary>
-    /// <param name="Width">Frame width in pixels. <para>帧宽度（像素）。</para></param>
-    /// <param name="Height">Frame height in pixels. <para>帧高度（像素）。</para></param>
-    /// <param name="FrameType">0 raw BGR, 1 row-planar RLE8. <para>0 为裸 BGR，1 为逐行平面 RLE8。</para></param>
-    /// <param name="PayloadOffset">Absolute payload offset. <para>负载绝对偏移。</para></param>
-    /// <param name="PayloadBytes">Declared payload byte length. <para>声明的负载字节长度。</para></param>
-    /// <param name="ResourceName">Embedded resource name. <para>内嵌资源名。</para></param>
-    /// <param name="PanelName">Embedded panel name. <para>内嵌面板名。</para></param>
     private sealed record OplusFrameDescriptor(
         int Width,
         int Height,

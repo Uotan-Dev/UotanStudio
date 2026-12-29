@@ -7,45 +7,19 @@ using UotanStudio.Paths;
 
 namespace UotanStudio.FileSystem.Erofs.Planner;
 
-/// <summary>
-/// Build switches of the chunk-based subsystem that are read while a chunk-based file is planned.
-/// <para>规划 chunk-based 文件时读取的 chunk-based 子系统构建开关。</para>
-/// </summary>
 internal sealed class ErofsChunkPlanOptions
 {
-    /// <summary>Chunk size as a bit shift, i.e. the log2 of the chunk size in bytes.
-    /// <para>以位移表示的 chunk 大小，即 chunk 字节大小的 log2。</para></summary>
     internal int ChunkBits { get; init; }
 
-    /// <summary>Whether the 8-byte chunk index was forced.
-    /// <para>是否强制使用 8 字节 chunk 索引。</para></summary>
     internal bool ForceChunkIndexes { get; init; }
 
-    /// <summary>Whether identical chunks are reused by content digest.
-    /// <para>是否按内容摘要复用相同 chunk。</para></summary>
-    /// <remarks>
-    /// <para>Only an explicit request to disable dedupe turns this off; every other build keeps the digest map on.</para>
-    /// <para>只有显式关闭去重才会关闭它；其余构建都保持摘要映射开启。</para>
-    /// </remarks>
     internal bool Dedupe { get; init; } = true;
 
-    /// <summary>Extra devices that receive chunk data, in the order files are assigned to them. An empty list keeps
-    /// chunk data on the primary image. <para>按文件分配顺序接收 chunk 数据的额外设备。空列表使 chunk 数据留在主镜像上。</para></summary>
     internal IReadOnlyList<uint> BlobDeviceIds { get; init; } = [];
 
-    /// <summary>Whether the image declares extra devices, which selects the
-    /// 8-byte chunk index form with a device id. <para>镜像是否声明额外设备，
-    /// 它选择携带设备号的 8 字节 chunk 索引形态。</para></summary>
     internal bool HasExtraDevices { get; init; }
 }
 
-/// <summary>
-/// One entry of a chunk-based file's index: the device and start block the chunk
-/// occupies in the blob device, the real length of the chunk and, for a chunk the caller placed itself, its offset in
-/// that source. The blocklist backend that reads the latter is not planned here, so it is recorded and never consulted.
-/// <para>chunk-based 文件索引的一项：chunk 在 blob 设备中的设备与首块、chunk 的真实
-/// 长度，以及（对调用方自行放置的 chunk）其在源中的偏移。读取后者的 blocklist 后端不在此规划，因此只记录不查询。</para>
-/// </summary>
 internal readonly struct ErofsBlobChunk
 {
     /// <summary>Creates one index entry. <para>创建一条索引项。</para></summary>
@@ -64,44 +38,20 @@ internal readonly struct ErofsBlobChunk
         SourceOffset = sourceOffset;
     }
 
-    /// <summary>Device the chunk lives on; zero is the primary image.
-    /// <para>chunk 所在设备；零为主镜像。</para></summary>
     internal uint DeviceId { get; }
 
-    /// <summary>First block of the chunk inside its device, or <see cref="ErofsLayoutConstants.NullAddress"/> for a
-    /// hole. <para>chunk 在其设备内的首块；空洞为 <see cref="ErofsLayoutConstants.NullAddress"/>。</para></summary>
     internal ulong BlockAddress { get; }
 
-    /// <summary>Real byte length of the chunk. <para>chunk 的真实字节长度。</para></summary>
     internal ulong ChunkSize { get; }
 
-    /// <summary>Offset of the chunk inside its source file, or <c>-1</c> when a hole.
-    /// <para>chunk 在其源文件中的偏移；空洞为 <c>-1</c>。</para></summary>
     internal long SourceOffset { get; }
 
-    /// <summary>Whether this entry is the shared hole chunk.
-    /// <para>该表项是否为共享的空洞 chunk。</para></summary>
     internal bool IsHole => BlockAddress == ErofsLayoutConstants.NullAddress;
 
-    /// <summary>The shared hole chunk: device 0, null address, no size.
-    /// <para>共享的空洞 chunk：设备 0、空地址、无长度。</para></summary>
     internal static ErofsBlobChunk Hole { get; } =
         new(0, ErofsLayoutConstants.NullAddress, 0, -1);
 }
 
-/// <summary>
-/// Chunk-based file module of the planner: it writes chunked files, fixes up the chunk format word, serializes the
-/// chunk index table, merges equal chunks, writes zero-backed inodes, dumps the blob stream and seeds the zero chunk.
-/// <para>规划器的 chunk-based 文件模块：写出 chunk 化文件、修整 chunk 格式字、序列化 chunk 索引表、归并相同 chunk、
-/// 写出零负载 inode、刷出 blob 流，并植入零 chunk。</para>
-/// </summary>
-/// <remarks>
-/// <para>One instance belongs to one build and owns exactly one blob stream: a temporary staging file when no blob device
-/// was requested, or the device file itself otherwise. Chunks are appended in walk order, so the digest map, the blob
-/// offsets and the resulting index entries are all decided by the order the planning job queue executes file jobs in.</para>
-/// <para>每次构建一个实例，且只拥有一个 blob 流：未请求 blob 设备时为临时暂存文件，否则就是设备文件本身。chunk 按
-/// 遍历顺序追加，因此摘要映射、blob 偏移与最终索引表项都由 规划作业队列执行文件作业的顺序决定。</para>
-/// </remarks>
 internal interface IErofsChunkPlanner
 {
     /// <summary>Plans one regular file as chunk-based: it stages the file's
@@ -133,22 +83,12 @@ internal interface IErofsChunkPlanner
     int WriteChunkIndexTable(ErofsInode inode, Span<byte> table);
 }
 
-/// <summary>
-/// Chunk-based file module of the planner (see <see cref="IErofsChunkPlanner"/>).
-/// <para>规划器的 chunk-based 文件模块（见 <see cref="IErofsChunkPlanner"/>）。</para>
-/// </summary>
 internal sealed class ErofsChunkPlanner : IErofsChunkPlanner, IDisposable
 {
-    /// <summary>The whence value that asks for the next data byte of a sparse file.
-    /// <para>询问稀疏文件下一个数据字节的 whence 取值。</para></summary>
     private const int SeekDataWhence = 3;
 
-    /// <summary>Error code meaning no data at or after the offset, which is how a hole runs to the end of the
-    /// file.
-    /// <para>表示该偏移及其后没有数据的错误码，即空洞一直延伸到文件末尾。</para></summary>
     private const int NoSuchDeviceOrAddress = 6;
 
-    /// <summary>Width of one SHA-256 digest. <para>一个 SHA-256 摘要的宽度。</para></summary>
     private const int DigestSize = 32;
 
     private readonly ErofsPlanContext _context;
@@ -245,8 +185,6 @@ internal sealed class ErofsChunkPlanner : IErofsChunkPlanner, IDisposable
         return planner;
     }
 
-    /// <summary>Bytes reported as saved by chunk deduplication.
-    /// <para>chunk 去重报告节省的字节数。</para></summary>
     internal ulong SavedByDeduplication => _savedByDeduplication;
 
     /// <inheritdoc/>
@@ -924,12 +862,6 @@ internal sealed class ErofsChunkPlanner : IErofsChunkPlanner, IDisposable
     /// <para>最高置位的下标；为零时返回零。</para></returns>
     private static int Ilog2(ulong value) => value == 0 ? 0 : BitOperations.Log2(value);
 
-    /// <summary>
-    /// Digest of one chunk, the key of the blob deduplication map. The map compares the 32-byte SHA-256 value, so
-    /// equality here is digest equality and the hash code is free to be any stable function.
-    /// <para>单个 chunk 的摘要，即 blob 去重映射的键。映射比较 32 字节 SHA-256 值，因此此处的相等即摘要相等，
-    /// 哈希码可以是任意稳定函数。</para>
-    /// </summary>
     private readonly struct BlobDigest : IEquatable<BlobDigest>
     {
         private readonly ulong _first;
@@ -960,23 +892,10 @@ internal sealed class ErofsChunkPlanner : IErofsChunkPlanner, IDisposable
     }
 }
 
-/// <summary>
-/// Source-file probe the chunk planner asks the same two questions of as of a file descriptor: where the next data byte
-/// is and how to read an exact range. A host that answers the first one makes a sparse source produce hole chunks;
-/// every other host reports all bytes as data, and the zero-chunk digest then still turns a fully zero chunk into
-/// a hole.
-/// <para>chunk 规划器向源文件提出的、与向文件描述符提出的两个相同问题：下一个数据字节在哪里以及如何精确
-/// 读取一段。能回答前者的宿主让稀疏源产生空洞 chunk；其他宿主把所有字节都报告为数据，而全零 chunk 仍会经
-/// 零 chunk 摘要变成空洞。</para>
-/// </summary>
 internal static partial class ErofsSourceHoleProbe
 {
-    /// <summary>The whence value that asks for the next data byte.
-    /// <para>询问下一个数据字节的 whence 取值。</para></summary>
     private const int SeekDataWhence = 3;
 
-    /// <summary>Error code reported when no data exists at or after the offset.
-    /// <para>偏移及其后没有数据时报告的错误码。</para></summary>
     private const int NoSuchDeviceOrAddress = 6;
 
     /// <summary>Asks where the next data byte starts.

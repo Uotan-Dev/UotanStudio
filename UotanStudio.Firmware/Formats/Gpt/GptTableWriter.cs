@@ -7,17 +7,6 @@ using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Firmware.Formats.Gpt;
 
-/// <summary>
-/// Serializes a <see cref="GptTable"/> into UEFI 1.0 bytes: a protective MBR (type <c>0xEE</c>), the
-/// primary header and entry array after LBA 1, and the backup entry array and header before the last
-/// block. Header CRCs cover the declared header size with the CRC field zeroed and the entry-array CRC
-/// covers exactly <c>PartitionEntryCount * PartitionEntrySize</c> bytes, per the UEFI specification.
-/// Writes always target a new file or a caller-provided stream and never modify a source image in place.
-/// <para>将 <see cref="GptTable"/> 序列化为 UEFI 1.0 字节：保护性 MBR（类型 <c>0xEE</c>）、LBA 1 之后的主头部与条目数组，
-/// 以及最末块之前的备份条目数组与头部。按 UEFI 规范，头部 CRC 覆盖声明的头部大小且计算时 CRC 字段清零，
-/// 条目数组 CRC 精确覆盖 <c>PartitionEntryCount * PartitionEntrySize</c> 字节。写入始终面向新文件或调用方提供的流，
-/// 绝不就地修改源镜像。</para>
-/// </summary>
 internal static class GptTableWriter
 {
     private const uint MaximumEntries = 65536;

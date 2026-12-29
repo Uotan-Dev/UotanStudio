@@ -3,9 +3,6 @@ using System.IO.Compression;
 
 namespace UotanStudio.Archive.Zip;
 
-/// <summary>
-/// Bounded repair of the end-of-central-directory record before <see cref="ZipArchive"/> reads it.
-/// <para>在 <see cref="ZipArchive"/> 读取前对中央目录结束记录做有界修复。</para></summary>
 internal static class ZipEndRecordRepair
 {
     private const int EndRecordLength = 22;

@@ -3,25 +3,8 @@ using Microsoft.Win32.SafeHandles;
 
 namespace UotanStudio.Firmware.Formats.Avb.Verification;
 
-/// <summary>
-/// Reads declared byte ranges of a caller-owned seekable stream through one bounded pooled window per cursor.
-/// <para>通过每个游标各自持有的有界池化窗口读取调用方持有的可定位流中的声明字节区间。</para>
-/// </summary>
-/// <remarks>
-/// Every reader owns its window offset, so a data window and a tree-block window can alternate over the same
-/// stream without invalidating each other's prefetch, and plain files are read with positional I/O instead of
-/// treating the shared stream position as a cursor. Each fill requests at most <see cref="MaximumWindowBytes"/>,
-/// so memory stays bounded no matter how large the declared region is. The memory returned by
-/// <see cref="ReadBlockAsync"/> aliases that window and is only valid until the next call on the same reader.
-/// <para>每个读取器持有自己的窗口偏移，因此数据窗口与树块窗口可以在同一条流上交替使用而不会互相使对方的预取失效；
-/// 普通文件使用定位 I/O，不把共享的流位置当作游标。每次填充最多请求 <see cref="MaximumWindowBytes"/>，
-/// 无论声明的区域多大内存都有界。<see cref="ReadBlockAsync"/> 返回的内存直接指向该窗口，
-/// 只在下一次调用同一读取器之前有效。</para>
-/// </remarks>
 internal sealed class AvbWindowedReader : IDisposable
 {
-    /// <summary>Largest single fill; keeps one reader bounded by one mebibyte.
-    /// <para>单次填充上限，使单个读取器的占用不超过 1 MiB。</para></summary>
     internal const int MaximumWindowBytes = 1024 * 1024;
 
     private readonly Stream _stream;

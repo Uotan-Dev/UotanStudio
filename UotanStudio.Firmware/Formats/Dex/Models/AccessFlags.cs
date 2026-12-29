@@ -1,9 +1,5 @@
 namespace UotanStudio.Firmware.Formats.Dex.Models;
 
-/// <summary>
-/// Bit values of the DEX <c>access_flags</c> field and their textual modifiers.
-/// <para>DEX <c>access_flags</c> 字段的位定义及其对应的修饰符文本。</para>
-/// </summary>
 internal static class AccessFlags
 {
     /// <summary>Bit <c>0x00001</c>, printed as <c>public</c>. <para>位 <c>0x00001</c>，输出为 <c>public</c>。</para></summary>

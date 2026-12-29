@@ -65,8 +65,6 @@ internal static class ErofsXattr
 
     public const byte LongPrefixMask = 0x7f;
 
-    /// <summary>Unit the shared-xattr id counts in: one id is a slot of four bytes inside the shared area.
-    /// <para>共享 xattr id 的计数单位：一个 id 即共享区内一个四字节槽位。</para></summary>
     internal const int SharedIdUnitSize = sizeof(uint);
 
 
@@ -138,13 +136,8 @@ internal static class ErofsXattr
         return (0, prefix);
     }
 
-    /// <summary>Seed mixed with an entry's base prefix index before hashing its name into the name filter
-    /// word.
-    /// <para>把条目的基准前缀索引混入名称过滤字之前用于哈希其名称的种子。</para></summary>
     internal const uint NameFilterSeed = 0x25BBE08F;
 
-    /// <summary>Bit count of the name filter, so the hash is taken modulo this many bits.
-    /// <para>名称过滤器的位数，哈希即依此取模。</para></summary>
     internal const int NameFilterBits = 32;
 
     /// <summary>

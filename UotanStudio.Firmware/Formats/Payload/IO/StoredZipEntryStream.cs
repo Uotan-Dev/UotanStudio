@@ -1,16 +1,6 @@
 
 namespace UotanStudio.Firmware.Formats.Payload.IO;
 
-/// <summary>
-/// A seekable, read-only view of a STORED (uncompressed) ZIP entry's raw data within its containing
-/// archive. Logical payload offsets [0, length) map to file offsets [dataStart, dataStart + length);
-/// reads use positional I/O via <see cref="RandomAccess"/>, so each handle is independently seekable
-/// and safe for the per-partition extractors to use concurrently, without materializing a temp copy.
-/// <para>对容器文件中某个 STORED（未压缩）ZIP 条目原始数据的可随机访问只读视图。
-/// 载荷逻辑偏移 [0, length) 映射到容器文件偏移 [dataStart, dataStart + length)；
-/// 读取使用 <see cref="RandomAccess"/> 位置化 I/O，因此每个句柄可独立寻址，
-/// 可被各分区专属的提取句柄安全并发使用，而无需先物化到临时文件。</para>
-/// </summary>
 internal sealed class StoredZipEntryStream : Stream
 {
     private readonly FileStream _outer;

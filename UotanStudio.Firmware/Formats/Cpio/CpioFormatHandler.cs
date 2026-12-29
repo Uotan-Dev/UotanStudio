@@ -28,8 +28,6 @@ public sealed partial class CpioFormatHandler : IFormatHandler, IRepackMetadataP
         return Task.CompletedTask;
     }
 
-    /// <summary>Leading bytes read from one member when a listing probes its content type.</summary>
-    /// <para>列表探测成员内容类型时从单个成员读取的起始字节数。</para>
     private const int ProbeEntryPrefixBytes = 64 * 1024;
 
     private readonly CpioArchive _archive = new();
@@ -224,6 +222,8 @@ public sealed partial class CpioFormatHandler : IFormatHandler, IRepackMetadataP
         return extension.Length > 1 ? extension[1..].ToLowerInvariant() : null;
     }
 
+    /// <summary>Probes readable archive members by name.
+    /// <para>按名称探测可读归档成员的格式。</para></summary>
     /// <param name="filePath">Archive file to inspect. <para>待检查的归档文件。</para></param>
     /// <param name="entryNames">Member names to probe; empty yields an empty result. <para>待探测的成员名；为空时返回空结果。</para></param>
     /// <param name="cancellationToken">Cancel token checked between members. <para>在成员之间检查的取消令牌。</para></param>

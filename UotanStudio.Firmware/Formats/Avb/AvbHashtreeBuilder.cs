@@ -84,10 +84,6 @@ public sealed class AvbHashtreeResult : IDisposable
     /// </remarks>
     public void Dispose() => _store?.Dispose();
 
-    /// <summary>
-    /// <para>树字节后备存储：小尺寸内联为数组，大尺寸落到删除即清理的临时文件，使峰值内存受读缓冲约束。</para>
-    /// <para>Tree byte backing store: inline array for small trees, or a delete-on-close temp file for large ones so peak memory is bounded by the read buffers.</para>
-    /// </summary>
     internal sealed class TreeStore : IDisposable
     {
         private readonly byte[]? _inline;
@@ -171,15 +167,6 @@ public sealed class AvbHashtreeResult : IDisposable
     }
 }
 
-/// <summary>
-/// Builds the dm-verity SHA-256 hash tree and root digest that an AVB hashtree descriptor points at.
-/// <para>构建 AVB hashtree 描述符所指向的 dm-verity SHA-256 哈希树与根摘要。</para>
-/// </summary>
-/// <remarks>
-/// Each block is hashed as <c>SHA256(salt || block)</c>, the trailing partial data block is zero-padded, and the
-/// image length used for sizing is rounded up to a whole data block.
-/// <para>每个块按 <c>SHA256(salt || block)</c> 计算，末尾不完整的最后一个数据块以零补齐，用于计算大小的镜像长度会向上对齐到完整的数据块。</para>
-/// </remarks>
 internal static class AvbHashtreeBuilder
 {
     private const int Sha256Size = 32;
@@ -188,10 +175,6 @@ internal static class AvbHashtreeBuilder
     private const int HashBatchBytes = 4 * 1024;
     private const int HashBatchDigests = HashBatchBytes / Sha256Size;
 
-    /// <summary>
-    /// <para>超过此大小的树改用临时文件后备存储，使构建与输出的峰值 RSS 受读缓冲约束而非整棵树。</para>
-    /// <para>Trees larger than this spill to a temporary file backing store so peak RSS is bounded by the read buffers rather than the whole tree.</para>
-    /// </summary>
     private const long SpillThresholdBytes = 16L * 1024 * 1024;
 
     /// <summary>Builds the dm-verity hash tree for the image at imagePath.

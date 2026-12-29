@@ -2,13 +2,6 @@ using System.Buffers;
 
 namespace UotanStudio.Firmware.Formats.HarmonyUpdateBin;
 
-/// <summary>
-/// Provides a seekable view over a forward-only stream with a bounded sliding cache. Forward seeks beyond the
-/// cached window discard the skipped source bytes instead of buffering them, and a read may span window
-/// refills without losing its starting position.
-/// <para>通过有界滑动缓存，为前向流提供可定位视图。超出缓存窗口的前向定位会丢弃被跳过的源字节而不是把它们缓冲，
-/// 一次读取跨过窗口重填时也不会丢失起始位置。</para>
-/// </summary>
 internal sealed class ForwardSeekableStream(Stream source, long length, long maximumCacheBytes = 256 * 1024)
     : Stream
 {

@@ -1,9 +1,5 @@
 namespace UotanStudio.FileSystem.F2fs.Planner;
 
-/// <summary>
-/// Superblock feature bits of the F2FS format.
-/// <para>F2FS 格式的超级块特性位。</para>
-/// </summary>
 [Flags]
 internal enum F2fsPlannerFeature : uint
 {
@@ -42,10 +38,6 @@ internal enum F2fsPlannerFeature : uint
     DeviceAlias = 0x8000,
 }
 
-/// <summary>
-/// Parses a comma-separated feature list into <see cref="F2fsPlannerFeature"/> values and reports which bits this planner supports.
-/// <para>把逗号分隔的特性列表解析为 <see cref="F2fsPlannerFeature"/> 值，并报告本规划器支持哪些位。</para>
-/// </summary>
 internal static class F2fsPlannerFeatures
 {
     internal const uint SupportedMask = (uint)(F2fsPlannerFeature.Encrypt | F2fsPlannerFeature.ExtraAttr

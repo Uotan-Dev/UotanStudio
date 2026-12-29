@@ -2,8 +2,6 @@ using UotanStudio.Core.IO;
 
 namespace UotanStudio.FileSystem.Ext4.Planner;
 
-/// <summary>Atomically writes the planner block store to the final image file.
-/// <para>把规划器块存储原子写入最终镜像文件。</para></summary>
 internal static class Ext4PlannerImageWriter
 {
     internal static void WriteImage(Ext4PlannerFileSystem fs, string outputPath, CancellationToken cancellationToken)

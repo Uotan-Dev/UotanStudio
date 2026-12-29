@@ -37,10 +37,6 @@ internal sealed class PreservedInodeEntry
     /// <see cref="Inode"/>。</para></value>
     public int? HardlinkGroup { get; set; }
 
-    /// <summary>Gets the identity the rebuild groups hard links by: the explicit group inside its own value
-    /// space, or the recorded source inode when the group field is absent; zero means no sibling.
-    /// <para>获取重建据以归并硬链接的标识：显式分组位于独立取值空间，字段缺失时用记录的源 inode；
-    /// 零表示没有同级。</para></summary>
     internal ulong HardlinkIdentity
         => HardlinkGroup is { } group ? 1UL << 63 | (uint)group : Inode;
 
@@ -77,13 +73,6 @@ internal sealed class PreservedInodeEntry
     }
 }
 
-/// <summary>
-/// Filesystem preservation payload published inside the extraction metadata file. It merges the
-/// structured override tables with the verified capture record, so one JSON document carries every
-/// input a preserved rebuild needs and no sibling file or directory is written.
-/// <para>发布在解包元数据文件内的文件系统保留负载。它把结构化覆盖表与已校验的采集记录合并到
-/// 一处，使单个 JSON 文档即可承载受保留重建所需的全部输入，不写出兄弟文件或目录。</para>
-/// </summary>
 internal sealed class FileSystemPreservationData
 {
     /// <summary>Gets the payload schema version.<para>获取负载模式版本。</para></summary>

@@ -18,12 +18,6 @@ namespace UotanStudio.FileSystem.Metadata;
 /// <para>权限位按八进制数字读取，可带前导 <c>0</c>；含 <c>8</c>、<c>9</c> 或非数字的记号不是合法模式。</para></param>
 public readonly record struct FsConfigEntry(uint Uid, uint Gid, ushort Mode);
 
-/// <summary>
-/// Parses Android-style <c>fs_config</c> and <c>partition_info</c> files into path-keyed lookups consumed by the
-/// filesystem builders to restore ownership and permissions; SELinux contexts live in <see cref="SelinuxFileContexts"/>.
-/// <para>将 Android 风格的 <c>fs_config</c> 与 <c>partition_info</c> 解析为按路径索引的查找表，
-/// 供文件系统构建器还原属主与权限；SELinux 上下文由 <see cref="SelinuxFileContexts"/> 负责。</para>
-/// </summary>
 internal static class FileSystemMetadataOverrides
 {
     /// <summary>Loads an <c>fs_config</c> file into a lookup keyed by the absolute image path (leading "/" stripped, invariant-case on Windows platforms is preserved as-is). Returns an empty dictionary when <paramref name="path"/> is null, empty or unreadable.

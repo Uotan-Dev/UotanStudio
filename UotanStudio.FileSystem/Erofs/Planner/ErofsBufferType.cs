@@ -1,13 +1,5 @@
 namespace UotanStudio.FileSystem.Erofs.Planner;
 
-/// <summary>
-/// Requested buffer kind: <c>DATA</c>/<c>META</c>/<c>INODE</c>/<c>DIRA</c>/<c>XATTR</c>/
-/// <c>DEVT</c>. A requested kind selects an alignment and collapses to
-/// one of the two placement kinds (<see cref="Data"/> or <see cref="Meta"/>) that buffer blocks are bucketed by.
-/// <para>请求的缓冲种类：<c>DATA</c>/<c>META</c>/<c>INODE</c>/<c>DIRA</c>/
-/// <c>XATTR</c>/<c>DEVT</c> 常量。请求种类决定对齐，并归并到缓冲块分桶所用的两种放置种类之一
-/// （<see cref="Data"/> 或 <see cref="Meta"/>）。</para>
-/// </summary>
 internal enum ErofsBufferType
 {
     /// <summary>File data, aligned to a block and bucketed as data (<c>DATA</c>).

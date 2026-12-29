@@ -1,12 +1,5 @@
 namespace UotanStudio.FileSystem.Erofs.Planner;
 
-/// <summary>
-/// Mutable planning state for one image: what the buffer manager, the nid assignment and the flush path read or
-/// write, plus block geometry helpers. A context is created before any block is allocated and owns at most one
-/// <see cref="ErofsBufferManager"/>.
-/// <para>单个镜像的可变规划状态：缓冲管理器、nid 分配与刷出路径读取或写入的状态，加上块几何助手。
-/// 上下文在任何块分配之前创建，最多拥有一个 <see cref="ErofsBufferManager"/>。</para>
-/// </summary>
 internal sealed class ErofsPlanContext
 {
     private readonly int _blockBits;
@@ -32,59 +25,30 @@ internal sealed class ErofsPlanContext
         Device = device;
     }
 
-    /// <summary>Block size as a bit shift.
-    /// <para>以位移表示的块大小。</para></summary>
     internal int BlockBits => _blockBits;
 
-    /// <summary>Block size in bytes.
-    /// <para>以字节计的块大小。</para></summary>
     internal int BlockSize => 1 << _blockBits;
 
-    /// <summary>Sink that receives block padding, or <see langword="null"/> to plan only.
-    /// <para>接收块填充的出口；为 <see langword="null"/> 时只做规划。</para></summary>
     internal IErofsPlannerDevice? Device { get; }
 
-    /// <summary>The buffer manager that owns this context's blocks, once created.
-    /// <para>拥有本上下文各块的缓冲管理器，创建后可用。</para></summary>
     internal ErofsBufferManager? Manager { get; set; }
 
-    /// <summary>First block of the metadata area; <c>-1</c> until the root inode position decides it.
-    /// <para>元数据区的首个块；在根 inode 位置决定之前为 <c>-1</c>。</para></summary>
     internal int MetaBlockAddress { get; set; } = -1;
 
-    /// <summary>First block of the metadata zone.
-    /// <para>元数据区的首个块。</para></summary>
     internal uint MetadataZoneStartBlock { get; set; }
 
-    /// <summary>Whether a metadata zone buffer manager exists, which is what
-    /// the nid guard and the metazone flush test. It is independent of <see cref="HasMetadataBox"/>: setting
-    /// the <c>Metazone</c> option creates a zone without a box. <para>是否存在元数据区缓冲管理器，nid 守卫与
-    /// 元数据区刷出都以它为准。它与 <see cref="HasMetadataBox"/> 相互独立：置起 <c>Metazone</c> 会创建元数据区而没有
-    /// 元数据盒。</para></summary>
     internal bool HasMetazone { get; set; }
 
-    /// <summary>Whether inode metadata goes through a metadata box.
-    /// <para>inode 元数据是否经元数据盒。</para></summary>
     internal bool HasMetadataBox { get; set; }
 
-    /// <summary>Whether the image uses the 48-bit layout.
-    /// <para>镜像是否使用 48 位布局。</para></summary>
     internal bool Has48Bit { get; private set; }
 
-    /// <summary>Nid of the root directory.
-    /// <para>根目录的 nid。</para></summary>
     internal ulong RootNid { get; set; }
 
-    /// <summary>Timestamp base of compact inodes.
-    /// <para>紧凑 inode 的时间戳基准。</para></summary>
     internal ulong Epoch { get; set; }
 
-    /// <summary>Number of inode serial numbers handed out so far; the next inode takes <c>++InodeSerial</c>.
-    /// <para>已发放的 inode 序号数；下一个 inode 取 <c>++InodeSerial</c>。</para></summary>
     internal ulong InodeSerial { get; set; }
 
-    /// <summary>Image build timestamp stored in the superblock.
-    /// <para>写入超级块的镜像构建时间。</para></summary>
     internal uint BuildTime { get; set; }
 
     /// <summary>Byte position of a block address.

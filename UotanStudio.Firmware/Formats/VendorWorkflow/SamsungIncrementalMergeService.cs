@@ -14,12 +14,6 @@ using UotanStudio.Paths;
 
 namespace UotanStudio.Firmware.Formats.VendorWorkflow;
 
-/// <summary>
-/// Placement and safety limits for a Samsung incremental-OTA merge: decompression and archive-member budgets,
-/// the <c>prism</c> skip policy, destination-overwrite policy, and the optional post-merge extraction hook.
-/// <para>Samsung 增量 OTA 合并的布局与安全限制：解压与归档成员预算、<c>prism</c> 跳过策略、目标覆盖策略，
-/// 以及合并后的可选提取钩子。</para>
-/// </summary>
 internal sealed class SamsungIncrementalMergeOptions
 {
     /// <summary>Cumulative cap on bytes produced while inflating an LZ4-wrapped base image.
@@ -103,17 +97,6 @@ public sealed record SamsungPayloadPartitionInfo(string PartitionName, long NewS
 /// <param name="Partitions">Partition entries in manifest order. <para>按清单顺序排列的分区条目。</para></param>
 public sealed record SamsungPayloadMergePlan(uint BlockSize, IReadOnlyList<SamsungPayloadPartitionInfo> Partitions);
 
-/// <summary>
-/// Merges Samsung incremental-OTA payloads into full partition images, in DAT or payload mode.
-/// DAT mode takes a base image (a single partition image or a <c>super.img</c>, optionally LZ4-wrapped),
-/// locates each <c>.transfer.list</c>/<c>.new.dat[.br]</c>/<c>.patch.dat[.br]</c> triple inside a ZIP by
-/// basename (or as loose siblings), strips A/B slot suffixes when pairing partitions, skips the
-/// <c>prism</c> stem, replays every triple through the block-OTA execution pipeline, and publishes merged
-/// images only after all merges succeeded. Payload mode lists manifest partitions with their
-/// source-dependency flags and merges selected partitions against a directory of extracted old images.
-/// <para>以 DAT 或 payload 模式将三星增量 OTA 载荷合并为完整分区镜像：DAT 模式按文件名定位三元组并回放块 OTA
-/// 管线，全部成功后才发布；payload 模式按清单针对解包后的旧镜像目录合并。</para>
-/// </summary>
 internal sealed class SamsungIncrementalMergeService
 {
     private const int BufferSize = 64 * 1024;

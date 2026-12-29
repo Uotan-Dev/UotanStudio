@@ -1,12 +1,5 @@
 namespace UotanStudio.FileSystem.Erofs.Planner;
 
-/// <summary>
-/// The byte sink the flush path pads blocks through, covering only what block flushing needs: making room at
-/// an offset, which is all the buffer manager asks of it. Implementations write into the image being built
-/// and must extend it when the offset is past the current end.
-/// <para>刷出路径用于填充块的字节出口，只覆盖块刷出所需的按偏移留出空间，这也是缓冲管理器对它的全部要求。
-/// 实现写入正在构建的镜像，并在偏移超过当前末尾时扩展它。</para>
-/// </summary>
 internal interface IErofsPlannerDevice
 {
     /// <summary>

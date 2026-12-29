@@ -14,8 +14,6 @@ namespace UotanStudio.Firmware.Formats.AllwinnerCardImage;
 /// </summary>
 public sealed class SunxiCardImageFormatHandler : IReadonlyFormatHandler, IFormatProbeHints
 {
-    /// <summary>Byte window the structural probe needs: the eGON loader magic at LBA 16 is the furthest marker.
-    /// <para>结构探测所需的字节窗口：LBA 16 处的 eGON 引导魔数是最远的标记。</para></summary>
     private const int ProbeWindow = (int)SunxiCardImageFormat.EgonOffset + 12;
 
     /// <summary>Display name published with every operation result of this handler.

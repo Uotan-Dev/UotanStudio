@@ -6,11 +6,6 @@ using UotanStudio.Compress.Processor.Zstd;
 
 namespace UotanStudio.FileSystem.F2fs.Planner;
 
-/// <summary>
-/// Compression codec identifier carried by the planner; the numeric members map to the on-disk algorithm id
-/// stored in compressed inodes.
-/// <para>规划器使用的压缩编解码器标识；数值成员通过映射对应压缩 inode 中存储的磁盘算法 id。</para>
-/// </summary>
 internal enum F2fsSloadCompressionAlgorithm : byte
 {
     Lz4 = 1,
@@ -20,11 +15,6 @@ internal enum F2fsSloadCompressionAlgorithm : byte
     Zstd = 3,
 }
 
-/// <summary>
-/// Compression inputs of the tree loader: algorithm, cluster size, minimum saving threshold, release marking and
-/// extension filters.
-/// <para>目录树加载器的压缩输入：算法、簇大小、最小节省阈值、释放标记与扩展名过滤器。</para>
-/// </summary>
 internal sealed class F2fsSloadCompressionOptions
 {
     /// <summary>Enables cluster compression. <para>启用簇压缩。</para></summary>
@@ -148,11 +138,6 @@ internal sealed class F2fsSloadCompressionOptions
     }
 }
 
-/// <summary>
-/// Compresses one full cluster with the acceptance rule of the format: the aligned compressed size must leave at
-/// least <c>min_blocks</c> blocks of the cluster free, otherwise the caller stores the cluster uncompressed.
-/// <para>按格式接受规则压缩一个完整簇：对齐后的压缩尺寸必须让该簇至少空出 <c>min_blocks</c> 个块，否则调用方按未压缩存储。</para>
-/// </summary>
 internal sealed class F2fsSloadClusterCompressor
 {
     private const int CompressHeaderSize = 24;

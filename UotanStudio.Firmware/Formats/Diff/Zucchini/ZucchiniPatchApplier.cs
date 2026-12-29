@@ -4,7 +4,6 @@ using UotanStudio.Hash.Crc32Ieee;
 
 namespace UotanStudio.Firmware.Formats.Diff.Zucchini;
 
-/// <summary>Applies Chromium Zucchini ensemble patches containing NoOp elements. <para>应用含 NoOp 元素的 Chromium Zucchini 集合补丁。</para></summary>
 internal static class ZucchiniPatchApplier
 {
     /// <summary>Describes a caller-confirmed raw equivalence used by the limited Raw/NoOp writer.

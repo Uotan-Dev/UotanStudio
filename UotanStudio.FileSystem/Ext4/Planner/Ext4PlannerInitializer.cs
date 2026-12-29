@@ -2,8 +2,6 @@ using UotanStudio.Hash.Crc32c;
 
 namespace UotanStudio.FileSystem.Ext4.Planner;
 
-/// <summary>Builds the initialized filesystem model and applies the layout setup that precedes table allocation.
-/// <para>构建已初始化的文件系统模型，并应用表分配之前的布局设置。</para></summary>
 internal static class Ext4PlannerInitializer
 {
     private static long DivCeil(long value, long divisor) => (value + divisor - 1) / divisor;

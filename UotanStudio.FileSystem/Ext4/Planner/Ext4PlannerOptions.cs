@@ -1,7 +1,5 @@
 namespace UotanStudio.FileSystem.Ext4.Planner;
 
-/// <summary>Resolved planner inputs for one EXT4 layout build.
-/// <para>一次 EXT4 布局构建所用的规划器输入。</para></summary>
 internal sealed class Ext4PlannerOptions
 {
     public const long DefaultBlocksCount = 4096;
@@ -118,20 +116,12 @@ internal sealed class Ext4PlannerOptions
     /// <para>显式 inode 比例（字节）；0 表示按容量推导。</para></summary>
     public int InodeRatio { get; init; }
 
-    /// <summary>Source-root-relative paths skipped by populate; a directory entry skips its whole subtree.
-    /// <para>填充时跳过的相对源根路径；目录条目会跳过整棵子树。</para></summary>
     internal IReadOnlySet<string>? ExcludePaths { get; init; }
 
-    /// <summary>Per-image-path extended attributes injected after populate and configure.
-    /// <para>填充与配置后按镜像路径注入的扩展属性。</para></summary>
     internal IReadOnlyDictionary<string, IReadOnlyDictionary<string, byte[]>>? FileXattrs { get; init; }
 
-    /// <summary>Per-image-path inode metadata injected after populate and configure.
-    /// <para>填充与配置后按镜像路径注入的 inode 元数据。</para></summary>
     internal IReadOnlyDictionary<string, UotanStudio.FileSystem.Metadata.FileSystemInodeMetadata>? FileMetadata { get; init; }
 
-    /// <summary>Host-relative path to image-relative path mapping for entries whose extracted host name was renamed.
-    /// <para>解包时宿主名被改写的条目所用的宿主机相对路径到镜像相对路径映射。</para></summary>
     internal IReadOnlyDictionary<string, string>? RenamedHostPaths { get; init; }
 
     internal const int MaxBlocks = 1 << 26;

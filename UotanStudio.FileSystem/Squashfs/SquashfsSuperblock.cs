@@ -2,10 +2,6 @@ using System.Buffers.Binary;
 
 namespace UotanStudio.FileSystem.Squashfs;
 
-/// <summary>
-/// Version 4 SquashFS on-disk superblock: the 96-byte fixed layout plus magic/endianness validation.
-/// <para>SquashFS 版本 4 的落盘超级块：96 字节固定布局，外加魔数与字节序校验。</para>
-/// </summary>
 internal sealed class SquashfsSuperblock
 {
     internal const int Size = 96;
@@ -14,10 +10,6 @@ internal sealed class SquashfsSuperblock
     internal const int MetadataWindowSize = 8192;
     internal const int MaximumBlockLog = 20;
 
-    /// <summary>Gets a value indicating whether every multi-byte field is stored big-endian.
-    /// <para>获取一个值，指示是否所有多字节字段均以大端序存储。</para></summary>
-    /// <value><see langword="true"/> for a <c>sqsh</c> image, <see langword="false"/> for <c>hsqs</c>.
-    /// <para><c>sqsh</c> 镜像为 <see langword="true"/>，<c>hsqs</c> 为 <see langword="false"/>。</para></value>
     internal bool BigEndian { get; private init; }
 
     internal uint InodeCount { get; private init; }
@@ -39,10 +31,6 @@ internal sealed class SquashfsSuperblock
     internal ulong FragmentTableStart { get; private init; }
     internal ulong LookupTableStart { get; private init; }
 
-    /// <summary>Decodes the compressor identifier stored at superblock offset 20.
-    /// <para>解码超级块偏移 20 处保存的压缩器标识。</para></summary>
-    /// <value>The raw identifier (1 gzip, 2 lzma, 3 lzo, 4 xz, 5 lz4, 6 zstd).
-    /// <para>原始标识（1 gzip、2 lzma、3 lzo、4 xz、5 lz4、6 zstd）。</para></value>
     internal int Compression => CompressionId;
 
     /// <summary>

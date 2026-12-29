@@ -285,10 +285,6 @@ public sealed class CpioExtractor
         inodeMap[key] = item.TargetPath;
     }
 
-    /// <summary>
-    /// One planned archive entry together with the already validated destination path computed for it.
-    /// <para>单个已规划的归档条目，连同为其计算并校验过的目标路径。</para>
-    /// </summary>
     private sealed class PlannedEntry
     {
         internal PlannedEntry(ArchiveEntry entry, string targetPath)

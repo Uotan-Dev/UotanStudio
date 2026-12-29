@@ -25,8 +25,8 @@ public enum AndroidPackageKind
     /// <para>根级含 manifest.json 或 info.json 且至少包含一个内层 APK 的 ZIP 容器。</para></summary>
     Xapk,
 
-    /// <summary>A ZIP container with a root toc.pb or SAI meta file (meta.sai_v1.json/meta.sai_v2.json) and at least one inner APK.
-    /// <para>根级含 toc.pb 或 SAI 元数据文件（meta.sai_v1.json/meta.sai_v2.json）且至少包含一个内层 APK 的 ZIP 容器。</para></summary>
+    /// <summary>A ZIP container with a root toc.pb or a metadata file (meta.sai_v1.json/meta.sai_v2.json) and at least one inner APK.
+    /// <para>根级含 toc.pb 或元数据文件（meta.sai_v1.json/meta.sai_v2.json）且至少包含一个内层 APK 的 ZIP 容器。</para></summary>
     Apks,
 
     /// <summary>An Android App Bundle with a root BundleConfig.pb and base/manifest/AndroidManifest.xml.

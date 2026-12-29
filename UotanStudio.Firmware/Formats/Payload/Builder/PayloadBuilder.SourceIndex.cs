@@ -5,51 +5,12 @@ namespace UotanStudio.Firmware.Formats.Payload.Builder;
 
 public sealed partial class PayloadBuilder
 {
-    /// <summary>
-    /// Content index over the source partition: it maps a block's SHA-256 digest to the source blocks holding that
-    /// content, so incremental matching answers "which source block equals this target block" without re-reading the
-    /// source for every probe.
-    /// <para>源分区的块内容索引：把块的 SHA-256 摘要映射到持有该内容的源块，使增量匹配无需为每次探测重读源文件
-    /// 即可回答"哪个源块与本目标块相等"。</para>
-    /// </summary>
-    /// <remarks>
-    /// Two properties of the original probe are load-bearing and are preserved here.
-    /// <para>原探测有两个性质是承载语义的，此处予以保留。</para>
-    /// <para>First, bucket layout is observable: buckets are keyed by the low two digest bytes and every
-    /// <see cref="Add"/> prepends, so a bucket is a newest-first chain and the digest walk returns the most recently
-    /// indexed matching block. When the source holds duplicate blocks that index differs from a caller-supplied
-    /// preferred block, and the returned index is copied into the emitted extents.</para>
-    /// <para>其一，桶的布局是可观测的：桶以摘要最低两字节为键，每次 <see cref="Add"/> 前插，因此桶是"最新在前"的链，
-    /// 摘要遍历返回最近被索引的匹配块。当源中存在重复块时，该索引与调用方给出的 preferred 块不同，而返回的索引会被
-    /// 写入输出的 extent。</para>
-    /// <para>Second, a probe consults the caller's preferred block before the digest walk and accepts it on a byte
-    /// comparison. That shortcut is what keeps matching cheap on real images, where most target blocks repeat the
-    /// content at their own source index.</para>
-    /// <para>其二，探测先查调用方给出的 preferred 块，再走摘要遍历，并通过逐字节比较决定是否接受。正是这条快捷路径
-    /// 让真实镜像上的匹配保持廉价：其中大多数目标块在自己的源下标处重复了相同内容。</para>
-    /// </remarks>
     private sealed class IncrementalSourceIndex : IDisposable
     {
-        /// <summary>
-        /// Upper bound on resident records, chosen so the index stays bounded in memory while remaining far above
-        /// the block count of realistic partitions.
-        /// <para>常驻记录数上限，取值使索引在内存中有界，同时远高于实际分区的块数量。</para>
-        /// </summary>
         private const int MaximumResidentRecords = 8 * 1024 * 1024;
 
-        /// <summary>
-        /// Bytes of one spilled record: a next-record offset, the source block index, and the digest.
-        /// <para>单条溢写记录的字节数：下一条记录偏移、源块下标与摘要。</para>
-        /// </summary>
         private const int SpilledRecordBytes = 48;
 
-        /// <summary>
-        /// Source blocks cached as raw bytes, so chain verification and the preferred-block shortcut need no source
-        /// I/O. The window is bounded and re-anchored by the sequential reads matching already performs, which keeps
-        /// it effective without unbounding memory.
-        /// <para>以原始字节缓存的源块数量，使链校验与 preferred 块快捷路径都不需要源 I/O。窗口有界，并由匹配过程
-        /// 本身已执行的顺序读取重新锚定，从而在有界内存下保持有效。</para>
-        /// </summary>
         private const int CachedBlocks = 4096;
 
         private readonly Stream _source;

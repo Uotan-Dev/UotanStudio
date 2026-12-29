@@ -5,18 +5,6 @@ using UotanStudio.Paths;
 
 namespace UotanStudio.FileSystem.Erofs.Builder;
 
-/// <summary>
-/// Stages an incremental rebuild of an existing EROFS image: it materializes the image tree, records every entry in
-/// the source manifest, and overlays a host directory onto that tree. An overlay entry replaces the base entry at
-/// the same path, a whiteout marker removes the base entry (and its descendants) and, unless overlay metadata is
-/// stripped, publishes a whiteout node at that path, and an opaque marker removes the base descendants of one
-/// directory. The caller builds the merged tree into a complete new image and replaces the original image atomically;
-/// no block of the previous image is reused or appended to.
-/// <para>为现有 EROFS 镜像暂存一次增量重建：把镜像目录树展开到宿主目录，将每个条目记入源清单，再把覆盖目录叠加到该树。
-/// 覆盖条目替换同一路径的基础条目；whiteout 标记移除基础条目及其后代，并在未剥离 overlay 元数据时于该路径发布一个
-/// whiteout 节点；opaque 标记移除某个目录的基础后代。调用方把合并后的树构建为完整新镜像并原子替换原镜像；原镜像的
-/// 任何块都不会被复用或追加。</para>
-/// </summary>
 internal static class ErofsIncrementalSource
 {
     internal sealed class StagedTree

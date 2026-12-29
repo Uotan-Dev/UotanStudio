@@ -4,23 +4,6 @@ using System.Text;
 
 namespace UotanStudio.FileSystem.F2fs.Models;
 
-/// <summary>
-/// Reads and writes the aligned F2FS xattr header and entry layout.
-/// <para>读写对齐的 F2FS xattr 头与条目布局。</para>
-/// </summary>
-/// <remarks>
-/// The encoded block starts with a 24-byte header: a magic word (<see cref="Magic"/>) at offset 0,
-/// a reference count at offset 4 and four reserved words at offsets 8 to 23. Header words after the
-/// magic carry no entry count, total size, block address or version, so entry counting walks
-/// <c>f2fs_xattr_entry</c> records until the terminating zero word. The block is placed at
-/// <c>i_addr[923 - i_inline_xattr_size]</c> inside an inode node, and any overflow continues at
-/// offset 0 of the external xattr node block, whose usable size is the node size minus the 24-byte
-/// node footer.
-/// <para>编码块以 24 字节头部开头：偏移 0 是魔数（<see cref="Magic"/>），偏移 4 是引用计数，偏移 8 到 23 是
-/// 四个保留字。魔数之后的头部字不携带条目计数、总大小、块地址或版本字段，因此条目计数靠遍历
-/// <c>f2fs_xattr_entry</c> 记录直到终止零字。该块放在 inode 节点内的 <c>i_addr[923 - i_inline_xattr_size]</c>，
-/// 溢出部分续写到外部 xattr 节点块的偏移 0，其可用大小为节点大小减去 24 字节节点页脚。</para>
-/// </remarks>
 internal static class F2fsXattrs
 {
     internal const uint Magic = 0xF2F52011;

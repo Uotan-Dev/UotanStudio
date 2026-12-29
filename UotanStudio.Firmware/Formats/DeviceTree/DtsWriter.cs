@@ -5,10 +5,6 @@ using DtTree = UotanStudio.Firmware.Formats.DeviceTree.DeviceTree;
 
 namespace UotanStudio.Firmware.Formats.DeviceTree;
 
-/// <summary>
-/// Serializes a device tree to DTS text following the device tree compiler formatting rules.
-/// <para>按设备树编译器的输出规则将设备树序列化为 DTS 文本。</para>
-/// </summary>
 internal sealed class DtsWriter
 {
     private readonly StringBuilder _sb = new();
@@ -323,7 +319,6 @@ internal sealed class DtsWriter
         return "/" + string.Join("/", parts);
     }
 
-    /// <summary>Textual form chosen for one property value.</summary>
     private enum ValueKind
     {
         String,

@@ -4,13 +4,6 @@ using UotanStudio.Firmware.Formats.Oppo.Exceptions;
 
 namespace UotanStudio.Firmware.Formats.Oppo.Crypto;
 
-/// <summary>
-/// Decrypts OZip payloads. The encrypted region is a sequence of units, each a 16-byte AES-128-ECB
-/// encrypted prefix block followed by up to 0x4000 stored plaintext bytes; the decrypted output
-/// concatenates each prefix block's plaintext with its following plaintext run.
-/// <para>解密 OZip 负载。加密区域由若干单元顺序组成：每个单元是一个 16 字节的 AES-128-ECB 加密前缀块，后随最多 0x4000
-/// 字节的直存明文；解密输出将每个前缀块的明文与其后续明文段依次拼接。</para>
-/// </summary>
 internal static class OzipDecryptor
 {
     private const int DataOffset = OzipHeader.DataOffset;

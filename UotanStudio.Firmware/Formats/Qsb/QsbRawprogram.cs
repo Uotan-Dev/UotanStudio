@@ -5,35 +5,9 @@ using UotanStudio.Diagnostics;
 
 namespace UotanStudio.Firmware.Formats.Qsb;
 
-/// <summary>
-/// One <c>program</c> element of a QSB rawprogram XML: target sector window, chunk file and the
-/// in-file sector offset where payload data begins.
-/// <para>QSB rawprogram XML 中的一个 <c>program</c> 元素：目标扇区窗口、分块文件以及负载在文件内的起始扇区偏移。</para>
-/// </summary>
-/// <param name="Label">Declared partition label. <para>声明的分区标签。</para></param>
-/// <param name="Filename">Chunk file name relative to the XML directory.
-/// <para>相对于 XML 所在目录的分块文件名。</para></param>
-/// <param name="StartSector">First target sector of the window. <para>窗口内第一个目标扇区。</para></param>
-/// <param name="NumPartitionSectors">Declared sector count of the window. <para>声明的窗口扇区数。</para></param>
-/// <param name="FileSectorOffset">Sector offset inside the chunk file before payload data starts.
-/// <para>分块文件内负载开始前的扇区偏移。</para></param>
-/// <param name="SectorSizeInBytes">Declared sector size; zero when the element omitted the attribute.
-/// <para>声明的扇区大小；元素未提供该属性时为 0。</para></param>
 internal sealed record QsbProgram(string Label, string Filename, long StartSector, long NumPartitionSectors,
     long FileSectorOffset, long SectorSizeInBytes);
 
-/// <summary>
-/// Bounded parser for the Lenovo/ZUK QSB rawprogram XML and its chunk-merge layout: chunk files
-/// named <c>{prefix}_{n}.{ext}</c> are ordered by <c>n</c>, written at
-/// <c>start_sector * SECTOR_SIZE_IN_BYTES</c> with zero-filled sector gaps and per-file
-/// <c>file_sector_offset</c> padding, and the first chunk is probed for an ext4 superblock
-/// (magic 0xEF53 at byte 1080, block count at 1028, log block size at 1048) to extend the merged
-/// image to the filesystem's declared total size.
-/// <para>Lenovo/ZUK QSB rawprogram XML 的有界解析器，及其分块合并布局：
-/// 名为 <c>{prefix}_{n}.{ext}</c> 的分块按 <c>n</c> 排序，写入 <c>start_sector * SECTOR_SIZE_IN_BYTES</c>
-/// 处，扇区间隙与每文件的 <c>file_sector_offset</c> 用零填充；并探测首分块的 ext4 超级块
-/// （0xEF53 魔数位于字节 1080，块数位于 1028，对数块大小位于 1048），把合并镜像扩展到文件系统声明的总大小。</para>
-/// </summary>
 internal static class QsbRawprogram
 {
     /// <summary>Hard ceiling on the number of parsed program elements.

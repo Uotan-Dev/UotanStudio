@@ -4,18 +4,6 @@ using UotanStudio.Core.Streams;
 
 namespace UotanStudio.Firmware.Formats.Rockchip;
 
-/// <summary>
-/// Detection, metadata reading and entry extraction for Rockchip RKBOOT/RKLOADER images, the <c>MiniLoaderAll.bin</c>
-/// and <c>loader_v*.bin</c> files uploaded to a boot ROM.
-/// <para>瑞芯微 RKBOOT/RKLOADER 镜像（上传到 boot ROM 的
-/// <c>MiniLoaderAll.bin</c> 与 <c>loader_v*.bin</c>）的识别、元数据读取与条目解包。</para>
-/// </summary>
-/// <remarks>
-/// The handler is read-only: it reports the header and the staged entry tables and extracts the declared entry payloads,
-/// and never rewrites the image. Detection is content-only because loader files carry the generic <c>.bin</c> suffix.
-/// <para>本处理器只读：上报头部与分阶段条目表，并解出声明的条目负载，绝不改写镜像。由于 loader 文件使用通用的
-/// <c>.bin</c> 后缀，识别完全依赖内容。</para>
-/// </remarks>
 internal sealed class RockchipLoaderFormatHandler : IReadonlyFormatHandler, IHeaderFormatHandler
 {
     /// <summary>Display name of the Rockchip loader image format.

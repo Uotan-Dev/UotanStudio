@@ -2,10 +2,6 @@ using System.Text;
 
 namespace UotanStudio.Firmware.Formats.Dex.Decompile;
 
-/// <summary>
-/// Base class for every statement node in the decompiled Java tree; subclasses render one statement via <see cref="WriteTo"/>.
-/// <para>反编译 Java 语法树中所有语句节点的基类；子类通过 <see cref="WriteTo"/> 渲染一条语句。</para>
-/// </summary>
 internal abstract class JavaStmt
 {
     /// <summary>
@@ -56,10 +52,6 @@ internal abstract class JavaStmt
     }
 }
 
-/// <summary>
-/// Simple assignment statement rendered as <c>Target = Value;</c>.
-/// <para>简单赋值语句，渲染为 <c>Target = Value;</c>。</para>
-/// </summary>
 internal sealed class AssignStmt : JavaStmt
 {
     /// <summary>
@@ -107,11 +99,6 @@ internal sealed class AssignStmt : JavaStmt
     }
 }
 
-/// <summary>
-/// Typed local variable declaration that initializes a decompiled temporary from an expression, rendered
-/// as <c>Type name = Value;</c>.
-/// <para>用表达式初始化反编译临时变量的带类型局部变量声明，渲染为 <c>Type name = Value;</c>。</para>
-/// </summary>
 internal sealed class DeclStmt : JavaStmt
 {
     /// <summary>
@@ -168,10 +155,6 @@ internal sealed class DeclStmt : JavaStmt
     }
 }
 
-/// <summary>
-/// Expression statement rendering a bare expression followed by a semicolon, typically a call.
-/// <para>表达式语句，将一个独立表达式与分号一起渲染，通常为方法调用。</para>
-/// </summary>
 internal sealed class ExprStmt : JavaStmt
 {
     /// <summary>
@@ -204,10 +187,6 @@ internal sealed class ExprStmt : JavaStmt
     }
 }
 
-/// <summary>
-/// Return statement rendered as <c>return Value;</c>, or bare <c>return;</c> when no value is present.
-/// <para>返回语句，渲染为 <c>return Value;</c>；无值时渲染为 <c>return;</c>。</para>
-/// </summary>
 internal sealed class ReturnStmt : JavaStmt
 {
     /// <summary>
@@ -245,10 +224,6 @@ internal sealed class ReturnStmt : JavaStmt
     }
 }
 
-/// <summary>
-/// Throw statement rendered as <c>throw Value;</c>.
-/// <para>抛出语句，渲染为 <c>throw Value;</c>。</para>
-/// </summary>
 internal sealed class ThrowStmt : JavaStmt
 {
     /// <summary>
@@ -282,10 +257,6 @@ internal sealed class ThrowStmt : JavaStmt
     }
 }
 
-/// <summary>
-/// Line comment statement rendered as <c>// Text</c> without a terminating newline.
-/// <para>行注释语句，渲染为 <c>// Text</c>，不带结尾换行。</para>
-/// </summary>
 internal sealed class RawCommentStmt : JavaStmt
 {
     /// <summary>
@@ -317,10 +288,6 @@ internal sealed class RawCommentStmt : JavaStmt
     }
 }
 
-/// <summary>
-/// Curly-brace block rendering each contained statement one indentation level deeper.
-/// <para>花括号代码块，将其中每条语句按更深一级缩进渲染。</para>
-/// </summary>
 internal sealed class BlockStmt : JavaStmt
 {
     /// <summary>
@@ -352,10 +319,6 @@ internal sealed class BlockStmt : JavaStmt
     }
 }
 
-/// <summary>
-/// Conditional statement rendered as <c>if (Cond) { Then }</c>, with an <c>else</c> arm only when <see cref="Else"/> is non-empty.
-/// <para>条件语句，渲染为 <c>if (Cond) { Then }</c>；仅当 <see cref="Else"/> 非空时才输出 <c>else</c> 分支。</para>
-/// </summary>
 internal sealed class IfStmt : JavaStmt
 {
     /// <summary>
@@ -454,10 +417,6 @@ internal sealed class IfStmt : JavaStmt
     }
 }
 
-/// <summary>
-/// Pre-test loop rendered as <c>while (Cond) { Body }</c>.
-/// <para>先判断的循环，渲染为 <c>while (Cond) { Body }</c>。</para>
-/// </summary>
 internal sealed class WhileStmt : JavaStmt
 {
     /// <summary>
@@ -506,10 +465,6 @@ internal sealed class WhileStmt : JavaStmt
     }
 }
 
-/// <summary>
-/// Post-test loop rendered as <c>do { Body } while (Cond);</c>, so the body always runs once.
-/// <para>后判断的循环，渲染为 <c>do { Body } while (Cond);</c>，循环体至少执行一次。</para>
-/// </summary>
 internal sealed class DoWhileStmt : JavaStmt
 {
     /// <summary>
@@ -558,10 +513,6 @@ internal sealed class DoWhileStmt : JavaStmt
     }
 }
 
-/// <summary>
-/// Endless loop rendered as <c>while (true) { Body }</c>.
-/// <para>无限循环，渲染为 <c>while (true) { Body }</c>。</para>
-/// </summary>
 internal sealed class InfiniteLoopStmt : JavaStmt
 {
     /// <summary>
@@ -593,10 +544,6 @@ internal sealed class InfiniteLoopStmt : JavaStmt
     }
 }
 
-/// <summary>
-/// One rendered switch arm: one or more case labels sharing a statement body, optionally falling through into the next arm.
-/// <para>一个已渲染的 switch 分支：一个或多个共享语句体的 case 标签，可选择贯穿到下一个分支。</para>
-/// </summary>
 internal sealed class SwitchCase
 {
     /// <summary>
@@ -624,10 +571,6 @@ internal sealed class SwitchCase
     public bool FallsThrough { get; set; }
 }
 
-/// <summary>
-/// Switch statement rendered as <c>switch (Value) { case …: default: … }</c>; each arm wraps its statements in braces and ends with an explicit <c>break;</c> unless it falls through.
-/// <para>switch 语句，渲染为 <c>switch (Value) { case …: default: … }</c>；每个分支用花括号包裹其语句并以显式 <c>break;</c> 结束，除非它贯穿到下一个分支。</para>
-/// </summary>
 internal sealed class SwitchStmt : JavaStmt
 {
     /// <summary>
@@ -717,10 +660,6 @@ internal sealed class SwitchStmt : JavaStmt
     }
 }
 
-/// <summary>
-/// One catch arm of a <see cref="TryStmt"/>, rendered as <c>catch (Type name) { Body }</c>.
-/// <para><see cref="TryStmt"/> 的一个捕获分支，渲染为 <c>catch (Type name) { Body }</c>。</para>
-/// </summary>
 internal sealed class CatchStmt : JavaStmt
 {
     /// <summary>
@@ -780,10 +719,6 @@ internal sealed class CatchStmt : JavaStmt
     }
 }
 
-/// <summary>
-/// Exception-handling statement rendered as <c>try { Body }</c> followed by its catch arms and an optional <c>finally</c> block.
-/// <para>异常处理语句，渲染为 <c>try { Body }</c> 后接各捕获分支与可选的 <c>finally</c> 块。</para>
-/// </summary>
 internal sealed class TryStmt : JavaStmt
 {
     /// <summary>
@@ -857,10 +792,6 @@ internal sealed class TryStmt : JavaStmt
     }
 }
 
-/// <summary>
-/// Loop continuation rendered as <c>continue;</c>, jumping back to the enclosing loop header.
-/// <para>循环继续语句，渲染为 <c>continue;</c>，跳回外层循环头部。</para>
-/// </summary>
 internal sealed class ContinueStmt : JavaStmt
 {
     /// <summary>
@@ -877,10 +808,6 @@ internal sealed class ContinueStmt : JavaStmt
     }
 }
 
-/// <summary>
-/// Loop or switch exit rendered as <c>break;</c>, marking the end of an innermost enclosing body.
-/// <para>循环或 switch 的退出语句，渲染为 <c>break;</c>，标记最内层代码块的结束。</para>
-/// </summary>
 internal sealed class BreakStmt : JavaStmt
 {
     /// <summary>
@@ -897,10 +824,6 @@ internal sealed class BreakStmt : JavaStmt
     }
 }
 
-/// <summary>
-/// Guidance comment rendered as <c>// goto Label</c>, marking a bytecode branch the decompiler did not turn into structured control flow.
-/// <para>指导注释，渲染为 <c>// goto Label</c>，标记反编译器未能还原为结构化控制流的字节码分支。</para>
-/// </summary>
 internal sealed class GotoCommentStmt : JavaStmt
 {
     /// <summary>

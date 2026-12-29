@@ -1,10 +1,5 @@
 namespace UotanStudio.Firmware.Formats.Oppo.Crypto;
 
-/// <summary>
-/// Built-in table of the AES-128 keys used by Oppo OZip payloads, each paired with the device or
-/// firmware generation it is known to serve.
-/// <para>OZip 负载所用的内置 AES-128 密钥表，每个密钥附带其已知适用的机型或固件代次。</para>
-/// </summary>
 internal static class OzipKeyDatabase
 {
     private static readonly List<OzipKeyEntry> Entries = BuildKeyDatabase();

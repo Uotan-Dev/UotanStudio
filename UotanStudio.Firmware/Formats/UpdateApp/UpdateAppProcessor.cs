@@ -77,10 +77,6 @@ public sealed class UpdateAppRawEntry
     public required byte[] HeaderBytes { get; init; }
 }
 
-/// <summary>
-/// Reader for the Huawei-style <c>update.app</c> container: entry scanning and extraction with atomic output commits.
-/// <para>华为风格 <c>update.app</c> 容器的读取器：条目扫描与提取，输出采用原子提交。</para>
-/// </summary>
 internal static class UpdateAppProcessor
 {
     private const int CanonicalHeaderSize = 98;

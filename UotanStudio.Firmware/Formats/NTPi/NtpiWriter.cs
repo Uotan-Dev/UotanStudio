@@ -5,29 +5,6 @@ using UotanStudio.Firmware.Formats.NTPi.Writer;
 
 namespace UotanStudio.Firmware.Formats.NTPi;
 
-/// <summary>
-/// Builds NTPI firmware packages by compressing, encrypting and laying out file contents as region6 blocks.
-/// <para>通过压缩、加密并将文件内容布局为 region6 块来构建 NTPI 固件包。</para>
-/// </summary>
-/// <remarks>
-/// The instance holds no per-operation state: each call opens its own streams and closes them before returning. After
-/// <see cref="Dispose"/> the instance is not reusable and every operation throws <see cref="ObjectDisposedException"/>.
-/// Packing runs synchronously and observes no <see cref="CancellationToken"/>.
-/// <para>实例不保存单次操作的状态：每次调用自行打开并关闭流，返回前已全部释放。调用 <see cref="Dispose"/> 后实例不可复用，
-/// 之后每次操作都会抛出 <see cref="ObjectDisposedException"/>。打包为同步执行，不检查 <see cref="CancellationToken"/>。</para>
-/// </remarks>
-/// <param name="cryptoProvider">
-/// Provider used to encrypt regions and region6 blocks; the constructor rejects <see langword="null"/>.
-/// <para>用于加密区域与 region6 块的加密提供者；构造函数会拒绝 <see langword="null"/>。</para>
-/// </param>
-/// <param name="compressor">
-/// Compressor applied to file bodies before encryption; the constructor rejects <see langword="null"/>.
-/// <para>加密前用于压缩文件数据的压缩器；构造函数会拒绝 <see langword="null"/>。</para>
-/// </param>
-/// <exception cref="ArgumentNullException">
-/// <paramref name="cryptoProvider"/> or <paramref name="compressor"/> is <see langword="null"/>.
-/// <para><paramref name="cryptoProvider"/> 或 <paramref name="compressor"/> 为 <see langword="null"/>。</para>
-/// </exception>
 internal sealed class NtpiWriter(ICryptoProvider cryptoProvider, ILzma2Compressor compressor) : IDisposable
 {
     private const int NtpiHeaderSize = 48;

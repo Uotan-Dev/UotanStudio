@@ -3,33 +3,6 @@ using System.Text.RegularExpressions;
 
 namespace UotanStudio.FileSystem.Erofs;
 
-/// <summary>
-/// Compiled image-relative exclusion rules for the EROFS writer.
-/// A literal entry excludes exactly that image path, compared with the
-/// ordinal equivalent of <c>strcmp</c>; a regular expression excludes any entry whose image path it matches
-/// at any position. Both kinds are evaluated against the <c>/</c>-separated image-relative path with no
-/// leading slash, so a host separator never reaches the comparison and an exclusion is decided before any
-/// ownership, fs_config or extended-attribute table is consulted.
-/// <para>EROFS 写入方的镜像内相对路径排除规则。字面条目只排除该确切
-/// 镜像路径，比较等价于 <c>strcmp</c> 的序数比较；正则表达式在任意位置命中镜像路径即排除该条目。两类规则都
-/// 针对不带前导斜杠、以 <c>/</c> 分隔的镜像内相对路径求值，因此宿主分隔符不会进入比较，且排除在查阅任何属主、
-/// fs_config 或扩展属性表之前就已判定。</para>
-/// </summary>
-/// <remarks>
-/// A literal rule does not expand to descendants: the comparison is exact, so a descendant path
-/// tested directly is not excluded by an ancestor's literal entry. The writer still prunes an excluded
-/// directory during collection because it never descends into a node it dropped, which is why a literal
-/// directory entry omits the whole subtree in a build; a caller that needs recursive exclusion of
-/// separately tested paths must supply a regular expression such as <c>^system/etc(/|$)</c> or list every
-/// entry. Regular expressions follow POSIX extended syntax after the translation described on
-/// <see cref="TranslatePosixPattern"/>, and match with the case-sensitive, unanchored search a POSIX
-/// <c>regexec</c> performs.
-/// <para>字面规则不会扩展到后代：比较的是确切路径，因此直接测试某个后代路径时不会因其祖先的字面条目而被
-/// 排除。写入方在收集阶段仍会剪掉被排除的目录，因为它不会下钻已丢弃的节点，所以在一次构建中字面目录条目会
-/// 省略整棵子树；若调用方需要对分别测试的路径做递归排除，必须提供形如 <c>^system/etc(/|$)</c> 的正则或穷举
-/// 每个条目。正则经 <see cref="TranslatePosixPattern"/> 所述翻译后遵循 POSIX 扩展语法，并以 POSIX
-/// <c>regexec</c> 那样区分大小写、非锚定的搜索方式匹配。</para>
-/// </remarks>
 internal sealed class ErofsExclusions
 {
     private static readonly string[] NoPaths = [];
@@ -47,10 +20,6 @@ internal sealed class ErofsExclusions
         this.problemParameter = problemParameter;
     }
 
-    /// <summary>
-    /// An exclusion set that excludes nothing, usable where no rules were requested.
-    /// <para>不排除任何内容的排除集，在没有请求规则时使用。</para>
-    /// </summary>
     internal static ErofsExclusions Empty { get; } = new(NoPaths, [], null, null);
 
     /// <summary>
@@ -131,12 +100,6 @@ internal sealed class ErofsExclusions
         this.problemParameter = problemParameter;
     }
 
-    /// <summary>
-    /// Whether no usable rule was requested.
-    /// <para>是否没有请求任何可用规则。</para>
-    /// </summary>
-    /// <value><see langword="true"/> when neither a literal path nor a regex was accepted.
-    /// <para>既没有接受字面路径也没有接受正则时为 <see langword="true"/>。</para></value>
     internal bool IsEmpty => literalPaths.Length == 0 && regexes.Length == 0;
 
     /// <summary>

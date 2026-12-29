@@ -57,10 +57,10 @@ public sealed record HapSigningOptions
 public sealed record HapSigningResult(string OutputPath, uint SchemeVersion, IReadOnlyList<uint> BlockIds);
 
 /// <summary>
-/// Signs a HAP/HSP container with the OpenHarmony application signature scheme: the archive is aligned per the
+/// Signs a HAP/HSP container with the HAP application signature scheme: the archive is aligned per the
 /// HAP alignment policy, the content digest is computed over the entries, central directory and a pre-block EOCD, the
 /// digest message is signed as attached CMS data, and the signing block is inserted before the central directory.
-/// <para>以 OpenHarmony 应用签名方案签署 HAP/HSP 容器：档案按 HAP 对齐策略对齐，内容摘要跨条目、中央目录与
+/// <para>以 HAP 应用签名方案签署 HAP/HSP 容器：档案按 HAP 对齐策略对齐，内容摘要跨条目、中央目录与
 /// 前置块 EOCD 计算，摘要消息以 attached CMS 签名，签名块插入中央目录之前。</para>
 /// </summary>
 /// <remarks>
@@ -75,7 +75,7 @@ public static class HapSigner
     /// Signs the container at <paramref name="inputPath"/> into <paramref name="outputPath"/>.
     /// <para>把 <paramref name="inputPath"/> 的容器签署到 <paramref name="outputPath"/>。</para>
     /// </summary>
-    /// <param name="inputPath">Unsigned (or previously signed) container path. <para>未签（或已签）容器路径。</para></param>
+    /// <param name="inputPath">Path to a signed or unsigned container. <para>未签（或已签）容器路径。</para></param>
     /// <param name="outputPath">Destination path, never equal to the input. <para>目标路径，不得等于输入。</para></param>
     /// <param name="material">Resolved signing material. <para>已解析的签名材料。</para></param>
     /// <param name="options">Signing options. <para>签名选项。</para></param>

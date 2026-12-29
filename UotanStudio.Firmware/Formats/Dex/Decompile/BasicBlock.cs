@@ -2,10 +2,6 @@ using UotanStudio.Firmware.Formats.Dex.Models;
 
 namespace UotanStudio.Firmware.Formats.Dex.Decompile;
 
-/// <summary>
-/// Terminator category of a basic block, which decides how the structurer renders it.
-/// <para>基本块的终止指令类别，决定结构化器如何渲染该块。</para>
-/// </summary>
 internal enum BlockKind
 {
     /// <summary>Falls through to the next block. <para>顺序落入下一个块。</para></summary>
@@ -32,10 +28,6 @@ internal enum BlockKind
     Switch
 }
 
-/// <summary>
-/// One basic block of a decompiled DEX method body.
-/// <para>反编译 DEX 方法体中的一个基本块。</para>
-/// </summary>
 internal sealed class BasicBlock
 {
     /// <summary>Sequential identifier assigned during graph construction.

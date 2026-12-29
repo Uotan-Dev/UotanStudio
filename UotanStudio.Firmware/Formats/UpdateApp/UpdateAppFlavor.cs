@@ -1,14 +1,5 @@
 namespace UotanStudio.Firmware.Formats.UpdateApp;
 
-/// <summary>
-/// Classifies an <c>update.app</c> container by the header generation its payload entries use.
-/// Huawei-verified containers carry a canonical header with a per-block CRC16 table; Unisoc/Spreadtrum-style
-/// legacy containers use the shorter unverified header form. Both generations share the same 4-byte entry
-/// signature and little-endian framing, so they are parsed by one code path and distinguished only by flavour.
-/// <para>按载荷条目使用的头部代际对 <c>update.app</c> 容器分类。华为校验型容器使用带逐块 CRC16 表的标准头部；
-/// Unisoc/展锐风格的旧式容器使用更短的未校验头部。两代条目共用同一 4 字节签名与小端序帧结构，
-/// 因此由同一代码路径解析，仅按风格区分。</para>
-/// </summary>
 internal enum UpdateAppFlavor
 {
     /// <summary>The container exposes no named payload entry, so no flavour can be inferred.

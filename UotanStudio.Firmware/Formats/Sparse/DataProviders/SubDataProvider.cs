@@ -1,24 +1,5 @@
 namespace UotanStudio.Firmware.Formats.Sparse.DataProviders;
 
-/// <summary>
-/// Read-only view over a byte range of another data provider: every offset is translated by the
-/// view's own start before reaching the parent. The parent is never disposed through this view, and
-/// the caller must keep it alive for as long as the view is used.
-/// <para>另一个数据提供程序上某个字节范围的只读视图：所有偏移在到达父提供程序前都会加上视图自身的起始位置。
-/// 通过此视图不会释放父提供程序，调用方必须在使用视图期间保持其存活。</para>
-/// </summary>
-/// <param name="parent">
-/// Underlying provider addressed with absolute offsets; it must outlive this view.
-/// <para>以绝对偏移寻址的底层提供程序；必须比本视图存活更久。</para>
-/// </param>
-/// <param name="offset">
-/// Absolute offset in <paramref name="parent"/> where this view starts.
-/// <para>本视图在 <paramref name="parent"/> 中的绝对起始偏移。</para>
-/// </param>
-/// <param name="length">
-/// Byte length of the view.
-/// <para>视图的字节长度。</para>
-/// </param>
 internal class SubDataProvider(ISparseDataProvider parent, long offset, long length) : ISparseDataProvider
 {
     private readonly ISparseDataProvider _parent = parent;

@@ -1,12 +1,5 @@
 namespace UotanStudio.FileSystem.Erofs.Planner;
 
-/// <summary>
-/// Derives nids from buffer-head positions. A nid is never allocated from a counter: it falls out of where the
-/// inode record was attached inside the metadata area, which is why the allocator order decides every nid and
-/// therefore every directory entry the image contains.
-/// <para>由缓冲头位置推导 nid。nid 从不来自计数器：它由 inode 记录被附着在元数据区内的位置决定，
-/// 因此分配顺序决定了每个 nid，也决定了镜像包含的每个目录项。</para>
-/// </summary>
 internal static class ErofsNidAllocator
 {
     /// <summary>Assigns the nid of one inode from its attached buffer head.

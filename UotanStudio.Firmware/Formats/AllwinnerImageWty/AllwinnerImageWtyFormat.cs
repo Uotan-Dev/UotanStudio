@@ -61,18 +61,6 @@ public sealed record ImageWtyHeader(ImageWtyVersion Version, uint HeaderSize, ui
     uint HardwareId, uint FirmwareId, uint FileCount, long TableOffset, bool IsEncrypted,
     IReadOnlyList<ImageWtyEntry> Entries);
 
-/// <summary>
-/// Bounded reader for Allwinner IMAGEWTY boot containers. The header is one 1024-byte record whose
-/// 32-byte prefix carries the <c>IMAGEWTY</c> magic plus the header version, header size, attribute,
-/// container version and image length; the version word then selects the remaining field offsets and
-/// the 1024-byte file record layout, with version 3 widening the length and offset fields to 64 bits.
-/// A missing magic is retried once through RC6 decryption, and every count, offset and length is
-/// bounded before use, with all reads honoring the cancellation token.
-/// <para>Allwinner IMAGEWTY 启动容器的有界读取器。头部是一条 1024 字节记录，其 32 字节前缀携带
-/// <c>IMAGEWTY</c> 魔数以及头版本、头大小、属性、容器版本与镜像长度；版本字随后决定其余字段偏移与
-/// 1024 字节文件记录布局，版本 3 把长度与偏移字段放宽到 64 位。魔数缺失时会经 RC6 解密重试一次；
-/// 所有计数、偏移与长度在使用前都做上限校验，全部读取贯穿取消令牌。</para>
-/// </summary>
 internal static class AllwinnerImageWtyFormat
 {
     /// <summary>Byte length of the container header record. <para>容器头记录的字节长度。</para></summary>

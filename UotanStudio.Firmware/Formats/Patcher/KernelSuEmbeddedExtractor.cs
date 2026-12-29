@@ -2,10 +2,6 @@ using System.Text.RegularExpressions;
 
 namespace UotanStudio.Firmware.Formats.Patcher;
 
-/// <summary>
-/// Extracts ELF relocatable kernel modules and named payloads embedded in libksud.so.
-/// <para>从 libksud.so 中提取内嵌的 ELF 可重定位内核模块与命名负载。</para>
-/// </summary>
 internal static class KernelSuEmbeddedExtractor
 {
     /// <summary>Extracts the verified kernel module matching one KMI from the embedded asset store of a libksud-style library.

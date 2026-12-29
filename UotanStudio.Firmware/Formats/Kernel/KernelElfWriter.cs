@@ -24,10 +24,6 @@ public enum KernelElfMachine : ushort
     RiscV = 243
 }
 
-/// <summary>
-/// Options controlling raw-kernel ELF64 generation.
-/// <para>控制原始内核 ELF64 生成的选项。</para>
-/// </summary>
 internal sealed record KernelElfOptions
 {
     /// <summary>

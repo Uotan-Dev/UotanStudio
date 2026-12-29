@@ -5,10 +5,6 @@ using UotanStudio.FileSystem.Erofs.Models.Inodes;
 
 namespace UotanStudio.FileSystem.Erofs.Planner;
 
-/// <summary>
-/// Kind of data stored in a compressed inode's inline tail (<c>EROFS_IDATA_TYPE_*</c>).
-/// <para>压缩 inode 内联尾部存放的数据种类（<c>EROFS_IDATA_TYPE_*</c>）。</para>
-/// </summary>
 internal enum ErofsCompressIdataType
 {
     /// <summary>Uncompressed bytes stored verbatim (<c>EROFS_IDATA_TYPE_RAW</c>).
@@ -25,369 +21,169 @@ internal enum ErofsCompressIdataType
     CompressedEndOf2B = 2,
 }
 
-/// <summary>
-/// One logical extent of a compressed inode plus the list node kept beside it.
-/// <see cref="Length"/> is the decoded length, <see cref="Plen"/> the accepted physical length (zero for a fragment
-/// reference) and <see cref="Pstart"/> the first physical byte of the frame.
-/// <para>压缩 inode 的一个逻辑 extent加上并列保存的链表节点。
-/// <see cref="Length"/> 是解码长度，<see cref="Plen"/> 是已接受的物理长度（fragment 引用为零），
-/// <see cref="Pstart"/> 是帧的首个物理字节。</para>
-/// </summary>
 internal sealed class ErofsInMemExtent
 {
-    /// <summary>Decoded length in bytes. <para>以字节计的解码长度。</para></summary>
     internal int Length { get; set; }
 
-    /// <summary>Accepted physical length in bytes, already rounded for block storage.
-    /// <para>已按块存储取整的接受物理长度，以字节计。</para></summary>
     internal int Plen { get; set; }
 
-    /// <summary>Whether the extent stores its payload verbatim.
-    /// <para>该 extent 是否原样存放负载。</para></summary>
     internal bool Raw { get; set; }
 
-    /// <summary>Whether the extent refers to part of an earlier pcluster.
-    /// <para>该 extent 是否引用较早 pcluster 的一部分。</para></summary>
     internal bool Partial { get; set; }
 
-    /// <summary>Whether the payload lives in the inode's inline tail.
-    /// <para>负载是否位于 inode 的内联尾部。</para></summary>
     internal bool Inlined { get; set; }
 
-    /// <summary>First physical byte position of the extent.
-    /// <para>该 extent 的首个物理字节位置。</para></summary>
     internal ulong Pstart { get; set; }
 
-    /// <summary>On-disk algorithm id that encoded this extent's compressed frame, or the inode's primary algorithm
-    /// for a raw or fragment extent. <para>编码该 extent 压缩帧的磁盘算法 id；原样或 fragment extent 取 inode 的主算法。</para></summary>
     internal byte AlgorithmFormat { get; set; }
 }
 
-/// <summary>
-/// Build switches of the compression planner: the subset of plus the feature switches
-/// that decide pcluster geometry, index form and inline-tail policy.
-/// <para>压缩规划器的构建开关： 的子集，加上决定 pcluster 几何、索引形态与内联尾部策略的
-/// 特性开关。</para>
-/// </summary>
 internal sealed class ErofsCompressOptions
 {
-    /// <summary>Largest pcluster the image may hold, in blocks.
-    /// <para>镜像可持有的最大 pcluster 块数。</para></summary>
     internal int PclusterBlocksMax { get; init; } = 1;
 
-    /// <summary>Pcluster size every file starts with, in blocks.
-    /// <para>每个文件起始使用的 pcluster 块数。</para></summary>
     internal int PclusterBlocksDefault { get; init; } = 1;
 
-    /// <summary>Largest encoded extent in bytes, or zero for <c>EROFS_COMPRESSED_EXTENT_UNSPECIFIED</c>
-    ///. <para>最大编码 extent 字节数；零表示
-    /// <c>EROFS_COMPRESSED_EXTENT_UNSPECIFIED</c>。</para></summary>
     internal int MaxCompressedExtentSize { get; init; }
 
-    /// <summary>Whether the full 8-byte index form is forced.
-    /// <para>是否强制使用完整 8 字节索引形态。</para></summary>
     internal bool NoZCompact { get; init; }
 
-    /// <summary>Whether the final compressed cluster may be stored beside the inode record
-    ///. <para>最后一个压缩簇是否可存放在 inode 记录旁
-    ///。</para></summary>
     internal bool Ztailpacking { get; init; }
 
-    /// <summary>Whether regular files go through this module at all.
-    /// <para>常规文件是否经过本模块。</para></summary>
     internal bool CompressFiles { get; init; }
 
-    /// <summary>Whether directory payloads go through this module.
-    /// <para>目录负载是否经过本模块。</para></summary>
     internal bool CompressDirectories { get; init; }
 
-    /// <summary>Whether whole-file fragments are enabled.
-    /// <para>是否启用整文件 fragment。</para></summary>
     internal bool Fragments { get; init; }
 
-    /// <summary>Whether a file smaller than one block is packed whole.
-    /// <para>不足一块的文件是否整份打包。</para></summary>
     internal bool AllFragments { get; init; }
 
-    /// <summary>Whether encoded pclusters are deduplicated.
-    /// <para>是否对编码后的 pcluster 去重。</para></summary>
     internal bool DedupePclusters { get; init; }
 
-    /// <summary>Pcluster size of the packed inode in blocks; zero takes
-    /// <see cref="PclusterBlocksDefault"/>. <para>packed inode 的 pcluster 块数
-    ///；零表示取 <see cref="PclusterBlocksDefault"/>。</para></summary>
     internal int PclusterBlocksPacked { get; init; }
 
-    /// <summary>Whether a tail fragment is reused when an earlier one ends with the same bytes
-    ///.
-    /// <para>较早 fragment 的尾部字节相同时是否复用（，
-    /// 其默认值保持复用开启）。</para></summary>
     internal bool FragmentDedupe { get; init; } = true;
 
-    /// <summary>Compiled per-file compression hints.
-    /// <para>已编译的逐文件压缩提示。</para></summary>
     internal ErofsCompressHintTable Hints { get; init; } = ErofsCompressHintTable.Empty;
 
-    /// <summary>Host directory the image is built from, which is the prefix a node's host
-    /// path is stripped of before a hint rule is matched.
-    /// <para>镜像的宿主源目录：命中提示规则之前先剥掉节点宿主路径的这个前缀
-    ///。</para></summary>
     internal string SourceRoot { get; init; } = string.Empty;
 }
 
-/// <summary>
-/// Mutable per-inode compression fields: the data layout, the advise word, the logical cluster bits, the
-/// inline tail, the extent metadata size and the compressed block count.
-/// <para>逐 inode 的可变压缩字段：数据布局、advise 字、逻辑簇位数、内联尾部、extent 元数据尺寸与压缩块数。</para>
-/// </summary>
 internal sealed class ErofsCompressInodeState
 {
-    /// <summary>Uncompressed payload length.
-    /// <para>未压缩负载长度。</para></summary>
     internal ulong Size { get; set; }
 
-    /// <summary>Bytes moved into the packed inode, always zero here.
-    /// <para>搬进 packed inode 的字节数，此处恒为零。</para></summary>
     internal ulong FragmentSize { get; set; }
 
-    /// <summary>Packed-inode offset of the fragment.
-    /// <para>fragment 在 packed inode 中的偏移。</para></summary>
     internal ulong FragmentOff { get; set; }
 
-    /// <summary>The recorded fragment item, or <see langword="null"/> without one.
-    /// <para>已登记的 fragment 条目；没有条目时为 <see langword="null"/>。</para></summary>
     internal ErofsFragmentItem? Fragment { get; set; }
 
-    /// <summary>Width of the inode record.
-    /// <para>inode 记录宽度。</para></summary>
     internal int InodeIsize { get; set; }
 
-    /// <summary>Inline xattr body size.
-    /// <para>内联 xattr 体尺寸。</para></summary>
     internal int XattrIsize { get; set; }
 
-    /// <summary>On-disk data layout.
-    /// <para>盘上数据布局。</para></summary>
     internal ErofsDataLayout DataLayout { get; set; }
 
-    /// <summary>Compression advise word.
-    /// <para>压缩 advise 字。</para></summary>
     internal ushort Advise { get; set; }
 
-    /// <summary>Logical cluster size as a bit shift.
-    /// <para>以位移表示的逻辑簇大小。</para></summary>
     internal byte LclusterBits { get; set; }
 
-    /// <summary>Inline tail bytes. <para>内联尾部字节。</para></summary>
     internal byte[]? Idata { get; set; }
 
-    /// <summary>Inline tail length.
-    /// <para>内联尾部长度。</para></summary>
     internal int IdataSize { get; set; }
 
-    /// <summary>Kind of bytes in the inline tail.
-    /// <para>内联尾部中的字节种类。</para></summary>
     internal ErofsCompressIdataType IdataType { get; set; }
 
-    /// <summary>Primary on-disk algorithm id.
-    /// <para>主磁盘算法 id。</para></summary>
     internal byte AlgorithmHead1 { get; set; }
 
-    /// <summary>Secondary on-disk algorithm id.
-    /// <para>次磁盘算法 id。</para></summary>
     internal byte AlgorithmHead2 { get; set; }
 
-    /// <summary>Bytes of compression metadata behind the record.
-    /// <para>记录之后的压缩元数据字节数。</para></summary>
     internal int ExtentIsize { get; set; }
 
-    /// <summary>Compressed block count the record advertises.
-    /// <para>记录声明的压缩块数。</para></summary>
     internal ulong CompressedBlocks { get; set; }
 
-    /// <summary>Number of extent index rows.
-    /// <para>extent 索引行数量。</para></summary>
     internal ulong ZExtents { get; set; }
 }
 
-/// <summary>
-/// One inode's compression context: the per-file switches the preparation step
-/// resolves, the accumulated extent list and the host file the segment loop reads.
-/// <para>单个 inode 的压缩上下文：准备步骤解析的逐文件开关、累积的 extent
-/// 链表，以及段循环读取的宿主文件。</para>
-/// </summary>
 internal sealed class ErofsCompressedFilePlan
 {
-    /// <summary>Inode the plan belongs to.
-    /// <para>本计划所属的 inode。</para></summary>
     internal ErofsInode Inode { get; init; } = null!;
 
-    /// <summary>Caller-configured compression switches.
-    /// <para>调用方配置的压缩开关。</para></summary>
     internal ErofsCompressOptions Options { get; init; } = null!;
 
-    /// <summary>Configured algorithm and encoder.
-    /// <para>已配置的算法与编码器。</para></summary>
     internal ErofsPclusterCompressor Compressor { get; init; } = null!;
 
-    /// <summary>Largest encoded extent in bytes.
-    /// <para>最大编码 extent 字节数。</para></summary>
     internal int MaxCompressedExtentSize { get; set; }
 
-    /// <summary>Whether frames are laid out at unaligned physical positions.
-    /// <para>帧是否按非对齐物理位置布局。</para></summary>
     internal bool DataUnaligned { get; set; }
 
-    /// <summary>Per-file compression fields (<c>inode</c> fields). <para>逐文件压缩字段（<c>inode</c> 字段）。</para></summary>
     internal ErofsCompressInodeState State { get; } = new();
 
-    /// <summary>Extents committed so far.
-    /// <para>已提交的 extent。</para></summary>
     internal List<ErofsInMemExtent> Extents { get; } = [];
 
-    /// <summary>Number of segments this file is split into: one for the serialized writer
-    /// and <c>ceil((i_size - fragment_size) / 16 MiB)</c> for the multi-threaded writer.
-    /// <para>该文件被切分的段数：串行写出方为一段，多线程写出方为
-    /// <c>ceil((i_size - fragment_size) / 16 MiB)</c> 段。</para></summary>
     internal int SegmentCount { get; set; }
 
-    /// <summary>Packed-inode slot of the file, or <c>~0</c> without fragments.
-    /// <para>文件的 packed inode 槽位；无 fragment 时为 <c>~0</c>。</para></summary>
     internal uint FragmentSlot { get; set; } = uint.MaxValue;
 
-    /// <summary>Whether a deduplicated fragment is being corrected.
-    /// <para>是否正在修正去重后的 fragment。</para></summary>
     internal bool FixDedupedFragment { get; set; }
 
-    /// <summary>Whether a fragment was emitted.
-    /// <para>是否已发出 fragment。</para></summary>
     internal bool FragmentEmitted { get; set; }
 
-    /// <summary>Whether any extent was deduplicated, which forbids the compacted form.
-    /// <para>是否有 extent 被去重，它禁止紧凑形态。</para></summary>
     internal bool Deduplicated { get; set; }
 
-    /// <summary>Uncompressed copy of the final inline tail to restore when the frame cannot be kept
-    ///. <para>帧无法保留时用于还原的未压缩尾部副本。</para></summary>
     internal byte[]? EndOfFileRawTail { get; set; }
 
-    /// <summary>Length of <see cref="EndOfFileRawTail"/>.
-    /// <para><see cref="EndOfFileRawTail"/> 的长度。</para></summary>
     internal int EndOfFileRawTailSize { get; set; }
 
-    /// <summary>Host file the segment loop reads, or <see langword="null"/> for the packed inode,
-    /// whose payload is the staged packed data. <para>段循环读取的宿主文件；packed inode 为
-    /// <see langword="null"/>，其负载是暂存的 packed 数据。</para></summary>
     internal Stream? Source { get; set; }
 
-    /// <summary>Random-access source the fragment matcher and packer read ( plus
-    ///). <para>fragment 匹配器与打包器读取的随机访问源（ 加
-    ///）。</para></summary>
     internal IErofsFragmentSource? FragmentSource { get; set; }
 
-    /// <summary>Whether this plan belongs to the synthetic packed inode, which is
-    /// never a fragment source itself and uses the packed pcluster size.
-    /// <para>本计划是否属于合成的 packed inode；它自身绝不是 fragment 来源，并使用
-    /// packed pcluster 尺寸。</para></summary>
     internal bool IsPackedInode { get; init; }
 
-    /// <summary>Whether this plan belongs to the synthetic metabox container, which
-    /// is never a fragment source and uses its own pcluster size. <para>本计划是否属于合成的 metabox 容器
-    ///；它自身绝不是 fragment 来源，并使用自己的 pcluster 尺寸。</para></summary>
     internal bool IsMetaboxInode { get; init; }
 
-    /// <summary>Pcluster size this plan uses in blocks, or zero for the
-    /// build's default. <para>本计划使用的 pcluster 块数；为零表示取本次构建的
-    /// 默认值。</para></summary>
     internal int PclusterBlocksOverride { get; init; }
 
-    /// <summary>Pcluster size in blocks a compress hint selected for this file, or zero when no rule matched and
-    /// the build default applies.
-    /// <para>压缩提示为本文件选定的 pcluster 块数；没有规则命中而为零时使用本次构建的默认值
-    ///。</para></summary>
     internal int HintPclusterBlocks { get; init; }
 
-    /// <summary>Base file offset the payload starts at.
-    /// <para>负载起始的基准文件偏移。</para></summary>
     internal long FilePosition { get; set; }
 
-    /// <summary>Head reserving the data blocks this file's frames live in.
-    /// <para>预留该文件各帧所在数据块的缓冲头。</para></summary>
     internal ErofsBufferHead? DataHead { get; set; }
 }
 
-/// <summary>
-/// One compression segment: the sliding queue the file is read into, the
-/// destination buffer the encoder writes into, the pcluster window and the extents the segment commits.
-/// <para>单个压缩段：文件读入的滑动队列、编码器写入的目标缓冲、
-/// pcluster 窗口以及该段提交的 extent。</para>
-/// </summary>
 internal sealed class ErofsCompressSegment
 {
-    /// <summary>File whose payload this segment compresses.
-    /// <para>本段压缩其负载的文件。</para></summary>
     internal ErofsCompressedFilePlan Plan { get; init; } = null!;
 
-    /// <summary>Read queue shared by every segment.
-    /// <para>所有段共用的读队列。</para></summary>
     internal byte[] Queue { get; init; } = null!;
 
-    /// <summary>Destination buffer holding the zero-padding area and the encoded frame.
-    /// <para>存放零填充区与编码帧的目标缓冲。</para></summary>
     internal byte[] DestBuffer { get; init; } = null!;
 
-    /// <summary>Bytes still to read from the file.
-    /// <para>仍需从文件读取的字节数。</para></summary>
     internal ulong Remaining { get; set; }
 
-    /// <summary>First unprocessed byte in the queue.
-    /// <para>队列中首个未处理字节。</para></summary>
     internal int Head { get; set; }
 
-    /// <summary>End of the bytes read into the queue.
-    /// <para>已读入队列字节的末尾。</para></summary>
     internal int Tail { get; set; }
 
-    /// <summary>Current pcluster size in bytes.
-    /// <para>当前 pcluster 字节数。</para></summary>
     internal int Pclustersize { get; set; }
 
-    /// <summary>Next free physical byte position.
-    /// <para>下一个空闲物理字节位置。</para></summary>
     internal ulong Pstart { get; set; }
 
-    /// <summary>Bytes of this segment already staged.
-    /// <para>本段已暂存的字节数。</para></summary>
     internal ulong Poff { get; set; }
 
-    /// <summary>Logical offset where the pending head lcluster starts.
-    /// <para>待定头逻辑簇起点的逻辑偏移。</para></summary>
     internal int ClusterOfs { get; set; }
 
-    /// <summary>Index of this segment.
-    /// <para>本段的序号。</para></summary>
     internal int SegmentIndex { get; set; }
 
-    /// <summary>Extents committed by this segment.
-    /// <para>本段提交的 extent。</para></summary>
     internal List<ErofsInMemExtent> Extents { get; } = [];
 
-    /// <summary>The extent whose trailing non-head rows are still open.
-    /// <para>尾部 non-head 行仍未闭合的 extent。</para></summary>
     internal ErofsInMemExtent? Pivot { get; set; }
 
-    /// <summary>Buffer the frames are staged in before they reach the image, or
-    /// <see langword="null"/> when every frame is written straight to its final position.
-    /// <para>各帧在写入镜像之前暂存的缓冲区；为 <see langword="null"/> 时每个帧都直接写到
-    /// 最终位置。</para></summary>
     internal byte[]? MemBuffer { get; set; }
 }
 
-/// <summary>
-/// Seam through which the inode module obtains the compression metadata bytes it reserved behind a record
-///. <para>inode 模块据此取得它已在记录之后预留的压缩
-/// 元数据字节。</para>
-/// </summary>
 internal interface IErofsPlannerCompressMetaSource
 {
     /// <summary>Copies the compression metadata of one inode into its reserved slot.
@@ -401,49 +197,18 @@ internal interface IErofsPlannerCompressMetaSource
     int CopyCompressMeta(ErofsPlanContext context, ErofsInode inode, System.Span<byte> destination);
 }
 
-/// <summary>
-/// The compression planner: it plans and indexes compressed files and writes the compression configuration records.
-/// The frames themselves are produced by the configured compressor; every decision that fixes the on-disk structure
-/// (pcluster split, accepted lengths, index form, block accounting) is taken here.
-/// <para>压缩规划器：规划并索引压缩文件，并写出压缩配置记录。帧本身由已配置的压缩器产生；所有决定盘上结构的判断
-/// （pcluster 切分、接受长度、索引形态、块计数）都在这里作出。</para>
-/// </summary>
-/// <remarks>
-/// <para>Fragments are planned through <see cref="ErofsFragmentPlanner"/>, whose staged packed data becomes the
-/// synthetic packed inode after the whole tree was walked. Encoded-pcluster reuse and the
-/// cross-file reuse of encoded extents a fragment build performs are both decided here, and both forbid the compacted
-/// index form.</para>
-/// <para>fragment 经 <see cref="ErofsFragmentPlanner"/> 规划，其暂存的 packed 数据在整棵树遍历之后成为合成的 packed
-/// inode。编码后 pcluster 复用与 fragment 构建的跨文件编码 extent 复用都在这里决定，
-/// 二者都禁止紧凑索引形态。</para>
-/// </remarks>
 internal sealed class ErofsCompressPlanner : IErofsPlannerCompressMetaSource
 {
-    /// <summary>The compressed plan was not profitable, so the caller writes the payload uncompressed instead
-    /// (<c>EROFS_RETVAL_FALLBACK</c>).
-    /// <para>压缩方案不划算，调用方改为未压缩写出负载（<c>EROFS_RETVAL_FALLBACK</c>）。</para></summary>
     internal const int Fallback = 4095;
 
-    /// <summary>Soft ceiling of the read queue before it is compacted (<c>EROFS_CONFIG_COMPR_MAX_SZ</c>).
-    /// <para>压缩前读队列的软上限（<c>EROFS_CONFIG_COMPR_MAX_SZ</c>）。</para></summary>
     private const int ConfigCompressMaxSize = 4000 * 1024;
 
-    /// <summary>Capacity of the read queue (<c>Z_EROFS_COMPR_QUEUE_SZ</c>).
-    /// <para>读队列容量（<c>Z_EROFS_COMPR_QUEUE_SZ</c>）。</para></summary>
     private const int QueueSize = ConfigCompressMaxSize * 2;
 
-    /// <summary>Largest encoded pcluster the format names (<c>Z_EROFS_PCLUSTER_MAX_SIZE</c>).
-    /// <para>格式能够表明的最大编码 pcluster（<c>Z_EROFS_PCLUSTER_MAX_SIZE</c>）。</para></summary>
     private const int PclusterMaxSize = 1024 * 1024;
 
-    /// <summary>File bytes one compression segment covers: the
-    /// multi-threaded writer slices every compressed file into 16 MiB segments.
-    /// <para>单个压缩段覆盖的文件字节数：多线程写出方把每个
-    /// 压缩文件切成 16 MiB 段。</para></summary>
     private const int SegmentSize = 16 * 1024 * 1024;
 
-    /// <summary>Size of the encoder destination buffer (<c>Z_EROFS_DESTBUF_SZ</c>).
-    /// <para>编码器目标缓冲尺寸（<c>Z_EROFS_DESTBUF_SZ</c>）。</para></summary>
     private const int DestBufferSize = PclusterMaxSize + (2 * ErofsLayoutConstants.MaxBlockSize);
 
     private readonly ErofsPlanContext _context;
@@ -456,10 +221,6 @@ internal sealed class ErofsCompressPlanner : IErofsPlannerCompressMetaSource
     private readonly ErofsFragmentPlanner? _fragments;
     private readonly ErofsDedupeTable? _dedupe;
 
-    /// <summary>Placeholder pivot the segment starts with: the first encoded
-    /// extent of a file still gets its dedupe lookup, but nothing is committed for the placeholder itself.
-    /// <para>段起始使用的占位 pivot：文件的首个编码 extent 仍获得去重查找，
-    /// 但占位本身不提交任何内容。</para></summary>
     private static readonly ErofsInMemExtent DummyPivot = new() { Length = 0 };
 
     private byte[]? _queue;
@@ -497,21 +258,13 @@ internal sealed class ErofsCompressPlanner : IErofsPlannerCompressMetaSource
         }
     }
 
-    /// <summary>Incompat bits this build raised so far.
-    /// <para>本次构建至今置起的 incompat 位。</para></summary>
     internal uint FeatureIncompat { get; private set; }
 
-    /// <summary>Algorithms the image declares.
-    /// <para>镜像声明的算法。</para></summary>
     internal ushort AvailableComprAlgorithms => (ushort)((1 << _compressor.AlgorithmId)
         | (_secondaryCompressor is null ? 0 : 1 << _secondaryCompressor.AlgorithmId));
 
-    /// <summary>Match distance LZ4 records; only meaningful for an LZ4-only image.
-    /// <para>LZ4 记录的匹配距离；仅对只含 LZ4 的镜像有意义。</para></summary>
     internal ushort Lz4MaxDistance => (ushort)ErofsLz4PclusterCompressor.MaximumDistance;
 
-    /// <summary>Bytes of the image that deduplication saved.
-    /// <para>去重为镜像节省的字节数。</para></summary>
     internal ulong SavedByDeduplication { get; private set; }
 
     /// <summary>Raises the feature bits decides before any inode is planned.
@@ -567,14 +320,8 @@ internal sealed class ErofsCompressPlanner : IErofsPlannerCompressMetaSource
     /// 特性同值）。</para></summary>
     internal void MarkDedupe() => FeatureIncompat |= ErofsSuperblock.IncompatDedupe;
 
-    /// <summary>Nid of the packed inode, zero when no packed inode was written.
-    /// <para>packed inode 的 nid；未写出 packed inode 时为零。</para></summary>
     internal ulong PackedNid { get; private set; }
 
-    /// <summary>Staged packed data of this build, or <see langword="null"/> when the
-    /// build has neither fragments nor compressed directories. It is where the long-prefix table enters the packed
-    /// inode. <para>本次构建暂存的 packed 数据；既无 fragments 也无压缩目录时为
-    /// <see langword="null"/>。长前缀表正是由此进入 packed inode。</para></summary>
     internal ErofsPackedInode? PackedInode => _packed;
 
     /// <summary>Writes the compression configuration records behind the superblock
@@ -2126,16 +1873,6 @@ internal sealed class ErofsCompressPlanner : IErofsPlannerCompressMetaSource
     /// <para>镜像是否声明 lz4 0padding。</para></summary>
     private bool HasLz4ZeroPadding() => (FeatureIncompat & ErofsSuperblock.IncompatLz4_0Padding) != 0;
 
-    /// <summary>Byte geometry the index writer needs. <para>索引写出方所需的字节几何。</para></summary>
-    /// <remarks>
-    /// <para> tests the incompat bit itself, and
-    /// <c>Z_EROFS_FEATURE_INCOMPAT_BIG_PCLUSTER</c> shares its value with <c>COMPR_CFGS</c>: any non-LZ4
-    /// algorithm therefore reports the big-pcluster advise bits on every compressed inode even when the pcluster
-    /// is one block wide.</para>
-    /// <para> 直接测试该 incompat 位，而 <c>Z_EROFS_FEATURE_INCOMPAT_BIG_PCLUSTER</c>
-    /// 与 <c>COMPR_CFGS</c> 同值：因此任何非 LZ4 算法都会在每个压缩 inode 上报告 big-pcluster advise 位，即使
-    /// pcluster 只有一块宽。</para>
-    /// </remarks>
     private ErofsCompressGeometry Geometry
         => new(_context.BlockBits, _context.BlockSize, _context.Has48Bit,
             (FeatureIncompat & ErofsSuperblock.IncompatBigPcluster) != 0);
@@ -2446,13 +2183,6 @@ internal sealed class ErofsCompressPlanner : IErofsPlannerCompressMetaSource
     }
 }
 
-/// <summary>
-/// Seam through which the compression module obtains a directory's serialized payload so it can be packed as one
-/// fragment. The directory module owns the dentry
-/// ordering, so it is the only module that can produce these bytes.
-/// <para>压缩模块据此取得目录已序列化负载、从而把它打包成一段 fragment 的接缝（ 读取
-/// dirwriter 流）。目录模块拥有 dentry 排序，因此它是唯一能产出这些字节的模块。</para>
-/// </summary>
 internal interface IErofsDirectoryPayloadSource
 {
     /// <summary>Serializes a directory payload without allocating any data block.

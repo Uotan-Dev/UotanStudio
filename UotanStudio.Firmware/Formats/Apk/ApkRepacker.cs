@@ -11,10 +11,6 @@ using UotanStudio.Hash.Crc32Ieee;
 
 namespace UotanStudio.Firmware.Formats.Apk;
 
-/// <summary>
-/// Options controlling how a directory is repacked into an APK.
-/// <para>控制目录重打包为 APK 的选项。</para>
-/// </summary>
 internal sealed class ApkRepackOptions
 {
     /// <summary>
@@ -48,12 +44,6 @@ internal sealed class ApkRepackOptions
     public CompressionLevel CompressionLevel { get; set; } = CompressionLevel.Optimal;
 }
 
-/// <summary>
-/// Repacks an unpacked APK directory back into an installable APK: a streaming ZIP writer with
-/// entry alignment, deterministic entry ordering and atomic output commit.
-/// <para>把解包后的 APK 目录重建为可安装 APK：流式 ZIP 写入器，带条目对齐、
-/// 确定性条目顺序与输出原子提交。</para>
-/// </summary>
 internal static class ApkRepacker
 {
     private const uint LocalHeaderSignature = 0x04034b50;

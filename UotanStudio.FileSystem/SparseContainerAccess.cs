@@ -2,16 +2,6 @@ using UotanStudio.Core.Bridges;
 
 namespace UotanStudio.FileSystem;
 
-/// <summary>
-/// Single resolution point through which this bounded context reaches the sparse container utilities.
-/// Filesystem code reads raw images through a sparse container and publishes its own output inside one
-/// without referencing another context's concrete classes; the owning context registers the bridge
-/// implementation as part of its format handler, so resolution consults that star registry rather than a
-/// hard-coded type.
-/// <para>本限界上下文访问稀疏容器工具的唯一解析入口。文件系统代码在稀疏容器之上读取原始镜像，也把自己的
-/// 输出发布到稀疏容器内，而不引用另一个上下文的具体类；桥接实现由所属上下文作为其格式处理器的一部分注册，
-/// 因此解析只查询该注册表，而不是硬编码具体类型。</para>
-/// </summary>
 internal static class SparseContainerAccess
 {
     /// <summary>

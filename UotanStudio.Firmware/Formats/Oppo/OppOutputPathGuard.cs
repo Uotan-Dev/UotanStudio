@@ -2,10 +2,6 @@ using UotanStudio.Firmware.Formats.Oppo.Exceptions;
 
 namespace UotanStudio.Firmware.Formats.Oppo;
 
-/// <summary>
-/// Guards extracted entry paths so they cannot escape the requested output directory.
-/// <para>守护提取条目的输出路径，防止其逃逸出指定的输出目录。</para>
-/// </summary>
 internal static class OppOutputPathGuard
 {
     /// <summary>

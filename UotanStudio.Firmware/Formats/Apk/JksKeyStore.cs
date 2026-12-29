@@ -13,10 +13,6 @@ namespace UotanStudio.Firmware.Formats.Apk;
 /// <param name="Certificates">DER-encoded certificates, leaf first; a single-element list for tag-2 entries. <para>DER 编码证书，叶子在前；tag-2 条目为单元素列表。</para></param>
 public sealed record JksEntry(int Tag, string Alias, DateTimeOffset Creation, byte[]? ProtectedPrivateKey, IReadOnlyList<byte[]> Certificates);
 
-/// <summary>
-/// Reads JKS v1 keystores (magic 0xFEEDFEED), verifying the trailing integrity digest.
-/// <para>读取 JKS v1 密钥库（magic 0xFEEDFEED）并校验尾部完整性摘要。</para>
-/// </summary>
 internal static class JksKeyStoreReader
 {
     /// <summary>
@@ -230,7 +226,6 @@ internal static class JksKeyStoreReader
 /// </summary>
 public static class JksKeyStoreWriter
 {
-    /// <summary>JKS v1 magic shared by the writer and the reader's magic check. <para>JKS v1 魔数，供写出方与读取方的魔数校验共用。</para></summary>
     internal const int Magic = unchecked((int)0xFEEDFEED);
     private const int Version = 1;
     private const int PrivateKeyTag = 1;
@@ -397,11 +392,6 @@ public static class JksKeyStoreWriter
     }
 }
 
-/// <summary>
-/// Big-endian fixed-width writers used by <see cref="JksKeyStoreWriter"/> when framing JKS
-/// fields; kept file-local because no other type writes big-endian JKS fields.
-/// <para>供 <see cref="JksKeyStoreWriter"/> 写出 JKS 定宽大端字段；因没有其他类型写出大端 JKS 字段而保持文件局部。</para>
-/// </summary>
 file static class JksBigEndianWriterExtensions
 {
     extension(BinaryWriter writer)

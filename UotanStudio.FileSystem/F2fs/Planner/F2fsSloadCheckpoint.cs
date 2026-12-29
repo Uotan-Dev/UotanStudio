@@ -2,10 +2,6 @@ using System.Buffers.Binary;
 
 namespace UotanStudio.FileSystem.F2fs.Planner;
 
-/// <summary>
-/// Checkpoint, journal, SIT and curseg persistence of the tree-loading stage.
-/// <para>目录树装载阶段的 checkpoint、日志、SIT 与 curseg 持久化。</para>
-/// </summary>
 internal sealed partial class F2fsSloadState
 {
     private const int JournalBaseOffset = F2fsPlannerConstants.BlockSize - F2fsPlannerConstants.SummaryFooterSize - F2fsPlannerConstants.SummaryJournalSize;

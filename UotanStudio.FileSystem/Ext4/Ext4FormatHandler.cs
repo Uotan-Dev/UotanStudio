@@ -12,21 +12,8 @@ namespace UotanStudio.FileSystem.Ext4;
 /// </summary>
 public sealed class Ext4FormatHandler : IFormatHandler, IRepackMetadataProvider, IStreamUnpackableFormatHandler
 {
-    /// <summary>Metadata key carrying the free-block count of a packed image that has too little room left for read-write use.
-    /// <para>当打包出的镜像剩余空间不足以支撑读写使用时，记录其空闲块数的元数据键。</para></summary>
     private const string LowWriteHeadroomMetadataKey = "LowWriteHeadroomBlocks";
 
-    /// <summary>
-    /// Free-block floor below which a packed image is reported as short of write headroom. A freshly built image
-    /// reserves room for directory blocks, extent-tree growth and journal records before the first file lands, and
-    /// a default-capacity build routinely finishes with only a couple of dozen free blocks, where the mounted
-    /// filesystem already fails the very first creation with ENOSPC; 256 blocks (1 MiB at the default 4 KiB block
-    /// size, 64 KiB at the 1 KiB minimum) is the smallest margin that still covers a directory split plus a few extents.
-    /// <para>低于该空闲块数时，打包结果会被标记为写余量不足。新建镜像在第一个文件落地之前还要为目录块、extent
-    /// 树增长和日志记录留空间，而默认容量构建常常只剩几十个空闲块，此时挂载后第一次创建就会返回
-    /// ENOSPC；256 块（默认 4 KiB 块大小时为 1 MiB，1 KiB 最小块大小时为 64 KiB）是能覆盖一次目录分裂与若干
-    /// extent 的最小余量。</para>
-    /// </summary>
     private const ulong LowWriteHeadroomThresholdBlocks = 256;
 
     void IRepackMetadataProvider.ConfigureRepackMetadata(RepackMetadata metadata, string sourcePath, string outputDirectory)

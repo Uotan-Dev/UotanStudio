@@ -3,10 +3,6 @@ using UotanStudio.FileSystem.Metadata;
 
 namespace UotanStudio.FileSystem.Ext4;
 
-/// <summary>
-/// Creates host links and special nodes and applies POSIX attributes within the running host's capabilities.
-/// <para>在运行宿主的能力范围内创建宿主链接、特殊节点并应用 POSIX 属性。</para>
-/// </summary>
 internal static partial class Ext4HostRestore
 {
     internal const int TypeMask = 0xF000;

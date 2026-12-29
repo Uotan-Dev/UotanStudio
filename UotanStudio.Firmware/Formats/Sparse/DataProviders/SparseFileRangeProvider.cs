@@ -4,13 +4,6 @@ using UotanStudio.Firmware.Formats.Sparse.Models;
 
 namespace UotanStudio.Firmware.Formats.Sparse.DataProviders;
 
-/// <summary>
-/// Read-only window over the expanded (logical) byte range of a parsed sparse image. Bytes are
-/// produced by replaying the owner's chunk list, so holes between chunks and the tail of a
-/// <c>DONT_CARE</c> region read as zeros without ever materialising the whole image.
-/// <para>已解析稀疏镜像展开后（逻辑）字节范围的只读窗口。字节通过重放所有者的数据块列表生成，
-/// 因此数据块之间的空隙与 <c>DONT_CARE</c> 区域的尾部都会按零读取，而不会把整张镜像实体化。</para>
-/// </summary>
 internal sealed class SparseFileRangeProvider : ISparseDataProvider
 {
     private readonly SparseFile _owner;

@@ -32,15 +32,6 @@ public sealed record HarmonySuperExtractionResult(IReadOnlyList<string> Extracte
 public sealed record HarmonyMetadataRegenerationResult(int FileContextPrefixed, int FileContextDropped,
     IReadOnlyList<string> MetacharacterWarnings, int FsConfigPrefixed, int FsConfigDropped);
 
-/// <summary>
-/// Host-side building blocks for HarmonyOS-style conversion at the file level: named logical partitions are
-/// read from a super image through the LP surface, a provided init/libfs_mgr file set is staged into an
-/// extracted system directory tree, and mergeable filesystem metadata is regenerated through the rebase
-/// helpers. No device, virtualization, or end-to-end ROM claim is made by any primitive.
-/// <para>HarmonyOS 风格转换在文件层面的主机侧构件：通过 LP 读取面从 super 镜像读取命名逻辑分区，
-/// 把给定的 init/libfs_mgr 文件集注入已解包的 system 目录树，并经改基辅助函数重新生成可合并的文件系统元数据。
-/// 任何原语都不宣称支持设备、虚拟化或端到端 ROM 转换。</para>
-/// </summary>
 internal sealed class HarmonyUpdateAppPrimitives
 {
     private const int MaximumRequestedPartitions = 64;

@@ -3,10 +3,6 @@ using System.Text;
 
 namespace UotanStudio.FileSystem.Metadata;
 
-/// <summary>
-/// Raised when a file-contexts pattern uses syntax whose byte-mode meaning the translator cannot preserve.
-/// <para>当 file_contexts 模式使用了翻译器无法保持其字节模式语义的语法时引发。</para>
-/// </summary>
 internal sealed class SelinuxRegexTranslationException : Exception
 {
     /// <summary>Initializes a new exception. <para>初始化新异常。</para></summary>
@@ -16,16 +12,6 @@ internal sealed class SelinuxRegexTranslationException : Exception
     }
 }
 
-/// <summary>
-/// Translates one byte-mode file-contexts pattern into a .NET regular expression whose Latin-1 subject preserves
-/// byte semantics. The anchored form applies the <c>^pattern$</c> wrapper and interprets the pattern in singleline
-/// byte mode (no UTF, no caseless, no multiline, no UCP), so every literal, class, shorthand and anchor is lowered
-/// to explicit byte semantics here and the produced expression is compiled without any .NET regex option that could
-/// change those semantics.
-/// <para>把一条字节模式 file_contexts 模式翻译为 .NET 正则，其 Latin-1 主体保持字节语义。锚定形式套用
-/// <c>^pattern$</c> 包装并以单行字节模式解释模式（无 UTF、无忽略大小写、无多行、无 UCP），因此这里把每个字面量、
-/// 字符类、简写与锚点都降为显式字节语义，产物编译时不使用任何会改变这些语义的 .NET 正则选项。</para>
-/// </summary>
 internal static class SelinuxRegexTranslator
 {
     /// <summary>

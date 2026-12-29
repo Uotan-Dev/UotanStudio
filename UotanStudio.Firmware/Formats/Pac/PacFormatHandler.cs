@@ -3,13 +3,6 @@ using UotanStudio.Core.Repacking;
 
 namespace UotanStudio.Firmware.Formats.Pac;
 
-/// <summary>
-/// Handles SPRD/UNISOC PAC firmware packages for metadata reading, extraction and packing through
-/// <see cref="PacBuilder"/>; the packed output is a canonical unsigned PAC rather than a byte-for-byte
-/// reproduction of the OEM package.
-/// <para>处理 SPRD/UNISOC PAC 固件包的元数据读取、解包与经 <see cref="PacBuilder"/> 的打包；
-/// 打包产出的是规范的无签名 PAC，而不是 OEM 原包的逐字节复现。</para>
-/// </summary>
 internal sealed class PacFormatHandler : IFormatHandler, IRepackMetadataProvider
 {
     void IRepackMetadataProvider.ConfigureRepackMetadata(RepackMetadata metadata, string sourcePath, string outputDirectory)

@@ -3,8 +3,6 @@ using UotanStudio.Core.Repacking;
 
 namespace UotanStudio.Firmware.Formats.Dz;
 
-/// <summary>Reads and extracts LG DZ/KDZ firmware containers through the shared format-handler contract.
-/// <para>通过共享格式处理器契约读取并提取 LG DZ/KDZ 固件容器。</para></summary>
 internal sealed partial class DzFormatHandler : IFormatHandler, IRepackMetadataProvider
 {
     /// <summary>The display name reported for this handler.

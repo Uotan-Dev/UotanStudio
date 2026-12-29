@@ -2,10 +2,6 @@ using UotanStudio.Core;
 
 namespace UotanStudio.Firmware.Formats.Mpk;
 
-/// <summary>
-/// Detection, metadata reading and unpacking entry point for Meizu MPK packages.
-/// <para>Meizu MPK 包的检测、元数据读取与解包入口。</para>
-/// </summary>
 internal sealed class MpkFormatHandler : IReadonlyFormatHandler
 {
     /// <summary>Display name of the MPK package format.

@@ -5,11 +5,6 @@ using UotanStudio.Firmware.Formats.Oppo.Exceptions;
 
 namespace UotanStudio.Firmware.Formats.Oppo.Crypto;
 
-/// <summary>
-/// Validated header of an OZip file: the 12-byte <c>OPPOENCRYPT!</c> magic plus the decimal encrypted
-/// data size stored in the 16-byte field at offset <c>0x10</c>.
-/// <para>OZip 文件的已校验头部：12 字节的 <c>OPPOENCRYPT!</c> 魔数，加上偏移 <c>0x10</c> 处 16 字节字段中的十进制加密数据大小。</para>
-/// </summary>
 internal sealed class OzipHeader
 {
     internal static readonly byte[] MagicBytes =

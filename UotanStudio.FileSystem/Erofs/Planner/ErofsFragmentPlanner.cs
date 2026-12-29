@@ -5,19 +5,6 @@ using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.FileSystem.Erofs.Planner;
 
-/// <summary>
-/// The fragment planner: it owns the staged packed data and two dedupe tables, and it decides which file tails and
-/// sub-block files are packed, which encoded pclusters and extents are reused, and how a fragment is committed.
-/// Every buffer allocation stays with the module that calls it.
-/// <para>fragment 规划器：它拥有暂存的 packed 数据与两张去重表，决定哪些文件尾部与不足一块的文件被打包、
-/// 哪些编码后的 pcluster 与 extent 被复用，以及 fragment 如何提交。所有缓冲分配仍归调用它的模块所有。</para>
-/// </summary>
-/// <remarks>
-/// <para>Fragment buckets are not locked: one file is prepared, compressed and committed before the next one starts,
-/// so the observable order is that of a single directory-walk worker.</para>
-/// <para>fragment 桶不加锁：一个文件被准备、压缩并提交之后才开始下一个，因此可观测的顺序等同于单一目录遍历
-/// 工作者所产生的顺序。</para>
-/// </remarks>
 internal sealed class ErofsFragmentPlanner
 {
     private readonly ErofsPackedInode _packed;
@@ -38,12 +25,8 @@ internal sealed class ErofsFragmentPlanner
         }
     }
 
-    /// <summary>Staged packed data this planner fills.
-    /// <para>本规划器填充的暂存 packed 数据。</para></summary>
     internal ErofsPackedInode Packed => _packed;
 
-    /// <summary>The encoded extent table, or <see langword="null"/> when fragment builds are not enabled.
-    /// <para>编码 extent 表；未启用 fragment 构建时为 <see langword="null"/>。</para></summary>
     internal ErofsDedupeExtTable? DedupeExt => _dedupeExt;
 
     /// <summary>Computes the tail hash of one file.
@@ -359,62 +342,29 @@ internal sealed class ErofsFragmentPlanner
         return ErofsPlannerStatus.Success;
     }
 }
-/// <summary>
-/// One inserted encoded pcluster: the rolling hash, the two prefix hashes the matcher compares, the physical
-/// address the frame was written to and the bytes after the window.
-/// <para>一条已插入的编码 pcluster：滚动哈希、匹配器比较的两种前缀哈希、该帧写入的物理地址，以及窗口之后的字节。</para>
-/// </summary>
 internal sealed class ErofsDedupeItem
 {
-    /// <summary>Rolling hash of the first window. <para>首个窗口的滚动哈希。</para></summary>
     internal long Hash { get; set; }
 
-    /// <summary>SHA-256 of the first window (<c>prefix_sha256</c>).
-    /// <para>首个窗口的 SHA-256（<c>prefix_sha256</c>）。</para></summary>
     internal byte[] PrefixSha256 { get; set; } = new byte[32];
 
-    /// <summary>xxHash64 of the first window (<c>prefix_xxh64</c>).
-    /// <para>首个窗口的 xxHash64（<c>prefix_xxh64</c>）。</para></summary>
     internal ulong PrefixXxh64 { get; set; }
 
-    /// <summary>Physical address of the frame (<c>pstart</c>). <para>该帧的物理地址（<c>pstart</c>）。</para></summary>
     internal long Pstart { get; set; }
 
-    /// <summary>Physical length of the frame (<c>plen</c>). <para>该帧的物理长度（<c>plen</c>）。</para></summary>
     internal int Plen { get; set; }
 
-    /// <summary>Decoded length the frame covered (<c>original_length</c>).
-    /// <para>该帧覆盖的解码长度（<c>original_length</c>）。</para></summary>
     internal int OriginalLength { get; set; }
 
-    /// <summary>Whether the frame refers to part of an earlier pcluster (<c>partial</c>).
-    /// <para>该帧是否引用较早 pcluster 的一部分（<c>partial</c>）。</para></summary>
     internal bool Partial { get; set; }
 
-    /// <summary>Whether the frame stores its payload verbatim (<c>raw</c>).
-    /// <para>该帧是否原样存放负载（<c>raw</c>）。</para></summary>
     internal bool Raw { get; set; }
 
-    /// <summary>Bytes after the first window (<c>extra_data[]</c>).
-    /// <para>首个窗口之后的字节（<c>extra_data[]</c>）。</para></summary>
     internal byte[] ExtraData { get; set; } = [];
 
-    /// <summary>Next item inserted by the same file (<c>chain</c>). <para>同一文件插入的下一条（<c>chain</c>）。</para></summary>
     internal ErofsDedupeItem? Chain { get; set; }
 }
 
-/// <summary>
-/// The encoded-pcluster dedupe table: a rolling-hash index of earlier frames plus the list of items the current file
-/// inserted, which are either kept or dropped at commit time.
-/// <para>编码 pcluster 去重表：既有帧的滚动哈希索引，加上当前文件插入的条目表，这些条目在提交时保留或丢弃。</para>
-/// </summary>
-/// <remarks>
-/// <para>The window is one filesystem block, so a candidate is only compared when the same 4 KiB occurs at a byte
-/// offset; the prefix xxHash64 skips most candidates, the SHA-256 confirms the window and the retained bytes after
-/// it extend the match. Only the length of the common prefix is derived, which is what the planner uses.</para>
-/// <para>窗口为一个文件系统块，因此只有相同的 4 KiB 出现在某个字节偏移时才比较候选；前缀 xxHash64 跳过大多数候选，
-/// SHA-256 确认窗口，窗口之后保留的字节进一步延伸匹配。推导出的只是公共前缀长度，这正是规划器使用的语义。</para>
-/// </remarks>
 internal sealed class ErofsDedupeTable
 {
     private const long PrimeNumber = 4294967295L;
@@ -437,8 +387,6 @@ internal sealed class ErofsDedupeTable
         }
     }
 
-    /// <summary>Window length in bytes (<c>window_size</c>), zero while deduplication is off.
-    /// <para>窗口字节长度（<c>window_size</c>），去重关闭时为零。</para></summary>
     internal int WindowSize => _windowSize;
 
     /// <summary>Initialises the rolling hash for one window length.
@@ -662,34 +610,17 @@ internal sealed class ErofsDedupeTable
     }
 }
 
-/// <summary>
-/// One inserted encoded extent: the xxHash64 of the encoded bytes, the extent description and the bytes
-/// themselves, which are kept here instead of being read back from the device.
-/// <para>一条已插入的编码 extent：编码字节的 xxHash64、extent 描述以及字节本身——字节保留在内存中而不是从设备读回。</para>
-/// </summary>
 internal sealed class ErofsDedupeExtItem
 {
-    /// <summary>xxHash64 of the encoded bytes. <para>编码字节的 xxHash64。</para></summary>
     internal ulong Xxh64 { get; set; }
 
-    /// <summary>Description of the extent that was written (<c>e</c>).
-    /// <para>已写出的 extent 描述（<c>e</c>）。</para></summary>
     internal ErofsInMemExtent Extent { get; set; } = new();
 
-    /// <summary>Encoded bytes at the extent's physical address, as a match compares them.
-    /// <para>该 extent 物理地址处的编码字节，即匹配所比较的字节。</para></summary>
     internal byte[] Encoded { get; set; } = [];
 
-    /// <summary>Next inserted item, for revoking the current file's insertions (<c>revoke</c>).
-    /// <para>下一条已插入条目，用于撤销当前文件的插入（<c>revoke</c>）。</para></summary>
     internal ErofsDedupeExtItem? Revoke { get; set; }
 }
 
-/// <summary>
-/// The encoded-extent dedupe table: the frames earlier files already wrote, so a fragment build can point a new extent
-/// at an identical frame.
-/// <para>编码 extent 去重表：较早文件已写出的帧，使 fragment 构建能把新 extent 指向完全相同的帧。</para>
-/// </summary>
 internal sealed class ErofsDedupeExtTable
 {
     private const int TableSize = 65536;
@@ -792,12 +723,6 @@ internal sealed class ErofsDedupeExtTable
     }
 }
 
-/// <summary>
-/// The xxHash64 the dedupe tables use, seeded with zero. It is a dedupe filter only: a collision costs one extra SHA-256 or byte comparison
-/// and never changes the chosen layout, so no test vector is pinned here.
-/// <para>去重表使用的 xxHash64，种子为零。它只作去重过滤器：碰撞只多花一次 SHA-256 或字节比较，绝不改变所选
-/// 布局，因此此处不钉测试向量。</para>
-/// </summary>
 internal static class ErofsXxh64
 {
     private const ulong Prime1 = 11400714785074694791UL;

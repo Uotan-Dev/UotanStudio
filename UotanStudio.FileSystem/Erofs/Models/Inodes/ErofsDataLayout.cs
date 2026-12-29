@@ -1,9 +1,5 @@
 namespace UotanStudio.FileSystem.Erofs.Models.Inodes;
 
-/// <summary>
-/// Physical layout of an inode's payload as encoded in the datalayout bits of the inode format word.
-/// <para>由 inode 格式字的 datalayout 位编码的 inode 负载物理布局。</para>
-/// </summary>
 internal enum ErofsDataLayout : byte
 {
     /// <summary>Data blocks addressed directly by the inode's block-address field.

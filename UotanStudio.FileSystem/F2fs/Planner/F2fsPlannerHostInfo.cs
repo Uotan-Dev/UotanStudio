@@ -4,11 +4,6 @@ using Microsoft.Win32.SafeHandles;
 
 namespace UotanStudio.FileSystem.F2fs.Planner;
 
-/// <summary>
-/// Host metadata read for one source tree entry: ownership, permissions, timestamps, hardlink identity and extended
-/// attributes.
-/// <para>一个源树条目的宿主元数据读取结果：属主、权限、时间戳、硬链接身份与扩展属性。</para>
-/// </summary>
 internal sealed class F2fsHostEntryInfo
 {
     public ulong Device { get; init; }
@@ -42,13 +37,6 @@ internal sealed class F2fsHostEntryInfo
     public IReadOnlyDictionary<string, byte[]>? Xattrs { get; init; }
 }
 
-/// <summary>
-/// Reads host filesystem metadata without following symbolic links: on Windows through file identity handles and
-/// file times, on Linux through <c>lstat</c> plus the extended-attribute calls; other hosts fall back to the managed
-/// file information and expose no extended attributes.
-/// <para>不跟随符号链接读取宿主文件系统元数据：Windows 经文件身份句柄与文件时间，Linux 经 <c>lstat</c> 及扩展属性
-/// 调用；其它宿主回退到托管文件信息且不暴露扩展属性。</para>
-/// </summary>
 internal static unsafe partial class F2fsPlannerHostInfo
 {
     private const int MaximumListBytes = 1 << 16;

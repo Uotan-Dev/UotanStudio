@@ -5,10 +5,6 @@ using UotanStudio.Core.Text;
 
 namespace UotanStudio.Firmware.Formats.Dz;
 
-/// <summary>
-/// Magic byte sequences that identify LG DZ and KDZ firmware containers.
-/// <para>用于识别 LG DZ 与 KDZ 固件容器的魔数字节序列。</para>
-/// </summary>
 internal static class DzConstants
 {
     /// <summary>
@@ -42,15 +38,6 @@ internal static class DzConstants
     public static readonly byte[] KdzHeaderV2 = [0x28, 0x05, 0x00, 0x00, 0x24, 0x38, 0x22, 0x25];
 }
 
-/// <summary>
-/// Fixed 512-byte header at the start of an LG DZ package: device identification, the declared chunk
-/// count and the package digest fields. Multi-byte integers are decoded as little-endian, and byte fields are
-/// stored verbatim; only the first
-/// <see cref="Size"/> bytes of the input are consumed.
-/// <para>DZ 包起始处固定的 512 字节头：设备标识、声明的块数量以及包摘要字段。多字节整数按小端解码，
-/// 字节字段按原样保存，输入中仅使用前
-/// <see cref="Size"/> 字节。</para>
-/// </summary>
 internal sealed class DzFileHeader
 {
     /// <summary>

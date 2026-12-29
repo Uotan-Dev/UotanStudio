@@ -2,8 +2,6 @@ using System.Buffers.Binary;
 
 namespace UotanStudio.FileSystem.Ext4.Planner;
 
-/// <summary>Mutable in-memory model of the on-disk ext4 superblock used by the planner.
-/// <para>规划器使用的可变内存 ext4 超级块模型，与磁盘结构一一对应。</para></summary>
 internal sealed class Ext4PlannerSuperBlock
 {
     public uint InodesCount { get; set; }

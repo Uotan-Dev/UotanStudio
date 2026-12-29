@@ -4,10 +4,6 @@ using UotanStudio.Hash.Crc32c;
 
 namespace UotanStudio.FileSystem.Ext4;
 
-/// <summary>
-/// Checksum computations and verification for ext4 metadata structures.
-/// <para>ext4 元数据结构的校验和计算与校验。</para>
-/// </summary>
 internal static class Ext4Checksums
 {
     /// <summary>

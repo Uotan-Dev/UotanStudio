@@ -1,7 +1,5 @@
 namespace UotanStudio.FileSystem.Ext4.Planner;
 
-/// <summary>Allocates block bitmaps, inode bitmaps and inode tables for every block group.
-/// <para>为每个块组分配块位图、inode 位图与 inode 表。</para></summary>
 internal static class Ext4PlannerTables
 {
     private static long FlexBgOffset(Ext4PlannerFileSystem fs, int group, long startBlock, int remainingGroups, int elementSize, int flexBgSize, int lastGroup)

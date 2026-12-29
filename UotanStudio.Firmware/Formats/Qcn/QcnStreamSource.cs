@@ -3,20 +3,8 @@ using System.Text;
 
 namespace UotanStudio.Firmware.Formats.Qcn;
 
-/// <summary>
-/// One logical stream of a QCN container reduced to its name, path and bounded content bytes.
-/// <para>QCN 容器中的单个逻辑流，仅保留名称、路径与有界内容字节。</para>
-/// </summary>
-/// <param name="Name">Stream name without path components.<para>不含路径成分的流名称。</para></param>
-/// <param name="FullPath">Slash-separated path from the container root.<para>从容器根起的斜杠分隔路径。</para></param>
-/// <param name="Content">Decoded stream bytes.<para>解码后的流字节。</para></param>
 internal sealed record QcnStreamSource(string Name, string FullPath, byte[] Content);
 
-/// <summary>
-/// Shared decoder that turns QCN container streams into an editable document, independent of the
-/// physical container (binary compound file or XML export).
-/// <para>共享解码器，把 QCN 容器流转换为可编辑文档，与物理容器（二进制复合文档或 XML 导出）无关。</para>
-/// </summary>
 internal static class QcnDocumentFactory
 {
     internal const string NvItemArrayName = "NV_ITEM_ARRAY";

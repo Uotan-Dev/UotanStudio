@@ -3,25 +3,12 @@ using UotanStudio.FileSystem.Erofs.Models.Inodes;
 
 namespace UotanStudio.FileSystem.Erofs.Planner;
 
-/// <summary>
-/// Post-collection tree filters shared by the build entry points: inclusion pruning, whiteout removal or origin
-/// marking, and overlay metadata attribute cleanup. They run after the walk collected the whole tree and before the
-/// shared extended-attribute census or metadata overrides see it, so every later stage observes the filtered tree.
-/// <para>构建入口共用的收集后目录树过滤：包含裁剪、whiteout 移除或 origin 标记，以及 overlay 元数据属性清理。它们
-/// 在遍历收集完整棵树之后、共享扩展属性普查或元数据覆盖看到它之前运行，因此后续每个阶段观察到的都是过滤后的树。
-/// </para>
-/// </summary>
 internal static class ErofsPlannerTreeFilters
 {
-    /// <summary>Name of the directory attribute that marks a directory carrying whiteout entries.
-    /// <para>标记承载 whiteout 条目的目录属性名称。</para></summary>
     internal const string OverlayOriginAttribute = "trusted.overlay.origin";
 
-    /// <summary>Name of the directory attribute that marks a directory opaque. <para>标记目录不透明的属性名称。</para></summary>
     internal const string OverlayOpaqueAttribute = "trusted.overlay.opaque";
 
-    /// <summary>Name of the directory attribute that marks an overlay directory with merged changes.
-    /// <para>标记带有合并改动的 overlay 目录属性名称。</para></summary>
     internal const string OverlayImpureAttribute = "trusted.overlay.impure";
 
     private static readonly string[] OverlayAttributes =

@@ -2,12 +2,6 @@ using UotanStudio.Core;
 
 namespace UotanStudio.FileSystem.Romfs;
 
-/// <summary>
-/// Read-only format handler for RomFS images: detection by the <c>-rom1fs-</c> magic, metadata reading
-/// and tree extraction. RomFS carries no compression, so this handler never needs codec plumbing.
-/// <para>RomFS 镜像的只读格式处理器：按 <c>-rom1fs-</c> 魔数识别、读取元数据并解包目录树。RomFS 不含
-/// 压缩，因此本处理器无需任何编解码器接线。</para>
-/// </summary>
 internal sealed class RomfsFormatHandler : IReadonlyFormatHandler
 {
     /// <summary>Name of the format this handler serves.

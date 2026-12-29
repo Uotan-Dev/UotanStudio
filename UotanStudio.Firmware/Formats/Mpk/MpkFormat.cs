@@ -46,17 +46,6 @@ public sealed record MpkHeaderInfo(uint Version, uint Crc32, string Identifier, 
 /// <param name="Entries">Entry records in table order. <para>按表顺序排列的条目。</para></param>
 public sealed record MpkArchive(MpkHeaderInfo Header, IReadOnlyList<MpkEntry> Entries);
 
-/// <summary>
-/// Bounded reader for the Meizu MPK package layout:
-/// a 2048-byte little-endian header (magic <c>!MPK</c>, version word, CRC32 word, fixed ASCII
-/// identity fields, opaque icon/description words and a file count), followed by 512-byte entry
-/// records (2-byte magic <c>!F</c>, 490-byte path, compression word, 64-bit absolute data offset
-/// and 64-bit size). Payload blobs live at their recorded offsets after the table.
-/// <para>Meizu MPK 包布局的有界读取器：2048 字节小端头部
-/// （魔数 <c>!MPK</c>、版本字、CRC32 字、固定 ASCII 标识字段、不透明的图标/描述字与文件计数），
-/// 其后是 512 字节条目记录（2 字节魔数 <c>!F</c>、490 字节路径、压缩字、64 位绝对数据偏移与 64 位大小）。
-/// 负载数据块按记录的偏移位于表之后。</para>
-/// </summary>
 internal static class MpkFormat
 {
     /// <summary>Byte size of the fixed MPK header. <para>固定 MPK 头的字节大小。</para></summary>

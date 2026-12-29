@@ -2,10 +2,6 @@ using System.Buffers.Binary;
 
 namespace UotanStudio.FileSystem.F2fs.Planner;
 
-/// <summary>
-/// Post-load verification/fix stage: the superblock version/timestamp update and the verification/fix pass that rebuilds quota files and rewrites the checkpoint when needed.
-/// <para>装载后的校验/修复阶段：更新超级块版本/时间戳，以及必要时重建 quota 文件并重写 checkpoint。</para>
-/// </summary>
 internal sealed partial class F2fsSloadState
 {
     private const int VersionFieldOffset = 1668;

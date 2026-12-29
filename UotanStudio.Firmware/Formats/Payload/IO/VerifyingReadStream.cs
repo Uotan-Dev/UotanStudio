@@ -4,11 +4,6 @@ using UotanStudio.Core.Streams;
 
 namespace UotanStudio.Firmware.Formats.Payload.IO;
 
-/// <summary>
-/// Read stream wrapper that accumulates a SHA-256 digest while reading and
-/// verifies it against an expected hash on <see cref="Complete"/>.
-/// <para>读取流包装器，在读取过程中累积 SHA-256 摘要，并在 <see cref="Complete"/> 时与期望哈希校验。</para>
-/// </summary>
 internal sealed class VerifyingReadStream : Stream
 {
     private readonly Stream _input;

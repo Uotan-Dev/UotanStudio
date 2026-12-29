@@ -3,8 +3,6 @@ using UotanStudio.Firmware.Formats.Dex.Models;
 
 namespace UotanStudio.Firmware.Formats.Dex.Decompile;
 
-/// <summary>Immutable facts about one encoded method used while decompiling its register stream.
-/// <para>反编译方法寄存器流时使用的、关于单个已编码方法的不可变事实。</para></summary>
 internal sealed class MethodContext
 {
     /// <summary>Dex file that owns the method. <para>方法所属的已解析 DEX 文件。</para></summary>
@@ -176,8 +174,6 @@ internal sealed class MethodContext
     }
 }
 
-/// <summary>Per-instruction result of the linear register analysis.
-/// <para>线性寄存器分析的逐指令结果。</para></summary>
 internal sealed class LinearItem
 {
     /// <summary>Instruction this item describes. <para>本条目对应的指令。</para></summary>
@@ -210,8 +206,6 @@ internal sealed class LinearItem
     public LinearItem(Instruction insn) => Insn = insn;
 }
 
-/// <summary>Linear pass over one method: per-instruction items plus the shared method context.
-/// <para>对单个方法的线性遍历：逐指令条目与共享的方法上下文。</para></summary>
 internal sealed class LinearAnalysis
 {
     /// <summary>Analysed items in original instruction order.
@@ -239,8 +233,6 @@ internal sealed class LinearAnalysis
     public LinearAnalysis(MethodContext context) => Context = context;
 }
 
-/// <summary>Symbolic pass that maps Dalvik registers to Java expressions, statements, if conditions and switch selectors.
-/// <para>对寄存器做符号执行的遍历，把 Dalvik 寄存器映射为 Java 表达式、语句、if 条件与 switch 选择子。</para></summary>
 internal static class RegisterAnalyzer
 {
     /// <summary>Analyzes a method's instruction stream.<para>分析方法的指令流。</para></summary>

@@ -2,10 +2,6 @@ using UotanStudio.Firmware.Formats.BootImage.Components;
 using UotanStudio.Firmware.Formats.BootImage.Models;
 namespace UotanStudio.Firmware.Formats.BootImage.Formats;
 
-/// <summary>
-/// Reads the ARM zImage header and locates its compressed payload.
-/// <para>读取 ARM zImage 头部并定位其压缩载荷。</para>
-/// </summary>
 internal static class ZImageTool
 {
     private const int MagicOffset = 0x24;

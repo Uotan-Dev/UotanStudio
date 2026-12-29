@@ -2,7 +2,6 @@ using System.Buffers.Binary;
 
 namespace UotanStudio.FileSystem.Ext4.Planner;
 
-/// <summary>Identifies one of the extended inode timestamps.</summary>
 internal enum Ext4PlannerTimeKind
 {
     Atime,
@@ -11,8 +10,6 @@ internal enum Ext4PlannerTimeKind
     Crtime,
 }
 
-/// <summary>Mutable in-memory model of an ext4 inode including the large-inode fields and tail bytes.
-/// <para>ext4 inode 的可变内存模型，包含大 inode 字段与尾部字节。</para></summary>
 internal sealed class Ext4PlannerInode
 {
     private ushort uidLow;
@@ -216,7 +213,7 @@ internal sealed class Ext4PlannerInode
         }
     }
 
-    /// <summary>Reads a base timestamp with the 128-byte inode macro semantics.</summary>
+    /// <summary>Reads the base timestamp without its extension. <para>读取不含扩展字段的基本时间戳。</para></summary>
     public long GetTimeClamped(Ext4PlannerTimeKind kind) => kind switch
     {
         Ext4PlannerTimeKind.Atime => Atime,
@@ -226,7 +223,7 @@ internal sealed class Ext4PlannerInode
         _ => 0,
     };
 
-    /// <summary>Reads a timestamp with the large-inode macro semantics, honoring the extra field when extra_isize covers it.</summary>
+    /// <summary>Reads a timestamp including its extension when <c>extra_isize</c> covers the field. <para>读取时间戳；当 <c>extra_isize</c> 覆盖扩展字段时包含该字段。</para></summary>
     public long GetXTime(Ext4PlannerTimeKind kind)
     {
         var includeExtra = kind switch

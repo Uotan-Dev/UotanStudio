@@ -2,12 +2,6 @@ using System.Text.Json.Serialization;
 
 namespace UotanStudio.FileSystem.Metadata;
 
-/// <summary>
-/// Parameters captured from the source image at extraction so a tree can be rebuilt without retaining
-/// the original image. Physical layout is regenerated; identity is inherited where the format allows.
-/// <para>解包时从源镜像采集的参数，使无需保留原镜像即可重建目录树。物理布局重新生成；
-/// 在格式允许处继承镜像身份。</para>
-/// </summary>
 internal sealed class RebuildParameters
 {
     /// <summary>Gets the source format name (<c>EXT4</c>/<c>EROFS</c>/<c>F2FS</c>).<para>获取源格式名（EXT4/EROFS/F2FS）。</para></summary>
@@ -74,12 +68,6 @@ internal sealed class RebuildParameters
     public ErofsRebuildParameters? Erofs { get; set; }
 }
 
-/// <summary>
-/// One superblock quota inode of the source F2FS image. The superblock <c>qf_ino</c> table, not a directory
-/// entry, refers to it, so the inode and its data are carried separately from the directory tree.
-/// <para>源 F2FS 镜像的一个超级块 quota inode。它由超级块 <c>qf_ino</c> 表而不是目录条目引用，
-/// 因此该 inode 及其数据与目录树分开携带。</para>
-/// </summary>
 internal sealed class F2fsQuotaInodeParameters
 {
     /// <summary>Gets or sets the quota type: 0 user, 1 group, 2 project.
@@ -108,13 +96,6 @@ internal sealed class F2fsQuotaInodeParameters
     public byte[] Content { get; set; } = [];
 }
 
-/// <summary>
-/// EROFS rebuild inputs captured from the verified source image: superblock features,
-/// compression configuration records and the per-inode storage strategy. Physical layout is
-/// regenerated, but these fields keep the rebuilt image semantically consistent with the source.
-/// <para>从已校验源镜像采集的 EROFS 重建输入：超级块特性、压缩配置记录与逐 inode 存储策略。
-/// 物理布局会重新生成，但这些字段保证重建镜像与源镜像语义一致。</para>
-/// </summary>
 internal sealed class ErofsRebuildParameters
 {
     /// <summary>Gets the filesystem block size in bytes.<para>获取文件系统块大小（字节）。</para></summary>
@@ -355,7 +336,6 @@ internal sealed class ErofsRebuildParameters
     public long? SourceFilesystemBytes { get; set; }
 }
 
-/// <summary>One EROFS compression configuration record captured from the source image.<para>从源镜像采集的一条 EROFS 压缩配置记录。</para></summary>
 internal sealed class ErofsRebuildCodec
 {
     /// <summary>Gets the codec algorithm name.<para>获取编解码算法名称。</para></summary>
@@ -401,7 +381,6 @@ internal sealed class ErofsRebuildDevice
     public ulong UniAddr { get; set; }
 }
 
-/// <summary>The source storage strategy of one EROFS inode.<para>一个 EROFS inode 的源存储策略。</para></summary>
 internal sealed class ErofsRebuildInode
 {
     /// <summary>Gets the source node id.<para>获取源节点号。</para></summary>
@@ -569,13 +548,6 @@ internal sealed class ErofsRebuildInode
     public List<ErofsRebuildXattr>? Xattrs { get; set; }
 }
 
-/// <summary>
-/// One extended attribute of a source inode: the on-disk name index that selects its prefix and the resolved
-/// name and value bytes. The index is stored so a name that carries a long prefix re-encodes against the same
-/// prefix record instead of being re-qualified.
-/// <para>源 inode 的一条扩展属性：选择其前缀的磁盘名称索引，以及已解析的名称与值字节。保存该索引使携带长前缀
-/// 的名称按同一前缀记录重新编码，而不是被重新限定。</para>
-/// </summary>
 internal sealed class ErofsRebuildXattr
 {
     /// <summary>Gets the on-disk <c>e_name_index</c> byte, defaulting to the <c>user.</c> prefix.
@@ -596,13 +568,6 @@ internal sealed class ErofsRebuildXattr
     public string Value { get; set; } = string.Empty;
 }
 
-/// <summary>
-/// One long-prefix record of the source EROFS xattr prefix table: the built-in short prefix the record
-/// extends and the infix bytes that follow it. The pair is what the on-disk table stores, so replaying it
-/// lets xattr names encode against the same table instead of registering new records.
-/// <para>源 EROFS xattr 前缀表中的一条长前缀记录：记录所扩展的内置短前缀，以及其后的 infix 字节。
-/// 该对正是磁盘表所存内容，因此重放它能让 xattr 名称按同一张表编码而不是注册新记录。</para>
-/// </summary>
 internal sealed class ErofsRebuildXattrPrefix
 {
     /// <summary>Gets the built-in short prefix index the record extends, or zero for the internal hidden
@@ -618,13 +583,6 @@ internal sealed class ErofsRebuildXattrPrefix
     public string Infix { get; set; } = string.Empty;
 }
 
-/// <summary>
-/// Bounded compression estimate for one EROFS codec, sampled at extraction from encoded clusters of the
-/// largest compressed inodes. It carries the counters the rebuild search replays, never a claim about the
-/// encoder that produced the source image, and the sampled cluster count is capped per codec.
-/// <para>单个 EROFS 编解码的有界压缩估算，解包时从最大压缩 inode 的已编码簇采样得到。它只携带重建搜索
-/// 需要重放的计数，绝不宣称源镜像由哪个编码器产生，且每种编解码的采样簇数量都有上限。</para>
-/// </summary>
 internal sealed class ErofsRebuildCompressionEstimate
 {
     /// <summary>Gets the codec algorithm name as the <c>ErofsCompressionAlgorithm</c> member name; an
@@ -642,8 +600,6 @@ internal sealed class ErofsRebuildCompressionEstimate
     public List<ErofsRebuildCompressionCandidate> Candidates { get; set; } = [];
 }
 
-/// <summary>One candidate encoder of an EROFS compression estimate, recorded as raw numbers so the report
-/// needs no locale. <para>EROFS 压缩估算的一个候选编码器，仅记录原始数值，使报告无需依赖语言环境。</para></summary>
 internal sealed class ErofsRebuildCompressionCandidate
 {
     /// <summary>Gets the candidate compression level. <para>获取候选压缩级别。</para></summary>

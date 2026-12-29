@@ -3,10 +3,6 @@ using UotanStudio.Core.Repacking;
 
 namespace UotanStudio.FileSystem.F2fs.Planner;
 
-/// <summary>
-/// Entry kind of one tree-loading input node.
-/// <para>目录树装载输入节点的类型。</para>
-/// </summary>
 internal enum F2fsSloadEntryKind
 {
     RegularFile,
@@ -18,10 +14,6 @@ internal enum F2fsSloadEntryKind
     Special,
 }
 
-/// <summary>
-/// Orders names by their UTF-8 byte sequence.
-/// <para>按 UTF-8 字节序列比较名称。</para>
-/// </summary>
 internal sealed class F2fsSloadUtf8NameComparer : IComparer<string>
 {
     internal static readonly F2fsSloadUtf8NameComparer Instance = new();
@@ -47,10 +39,6 @@ internal sealed class F2fsSloadUtf8NameComparer : IComparer<string>
     }
 }
 
-/// <summary>
-/// One node of an explicit tree-loading input tree: name, kind, POSIX metadata, content source, symlink target, extended attributes, casefold flag and optional hardlink group key.
-/// <para>显式目录树装载输入树中的一个节点：名称、类型、POSIX 元数据、内容来源、符号链接目标、扩展属性、大小写折叠标志与可选硬链接组键。</para>
-/// </summary>
 internal sealed class F2fsSloadEntry
 {
     internal const ushort DefaultFileMode = 0x1A4;
@@ -241,22 +229,10 @@ internal sealed class F2fsSloadEntry
     };
 }
 
-/// <summary>
-/// Per-path metadata override used by directory-backed manifests.
-/// <para>目录型清单使用的按路径元数据覆盖。</para>
-/// </summary>
 internal sealed record F2fsSloadMetadataOverride(ushort Mode, uint Uid, uint Gid, uint? Mtime = null, uint? MtimeNanoseconds = null);
 
-/// <summary>
-/// One canned fs_config row: owner uid/gid, mode bits parsed as octal and the 64-bit capability mask.
-/// <para>一条 canned fs_config 记录：属主 uid/gid、按八进制解析的模式位与 64 位 capability 掩码。</para>
-/// </summary>
 internal sealed record F2fsSloadFsConfigEntry(uint Uid, uint Gid, ushort Mode, ulong Capabilities);
 
-/// <summary>
-/// Loads an Android <c>canned_fs_config</c> file: space tokenization, optional leading slash stripping, octal mode, <c>capabilities=</c> token parsed with base 0 and last duplicate winning.
-/// <para>加载 Android <c>canned_fs_config</c> 文件：空格分词、去除可选前导斜杠、八进制模式、<c>capabilities=</c> 标记按 0 进制解析、重复路径以后者为准。</para>
-/// </summary>
 internal static class F2fsSloadFsConfigLoader
 {
     /// <summary>
@@ -410,10 +386,6 @@ internal static class F2fsSloadFsConfigLoader
     }
 }
 
-/// <summary>
-/// Options for scanning a source directory into a tree-loading manifest.
-/// <para>把源目录扫描为目录树装载清单的选项。</para>
-/// </summary>
 internal sealed class F2fsSloadMetadataOptions
 {
     /// <summary>Fixed build time overriding every entry timestamp; <see langword="null"/> uses source times. <para>覆盖每个条目时间戳的固定构建时间；为 <see langword="null"/> 时使用源时间。</para></summary>
@@ -442,10 +414,6 @@ internal sealed class F2fsSloadMetadataOptions
 
 }
 
-/// <summary>
-/// Input for one tree-loading run: root children (the root inode itself comes from the formatted image) and the optional fixed build time.
-/// <para>一次目录树装载运行的输入：根目录子项（根 inode 来自已格式化镜像）与可选固定构建时间。</para>
-/// </summary>
 internal sealed class F2fsSloadManifest
 {
     /// <summary>Children of the source root; order is irrelevant and is normalized to UTF-8 byte order. <para>源根目录的子项；顺序无关，规划器按 UTF-8 字节序规范化。</para></summary>

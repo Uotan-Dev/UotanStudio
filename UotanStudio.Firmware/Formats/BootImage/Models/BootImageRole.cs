@@ -22,18 +22,6 @@ public enum BootImageRole
     Recovery
 }
 
-/// <summary>
-/// Resolves the <see cref="BootImageRole"/> of a boot image from its header version, the emptiness of the kernel
-/// and ramdisk segments, and — when available — the partition-name hint carried by the source metadata.
-/// <para>依据头部版本、kernel 与 ramdisk 区段的空性以及来源元数据提供的分区名提示（如有），解析镜像的 <see cref="BootImageRole"/>。</para>
-/// </summary>
-/// <remarks>
-/// A/B slot suffixes (<c>_a</c>, <c>_b</c>) are stripped before the hint is compared, so <c>init_boot_b</c> matches
-/// the <c>init_boot</c> rule. A partition hint takes precedence over the content heuristic; without a hint, only an
-/// unambiguous content signature (version 4 with an empty kernel and a non-empty ramdisk) yields <see cref="BootImageRole.InitBoot"/>.
-/// <para>比较提示前先剥离 A/B 槽位后缀（<c>_a</c>、<c>_b</c>），因此 <c>init_boot_b</c> 命中 <c>init_boot</c> 规则。分区名提示优先于内容启发式；
-/// 无提示时，仅当内容特征明确（版本 4、kernel 为空且 ramdisk 非空）才返回 <see cref="BootImageRole.InitBoot"/>。</para>
-/// </remarks>
 internal static class BootImageRoleResolver
 {
     /// <summary>Detects the role of a boot image.<para>检测 Boot 镜像的角色。</para></summary>

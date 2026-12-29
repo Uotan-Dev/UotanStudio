@@ -6,10 +6,6 @@ namespace UotanStudio.Firmware.Formats.NTPi.Models;
 /// </summary>
 public static class RegionTypeExtensions
 {
-    /// <summary>
-    /// Region naming and file naming helpers on a region type.
-    /// <para>面向区域类型的区域命名与文件命名助手。</para>
-    /// </summary>
     extension(RegionType type)
     {
         /// <summary>

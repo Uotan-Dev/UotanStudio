@@ -444,13 +444,6 @@ public static partial class FileSystemPreservation
     }
 }
 
-/// <summary>
-/// Slot that carries the EROFS snapshot from extraction to metadata capture on one unpack flow. The format handler
-/// creates it before the shared pipeline runs and the capture consumes it once; a snapshot nobody consumes is
-/// disposed with the slot, so its parser and source stream cannot outlive the operation.
-/// <para>在同一条解包流上把 EROFS 快照从解包传送到元数据采集的槽。格式处理器在共享流水线运行前创建它，采集消费一次；
-/// 未被消费的快照随槽一起释放，使其解析器与来源流不会活过该操作。</para>
-/// </summary>
 internal sealed class ErofsPreservationCapture : IDisposable
 {
     private ErofsPreservationSnapshot? _snapshot;
@@ -474,11 +467,6 @@ internal sealed class ErofsPreservationCapture : IDisposable
     public void Dispose() => Interlocked.Exchange(ref _snapshot, null)?.Dispose();
 }
 
-/// <summary>
-/// SHA-256 of one source image computed on a background thread before extraction and consumed by the preservation
-/// capture. Disposing it cancels a read the capture never consumed and observes its outcome.
-/// <para>在解包前由后台线程计算、由保留采集消费的单份源镜像 SHA-256。释放它会取消采集从未消费的读取并观察其结果。</para>
-/// </summary>
 internal sealed class SourceDigestComputation : IDisposable
 {
     private readonly CancellationTokenSource _cancellation;

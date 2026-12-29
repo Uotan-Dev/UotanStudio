@@ -5,27 +5,12 @@ using UotanStudio.Hash.Crc32Ieee;
 
 namespace UotanStudio.Firmware.Formats.Gpt;
 
-/// <summary>
-/// Bounded whole-disk GPT probe used when a disk image is embedded in an archive: using only the image prefix and its
-/// declared length, the primary header must pass the <see cref="GptReader"/> rules, the partition entry array must match
-/// its stored CRC, every non-empty entry must carry a unique identifier and a valid range inside the usable area, and
-/// at least one such partition must exist. A bare <c>EFI PART</c> signature somewhere in the bytes is not enough.
-/// <para>归档内嵌整盘镜像所用有界 GPT 探测：只凭镜像前缀与声明长度，主头部必须满足 <see cref="GptReader"/> 规则，
-/// 分区条目数组必须与存储的 CRC 一致，每个非空条目必须携带唯一标识符与位于可用区域内的有效范围，且至少存在一个
-/// 这样的分区。仅仅在字节里出现 <c>EFI PART</c> 签名不足以通过。</para>
-/// </summary>
 internal static class GptHeaderProbe
 {
-    /// <summary>Logical block sizes probed for the primary header at LBA 1.
-    /// <para>在 LBA 1 探测主头部时尝试的逻辑块大小。</para></summary>
     private static readonly int[] CandidateBlockSizes = [512, 4096, 16384, 65536];
 
-    /// <summary>Strict UTF-16 decoder for partition names, matching <see cref="GptReader"/>.
-    /// <para>用于分区名的严格 UTF-16 解码器，与 <see cref="GptReader"/> 一致。</para></summary>
     private static readonly UnicodeEncoding NameEncoding = new(false, false, true);
 
-    /// <summary>Largest prefix one probe reads: the biggest candidate block's header plus its entry array.
-    /// <para>单次探测读取的最大前缀：最大候选块的头部及其条目数组。</para></summary>
     internal const int MaximumProbeLength = 3 * 65536;
 
     /// <summary>

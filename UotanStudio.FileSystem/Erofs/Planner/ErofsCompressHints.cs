@@ -3,58 +3,13 @@ using System.Text.RegularExpressions;
 
 namespace UotanStudio.FileSystem.Erofs.Planner;
 
-/// <summary>
-/// One match of the compress-hints table: the physical cluster size in blocks the first matching rule
-/// selects, and the compression-configuration index that rule names.
-/// <para>提示表的一次命中：首个命中规则选定的物理簇块数，以及该规则指名的压缩配置下标
-/// 。</para>
-/// </summary>
-/// <param name="PclusterBlocks">Physical cluster size in blocks; zero keeps the file unencoded.
-/// <para>以块计的物理簇大小；为零表示该文件不压缩。</para></param>
-/// <param name="ConfigurationIndex">Compression-configuration index the rule names (the configuration record
-/// number). <para>规则指名的压缩配置下标（配置记录编号）。</para></param>
 internal readonly record struct ErofsCompressHint(int PclusterBlocks, uint ConfigurationIndex)
 {
-    /// <summary>Whether the matching rule keeps the file out of the compression module.
-    /// <para>命中的规则是否让该文件不进入压缩模块。</para></summary>
-    /// <value><see langword="true"/> when the rule named a zero physical cluster size, which is how
-    /// an uncompressible file is reported.
-    /// <para>规则给出的物理簇大小为零时为 <see langword="true"/>，这正是报告文件不可压缩的方式。</para></value>
     internal bool Disabled => PclusterBlocks == 0;
 }
 
-/// <summary>
-/// The compiled compress-hint rules and their per-file lookup. <see cref="Load"/> parses one rule per line into an
-/// ordered list and reports the largest size any accepted rule names, which the image builder then raises the build
-/// maximum pcluster to; <see cref="TryMatch"/> returns the first rule whose POSIX extended regular expression matches
-/// a file's image-relative path, which decides that file's pcluster size and configuration, and a zero size means the
-/// file is not compressed at all.
-/// <para>已编译的压缩提示规则及其逐文件查找。<see cref="Load"/> 按行解析成有序规则表，并报告任何被接受规则指名的
-/// 最大尺寸，由装配层据此提升本次构建的最大 pcluster；<see cref="TryMatch"/> 返回首个 POSIX 扩展正则命中文件
-/// 镜像内相对路径的规则，它决定该文件的 pcluster 大小与压缩配置，而大小为零表示该文件完全不压缩。</para>
-/// </summary>
-/// <remarks>
-/// <para>The line grammar is a blank-delimited one: a line whose first byte is <c>#</c> or a newline is skipped, the
-/// first blank-delimited field is the physical cluster size, an optional second field is the
-/// compression-configuration index, and the rest of the line is the pattern. Trailing blanks therefore stay part of
-/// the pattern, and the last field is what the pattern list is matched against. A rule whose pattern is missing or
-/// whose configuration index is not configured fails the load; a rule whose physical cluster size is not a multiple
-/// of the block size or whose pattern the engine rejects is recorded as a build warning and skipped, and the
-/// remaining rules still apply.</para>
-/// <para>行文法即按空白切分字段的文法：首个字节为 <c>#</c> 或换行的行被跳过，首个空白分隔字段是物理簇大小，
-/// 可选的第二字段是压缩配置下标，行的其余部分是模式。因此行尾空白仍是模式的一部分，而模式所比较的正是最后这个
-/// 字段。模式缺失或压缩配置下标未被配置的规则让载入失败；物理簇大小不是块大小整数倍、或模式被引擎拒绝的规则记为
-/// 构建期警告并跳过，其余规则继续生效。</para>
-/// <para>The table takes lines, not a file: the caller delivers one entry per input line, so chunking of a very long
-/// line by a fixed read buffer is outside its scope. A line made only of blanks is skipped because it has no first
-/// field to parse.</para>
-/// <para>本表接收行而不是文件：调用方按输入行逐条给出，因此超长行被固定读取缓冲切分的形态不在其范围内。
-/// 仅由空白组成的行没有首个字段可解析，因此被跳过。</para>
-/// </remarks>
 internal sealed class ErofsCompressHintTable
 {
-    /// <summary>Largest number of compression configurations the format names.
-    /// <para>格式能够表明的最大压缩配置数量。</para></summary>
     private const int MaxCompressConfigurations = 4;
 
     private readonly Rule[] _rules;
@@ -65,22 +20,10 @@ internal sealed class ErofsCompressHintTable
         MaximumPclusterBlocks = maximumPclusterBlocks;
     }
 
-    /// <summary>A table without rules, usable where no hint was requested.
-    /// <para>不含规则的表，在没有请求提示时使用。</para></summary>
     internal static ErofsCompressHintTable Empty { get; } = new([], 0);
 
-    /// <summary>Whether no usable rule was supplied.
-    /// <para>是否没有提供任何可用规则。</para></summary>
-    /// <value><see langword="true"/> when every line was skipped or none was supplied.
-    /// <para>所有行都被跳过或未提供任何行时为 <see langword="true"/>。</para></value>
     internal bool IsEmpty => _rules.Length == 0;
 
-    /// <summary>Largest physical cluster size in blocks any accepted rule names, or zero without rules.
-    /// <para>任何被接受规则指名的最大物理簇块数；没有规则时为零。</para></summary>
-    /// <value>The build maximum pcluster is raised to this value when it exceeds the configured one, which is what
-    /// makes the configuration records and the big-pcluster feature bit follow the hints.
-    /// <para>该值超过已配置值时，本次构建的最大 pcluster 会被提升到它，配置记录与 big-pcluster 特性位因此跟随
-    /// 提示变化。</para></value>
     internal int MaximumPclusterBlocks { get; }
 
     /// <summary>
@@ -326,8 +269,6 @@ internal sealed class ErofsCompressHintTable
         return (int)(negative ? -value : value);
     }
 
-    /// <summary>One compiled rule, evaluated in file order.
-    /// <para>一条编译后的规则，按文件顺序求值。</para></summary>
     private sealed class Rule
     {
         /// <summary>Creates one rule from its compiled pattern and selected settings.
@@ -339,15 +280,10 @@ internal sealed class ErofsCompressHintTable
             ConfigurationIndex = configurationIndex;
         }
 
-        /// <summary>Compiled match pattern. <para>编译后的匹配模式。</para></summary>
         internal Regex Pattern { get; }
 
-        /// <summary>Physical cluster size in blocks; zero keeps the file unencoded.
-        /// <para>以块计的物理簇大小；为零表示该文件不压缩。</para></summary>
         internal int PclusterBlocks { get; }
 
-        /// <summary>Compression-configuration index the rule names.
-        /// <para>规则指名的压缩配置下标。</para></summary>
         internal uint ConfigurationIndex { get; }
     }
 }

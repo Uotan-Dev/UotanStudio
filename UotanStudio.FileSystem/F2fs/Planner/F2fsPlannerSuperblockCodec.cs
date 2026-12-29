@@ -3,10 +3,6 @@ using System.Text;
 
 namespace UotanStudio.FileSystem.F2fs.Planner;
 
-/// <summary>
-/// Serializes the F2FS superblock and writes both copies at blocks 0 and 1.
-/// <para>序列化 F2FS 超级块并写入块 0 与 1 的两个副本。</para>
-/// </summary>
 internal static class F2fsPlannerSuperblockCodec
 {
     internal const ushort MajorVersion = 1;

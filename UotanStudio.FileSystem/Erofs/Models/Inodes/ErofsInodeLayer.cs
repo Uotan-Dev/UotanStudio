@@ -1,10 +1,5 @@
 namespace UotanStudio.FileSystem.Erofs.Models.Inodes;
 
-/// <summary>
-/// Origin of one unified inode inside a single build: an inode decoded from the source image, or an
-/// inode the current build added.
-/// <para>单个构建内统一 inode 的来源：从源镜像解码得到的 inode，或本次构建新增的 inode。</para>
-/// </summary>
 internal enum ErofsInodeLayer
 {
     /// <summary>Inode decoded from a source image and replayed by a preserved rebuild.

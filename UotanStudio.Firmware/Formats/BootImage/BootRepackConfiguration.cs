@@ -157,11 +157,6 @@ internal sealed class BootRepackConfiguration
     }
 }
 
-/// <summary>
-/// Persisted description of a source image's trailing AVB footer, kept for inspection and to
-/// gate packing. Only the footer fields are recorded; the vbmeta payload itself is never rebuilt.
-/// <para>记录源镜像尾部 AVB footer 的字段，供检视并约束打包。仅保存 footer 字段，绝不重建 vbmeta 载荷。</para>
-/// </summary>
 internal sealed class AvbFooterState
 {
     public uint VersionMajor { get; set; }

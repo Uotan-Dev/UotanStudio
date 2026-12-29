@@ -5,15 +5,6 @@ using UotanStudio.FileSystem.Metadata;
 
 namespace UotanStudio.FileSystem.Erofs.Builder;
 
-/// <summary>
-/// Replays the compression estimates captured at extraction and retains the smallest complete rebuild within
-/// a bounded search of at most three whole-image builds. The source image is not available during a preserved
-/// rebuild, so every input here comes from the persisted profile; without captured estimates, without a
-/// recorded 64-bit extent, or without a codec configuration record the search degrades to exactly one build.
-/// <para>重放解包时采集的压缩估算，并在最多三次整镜像构建的有界搜索中保留最小的完整重建。受保留重建期间无法
-/// 访问源镜像，因此这里的输入全部来自持久化档案；若缺少采集的估算、缺少记录的 64 位范围，或缺少压缩配置记录，
-/// 搜索退化为仅一次构建。</para>
-/// </summary>
 internal static class ErofsRebuildOptimizer
 {
     /// <summary>Runs the bounded candidate search and publishes the smallest image into

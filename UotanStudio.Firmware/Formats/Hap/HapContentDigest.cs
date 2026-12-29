@@ -10,43 +10,25 @@ namespace UotanStudio.Firmware.Formats.Hap;
 /// </summary>
 public enum HapDigestAlgorithm : uint
 {
-    /// <summary>ECDSA P-256 with SHA-256. <para>ECDSA P-256 + SHA-256。</para></summary>
+    /// <summary>ECDSA P-256 with SHA-256. <para>使用 ECDSA P-256 + SHA-256。</para></summary>
     EcdsaSha256 = HapSignatureConstants.AlgorithmEcdsaSha256,
 
-    /// <summary>ECDSA with SHA-384. <para>ECDSA + SHA-384。</para></summary>
+    /// <summary>ECDSA with SHA-384. <para>使用 ECDSA + SHA-384。</para></summary>
     EcdsaSha384 = HapSignatureConstants.AlgorithmEcdsaSha384,
 
-    /// <summary>ECDSA with SHA-512. <para>ECDSA + SHA-512。</para></summary>
+    /// <summary>ECDSA with SHA-512. <para>使用 ECDSA + SHA-512。</para></summary>
     EcdsaSha512 = HapSignatureConstants.AlgorithmEcdsaSha512,
 
-    /// <summary>RSA-PSS with SHA-256. <para>RSA-PSS + SHA-256。</para></summary>
+    /// <summary>RSA-PSS with SHA-256. <para>使用 RSA-PSS + SHA-256。</para></summary>
     RsaPssSha256 = HapSignatureConstants.AlgorithmRsaPssSha256,
 
-    /// <summary>RSA-PSS with SHA-384. <para>RSA-PSS + SHA-384。</para></summary>
+    /// <summary>RSA-PSS with SHA-384. <para>使用 RSA-PSS + SHA-384。</para></summary>
     RsaPssSha384 = HapSignatureConstants.AlgorithmRsaPssSha384,
 
-    /// <summary>RSA-PSS with SHA-512. <para>RSA-PSS + SHA-512。</para></summary>
+    /// <summary>RSA-PSS with SHA-512. <para>使用 RSA-PSS + SHA-512。</para></summary>
     RsaPssSha512 = HapSignatureConstants.AlgorithmRsaPssSha512,
 }
 
-/// <summary>
-/// Streaming HAP content digest over the four logical ZIP sections. The hash input is
-/// <c>0x5a | u32_LE(total chunk count) | per-chunk SHA-256(0xa5 | u32_LE(chunk length) | chunk) | optional block values</c>
-/// where the optional values are appended verbatim after the chunk records in signing-block order.
-/// <para>跨四个逻辑 ZIP 区段的流式 HAP 内容摘要。哈希输入为
-/// <c>0x5a | u32_LE(总块数) | 逐块 SHA-256(0xa5 | u32_LE(块长) | 块) | 可选块值</c>，
-/// 可选块值按签名块顺序逐字接在块记录之后。</para>
-/// </summary>
-/// <remarks>
-/// The four sections are the ZIP entries region, the signing-block section (empty while signing, filled while
-/// verifying), the central directory and the EOCD whose central-directory offset field is set to the signing block
-/// offset. Each section's trailing partial chunk is finalized at the section boundary, so a section always ends a
-/// chunk and an empty section contributes no chunk. All hashes go through <see cref="Sha256"/> per the repository
-/// digest boundary.
-/// <para>四个区段为 ZIP 条目区、签名块区段（签名时为空、验签时为实块）、中央目录与 EOCD（其 CD 偏移字段
-/// 指向签名块偏移）。每个区段的尾部不足块的部分在区段边界处定稿，因此区段总是终结一个分块，空区段不产生
-/// 任何分块。按仓库摘要边界，全部哈希经 <see cref="Sha256"/> 计算。</para>
-/// </remarks>
 internal sealed class HapContentDigestComputer
 {
     private readonly DigestAccumulator _top;

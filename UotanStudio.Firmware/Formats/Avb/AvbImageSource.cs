@@ -4,8 +4,6 @@ using UotanStudio.Firmware.Formats.Sparse.IO;
 
 namespace UotanStudio.Firmware.Formats.Avb;
 
-/// <summary>Owns a raw or bounded Android Sparse logical image and its backing file.
-/// <para>持有原始或有界 Android Sparse 逻辑镜像及其后备文件。</para></summary>
 internal sealed class AvbImageSource(FileStream file, Stream logical) : IAsyncDisposable
 {
     internal Stream Stream { get; } = logical;

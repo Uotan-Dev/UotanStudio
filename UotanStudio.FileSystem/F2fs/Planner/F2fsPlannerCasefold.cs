@@ -3,13 +3,6 @@ using UotanStudio.Hash.F2fsDentryHash;
 
 namespace UotanStudio.FileSystem.F2fs.Planner;
 
-/// <summary>
-/// Computes casefolded directory entry hashes: names are normalized to Unicode 12.1 NFD with default-ignorable code
-/// points removed and full casefolding applied, then hashed with the F2FS name hash; invalid UTF-8 falls back to the
-/// raw name hash.
-/// <para>计算大小写折叠目录项哈希：名称先规范化到 Unicode 12.1 NFD、去除默认可忽略码点并应用完整大小写折叠，
-/// 再用 F2FS 名称哈希计算；非法 UTF-8 回退到原始名称哈希。</para>
-/// </summary>
 internal static class F2fsCasefold
 {
     private const int Stop = 0;

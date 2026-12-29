@@ -1,38 +1,13 @@
 namespace UotanStudio.FileSystem.Erofs.Models;
 
-/// <summary>
-/// Single source of truth mapping each <see cref="ErofsFeature"/> to its on-disk word, bit, feature
-/// name, minimum mounting version and writer capability. The name is the one the superblock summary prints,
-/// and the table is the single bit-to-name mapping shared by the parser and the writer. Names that
-/// alias one bit share that bit's mounting floor, while capability belongs to the name: a bit the writer can
-/// lay out through one name marks the other name <see cref="ErofsFeatureCapability.Contextual"/>, because
-/// whether that face is writable depends on fields the feature word does not carry.
-/// <para>把每个 <see cref="ErofsFeature"/> 映射到磁盘字、位、特性名、最低可挂载版本与写入方能力的唯一真值表。
-/// 特性名即超级块摘要打印的名称，该表是解析器与写入方共用的单一位到名称映射。共用一位的名称共享该位的挂载下限，
-/// 而能力归属于名称：写入方能经某个名称落盘的位，
-/// 会把另一个名称标为 <see cref="ErofsFeatureCapability.Contextual"/>，因为该面能否写出取决于特性字未携带的字段。</para>
-/// </summary>
 internal static class ErofsFeatureTable
 {
-    /// <summary>Minimum mounting version for a bitmap carrying MicroLZMA once <c>s_available_compr_algs</c>
-    /// raises the incompat floor.
-    /// <para>依据 <c>s_available_compr_algs</c> 抬高下限后，携带 MicroLZMA 的位图所需的最低可挂载版本。</para></summary>
     private const int LzmaKernelFloor = 516;
 
-    /// <summary>Minimum mounting version for a bitmap carrying DEFLATE.<para>携带 DEFLATE 的位图所需的最低可挂载版本。</para></summary>
     private const int DeflateKernelFloor = 606;
 
-    /// <summary>Minimum mounting version for a bitmap carrying Zstandard.<para>携带 Zstandard 的位图所需的最低可挂载版本。</para></summary>
     private const int ZstdKernelFloor = 610;
 
-    /// <summary>One row of the feature table.<para>特性表中的一行。</para></summary>
-    /// <param name="Feature">Logical identifier.<para>逻辑标识。</para></param>
-    /// <param name="IsCompat">Whether the word is <c>s_feature_compat</c>.<para>该位属于 <c>s_feature_compat</c> 时为真。</para></param>
-    /// <param name="Bit">Physical bit value.<para>物理位值。</para></param>
-    /// <param name="Name">Feature name as printed in the superblock summary.<para>超级块摘要中输出的特性名。</para></param>
-    /// <param name="Kernel">Minimum mounting version, encoded as major * 100 + minor.<para>最低可挂载版本，编码为 major * 100 + minor。</para></param>
-    /// <param name="Capability">Whether the managed writer can emit the structures this name stands for, given
-    /// the bit it shares.<para>结合该名称所共用的位，受管写入方能否输出该名称所指的结构。</para></param>
     internal sealed record Descriptor(ErofsFeature Feature, bool IsCompat, uint Bit, string Name, int Kernel,
         ErofsFeatureCapability Capability);
 
@@ -76,7 +51,6 @@ internal static class ErofsFeatureTable
             ErofsFeatureCapability.Emittable),
     ];
 
-    /// <summary>Every row, in the bit order of its feature word.<para>按其所属特性字的位顺序排列的全部行。</para></summary>
     internal static IReadOnlyList<Descriptor> Entries => Descriptors;
 
     /// <summary>Physical bit of a logical identifier.<para>逻辑标识的物理位。</para></summary>

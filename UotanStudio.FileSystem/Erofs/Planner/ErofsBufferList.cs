@@ -1,13 +1,5 @@
 namespace UotanStudio.FileSystem.Erofs.Planner;
 
-/// <summary>
-/// Intrusive ring primitives over <see cref="ErofsListNode"/>: append a node at the tail, insert one ahead of a
-/// position, unlink one, test a head for emptiness, and step to the node that embeds the next or previous
-/// link; the entry accessors recover the embedding object through <see cref="ErofsListNode.Container"/>.
-/// <para>基于 <see cref="ErofsListNode"/> 的侵入式环原语：把节点追加到表尾、插到某位置之前、摘除节点、
-/// 判断表头是否为空，以及步进到内嵌下一/上一链接的对象；表项访问器经 <see cref="ErofsListNode.Container"/>
-/// 取回内嵌对象。</para>
-/// </summary>
 internal static class ErofsBufferList
 {
     /// <summary>Reports whether a list head has no entries.

@@ -1,17 +1,5 @@
 namespace UotanStudio.FileSystem.Erofs;
 
-/// <summary>
-/// Entry point the EROFS planners use for their probe encodings: a probe runs through the worker's
-/// <see cref="ErofsEncoderContext"/>, which retains the ZSTD compressors of the payload's option pairs and one
-/// MicroLZMA encoder with its buffer for the whole payload instead of constructing a backend per probe. A search
-/// probe encodes into the full codec bound, because a destination capped at the frame limit would reject a
-/// candidate that only overflows by a few bytes and would therefore change the frames the search accepts; a
-/// planner that wants the encoder to fill the destination asks for a shorter span explicitly.
-/// <para>EROFS 规划器用于探测编码的入口：探测经该工作者的 <see cref="ErofsEncoderContext"/> 执行，它在整份负载期间
-/// 保留该负载各选项组合对应的 ZSTD 压缩器，以及一个 MicroLZMA 编码器与其缓冲，而不是每次探测都构造后端。搜索探测的
-/// 目标容量取编解码器的完整上界，因为把目标限制到帧上限会让仅超出几字节的候选被拒绝，从而改变搜索接受的帧；需要编码器
-/// 填满目标的规划器应显式索取更短的跨度。</para>
-/// </summary>
 internal static class ErofsPlannerCompression
 {
     /// <summary>

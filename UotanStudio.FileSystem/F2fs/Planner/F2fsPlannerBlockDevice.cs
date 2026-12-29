@@ -1,15 +1,5 @@
 namespace UotanStudio.FileSystem.F2fs.Planner;
 
-/// <summary>
-/// Block-addressed view of a seekable image stream fixed at <c>F2FS_BLKSIZE</c> 4096-byte blocks, used for incremental metadata and data writes.
-/// <para>固定为 4096 字节块的镜像流的块寻址视图，用于增量写入元数据与数据。</para>
-/// </summary>
-/// <remarks>
-/// The planner expects a fresh, zero-filled image of <see cref="TotalBytes"/> bytes; the constructor normalizes the stream length with <see cref="System.IO.Stream.SetLength"/>.
-/// Writes update the backing stream immediately so later stages (tree loading and post-load metadata rewrites) see prior writes through <see cref="ReadBlock"/>.
-/// <para>规划器期望长度为 <see cref="TotalBytes"/> 的全零新镜像；构造函数用 <see cref="System.IO.Stream.SetLength"/> 归一化流长度。
-/// 写入立即落到后备流，因此后续阶段（目录树装载与装载后元数据重写）可通过 <see cref="ReadBlock"/> 看到先前写入。</para>
-/// </remarks>
 internal sealed class F2fsPlannerBlockDevice
 {
     private readonly Stream _stream;
@@ -49,16 +39,12 @@ internal sealed class F2fsPlannerBlockDevice
         }
     }
 
-    /// <summary>Total image length in bytes. <para>镜像总字节数。</para></summary>
     internal ulong TotalBytes { get; }
 
-    /// <summary>Byte offset in the backing stream where the image starts. <para>镜像在流中的起始字节偏移。</para></summary>
     internal long BaseOffset => _baseOffset;
 
-    /// <summary>Number of complete 4096-byte blocks addressable in the image. <para>镜像中可寻址的完整 4096 字节块数。</para></summary>
     internal uint TotalBlocks => checked((uint)(TotalBytes / F2fsPlannerConstants.BlockSize));
 
-    /// <summary>Backing stream. <para>后备流。</para></summary>
     internal Stream Stream => _stream;
 
     /// <summary>

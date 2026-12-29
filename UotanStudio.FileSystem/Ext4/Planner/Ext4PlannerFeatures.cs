@@ -1,7 +1,5 @@
 namespace UotanStudio.FileSystem.Ext4.Planner;
 
-/// <summary>Resolved superblock feature words for one build.
-/// <para>一次构建解析出的超级块特性字。</para></summary>
 internal readonly record struct Ext4PlannerFeatureWords(uint Compat, uint Incompat, uint RoCompat)
 {
     internal bool HasCompat(uint bit) => (Compat & bit) != 0;
@@ -45,8 +43,6 @@ internal readonly record struct Ext4PlannerFeatureWords(uint Compat, uint Incomp
     internal bool HasGroupDescCsum => HasGdtCsum || HasMetadataCsum;
 }
 
-/// <summary>Resolves user feature edits into the three on-disk feature words and validates build support.
-/// <para>把用户特性编辑解析为三个磁盘特性字并校验构建支持范围。</para></summary>
 internal static class Ext4PlannerFeatures
 {
     private enum FeatureWord

@@ -1,21 +1,5 @@
 namespace UotanStudio.FileSystem.Erofs.Planner;
 
-/// <summary>
-/// The ordered job queue the planning tree walk feeds. It exists so the order in
-/// which inode records and data blocks are requested is a property of the walk, not of the allocator: a
-/// synchronous queue executes each job at the call site, an asynchronous one hands it to a FIFO that must be
-/// drained before any caller may read the counters the jobs advance.
-/// <para>规划目录树遍历送入的有序作业队列。它存在的原因是：
-/// inode 记录与数据块的申请顺序属于遍历的性质，而不是分配器的性质：同步队列在调用点直接执行作业，
-/// 异步队列把作业交给 FIFO，任何调用方在读取作业所推进的计数器之前都必须先排空该 FIFO。</para>
-/// </summary>
-/// <remarks>
-/// <para>The multi-threaded build pops the same FIFO with a single worker, so the execution order and
-/// therefore every allocation stays identical to the synchronous build; only the producer may run ahead.
-/// <see cref="Asynchronous"/> therefore affects when a job runs, never in which order.</para>
-/// <para>多线程构建由单个工作者弹出同一个 FIFO，因此执行顺序、从而每次分配都与同步构建相同，只有生产者可能
-/// 领先。<see cref="Asynchronous"/> 因此只影响作业何时执行，从不影响顺序。</para>
-/// </remarks>
 internal sealed class ErofsMkfsJobQueue
 {
     private readonly Func<ErofsMkfsJob, int> _execute;
@@ -39,15 +23,10 @@ internal sealed class ErofsMkfsJobQueue
         Asynchronous = asynchronous;
     }
 
-    /// <summary>Whether jobs wait in the FIFO instead of running at the call site.
-    /// <para>作业是否在 FIFO 中等待而不是在调用点执行。</para></summary>
     internal bool Asynchronous { get; }
 
-    /// <summary>Number of jobs still waiting in the FIFO. <para>仍在 FIFO 中等待的作业数。</para></summary>
     internal int QueuedCount => _queue.Count;
 
-    /// <summary>Number of jobs waiting in the grouped-directory-data list.
-    /// <para>在分组目录数据列表中等待的作业数。</para></summary>
     internal int PendingCount => _pending.Count;
 
     /// <summary>Submits one job. <para>提交一个作业。</para></summary>

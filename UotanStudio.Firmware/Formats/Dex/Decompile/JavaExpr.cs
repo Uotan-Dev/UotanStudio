@@ -3,26 +3,12 @@ using System.Text;
 
 namespace UotanStudio.Firmware.Formats.Dex.Decompile;
 
-/// <summary>
-/// Base node of the Java expression tree produced by the DEX decompiler; each sealed subclass renders
-/// one Java source construct.
-/// <para>DEX 反编译器生成的 Java 表达式树基节点；每个 sealed 子类各渲染一种 Java 源码构造。</para>
-/// </summary>
 internal abstract class JavaExpr
 {
     private const int MetricCeiling = 1_000_000;
 
-    /// <summary>
-    /// Node budget of one expression tree; larger expressions are degraded to a register reference by
-    /// the register analyzer so rendering stays bounded.
-    /// <para>单个表达式树的节点预算；更大的表达式会被寄存器分析降级为寄存器引用，从而保证渲染有界。</para>
-    /// </summary>
     internal const int NodeCountLimit = 4096;
 
-    /// <summary>
-    /// Depth budget of one expression tree; deeper expressions are degraded to a register reference.
-    /// <para>单个表达式树的深度预算；更深的表达式会被降级为寄存器引用。</para>
-    /// </summary>
     internal const int DepthLimit = 256;
 
     /// <summary>
@@ -213,13 +199,6 @@ internal abstract class JavaExpr
     }
 }
 
-/// <summary>
-/// Numeric literal expression rendered for the Java type context recorded in <see cref="TypeHint"/>:
-/// the plain integer form keeps the <c>L</c> suffix rule, while <c>boolean</c>, <c>char</c>,
-/// <c>float</c> and <c>double</c> contexts reinterpret the stored bits as that type.
-/// <para>按 <see cref="TypeHint"/> 记录的 Java 类型语境渲染的数值字面量表达式：普通整数形式保留
-/// <c>L</c> 后缀规则，而 <c>boolean</c>、<c>char</c>、<c>float</c> 与 <c>double</c> 语境会按对应类型重新解释所存位模式。</para>
-/// </summary>
 internal sealed class LiteralExpr : JavaExpr
 {
     /// <summary>
@@ -360,10 +339,6 @@ internal sealed class LiteralExpr : JavaExpr
     }
 }
 
-/// <summary>
-/// String literal expression rendered as a Java double-quoted string.
-/// <para>以 Java 双引号字符串形式渲染的字符串字面量表达式。</para>
-/// </summary>
 internal sealed class StringExpr : JavaExpr
 {
     /// <summary>
@@ -406,10 +381,6 @@ internal sealed class StringExpr : JavaExpr
     }
 }
 
-/// <summary>
-/// Class literal expression rendered as <c>TypeName.class</c>.
-/// <para>以 <c>TypeName.class</c> 形式渲染的类字面量表达式。</para>
-/// </summary>
 internal sealed class ClassLiteralExpr : JavaExpr
 {
     /// <summary>
@@ -443,10 +414,6 @@ internal sealed class ClassLiteralExpr : JavaExpr
     public override void WriteTo(StringBuilder sb) => sb.Append(TypeName).Append(".class");
 }
 
-/// <summary>
-/// The Java <c>null</c> literal, exposed through one shared instance.
-/// <para>Java 的 <c>null</c> 字面量，通过单一共享实例暴露。</para>
-/// </summary>
 internal sealed class NullExpr : JavaExpr
 {
     /// <summary>
@@ -472,10 +439,6 @@ internal sealed class NullExpr : JavaExpr
     public override void WriteTo(StringBuilder sb) => sb.Append("null");
 }
 
-/// <summary>
-/// Reference to a local variable or method register, rendered as its bare name.
-/// <para>对局部变量或方法寄存器的引用，按裸名称渲染。</para>
-/// </summary>
 internal sealed class LocalExpr : JavaExpr
 {
     /// <summary>
@@ -527,11 +490,6 @@ internal sealed class LocalExpr : JavaExpr
     public override void WriteTo(StringBuilder sb) => sb.Append(Name);
 }
 
-/// <summary>
-/// Field access expression; rendering picks the static owner form first, then the target form, then
-/// the bare name.
-/// <para>字段访问表达式；渲染时依次优先采用静态所属类形式、目标对象形式，最后是裸名称。</para>
-/// </summary>
 internal sealed class FieldExpr : JavaExpr
 {
     /// <summary>
@@ -657,11 +615,6 @@ internal sealed class FieldExpr : JavaExpr
     }
 }
 
-/// <summary>
-/// Method invocation expression; the callee renders as <c>super.Name</c>, <c>OwnerClass.Name</c>,
-/// <c>target.Name</c> or a bare name in that precedence, followed by comma-separated arguments.
-/// <para>方法调用表达式；被调用者按上述优先级渲染为 <c>super.Name</c>、<c>OwnerClass.Name</c>、<c>target.Name</c> 或裸名称，随后以逗号分隔渲染实参。</para>
-/// </summary>
 internal sealed class MethodCallExpr : JavaExpr
 {
     /// <summary>
@@ -854,10 +807,6 @@ internal sealed class MethodCallExpr : JavaExpr
     }
 }
 
-/// <summary>
-/// Object construction expression rendered as <c>new Type(...)</c>.
-/// <para>以 <c>new Type(...)</c> 形式渲染的对象构造表达式。</para>
-/// </summary>
 internal sealed class NewInstanceExpr : JavaExpr
 {
     /// <summary>
@@ -984,10 +933,6 @@ internal sealed class NewInstanceExpr : JavaExpr
     }
 }
 
-/// <summary>
-/// Delegating constructor call rendered as <c>this(...)</c> or <c>super(...)</c>.
-/// <para>以 <c>this(...)</c> 或 <c>super(...)</c> 形式渲染的构造器委托调用。</para>
-/// </summary>
 internal sealed class ConstructorCallExpr : JavaExpr
 {
     /// <summary>
@@ -1062,11 +1007,6 @@ internal sealed class ConstructorCallExpr : JavaExpr
     }
 }
 
-/// <summary>
-/// Array construction expression; a non-empty initializer list takes rendering precedence over the
-/// size expression.
-/// <para>数组构造表达式；非空初始化列表在渲染时优先于长度表达式。</para>
-/// </summary>
 internal sealed class NewArrayExpr : JavaExpr
 {
     /// <summary>
@@ -1306,10 +1246,6 @@ internal sealed class NewArrayExpr : JavaExpr
     }
 }
 
-/// <summary>
-/// Explicit cast expression rendered as <c>(Type) inner</c>.
-/// <para>以 <c>(Type) inner</c> 形式渲染的显式转型表达式。</para>
-/// </summary>
 internal sealed class CastExpr : JavaExpr
 {
     /// <summary>
@@ -1377,10 +1313,6 @@ internal sealed class CastExpr : JavaExpr
     }
 }
 
-/// <summary>
-/// Binary operation always wrapped in parentheses: <c>(left op right)</c>.
-/// <para>始终外加括号的二元运算：<c>(left op right)</c>。</para>
-/// </summary>
 internal sealed class BinaryExpr : JavaExpr
 {
     /// <summary>
@@ -1466,11 +1398,6 @@ internal sealed class BinaryExpr : JavaExpr
     }
 }
 
-/// <summary>
-/// Unary operation rendered as <c>op</c> followed by its operand; a nested
-/// <see cref="BinaryExpr"/> operand gains extra parentheses.
-/// <para>以 <c>op</c> 紧跟操作数渲染的一元运算；操作数为嵌套 <see cref="BinaryExpr"/> 时会额外加括号。</para>
-/// </summary>
 internal sealed class UnaryExpr : JavaExpr
 {
     /// <summary>
@@ -1550,10 +1477,6 @@ internal sealed class UnaryExpr : JavaExpr
     }
 }
 
-/// <summary>
-/// Array element access rendered as <c>array[index]</c>.
-/// <para>以 <c>array[index]</c> 形式渲染的数组元素访问。</para>
-/// </summary>
 internal sealed class ArrayAccessExpr : JavaExpr
 {
     /// <summary>
@@ -1638,10 +1561,6 @@ internal sealed class ArrayAccessExpr : JavaExpr
     }
 }
 
-/// <summary>
-/// Runtime type test rendered as <c>inner instanceof Type</c>.
-/// <para>以 <c>inner instanceof Type</c> 形式渲染的运行时类型测试。</para>
-/// </summary>
 internal sealed class InstanceOfExpr : JavaExpr
 {
     /// <summary>
@@ -1709,10 +1628,6 @@ internal sealed class InstanceOfExpr : JavaExpr
     }
 }
 
-/// <summary>
-/// Conditional expression always wrapped in parentheses: <c>(cond ? then : else)</c>.
-/// <para>始终外加括号的三元条件表达式：<c>(cond ? then : else)</c>。</para>
-/// </summary>
 internal sealed class TernaryExpr : JavaExpr
 {
     /// <summary>
@@ -1800,10 +1715,6 @@ internal sealed class TernaryExpr : JavaExpr
     }
 }
 
-/// <summary>
-/// Fallback expression for a construct the decompiler did not recognise.
-/// <para>反编译器未能识别的构造所使用的兜底表达式。</para>
-/// </summary>
 internal sealed class UnknownExpr : JavaExpr
 {
     /// <summary>

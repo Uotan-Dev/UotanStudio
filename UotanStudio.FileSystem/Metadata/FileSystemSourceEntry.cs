@@ -1,7 +1,5 @@
 namespace UotanStudio.FileSystem.Metadata;
 
-/// <summary>Kind of directory entry a source manifest records.
-/// <para>源清单记录的目录条目类型。</para></summary>
 internal enum FileSystemSourceEntryKind
 {
     /// <summary>A directory. <para>目录。</para></summary>
@@ -30,78 +28,32 @@ internal enum FileSystemSourceEntryKind
     Socket = 6,
 }
 
-/// <summary>
-/// One entry of a filesystem source manifest: everything about an image path that the extracted host tree does not
-/// carry itself. A manifest is the authority for the kind, identity, permissions, timestamp, link target, device
-/// number, hard-link grouping and extended attributes of every path, so a host that cannot create symbolic links,
-/// device nodes or FIFOs still rebuilds the exact same filesystem; the host supplies only the name and, for a
-/// regular file, the content bytes.
-/// <para>文件系统源清单的一个条目：镜像路径上宿主目录树自身不携带的一切信息。清单是每条路径的类型、身份、权限、
-/// 时间戳、链接目标、设备号、硬链接归组与扩展属性的权威来源，因此无法创建符号链接、设备节点或 FIFO 的宿主仍可
-/// 重建出完全相同的文件系统；宿主只提供名称，常规文件另提供内容字节。</para>
-/// </summary>
-/// <remarks>
-/// <para>Paths are image-relative with no leading <c>/</c>, and the root is the empty string. <see cref="Mode"/>
-/// is the authoritative POSIX mode word including the kind bits, and <see cref="Kind"/> repeats it so a consumer
-/// that never touches the mode still knows the kind. <see cref="MtimeSeconds"/> and
-/// <see cref="MtimeNanoseconds"/> carry the modification time as the source recorded it instead of relying on the
-/// host file time, which may have a lower resolution or none at all.</para>
-/// <para>路径为不含前导 <c>/</c> 的镜像相对路径，根为空字符串。<see cref="Mode"/> 是含类型位的权威 POSIX 模式字，
-/// <see cref="Kind"/> 复述该类型，使从不读取模式的消费方也知道类型。<see cref="MtimeSeconds"/> 与
-/// <see cref="MtimeNanoseconds"/> 按源镜像记录携带修改时间，而不是依赖分辨率可能更低、甚至不存在的宿主文件时间。</para>
-/// </remarks>
 internal sealed record FileSystemSourceEntry
 {
-    /// <summary>Gets the image-relative path with no leading <c>/</c>; the root is the empty string.
-    /// <para>获取不含前导 <c>/</c> 的镜像相对路径；根为空字符串。</para></summary>
     internal required string Path { get; init; }
 
-    /// <summary>Gets the entry kind, which is authoritative over how the host represents the path.
-    /// <para>获取条目类型，它优先于宿主对该路径的表示。</para></summary>
     internal required FileSystemSourceEntryKind Kind { get; init; }
 
-    /// <summary>Gets the full POSIX mode word, including the kind bits.
-    /// <para>获取完整 POSIX 模式字，含类型位。</para></summary>
     internal ushort Mode { get; init; }
 
-    /// <summary>Gets the owner user identifier. <para>获取所有者用户 ID。</para></summary>
     internal uint Uid { get; init; }
 
-    /// <summary>Gets the owner group identifier. <para>获取所有者组 ID。</para></summary>
     internal uint Gid { get; init; }
 
-    /// <summary>Gets the modification time in Unix epoch seconds.
-    /// <para>获取 Unix 纪元秒表示的修改时间。</para></summary>
     internal long MtimeSeconds { get; init; }
 
-    /// <summary>Gets the sub-second part of the modification time in nanoseconds.
-    /// <para>获取修改时间的亚秒纳秒部分。</para></summary>
     internal uint MtimeNanoseconds { get; init; }
 
-    /// <summary>Gets the symbolic link target for a <see cref="FileSystemSourceEntryKind.Symlink"/> entry, or
-    /// <see langword="null"/> for every other kind. <para>获取符号链接条目的目标；其余类型为
-    /// <see langword="null"/>。</para></summary>
     internal string? SymlinkTarget { get; init; }
 
-    /// <summary>Gets the on-disk device identifier for a character or block device, or zero for every other kind.
-    /// <para>获取字符或块设备的盘上设备号；其余类型为零。</para></summary>
     internal uint Rdev { get; init; }
 
-    /// <summary>Gets the group shared by every path naming one inode, or <see langword="null"/> when the entry has
-    /// no hard-link sibling. <para>获取同一 inode 的各路径共享的分组；条目没有硬链接同级时为
-    /// <see langword="null"/>。</para></summary>
     internal int? HardlinkGroup { get; init; }
 
-    /// <summary>Gets the extended attributes to publish for this path, or <see langword="null"/> when it carries
-    /// none. <para>获取该路径要发布的扩展属性；不携带时为 <see langword="null"/>。</para></summary>
     internal IReadOnlyDictionary<string, byte[]>? Xattrs { get; init; }
 
-    /// <summary>Gets the permission bits of <see cref="Mode"/> without the kind bits.
-    /// <para>获取 <see cref="Mode"/> 中不含类型位的权限位。</para></summary>
     internal ushort Permissions => (ushort)(Mode & 0xFFF);
 
-    /// <summary>Reports whether the entry names a file whose content the host provides.
-    /// <para>判断该条目是否指名一个由宿主提供内容的文件。</para></summary>
     internal bool HasHostContent => Kind == FileSystemSourceEntryKind.RegularFile;
 
     /// <summary>Maps one POSIX mode word to the manifest kind it names.

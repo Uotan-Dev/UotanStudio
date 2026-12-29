@@ -2,8 +2,6 @@ using System.Buffers.Binary;
 
 namespace UotanStudio.FileSystem.Ext4.Planner;
 
-/// <summary>Mutable in-memory model of an ext4 block group descriptor, including the 64-bit extension fields.
-/// <para>ext4 块组描述符的可变内存模型，包含 64 位扩展字段。</para></summary>
 internal sealed class Ext4PlannerGroupDescriptor
 {
     public uint BlockBitmapLow { get; set; }

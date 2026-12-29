@@ -1,10 +1,5 @@
 namespace UotanStudio.Firmware.Formats.HarmonyUpdateBin;
 
-/// <summary>
-/// Parsed index of a HarmonyOS <c>update.bin</c> package: the component-table generation, the resolved components
-/// and the metadata TLV generation that precedes the payload.
-/// <para>HarmonyOS <c>update.bin</c> 包的解析索引：组件表代际、已解析组件以及载荷之前的元数据 TLV 形态。</para>
-/// </summary>
 internal sealed class HarmonyUpdateBinPackage
 {
     /// <summary>Component-table generation detected for this package.

@@ -3,14 +3,8 @@ using UotanStudio.Diagnostics;
 
 namespace UotanStudio.Firmware.Formats.Hap;
 
-/// <summary>
-/// One parsed ZIP entry of a HAP container, keeping the local-header fields and the raw compressed payload
-/// verbatim so a re-written archive reproduces the original compressed bytes.
-/// <para>HAP 容器中一个已解析的 ZIP 条目，保留局部头字段与原始压缩载荷，使重写后的压缩字节与原档一致。</para>
-/// </summary>
 internal sealed class HapZipEntry
 {
-    /// <summary>Fixed local header size. <para>局部头固定长度。</para></summary>
     internal const int LocalHeaderFixed = 30;
 
     private const uint LocalHeaderSignature = 0x04034b50;
@@ -35,18 +29,12 @@ internal sealed class HapZipEntry
     internal byte[] LocalExtra = [];
     internal byte[] Data = [];
 
-    /// <summary>Absolute offset of the local header as last read or rebuilt. <para>最近一次读取或重建的局部头绝对偏移。</para></summary>
     internal long LocalOffset { get; set; }
 
-    /// <summary>Gets the entry name as text. <para>以文本形式获取条目名。</para></summary>
     internal string NameText => System.Text.Encoding.UTF8.GetString(Name);
 
-    /// <summary>Reports whether the entry is a runnable artifact (<c>.abc</c>/<c>.an</c> or under <c>libs/</c>).
-    /// <para>报告条目是否为可运行产物（<c>.abc</c>/<c>.an</c> 或位于 <c>libs/</c> 之下）。</para></summary>
     internal bool IsRunnable => HasExtension("abc") || HasExtension("an") || NameText.StartsWith("libs/", StringComparison.Ordinal);
 
-    /// <summary>Reports whether the entry is the page bitmap (<c>.pages.info</c>).
-    /// <para>报告条目是否为页位图（<c>.pages.info</c>）。</para></summary>
     internal bool IsBitmap => string.Equals(NameText, ".pages.info", StringComparison.Ordinal);
 
     private bool HasExtension(string extension)
@@ -157,12 +145,6 @@ internal sealed class HapZipEntry
     }
 }
 
-/// <summary>
-/// Reads a HAP container's entries and rebuilds the archive byte sections: aligned entries, a central directory
-/// with patched local offsets, and the EOCD variants for digest computation and final output.
-/// <para>读取 HAP 容器条目并重建档案字节区段：对齐后的条目、局部偏移已修补的中央目录，以及供摘要计算与最终
-/// 输出使用的两种 EOCD。</para>
-/// </summary>
 internal static class HapZipArchive
 {
     /// <summary>

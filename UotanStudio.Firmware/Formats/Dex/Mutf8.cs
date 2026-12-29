@@ -2,12 +2,6 @@ using System.Text;
 
 namespace UotanStudio.Firmware.Formats.Dex;
 
-/// <summary>
-/// Converts between .NET strings and the DEX modified UTF-8 (MUTF-8) encoding, where U+0000 is written as
-/// the two-byte form <c>0xC0 0x80</c> and each UTF-16 surrogate encodes independently in three bytes.
-/// <para>在 .NET 字符串与 DEX 修正 UTF-8（MUTF-8）编码之间转换：U+0000 编码为双字节 <c>0xC0 0x80</c>，
-/// 每个 UTF-16 代理项独立编码为三字节。</para>
-/// </summary>
 internal static class Mutf8
 {
     /// <summary>

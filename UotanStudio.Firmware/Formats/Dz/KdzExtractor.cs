@@ -29,8 +29,6 @@ public sealed class KdzPartition
     public ulong Offset { get; init; }
 }
 
-/// <summary>Parses and extracts LG KDZ firmware containers, treating every byte of the input as untrusted.
-/// <para>解析并提取 LG KDZ 固件容器，输入的每一字节都视为不可信。</para></summary>
 internal static class KdzExtractor
 {
     /// <summary>

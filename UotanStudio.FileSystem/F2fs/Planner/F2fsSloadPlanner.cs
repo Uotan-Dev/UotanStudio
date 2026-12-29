@@ -3,10 +3,6 @@ using UotanStudio.FileSystem.Metadata;
 
 namespace UotanStudio.FileSystem.F2fs.Planner;
 
-/// <summary>
-/// Thrown when the tree-loading tree does not fit the formatted image's user or node block capacity, allowing the caller to enlarge the image and retry.
-/// <para>目录树装载超出已格式化镜像的用户块或节点块容量时抛出，供调用方扩容镜像后重试。</para>
-/// </summary>
 internal sealed class F2fsPlannerCapacityExceededException : FileSystemException
 {
     /// <summary>Creates the exception with a diagnostic message. <para>以诊断消息创建异常。</para></summary>
@@ -17,10 +13,6 @@ internal sealed class F2fsPlannerCapacityExceededException : FileSystemException
     }
 }
 
-/// <summary>
-/// Inputs for one tree-loading run on an already formatted image: optional cluster compression and cancellation.
-/// <para>在已格式化镜像上运行一次目录树装载的输入：可选簇压缩与取消令牌。</para>
-/// </summary>
 internal sealed record F2fsSloadOptions
 {
     /// <summary>Compression options; <see langword="null"/> disables compression. <para>压缩选项；为 <see langword="null"/> 时禁用压缩。</para></summary>
@@ -69,10 +61,6 @@ internal sealed record F2fsSloadOptions
     public uint QuotaRebuildGid { get; init; }
 }
 
-/// <summary>
-/// Summary of the checkpoint state left by one tree-loading run.
-/// <para>一次目录树装载运行留下的 checkpoint 状态摘要。</para>
-/// </summary>
 internal sealed record F2fsSloadResult
 {
     /// <summary>Checkpoint version, unchanged by tree loading. <para>checkpoint 版本，目录树装载不改变它。</para></summary>
@@ -97,10 +85,6 @@ internal sealed record F2fsSloadResult
     public IReadOnlyList<uint> CurSeg { get; init; } = [];
 }
 
-/// <summary>
-/// Loads a prepared source tree into an already formatted F2FS image stream, then flushes journals, moves current segments, writes SIT entries and rewrites both checkpoint packs.
-/// <para>把准备好的源目录树加载进已格式化的 F2FS 镜像流，随后刷新日志、移动当前段、写回 SIT 条目并重写 checkpoint 包。</para>
-/// </summary>
 internal static class F2fsSloadPlanner
 {
     /// <summary>

@@ -3,10 +3,6 @@ using System.Runtime.InteropServices;
 
 namespace UotanStudio.Firmware.Formats.Pac;
 
-/// <summary>
-/// Fixed-layout SPRD/Unisoc PAC package header: version, firmware identification, directory position and checksum words.
-/// <para>固定布局的 SPRD/展锐 PAC 包头部：版本、固件标识、目录位置与校验字段。</para>
-/// </summary>
 internal sealed class SprdHead
 {
     /// <summary>
@@ -195,10 +191,6 @@ internal sealed class SprdHead
     }
 }
 
-/// <summary>
-/// Fixed-layout PAC directory entry describing one packaged file: identifiers, payload range, category and target addresses.
-/// <para>固定布局的 PAC 目录条目，描述一个被打包文件：标识、数据范围、类别与目标地址。</para>
-/// </summary>
 internal sealed class SprdFile
 {
     /// <summary>
@@ -400,10 +392,6 @@ public enum PacFileType : uint
     /// <summary>FDL loader payload (code <c>0x101</c>). <para>FDL 加载器负载（编码 <c>0x101</c>）。</para></summary>
     Fdl = 0x101
 }
-/// <summary>
-/// Copies little-endian PAC word arrays between raw structure bytes and the strongly typed fields.
-/// <para>在原始结构字节与强类型字段之间复制小端 PAC 字数组。</para>
-/// </summary>
 internal static class PacFieldCodec
 {
     /// <summary>

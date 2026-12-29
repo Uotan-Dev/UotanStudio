@@ -114,11 +114,6 @@ public enum AllwinnerImageItem
     Vmlinux
 }
 
-/// <summary>
-/// Vendor file list of an Allwinner firmware package, mapping the main type and sub type stored in
-/// each IMAGEWTY record to the role the flashing flow expects.
-/// <para>全志固件包的厂商文件清单，把每条 IMAGEWTY 记录中存储的主类型与子类型映射到烧录流程期望的角色。</para>
-/// </summary>
 internal static class AllwinnerImageItemTable
 {
     private readonly record struct Signature(AllwinnerImageItem Item, string FileName, string MainType, string SubType);

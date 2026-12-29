@@ -2,15 +2,6 @@ using System.Buffers;
 
 namespace UotanStudio.Firmware.Formats.Patcher.Kernel;
 
-/// <summary>Applies the pattern based kernel fixes required by Magisk-style patching.
-/// <para>应用 Magisk 风格修补所需、基于模式定位的内核修正。</para>
-/// </summary>
-/// <remarks>
-/// Every pattern is located in one pass over the kernel; one pass finds the same first occurrence per pattern
-/// because no replacement can create a later occurrence.
-/// <para>所有模式都在对内核的一次遍历中定位；一次遍历即可为每个模式找到相同的最先出现位置，因为任何替换都不会
-/// 产生更靠后的匹配。</para>
-/// </remarks>
 internal static class MagiskKernelPatcher
 {
     private static ReadOnlySpan<byte> SkipInitramfs => "skip_initramfs"u8;

@@ -2,22 +2,10 @@ using System.Buffers.Binary;
 
 namespace UotanStudio.FileSystem.F2fs.Planner;
 
-/// <summary>
-/// One 7-byte summary entry: parent nid, version and offset in the parent node.
-/// <para>一条 7 字节摘要项：父 nid、版本与父节点内偏移。</para>
-/// </summary>
 internal readonly record struct F2fsPlannerSummaryEntry(uint Nid, byte Version, ushort OfsInNode);
 
-/// <summary>
-/// One 13-byte NAT journal entry: nid plus the packed NAT entry.
-/// <para>一条 13 字节 NAT 日志项：nid 加上紧凑的 NAT 条目。</para>
-/// </summary>
 internal readonly record struct F2fsPlannerNatJournalEntry(uint Nid, byte Version, uint Ino, uint BlockAddress);
 
-/// <summary>
-/// The mutable SIT entry carried by a SIT journal entry or a SIT block: vblocks word, 64-byte valid map (MSB-first bits) and mtime.
-/// <para>SIT 日志项或 SIT 块携带的可变 SIT 条目：vblocks 字、64 字节有效位图（每字节高位在前）与 mtime。</para>
-/// </summary>
 internal sealed class F2fsPlannerSitEntry
 {
     public ushort VBlocks { get; set; }
@@ -27,10 +15,6 @@ internal sealed class F2fsPlannerSitEntry
     public ulong Mtime { get; set; }
 }
 
-/// <summary>
-/// One 78-byte SIT journal entry: segment number plus its SIT entry.
-/// <para>一条 78 字节 SIT 日志项：段号与其 SIT 条目。</para>
-/// </summary>
 internal sealed class F2fsPlannerSitJournalEntry
 {
     public uint SegNo { get; set; }
@@ -38,10 +22,6 @@ internal sealed class F2fsPlannerSitJournalEntry
     public F2fsPlannerSitEntry Entry { get; } = new();
 }
 
-/// <summary>
-/// Encodes summary entries, compact and standalone summary blocks, NAT/SIT journals and SIT entries in the F2FS on-disk layout.
-/// <para>按 F2FS 磁盘布局编码摘要项、紧凑与独立摘要块、NAT/SIT 日志及 SIT 条目。</para>
-/// </summary>
 internal static class F2fsPlannerSummaryCodec
 {
     internal const byte SummaryTypeData = 0;

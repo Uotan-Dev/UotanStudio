@@ -6,8 +6,8 @@ using UotanStudio.Compress.Models.Definitions;
 namespace UotanStudio.Firmware.Formats.Patcher;
 
 /// <summary>
-/// Represents a single asset located in the KernelSU module ELF together with its restored result.
-/// <para>表示从 KernelSU 模块 ELF 中定位到的一个资源条目及其还原结果。</para>
+/// Represents a single asset located in the module ELF together with its restored result.
+/// <para>表示从模块 ELF 中定位到的一个资源条目及其还原结果。</para>
 /// </summary>
 public sealed class Asset
 {
@@ -95,14 +95,14 @@ public sealed class SkippedAsset
 }
 
 /// <summary>
-/// Aggregates the result, skipped entries and log of a KernelSU asset extraction run.
-/// <para>汇总一次 KernelSU 资源提取的结果、跳过的条目与日志。</para>
+/// Aggregates the result, skipped entries and log of a embedded asset extraction run.
+/// <para>汇总一次内嵌资源提取的结果、跳过的条目与日志。</para>
 /// </summary>
 public sealed class Report
 {
     /// <summary>Origin of the analyzed image. <para>被分析镜像的来源。</para></summary>
-    /// <value>Path or identifier of the KernelSU module ELF being extracted; <see cref="string.Empty"/>
-    /// until the caller fills it in. <para>正在提取的 KernelSU 模块 ELF 的路径或标识；调用方填写前为空字符串。</para></value>
+    /// <value>Path or identifier of the module ELF being extracted; <see cref="string.Empty"/>
+    /// until the caller fills it in. <para>正在提取的模块 ELF 的路径或标识；调用方填写前为空字符串。</para></value>
     public string Source { get; set; } = string.Empty;
     /// <summary>Machine type of the analyzed ELF. <para>被分析 ELF 的机器类型。</para></summary>
     /// <value><c>e_machine</c> value: 183 for AArch64, 62 for x86-64.
@@ -130,8 +130,8 @@ public sealed class Report
 }
 
 /// <summary>
-/// Parses a KernelSU module ELF to locate and restore the compressed assets it embeds.
-/// <para>解析 KernelSU 模块 ELF，定位并还原其中压缩打包的资源。</para>
+/// Parses a module ELF to locate and restore the compressed assets it embeds.
+/// <para>解析模块 ELF，定位并还原其中压缩打包的资源。</para>
 /// </summary>
 public static partial class Extractor
 {
@@ -282,8 +282,8 @@ public static partial class Extractor
         };
     }
 
-    /// <summary>Finds KernelSU asset table entries in the ELF view data, returning their name, factory function address and table offset.
-    /// <para>在 ELF 视图数据中查找 KernelSU 资源表条目，返回名称、工厂函数地址与表偏移。</para></summary>
+    /// <summary>Finds embedded asset table entries in the ELF view data, returning their name, factory function address and table offset.
+    /// <para>在 ELF 视图数据中查找内嵌资源表条目，返回名称、工厂函数地址与表偏移。</para></summary>
     /// <param name="view">Bytes to scan, normally the relocation-patched view of the image.
     /// <para>待扫描的字节，通常为镜像经重定位修补后的视图。</para></param>
     /// <param name="elf">Image supplying the address mapping used to read name strings and verify the function pointer.
@@ -293,7 +293,7 @@ public static partial class Extractor
     /// <param name="minCluster">Minimum number of consecutive entries a cluster needs to keep; clusters are only filtered when doing so leaves at least one cluster.
     /// <para>簇需要保留的最小连续条目数；仅当过滤后仍有簇时才应用该过滤。</para></param>
     /// <param name="nameFilter">Predicate deciding which entry names are reported; <see langword="null"/> keeps the
-    /// KernelSU kernel-module shape. <para>决定报告哪些条目名称的谓词；为 <see langword="null"/> 时保留 KernelSU 内核模块形态。</para></param>
+    /// default kernel-module shape. <para>决定报告哪些条目名称的谓词；为 <see langword="null"/> 时保留默认内核模块形态。</para></param>
     /// <returns>Unique entries sorted by table offset; empty when no entry passes the shape and name checks.
     /// <para>按表偏移排序的去重条目；没有条目通过形态与名称检查时为空。</para></returns>
     public static List<(string Name, ulong FnVa, long TableOff)> FindEntries(
@@ -624,14 +624,14 @@ public static partial class Extractor
         }
     }
 
-    /// <summary>Extracts every asset entry from a KernelSU module ELF and returns the asset list and log.
-    /// <para>从 KernelSU 模块 ELF 中提取全部资源条目，返回资源列表与日志。</para></summary>
-    /// <param name="elf">KernelSU module ELF to analyze; its data is kept read-only.
-    /// <para>待分析的 KernelSU 模块 ELF；其数据保持只读。</para></param>
+    /// <summary>Extracts every asset entry from a module ELF and returns the asset list and log.
+    /// <para>从模块 ELF 中提取全部资源条目，返回资源列表与日志。</para></summary>
+    /// <param name="elf">module ELF to analyze; its data is kept read-only.
+    /// <para>待分析的模块 ELF；其数据保持只读。</para></param>
     /// <param name="verbose">When <see langword="true"/>, adds one log line listing every discovered table entry.
     /// <para>为 <see langword="true"/> 时在日志中追加一行，列出全部发现到的表条目。</para></param>
-    /// <param name="nameFilter">Predicate selecting the entries to restore; <see langword="null"/> keeps the KernelSU
-    /// kernel-module shape. <para>选择要还原的条目的谓词；为 <see langword="null"/> 时保留 KernelSU 内核模块形态。</para></param>
+    /// <param name="nameFilter">Predicate selecting the entries to restore; <see langword="null"/> keeps the default
+    /// kernel-module shape. <para>选择要还原的条目的谓词；为 <see langword="null"/> 时保留默认内核模块形态。</para></param>
     /// <returns>One <see cref="Asset"/> per table entry — entries whose payload (at least 4096 decompressed bytes) cannot be located keep <c>DataOff</c> <see langword="null"/> — plus the log lines in emission order.
     /// <para>每个表条目对应一个 <see cref="Asset"/>——无法定位数据（解压后不少于 4096 字节） 的条目其 <c>DataOff</c> 保持 <see langword="null"/>——外加按产生顺序排列的日志行。</para></returns>
     /// <example>

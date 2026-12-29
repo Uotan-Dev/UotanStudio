@@ -369,16 +369,6 @@ internal static class QualcommMetadataReader
     }
 }
 
-/// <summary>Carries the digest algorithms declared by certificate organizational units.
-/// The declaration orders verification candidates only; it is never treated as authentication evidence.
-/// <para>承载证书 organizational unit 声明的摘要算法。该声明仅用于排列验证候选顺序，
-/// 从不作为认证证据。</para></summary>
-/// <param name="Algorithm">The single declared algorithm, or <see langword="null"/> when nothing was
-/// declared or the declarations conflict. <para>唯一声明的算法；未声明或声明冲突时为空。</para></param>
-/// <param name="IsConflicting"><see langword="true"/> when two or more distinct algorithms were declared.
-/// <para>当声明了两种及以上不同算法时为 <see langword="true"/>。</para></param>
-/// <param name="Names">Distinct declared algorithm names in discovery order, bounded by the subject-name
-/// field limit. <para>按发现顺序排列的去重算法名称，数量受主题名字段上限约束。</para></param>
 internal readonly record struct QualcommOuHashDeclaration(
     HashAlgorithmName? Algorithm,
     bool IsConflicting,

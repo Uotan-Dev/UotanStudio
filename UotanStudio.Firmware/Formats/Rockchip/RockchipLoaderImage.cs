@@ -8,10 +8,6 @@ using UotanStudio.Hash.RockchipCrc32;
 
 namespace UotanStudio.Firmware.Formats.Rockchip;
 
-/// <summary>
-/// Staged entry table an RKBOOT/RKLOADER entry belongs to.
-/// <para>RKBOOT/RKLOADER 条目所属的分阶段条目表。</para>
-/// </summary>
 internal enum RockchipLoaderEntryStage
 {
     /// <summary>0x471 first-stage entries uploaded to the boot ROM (USB head and DDR init blob).
@@ -27,24 +23,6 @@ internal enum RockchipLoaderEntryStage
     Loader,
 }
 
-/// <summary>
-/// One RKBOOT/RKLOADER entry: its stage, table index, type code, UTF-16 name and declared payload range.
-/// <para>一个 RKBOOT/RKLOADER 条目：所属阶段、表内序号、类型码、UTF-16 名称与声明的负载范围。</para>
-/// </summary>
-/// <param name="Stage">Staged table the entry was read from.
-/// <para>读取该条目所属的分阶段表。</para></param>
-/// <param name="Index">Zero-based position inside its table.
-/// <para>在其所属表内的零基位置。</para></param>
-/// <param name="Type">Entry type code (1 for 0x471, 2 for 0x472, 4 for loader entries).
-/// <para>条目类型码（0x471 为 1，0x472 为 2，loader 条目为 4）。</para></param>
-/// <param name="Name">Entry name decoded from the fixed 20-character UTF-16 field.
-/// <para>由固定 20 个 UTF-16 字符字段解码出的条目名称。</para></param>
-/// <param name="DataOffset">Payload offset from the start of the image.
-/// <para>负载相对镜像起始的偏移。</para></param>
-/// <param name="DataSize">Payload length in bytes.
-/// <para>负载字节长度。</para></param>
-/// <param name="DataDelay">Delay in milliseconds the boot ROM protocol waits after uploading this entry.
-/// <para>上传该条目后 boot ROM 协议等待的毫秒数。</para></param>
 internal sealed record RockchipLoaderEntry(
     RockchipLoaderEntryStage Stage,
     int Index,
@@ -56,10 +34,6 @@ internal sealed record RockchipLoaderEntry(
 {
     private const int MaximumNameLength = 48;
 
-    /// <summary>Compact stage label used in reported names ("471", "472" or "loader").
-    /// <para>上报名称中使用的阶段简称（"471"、"472" 或 "loader"）。</para>
-    /// </summary>
-    /// <value>The stage label text. <para>阶段简称文本。</para></value>
     internal string StageLabel => Stage switch
     {
         RockchipLoaderEntryStage.Stage471 => "471",
@@ -67,10 +41,6 @@ internal sealed record RockchipLoaderEntry(
         _ => "loader",
     };
 
-    /// <summary>Name an extraction writes for this entry; it always starts with the stage label and the table index, so entries with an empty or repeated name stay distinct.
-    /// <para>解包为该条目写出的文件名；始终以阶段简称与表内序号开头，因此空名或重名条目也不会相互覆盖。</para>
-    /// </summary>
-    /// <value>The sanitized file name. <para>净化后的文件名。</para></value>
     internal string FileName =>
         $"{StageLabel}_{Index.ToString(CultureInfo.InvariantCulture)}_{SanitizeName(Name)}.bin";
 
@@ -101,27 +71,12 @@ internal sealed record RockchipLoaderEntry(
     }
 }
 
-/// <summary>
-/// Header and staged entry tables of a Rockchip RKBOOT/RKLOADER image (STRUCT_RKBOOT_HEAD plus the 0x471, 0x472 and
-/// loader entry tables), with the trailing Rockchip CRC-32 covering every preceding byte.
-/// <para>Rockchip RKBOOT/RKLOADER 镜像的头部与分阶段条目表（STRUCT_RKBOOT_HEAD 以及 0x471、0x472 与 loader 三张条目表），
-/// 末尾是覆盖其前全部字节的 Rockchip CRC-32。</para>
-/// </summary>
 internal sealed class RockchipLoaderImage
 {
-    /// <summary>Size in bytes of the packed loader header that every entry-table offset is relative to.
-    /// <para>全部条目表偏移所参照的紧凑 loader 头部字节数。</para>
-    /// </summary>
     internal const int HeaderSize = 102;
 
-    /// <summary>Size in bytes of one packed entry (STRUCT_RKBOOT_ENTRY); larger declared entry strides are accepted.
-    /// <para>一个紧凑条目（STRUCT_RKBOOT_ENTRY）的字节数；更大的声明条目步长同样被接受。</para>
-    /// </summary>
     internal const int EntrySize = 57;
 
-    /// <summary>Size in bytes of the trailing checksum.
-    /// <para>末尾校验和的字节数。</para>
-    /// </summary>
     internal const int ChecksumSize = 4;
 
     private const int EntryNameOffset = 5;
@@ -136,117 +91,39 @@ internal sealed class RockchipLoaderImage
     {
     }
 
-    /// <summary>Four-character header tag exactly as stored, either <c>BOOT</c> or <c>LDR </c>.
-    /// <para>按原样存储的四字符头部标签，取值为 <c>BOOT</c> 或 <c>LDR </c>。</para>
-    /// </summary>
-    /// <value>The raw tag text. <para>原始标签文本。</para></value>
     internal string Tag { get; private init; } = string.Empty;
 
-    /// <summary>Loader version word; its high and low bytes are the major and minor numbers.
-    /// <para>loader 版本字；其高字节与低字节分别是主版本号与次版本号。</para>
-    /// </summary>
-    /// <value>The packed version word. <para>打包后的版本字。</para></value>
     internal uint Version { get; private init; }
 
-    /// <summary>Merge tool version word written by the tool that produced the image.
-    /// <para>生成该镜像的工具写入的合并工具版本字。</para>
-    /// </summary>
-    /// <value>The packed merge version word. <para>打包后的合并版本字。</para></value>
     internal uint MergeVersion { get; private init; }
 
-    /// <summary>Release time recorded in the header, formatted as <c>yyyy-MM-dd HH:mm:ss</c>; empty when the
-    /// calendar fields are out of range.
-    /// <para>头部记录的发布时间，格式为 <c>yyyy-MM-dd HH:mm:ss</c>；日历字段越界时为空字符串。</para>
-    /// </summary>
-    /// <value>The formatted release time or an empty string. <para>格式化后的发布时间，或空字符串。</para></value>
     internal string ReleaseTime { get; private init; } = string.Empty;
 
-    /// <summary>Chip code stated by the header. Rockchip packs the four ASCII characters of the chip name without its
-    /// <c>RK</c> prefix into the high-to-low bytes of the word, so the on-disk byte order is reversed; the field is
-    /// reported as that packed code (for example <c>3588</c> or <c>330C</c>) and falls back to <c>0x</c> plus the raw
-    /// value when a byte is not printable ASCII.
-    /// <para>头部声明的芯片代码。瑞芯微把去掉 <c>RK</c> 前缀的芯片名四个 ASCII 字符按高位到低位打包进该字，
-    /// 因此磁盘上的字节顺序是反的；此处按打包后的代码上报（例如 <c>3588</c> 或 <c>330C</c>），
-    /// 当某个字节不是可打印 ASCII 时退回 <c>0x</c> 加原始值。</para>
-    /// </summary>
-    /// <value>The packed chip code text. <para>打包后的芯片代码文本。</para></value>
     internal string Chip { get; private init; } = string.Empty;
 
-    /// <summary>Whether the header marks the image as signed (sign flag equal to <c>S</c>).
-    /// <para>头部是否把该镜像标记为已签名（签名标志等于 <c>S</c>）。</para>
-    /// </summary>
-    /// <value><see langword="true"/> when the sign flag carries <c>S</c>.
-    /// <para>签名标志为 <c>S</c> 时为 <see langword="true"/>。</para></value>
     internal bool Signed { get; private init; }
 
-    /// <summary>Whether the header declares RC4 as disabled (non-zero RC4 flag).
-    /// <para>头部是否声明已禁用 RC4（RC4 标志非零）。</para>
-    /// </summary>
-    /// <value><see langword="true"/> when the RC4 flag is non-zero.
-    /// <para>RC4 标志非零时为 <see langword="true"/>。</para></value>
     internal bool Rc4Disabled { get; private init; }
 
-    /// <summary>Header length declared by the image, in bytes.
-    /// <para>镜像声明的头部字节长度。</para>
-    /// </summary>
-    /// <value>The declared header length. <para>声明的头部长度。</para></value>
     internal int DeclaredHeaderSize { get; private init; }
 
-    /// <summary>Every entry of the three tables in table order (0x471, then 0x472, then loader).
-    /// <para>三张表的全部条目，按表顺序排列（先 0x471，再 0x472，最后 loader）。</para>
-    /// </summary>
-    /// <value>The flattened entry list, never <see langword="null"/>.
-    /// <para>展平后的条目列表，绝不为 <see langword="null"/>。</para></value>
     internal IReadOnlyList<RockchipLoaderEntry> Entries { get; private init; } = [];
 
-    /// <summary>Number of 0x471 entries declared by the header.
-    /// <para>头部声明的 0x471 条目数量。</para>
-    /// </summary>
-    /// <value>The 0x471 entry count. <para>0x471 条目数量。</para></value>
     internal int EntryCount471 { get; private init; }
 
-    /// <summary>Number of 0x472 entries declared by the header.
-    /// <para>头部声明的 0x472 条目数量。</para>
-    /// </summary>
-    /// <value>The 0x472 entry count. <para>0x472 条目数量。</para></value>
     internal int EntryCount472 { get; private init; }
 
-    /// <summary>Number of loader entries declared by the header.
-    /// <para>头部声明的 loader 条目数量。</para>
-    /// </summary>
-    /// <value>The loader entry count. <para>loader 条目数量。</para></value>
     internal int EntryCountLoader { get; private init; }
 
-    /// <summary>Checksum stored in the last four bytes of the image.
-    /// <para>存储在镜像末尾四字节中的校验和。</para>
-    /// </summary>
-    /// <value>The stored Rockchip CRC-32 value. <para>存储的 Rockchip CRC-32 值。</para></value>
     internal uint StoredChecksum { get; private init; }
 
-    /// <summary>Checksum recomputed over every byte before the trailing checksum.
-    /// <para>对末尾校验和之前的全部字节重新计算的校验和。</para>
-    /// </summary>
-    /// <value>The recomputed Rockchip CRC-32 value. <para>重算得到的 Rockchip CRC-32 值。</para></value>
     internal uint ComputedChecksum { get; private init; }
 
-    /// <summary>Whether the stored checksum matches the recomputed one.
-    /// <para>存储的校验和是否与重算值一致。</para>
-    /// </summary>
-    /// <value><see langword="true"/> when both checksums are equal.
-    /// <para>两个校验和相等时为 <see langword="true"/>。</para></value>
     internal bool ChecksumMatches => StoredChecksum == ComputedChecksum;
 
-    /// <summary>Loader version formatted as <c>major.minor</c> from the packed version word.
-    /// <para>由打包版本字格式化出的 <c>主版本.次版本</c> 文本。</para>
-    /// </summary>
-    /// <value>The dotted loader version. <para>点分 loader 版本。</para></value>
     internal string VersionText => ((Version >> 8) & 0xFF).ToString(CultureInfo.InvariantCulture) + "." +
         (Version & 0xFF).ToString(CultureInfo.InvariantCulture);
 
-    /// <summary>Merge tool version formatted as <c>major.minor.patch</c> from the packed merge version word.
-    /// <para>由打包合并版本字格式化出的 <c>主版本.次版本.补丁</c> 文本。</para>
-    /// </summary>
-    /// <value>The dotted merge version. <para>点分合并版本。</para></value>
     internal string MergeVersionText => string.Create(CultureInfo.InvariantCulture,
         $"{(MergeVersion >> 24) & 0xFF}.{(MergeVersion >> 16) & 0xFF}.{MergeVersion & 0xFFFF}");
 

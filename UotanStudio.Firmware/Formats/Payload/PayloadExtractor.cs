@@ -19,27 +19,10 @@ internal class PayloadExtractor
 
     internal const long DefaultMaximumZstdDictBytes = 64L * 1024 * 1024;
 
-    /// <summary>Buffer size in bytes for the file streams created during partition extraction. <para>分区提取期间创建的文件流所用的缓冲区大小（字节）。</para></summary>
     private const int CopyBufferSize = 81920;
 
-    /// <summary>
-    /// Buffer size for the temporary partition file, which must stay effectively unbuffered. The base image is
-    /// copied through the <see cref="FileStream"/> while every install operation writes positionally through
-    /// <c>RandomAccess</c> on the same file handle, so buffered base-image bytes would remain pending and a
-    /// worker-thread flush would write them over the regions other workers already patched, corrupting the
-    /// partition. A size of one byte makes every write pass through, so the two write directions never
-    /// disagree about the file content.
-    /// <para>临时分区文件的缓冲区大小，必须保持事实上无缓冲。基座镜像经 <see cref="FileStream"/> 复制，而每个安装操作
-    /// 都通过同一文件句柄上的 <c>RandomAccess</c> 定位写入，因此缓冲中的基座镜像字节会滞留，随后工作线程的刷写会把这些
-    /// 字节写到其他工作者已经打好补丁的区段上，破坏分区内容。取一字节使每次写入都直接下落，两条写入方向因此不会对文件
-    /// 内容产生分歧。</para>
-    /// </summary>
     private const int UnbufferedOutputBufferSize = 1;
 
-    /// <summary>Worst-case working set one source-dependent delta operation may pin, matching the codec ceiling in
-    /// <see cref="OperationProcessor"/>.
-    /// <para>单个源依赖差分操作可能占用的最坏工作集，与 <see cref="OperationProcessor"/> 中的编解码上限一致。</para>
-    /// </summary>
     private const long MaximumDeltaOperationBytes = 256L * 1024 * 1024;
 
     private readonly long maximumPartitionBytes;
@@ -110,10 +93,6 @@ internal class PayloadExtractor
         InstallOperation.Types.Type.Lz4diffPuffdiff
     ];
 
-    /// <summary>
-    /// Dedicated lock objects keyed by the shared payload stream, so partitions extracting concurrently from one stream serialize on a gate that is never the stream itself.
-    /// <para>以共享载荷流为键的专用锁对象，使并发提取同一流的分区在绝非流本身的门锁上串行化。</para>
-    /// </summary>
     private static readonly ConditionalWeakTable<Stream, Lock> SharedPayloadGates = new();
 
     /// <summary>
@@ -480,50 +459,6 @@ internal class PayloadExtractor
         }
     }
 
-    /// <summary>
-    /// Bundles the inputs of a single partition extraction so the internal extraction chain carries one request object.
-    /// <para>打包单次分区提取的全部输入，使内部提取链只携带一个请求对象。</para>
-    /// </summary>
-    /// <param name="Partition">
-    /// Manifest entry describing the partition's operations, block extents and hash metadata.
-    /// <para>描述该分区的操作、块 extent 与哈希元数据的清单项。</para>
-    /// </param>
-    /// <param name="OutFilename">
-    /// Destination image path; its directory is created on demand and the file is published only after the temporary output is complete.
-    /// <para>目标镜像路径；按需创建其目录，并且仅在临时输出完成后发布该文件。</para>
-    /// </param>
-    /// <param name="Stream">
-    /// Payload data stream holding the operation blobs; may be <see langword="null"/> when a payload factory is supplied.
-    /// <para>承载操作数据块的载荷流；提供载荷工厂时可为 <see langword="null"/>。</para>
-    /// </param>
-    /// <param name="BaseOffset">
-    /// Absolute byte offset in the payload stream where operation data begins.
-    /// <para>载荷流中操作数据起始的绝对字节偏移。</para>
-    /// </param>
-    /// <param name="BlockSize">
-    /// Block size declared by the manifest, in bytes; it must be nonzero.
-    /// <para>清单声明的块大小（字节），必须非零。</para>
-    /// </param>
-    /// <param name="CancellationToken">
-    /// Token checked before the run, around every operation and while copying the base image.
-    /// <para>在执行前、每个操作前后以及复制基座镜像时检查的令牌。</para>
-    /// </param>
-    /// <param name="SourceImages">
-    /// Base image path per partition name, used by source-dependent operations.
-    /// <para>按分区名索引的基座镜像路径，供源依赖操作使用。</para>
-    /// </param>
-    /// <param name="ByteProgress">
-    /// Optional per-partition byte progress sink reporting processed bytes against the validated partition total.
-    /// <para>可选的分区级字节进度回调，按已校验的分区总量上报已处理字节。</para>
-    /// </param>
-    /// <param name="OpenPayloadStream">
-    /// Optional factory opening a partition-exclusive read-only payload stream (disposed before return).
-    /// <para>可选的工厂，用于打开分区专属只读载荷流（返回前释放）。</para>
-    /// </param>
-    /// <param name="OperationWorkers">
-    /// Optional cap on concurrently processed operations within this partition.
-    /// <para>可选的本分区内并发操作数上限。</para>
-    /// </param>
     private sealed record PartitionExtractionRequest(
         PartitionUpdate Partition,
         string OutFilename,
@@ -862,14 +797,6 @@ internal class PayloadExtractor
         return (count, allocation);
     }
 
-    /// <summary>
-    /// Thread-safe byte progress accumulator shared by all concurrently extracted partitions.
-    /// Completed bytes are merged with <see cref="Interlocked"/> so no lock is taken on the hot path;
-    /// reports are throttled to at most one per 100 ms and a final (total, total) flush is emitted on
-    /// <see cref="Complete"/>.
-    /// <para>由所有并发提取分区共享的线程安全字节进度累计器。已写字节通过 <see cref="Interlocked"/>
-    /// 汇总，热路径无需加锁；上报节流为每 100ms 至多一次，<see cref="Complete"/> 时最终上报 (total, total)。</para>
-    /// </summary>
     private sealed class CrossPartitionProgress(IProgress<(long Processed, long Total)> sink, long total)
     {
         private const int ReportIntervalMilliseconds = 100;
@@ -915,13 +842,6 @@ internal class PayloadExtractor
         }
     }
 
-    /// <summary>
-    /// Per-partition adapter converting the absolute in-partition readings produced by
-    /// <see cref="PartitionByteProgress"/> into deltas forwarded to the shared
-    /// <see cref="CrossPartitionProgress"/> accumulator.
-    /// <para>分区级适配器：把 <see cref="PartitionByteProgress"/> 产生的分区内绝对读数折算为增量，
-    /// 转发给共享的 <see cref="CrossPartitionProgress"/> 累计器。</para>
-    /// </summary>
     private sealed class PartitionDeltaForwarder(CrossPartitionProgress sink) : IProgress<(long Processed, long Total)>
     {
         private long lastReported;
@@ -1234,13 +1154,6 @@ internal class PayloadExtractor
 
 }
 
-/// <summary>
-/// Throttled per-partition byte progress accumulator. Writes are counted from each operation's
-/// declared destination extent length (no extra buffering); reports are throttled to at most one
-/// per 100 ms, plus one forced report at each stage boundary and a final (total, total) flush.
-/// <para>按分区节流的字节进度累计器。已写字节按各操作的声明目标 extent 长度累计（不引入额外缓冲）；
-/// 上报节流为每 100ms 至多一次，阶段结束时强制上报一次，最终上报 (total, total)。</para>
-/// </summary>
 internal sealed class PartitionByteProgress(IProgress<(long Processed, long Total)> sink, long total)
 {
     private const int ReportIntervalMilliseconds = 100;

@@ -26,7 +26,6 @@ public sealed class ElfFile
     /// <para>从头部偏移 18 处读取的机器类型。</para></value>
     public ushort Machine { get; }
 
-    /// <summary>PT_LOAD 段：(vaddr, offset, filesz, flags)，按 vaddr 升序。</summary>
     private readonly List<(ulong Vaddr, ulong Offset, ulong Filesz, uint Flags)> _segs = new();
 
     /// <summary>Parses the ELF header and collects the PT_LOAD program headers with a non-zero file size, sorted by virtual address; program header entries past the end of the buffer are omitted.

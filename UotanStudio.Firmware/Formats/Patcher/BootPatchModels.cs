@@ -9,25 +9,25 @@ public enum BootPatchKind
     /// </summary>
     Unknown,
     /// <summary>
-    /// Magisk package identified by its libmagisk assets and boot_patch.sh.
-    /// <para>通过 libmagisk 资源与 boot_patch.sh 识别的 Magisk 包。</para>
+    /// Ramdisk script package identified by its libmagisk assets and boot_patch.sh.
+    /// <para>通过 libmagisk 资源与 boot_patch.sh 识别的 ramdisk 脚本包。</para>
     /// </summary>
     Magisk,
     /// <summary>
-    /// KernelSU package carrying libksud or embedded .ko modules.
-    /// <para>携带 libksud 或内置 .ko 模块的 KernelSU 包。</para>
+    /// Kernel module package carrying libksud or embedded .ko modules.
+    /// <para>携带 libksud 或内置 .ko 模块的内核模块包。</para>
     /// </summary>
     KernelSu,
     /// <summary>
-    /// APatch package identified by kpatch/kpimg assets or script markers.
-    /// <para>通过 kpatch/kpimg 资源或脚本标记识别的 APatch 包。</para>
+    /// Script-based kernel patch package identified by kpatch/kpimg assets or script markers.
+    /// <para>通过 kpatch/kpimg 资源或脚本标记识别的脚本式内核补丁包。</para>
     /// </summary>
     APatch,
-    /// <summary>A standalone KernelSU loadable kernel module file. <para>独立的 KernelSU 可加载内核模块文件。</para></summary>
+    /// <summary>A standalone loadable kernel module file. <para>独立的可加载内核模块文件。</para></summary>
     KernelSuLkm,
     /// <summary>
-    /// Package that patches the kernel with a bundled KernelPatch image and has no APatch install scripts.
-    /// <para>仅携带 KernelPatch 镜像、不含 APatch 安装脚本的内核修补包。</para>
+    /// Package that patches the kernel with a bundled kernel patch image and has no installation scripts.
+    /// <para>仅携带内核补丁镜像、不含内核补丁安装脚本的内核修补包。</para>
     /// </summary>
     /// <remarks>
     /// The image may sit at <c>assets/kpimg</c> or <c>assets/kpm/kpimg</c>; the superkey is a patch option,
@@ -37,8 +37,8 @@ public enum BootPatchKind
     /// </remarks>
     KernelPatch,
     /// <summary>
-    /// A standalone boot kernel image or AnyKernel3-style package used to replace the boot kernel in GKI mode.
-    /// <para>用于 GKI 模式整体替换 boot 内核的独立内核镜像或 AnyKernel3 风格压缩包。</para>
+    /// A standalone boot kernel image or kernel installer-style package used to replace the boot kernel in GKI mode.
+    /// <para>用于 GKI 模式整体替换 boot 内核的独立内核镜像或内核安装包。</para>
     /// </summary>
     /// <remarks>
     /// The payload is a raw ARM64 <c>Image</c>, a gzip-compressed kernel, or a ZIP carrying one of those entries.
@@ -47,19 +47,17 @@ public enum BootPatchKind
     GkiKernel
 }
 
-/// <summary>Patch strategies a KernelSU-family boot patch can follow.
-/// <para>KernelSU 系 boot 修补可采用的修补策略。</para></summary>
+/// <summary>Patch strategies a module-based boot patch can follow.
+/// <para>模块式 boot 修补可采用的修补策略。</para></summary>
 public enum BootPatchMode
 {
-    /// <summary>
-    /// Let the patcher pick the strategy from the detected package family: KPM for KernelPatch
-    /// packages and LKM otherwise.
-    /// <para>由修补器按检测到的包类型族决定策略：KernelPatch 包为 KPM，其余为 LKM。</para>
-    /// </summary>
+    /// <summary>Selects GKI for replacement kernels, KPM for image-only patches, and LKM for standalone modules.
+    /// Module packages use KPM only when they provide a patch image but no KMI entries.
+    /// <para>替换内核用 GKI，纯镜像补丁用 KPM，独立模块用 LKM。模块包仅在含补丁镜像且无 KMI 条目时使用 KPM。</para></summary>
     Auto,
     /// <summary>
-    /// Install the package's KernelSU module into the ramdisk and leave the boot kernel untouched.
-    /// <para>把包内的 KernelSU 模块装入 ramdisk，boot 内核保持不动。</para>
+    /// Install the package's kernel module into the ramdisk and leave the boot kernel untouched.
+    /// <para>把包内的内核模块装入 ramdisk，boot 内核保持不动。</para>
     /// </summary>
     Lkm,
     /// <summary>
@@ -68,13 +66,13 @@ public enum BootPatchMode
     /// </summary>
     Gki,
     /// <summary>
-    /// Patch the boot kernel with the package's KernelPatch image so KPM modules can load.
-    /// <para>用包内 KernelPatch 镜像修补 boot 内核，使 KPM 模块可加载。</para>
+    /// Patch the boot kernel with the package's kernel patch image so KPM modules can load.
+    /// <para>用包内内核补丁镜像修补 boot 内核，使 KPM 模块可加载。</para>
     /// </summary>
     Kpm,
 }
 
-/// <summary>Optional controls exposed by a Magisk boot patch script. <para>Magisk 引导补丁脚本暴露的可选控制项。</para></summary>
+/// <summary>Optional controls exposed by a ramdisk patch script. <para>ramdisk 引导补丁脚本暴露的可选控制项。</para></summary>
 public enum BootPatchOption
 {
     /// <summary>
@@ -104,8 +102,8 @@ public enum BootPatchOption
 }
 
 /// <summary>
-/// Result of inspecting a patch package: one asset found inside a KernelSU shared library.
-/// <para>检查补丁包的结果：在 KernelSU 共享库内发现的一个资源。</para>
+/// Result of inspecting a patch package: one asset found inside a kernel module shared library.
+/// <para>检查补丁包的结果：在模块共享库内发现的一个资源。</para>
 /// </summary>
 /// <param name="Name">
 /// Asset path name with backslashes normalized to forward slashes.
@@ -128,8 +126,8 @@ public enum BootPatchOption
 public sealed record KernelSuKmiAsset(string Name, string? Kmi, string? Architecture, string Method, bool HashVerified, long Size);
 
 /// <summary>
-/// Architectures, KMI strings and embedded assets discovered in a KernelSU APK or ZIP.
-/// <para>在 KernelSU 的 APK 或 ZIP 中发现的架构、KMI 字符串与内置资源。</para>
+/// Architectures, KMI strings and embedded assets discovered in a kernel module APK or ZIP.
+/// <para>在模块包的 APK 或 ZIP 中发现的架构、KMI 字符串与内置资源。</para>
 /// </summary>
 /// <param name="Architectures">Distinct ABI names detected in the package. <para>在包中检测到的去重 ABI 名称。</para></param>
 /// <param name="Kmis">KMI strings recovered from embedded modules. <para>从内置模块还原的 KMI 字符串。</para></param>
@@ -146,8 +144,8 @@ public sealed record KernelSuPackageInfo(IReadOnlyList<string> Architectures, IR
 /// </summary>
 /// <param name="Architecture">ABI name such as <c>arm64</c>, or <c>null</c> when the kernel image is
 /// unrecognized or cannot be decompressed. <para>形如 <c>arm64</c> 的 ABI 名称；内核镜像无法识别或无法解压时为 <c>null</c>。</para></param>
-/// <param name="Kmi">KernelSU KMI string, or <c>null</c> when the kernel carries no extractable release.
-/// <para>KernelSU KMI 字符串；内核不含可提取的版本号时为 <c>null</c>。</para></param>
+/// <param name="Kmi">KMI string, or <c>null</c> when the kernel carries no extractable release.
+/// <para>KMI 字符串；内核不含可提取的版本号时为 <c>null</c>。</para></param>
 public sealed record BootKernelInfo(string? Architecture, string? Kmi);
 
 /// <summary>
@@ -156,8 +154,8 @@ public sealed record BootKernelInfo(string? Architecture, string? Kmi);
 /// </summary>
 /// <param name="Architecture">Kernel ABI name such as <c>arm64</c>, or <c>null</c> when the kernel is absent or
 /// unrecognized. <para>内核 ABI 名称，例如 <c>arm64</c>；内核缺失或无法识别时为 <c>null</c>。</para></param>
-/// <param name="Kmi">KernelSU KMI string, or <c>null</c> when the kernel carries no extractable release.
-/// <para>KernelSU KMI 字符串；内核不含可提取版本时为 <c>null</c>。</para></param>
+/// <param name="Kmi">KMI string, or <c>null</c> when the kernel carries no extractable release.
+/// <para>KMI 字符串；内核不含可提取版本时为 <c>null</c>。</para></param>
 /// <param name="HasKernel">Whether the image carries a non-empty kernel. <para>镜像是否携带非空内核。</para></param>
 /// <param name="HasRamdisk">Whether the image carries a non-empty ramdisk. <para>镜像是否携带非空 ramdisk。</para></param>
 public sealed record BootImageInspection(string? Architecture, string? Kmi, bool HasKernel, bool HasRamdisk);
@@ -169,20 +167,20 @@ public sealed record BootImageInspection(string? Architecture, string? Kmi, bool
 /// <param name="Kind">Identified package family. <para>识别出的包类型族。</para></param>
 /// <param name="Architectures">ABI names the package supports. <para>包支持的 ABI 名称。</para></param>
 /// <param name="Version">
-/// MAGISK_VER string for Magisk packages; <c>null</c> for other families or when the marker is absent.
-/// <para>Magisk 包的 MAGISK_VER 字符串；其他类型族或标记缺失时为 <c>null</c>。</para>
+/// MAGISK_VER string for ramdisk script packages; <c>null</c> for other families or when the marker is absent.
+/// <para>ramdisk 脚本包的 MAGISK_VER 字符串；其他类型族或标记缺失时为 <c>null</c>。</para>
 /// </param>
 /// <param name="SupportedOptions">
-/// Option tokens referenced by the package's boot_patch.sh; <c>null</c> for non-Magisk families.
-/// <para>包内 boot_patch.sh 引用的选项标记；非 Magisk 类型族为 <c>null</c>。</para>
+/// Option tokens referenced by the package's boot_patch.sh; <c>null</c> for other package families.
+/// <para>包内 boot_patch.sh 引用的选项标记；其他类型的包为 <c>null</c>。</para>
 /// </param>
 /// <param name="Kmis">
 /// KMI strings whose module payload was extracted and hash-verified in the package; empty for other families.
 /// <para>包内已提取并通过哈希校验的模块负载所对应的 KMI 字符串；其他类型族为空。</para>
 /// </param>
 /// <param name="HasKernelPatchImage">
-/// Whether the package carries a KernelPatch image usable for KPM patching.
-/// <para>包内是否携带可用于 KPM 修补的 KernelPatch 镜像。</para>
+/// Whether the package carries a kernel patch image usable for KPM patching.
+/// <para>包内是否携带可用于 KPM 修补的内核补丁镜像。</para>
 /// </param>
 /// <param name="UnsupportedReason">
 /// Why a recognized family or layout cannot patch a boot image, or <see langword="null"/> when it can.
@@ -208,10 +206,10 @@ public sealed record BootPatchOptions
 {
     /// <summary>
     /// Patch strategy override; <see cref="BootPatchMode.Auto"/> picks the strategy from the package content:
-    /// KernelSU packages with verified module payloads take the LKM path, KernelSU packages that only carry a
-    /// KernelPatch image take the KPM path, and kernel images or AnyKernel3 packages take the GKI path.
+    /// kernel module packages with verified module payloads take the LKM path, kernel module packages that only carry a
+    /// kernel patch image take the KPM path, and kernel images or kernel installer packages take the GKI path.
     /// <para>修补策略覆盖；<see cref="BootPatchMode.Auto"/> 按包内容选择策略：带已验证模块负载的
-    /// KernelSU 包走 LKM，仅携带 KernelPatch 镜像的 KernelSU 包走 KPM，内核镜像或 AnyKernel3 压缩包走 GKI。</para>
+    /// 内核模块包走 LKM，仅携带内核补丁镜像的模块包走 KPM，内核镜像或内核安装包走 GKI。</para>
     /// </summary>
     /// <value>Defaults to <see cref="BootPatchMode.Auto"/>. <para>默认为 <see cref="BootPatchMode.Auto"/>。</para></value>
     /// <remarks>Explicit modes are rejected when the package family cannot perform them.
@@ -223,23 +221,23 @@ public sealed record BootPatchOptions
     /// <summary>Keeps forced encryption active in the patched image. <para>在修补后的镜像中保留强制加密。</para></summary>
     /// <value>Defaults to <see langword="true"/>. <para>默认为 <see langword="true"/>。</para></value>
     public bool KeepForceEncryption { get; init; } = true;
-    /// <summary>Requests the Magisk PATCHVBMETAFLAG configuration.
-    /// <para>请求 Magisk 的 PATCHVBMETAFLAG 配置。</para></summary>
+    /// <summary>Requests the PATCHVBMETAFLAG configuration.
+    /// <para>请求 PATCHVBMETAFLAG 配置。</para></summary>
     /// <value>Defaults to <see langword="false"/>. <para>默认为 <see langword="false"/>。</para></value>
     public bool PatchVBMetaFlag { get; init; }
     /// <summary>Patches for a recovery-image installation instead of a boot image.
     /// <para>面向 recovery 镜像安装而非 boot 镜像进行修补。</para></summary>
     /// <value>Defaults to <see langword="false"/>. <para>默认为 <see langword="false"/>。</para></value>
     public bool RecoveryMode { get; init; }
-    /// <summary>Requests Magisk's legacy SAR rootfs kernel patch.
-    /// <para>请求 Magisk 的传统 SAR rootfs 内核补丁。</para></summary>
+    /// <summary>Requests the legacy SAR rootfs kernel patch.
+    /// <para>请求传统 SAR rootfs 内核补丁。</para></summary>
     /// <remarks>Only legacy SAR images need this option; it stays disabled otherwise.
     /// <para>仅遗留 SAR 镜像需要该选项；其余情形保持禁用。</para></remarks>
     /// <value>Defaults to <see langword="false"/>. <para>默认为 <see langword="false"/>。</para></value>
     public bool ForceRootfs { get; init; }
     /// <summary>
-    /// Device node passed as Magisk's PREINITDEVICE value.
-    /// <para>作为 Magisk PREINITDEVICE 值传入的设备节点。</para>
+    /// Device node passed as the PREINITDEVICE value.
+    /// <para>作为 PREINITDEVICE 值传入的设备节点。</para>
     /// </summary>
     /// <value><c>null</c> when no pre-init device is requested. <para>未请求预初始化设备时为 <c>null</c>。</para></value>
     public string? PreInitDevice { get; init; }
@@ -247,19 +245,19 @@ public sealed record BootPatchOptions
     /// <value>An ABI name as produced by <see cref="BootPatchAnalyzer"/>, or <c>null</c> to let detection choose.
     /// <para>由 <see cref="BootPatchAnalyzer"/> 产生的 ABI 名称；为 <c>null</c> 时由检测流程决定。</para></value>
     public string? Architecture { get; init; }
-    /// <summary>Explicit KernelSU KMI selection; null means use the boot kernel KMI.
-    /// <para>显式指定的 KernelSU KMI；为 null 时使用 boot 内核的 KMI。</para></summary>
+    /// <summary>Explicit KMI selection; null means use the boot kernel KMI.
+    /// <para>显式指定的 KMI；为 null 时使用 boot 内核的 KMI。</para></summary>
     /// <value>
     /// A KMI string, or <c>null</c> to derive it from the boot image.
     /// <para>KMI 字符串；为 <c>null</c> 时从 boot 镜像推导。</para>
     /// </value>
     public string? KernelSuKmi { get; init; }
     /// <summary>
-    /// KernelPatch superkey used by APatch and KernelPatch packages.
-    /// <para>APatch 与 KernelPatch 包使用的 KernelPatch 超级密钥。</para>
+    /// Superkey used for script-based and image-only kernel patches.
+    /// <para>脚本式和纯镜像式内核补丁使用的超级密钥。</para>
     /// </summary>
-    /// <value><c>null</c> when no superkey is supplied; APatch requires a valid key and KernelPatch packages
-    /// require a non-empty one. <para>未提供超级密钥时为 <c>null</c>；APatch 要求有效密钥，KernelPatch 包要求非空密钥。</para></value>
+    /// <value><c>null</c> when no superkey is supplied; a script-based kernel patch requires a valid key and image-only kernel patch packages
+    /// require a non-empty one. <para>未提供超级密钥时为 <c>null</c>；脚本式内核补丁要求有效密钥，纯镜像补丁包要求非空密钥。</para></value>
     public string? SuperPassword { get; init; }
     /// <summary>
     /// Optional sink that receives progress values from the patch pipeline.
@@ -280,8 +278,8 @@ public sealed record BootPatchOptions
 public sealed record BootPatchResult(string OutputPath, BootPatchDetection Detection, IReadOnlyList<string> Changes);
 
 /// <summary>
-/// A parsed operation from Magisk/APatch shell patch scripts.
-/// <para>从 Magisk/APatch shell 补丁脚本中解析出的一条操作。</para>
+/// A parsed operation from shell patch scripts.
+/// <para>从 shell 补丁脚本中解析出的一条操作。</para>
 /// </summary>
 /// <param name="Command">Recognized operation keyword as written in the script. <para>脚本中书写的可识别操作关键字。</para></param>
 /// <param name="Arguments">

@@ -4,15 +4,6 @@ using UotanStudio.FileSystem.Rebuilding;
 
 namespace UotanStudio.FileSystem.Fat;
 
-/// <summary>
-/// Read-only format handler for FAT12, FAT16 and FAT32 volume images: detection by the volume boot record
-/// and its BIOS parameter block, metadata reading and tree extraction. Extraction tolerates a vendor volume
-/// whose declared capacity exceeds the file it ships in, publishing the covered entries and reporting the
-/// unreadable tail instead of failing the whole image.
-/// <para>FAT12、FAT16 与 FAT32 卷镜像的只读格式处理器：按卷引导记录及其 BIOS 参数块识别、读取元数据并解包
-/// 目录树。解包容忍厂商卷的声明容量大于实际文件长度：仍发布覆盖到的条目并报告不可读的尾部，而不是让整张镜像
-/// 失败。</para>
-/// </summary>
 internal sealed class FatFormatHandler : IWritableFormatHandler, IRepackMetadataProvider
 {
     /// <summary>Name of the format this handler serves.

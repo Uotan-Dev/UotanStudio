@@ -4,12 +4,6 @@ using UotanStudio.Diagnostics;
 
 namespace UotanStudio.Firmware.Formats.Dat;
 
-/// <summary>
-/// Serializes a <see cref="TransferList"/> back to transfer-list text (versions 1 through 4).
-/// This is the exact inverse of <see cref="TransferListParser"/> and is validated by round-tripping through it.
-/// <para>将 <see cref="TransferList"/> 序列化回传输列表文本（版本 1 至 4）。
-/// 这是 <see cref="TransferListParser"/> 的精确逆运算，通过往返解析进行验证。</para>
-/// </summary>
 internal static class TransferListSerializer
 {
     /// <summary>Writes a transfer list to a file.<para>将传输列表写入文件。</para></summary>

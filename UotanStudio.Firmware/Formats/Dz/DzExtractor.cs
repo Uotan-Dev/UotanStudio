@@ -30,8 +30,6 @@ public sealed class DzChunk
     public string Name => Header.GetChunkName();
 }
 
-/// <summary>Parses, extracts and rebuilds chunks from LG DZ firmware containers, treating inputs as untrusted.
-/// <para>解析、提取并重建 LG DZ 固件容器中的块，输入一律视为不可信。</para></summary>
 internal static class DzExtractor
 {
     private static readonly byte[] ZstdMagic = [0x28, 0xB5, 0x2F, 0xFD];
@@ -294,11 +292,5 @@ internal static class DzExtractor
     }
 }
 
-/// <summary>Defines the physical layout needed to rebuild a DZ partition.<para>定义重建 DZ 分区所需的物理布局。</para></summary>
-/// <param name="Name">The DZ slice name. <para>DZ 分区名。</para></param>
-/// <param name="Device">The storage device identifier. <para>存储设备标识。</para></param>
-/// <param name="StartSector">The partition start LBA. <para>分区起始 LBA。</para></param>
-/// <param name="SectorCount">The partition sector count. <para>分区扇区数。</para></param>
-/// <param name="LogicalBlockSize">The logical sector size. <para>逻辑扇区大小。</para></param>
 internal sealed record DzPartitionLayout(string Name, uint Device, long StartSector, long SectorCount,
     int LogicalBlockSize = 512);

@@ -31,16 +31,10 @@ public static class PartitionTableScanner
     /// <para>每个候选位置对齐到的逻辑扇区长度。</para></summary>
     public const int SectorSize = 512;
 
-    /// <summary>The largest partition-entry count a GPT candidate may declare.
-    /// <para>GPT 候选项允许声明的最大分区条目数。</para></summary>
     private const int MaximumGptEntryCount = 1024;
 
-    /// <summary>The smallest partition-entry size a GPT candidate may declare.
-    /// <para>GPT 候选项允许声明的最小分区条目长度。</para></summary>
     private const int MinimumGptEntrySize = 128;
 
-    /// <summary>The entry size every GPT candidate must use a power-of-two multiple of.
-    /// <para>GPT 候选使用的条目长度必须是该值的二的幂倍数。</para></summary>
     private const int MaximumGptEntrySize = 4096;
 
     /// <summary>

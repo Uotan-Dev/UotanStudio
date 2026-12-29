@@ -1,11 +1,5 @@
 namespace UotanStudio.FileSystem.Metadata;
 
-/// <summary>
-/// Reads and writes the <c>fs_config</c> permission token in the one dialect the format accepts: octal
-/// digits, optionally prefixed with <c>0</c>, always written back as four zero-padded digits.
-/// <para>以该格式唯一接受的写法读写 <c>fs_config</c> 权限记号：八进制数字，可带前导 <c>0</c>，
-/// 输出时一律为零填充的四位。</para>
-/// </summary>
 internal static class FsConfigModes
 {
     private const int PermissionMask = 0xFFF;

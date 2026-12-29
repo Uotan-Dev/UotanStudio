@@ -5,18 +5,10 @@ using UotanStudio.Core.Streams;
 
 namespace UotanStudio.Firmware.Formats.Apk;
 
-/// <summary>
-/// Format handler that detects, describes, unpacks and rebuilds Android packages stored as ZIP archives.
-/// <para>格式处理器：检测、描述并解包/重建以 ZIP 归档形式存储的 Android 应用包。</para>
-/// </summary>
 internal sealed class ApkFormatHandler : IFormatHandler
 {
-    /// <summary>Largest archive accepted for APK probing; a bigger file is not an APK candidate.
-    /// <para>APK 探测接受的最大归档大小；更大的文件不再是 APK 候选。</para></summary>
     private const long MaximumProbedArchiveBytes = 32L * 1024 * 1024 * 1024;
 
-    /// <summary>Entry-count bound read while probing the central directory.
-    /// <para>探测中央目录时接受的条目数上限。</para></summary>
     private const int MaximumProbedEntries = 200_000;
 
     /// <summary>Display name of the handled format. <para>所处理格式的显示名称。</para></summary>

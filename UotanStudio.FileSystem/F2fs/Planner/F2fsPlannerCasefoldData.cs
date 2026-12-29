@@ -1,9 +1,5 @@
 namespace UotanStudio.FileSystem.F2fs.Planner;
 
-/// <summary>
-/// Unicode 12.1 normalization and full casefold trie data used to compute casefolded directory entry hashes.
-/// <para>用于计算大小写折叠目录项哈希的 Unicode 12.1 规范化与完整大小写折叠前缀树数据。</para>
-/// </summary>
 internal static class F2fsPlannerCasefoldData
 {
     internal const int VersionDataOffset = 3200;

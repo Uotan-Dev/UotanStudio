@@ -78,26 +78,6 @@ public sealed partial class PayloadBuilder
         }
     }
 
-    /// <summary>
-    /// Two-stage software pipeline over the chunks of one partition: a dedicated reader fills the next batch while
-    /// the consumer compresses and emits the current one, so the serial read/hash stage does not idle the
-    /// compression workers and vice versa.
-    /// <para>作用于单个分区各块的两级软件流水线：专用读取方在消费方压缩并写出当前批时填充下一批，
-    /// 使串行的读取/哈希阶段不会让压缩工作者空转，反之亦然。</para>
-    /// </summary>
-    /// <remarks>
-    /// Two batches of slots are allocated and swapped, so the pipeline costs one extra batch of buffers on top of
-    /// the compression buffers the build already needed. Reading happens on a task the pipeline owns, and each
-    /// filled chunk is folded into the input digest there, so the serial digest cost overlaps compression; the
-    /// completed read task orders those appends before the consumer observes the batch. Only the consumer enforces
-    /// the 65536-operation limit, because it is the side that knows how many operations earlier partitions emitted.
-    /// Compression runs on the consumer thread's parallel loop, so every emitted chunk follows the partition
-    /// order, the within-batch chunk order and the operation order.
-    /// <para>分配并轮换两批槽位，因此流水线在构建本就需要压缩缓冲之上多付出一批缓冲。读取发生在流水线自有的任务上，
-    /// 每个填充的块都在该任务内并入输入摘要，使串行的摘要代价与压缩重叠；读取任务完成所建立的内存序保证这些追加
-    /// 在消费方观察该批之前已经生效。只有消费方执行 65536 条操作上限检查，因为只有它知道前面各分区已输出多少条操作。
-    /// 压缩运行在消费线程的并行循环中，使每个写出的块都遵循分区顺序、批内块序与操作序。</para>
-    /// </remarks>
     private sealed class PartitionPipeline : IDisposable
     {
         private readonly int _chunkSize;
@@ -122,12 +102,8 @@ public sealed partial class PayloadBuilder
             _parallelOptions = new ParallelOptions { MaxDegreeOfParallelism = workers };
         }
 
-        /// <summary>Whether the batch the consumer currently owns holds at least one filled slot.
-        /// <para>消费方当前持有的批次是否至少包含一个已填充的槽位。</para></summary>
         internal bool HasBatch => _count > 0;
 
-        /// <summary>The number of filled slots in the batch the consumer currently owns.
-        /// <para>消费方当前持有的批次中已填充槽位的数量。</para></summary>
         private int _count;
 
         /// <summary>
@@ -172,8 +148,6 @@ public sealed partial class PayloadBuilder
                 cancellationToken);
         }
 
-        /// <summary>The result of one batch read: the position reached and whether the stream ended inside it.
-        /// <para>单批读取的结果：到达的位置以及流是否在该批内结束。</para></summary>
         private readonly record struct ReadOutcome(ulong Position, int Count, bool Exhausted);
 
         /// <summary>
@@ -326,24 +300,11 @@ public sealed partial class PayloadBuilder
         internal ulong StartBlock;
         internal byte[] Hash = [];
 
-        /// <summary>
-        /// Whether <see cref="OutputLength"/> bytes of <see cref="Input"/> are the stored operation data, because the
-        /// codec keeps blocks verbatim; <see cref="PartitionPipeline.EmitBatch"/> then writes the input range instead
-        /// of the output.
-        /// <para>表示 <see cref="Input"/> 的前 <see cref="OutputLength"/> 字节就是已存储的操作数据，因为编解码器原样
-        /// 保存块；此时 <see cref="PartitionPipeline.EmitBatch"/> 写出输入区间而不是输出区间。</para>
-        /// </summary>
         internal bool StoresInput;
         private readonly DigestAccumulator _frameHash = Sha256.CreateAccumulator();
         private ZstdEncoder? _zstd;
         private byte[]? _zstdDictionary;
 
-        /// <summary>
-        /// Zstandard level shared by every chunk of one partition; <c>dfast</c> keeps the row match finder disabled,
-        /// which is what makes a reused context emit the same bytes as a fresh one.
-        /// <para>单个分区所有块共用的 Zstandard 级别；<c>dfast</c> 不启用行匹配器，这正是复用上下文与新建上下文
-        /// 字节一致的前提。</para>
-        /// </summary>
         private const int ZstdLevel = 3;
 
         /// <summary>

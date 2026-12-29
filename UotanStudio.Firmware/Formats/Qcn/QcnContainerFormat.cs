@@ -2,10 +2,6 @@ using System.Text;
 
 namespace UotanStudio.Firmware.Formats.Qcn;
 
-/// <summary>
-/// Physical container encodings accepted by the QCN reader and writer.
-/// <para>QCN 读写器接受的物理容器编码。</para>
-/// </summary>
 internal enum QcnContainerFormat
 {
     /// <summary>Binary OLE2/CFB compound document. <para>二进制 OLE2/CFB 复合文档。</para></summary>
@@ -16,11 +12,6 @@ internal enum QcnContainerFormat
     Xml
 }
 
-/// <summary>
-/// Sniffs the leading bytes of a QCN to choose the binary compound-file or the XML parser without
-/// loading the whole input.
-/// <para>通过 QCN 起始字节选择二进制复合文档解析器或 XML 解析器，无需加载整个输入。</para>
-/// </summary>
 internal static class QcnFormatDetector
 {
     private static readonly byte[] CfbSignature = [0xD0, 0xCF, 0x11, 0xE0, 0xA1, 0xB1, 0x1A, 0xE1];

@@ -93,10 +93,6 @@ public class MagiskBootException : Exception
     }
 }
 
-/// <summary>
-/// Raised when a boot image cannot be parsed.
-/// <para>启动镜像无法解析时抛出。</para>
-/// </summary>
 internal class ImageParseException : MagiskBootException
 {
     /// <summary>
@@ -130,10 +126,6 @@ internal class ImageParseException : MagiskBootException
     public ImageParseException(string message, Exception innerException) : base(1, message, innerException) { }
 }
 
-/// <summary>
-/// Raised when a compression or decompression operation fails.
-/// <para>压缩或解压操作失败时抛出。</para>
-/// </summary>
 internal class CompressionException : MagiskBootException
 {
     /// <summary>

@@ -3,16 +3,6 @@ using System.Text;
 
 namespace UotanStudio.FileSystem.F2fs.Planner;
 
-/// <summary>
-/// Formats an empty F2FS image: superblock geometry and feature bits, SIT/NAT initialization, root/quota/lost+found inodes and dentry blocks, checkpoint packs with journals, NAT bits and superblock copies.
-/// <para>格式化空 F2FS 镜像：超级块几何与特性位、SIT/NAT 初始化、root/quota/lost+found inode 与目录项块、带日志的 checkpoint 包、NAT 位图与超级块副本。</para>
-/// </summary>
-/// <remarks>
-/// Only the blocks the format stage writes are touched on a fresh zero image; the SSA area and unused main segments stay zero. The stream must start zero-filled
-/// at the image region (an empty or newly truncated stream does); the format leaves the stream positioned at the image base so later stages can continue from block 0.
-/// <para>在新全零镜像上只写入格式化阶段写入的块；SSA 区与未使用的主区域保持为零。镜像区必须为零填充（空流或新截断的流满足）；
-/// 格式化结束后流停在镜像基址，便于后续阶段从块 0 继续。</para>
-/// </remarks>
 internal static class F2fsMkfsPlanner
 {
     private const int CpOffsetCheckpointVer = 0;

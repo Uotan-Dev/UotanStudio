@@ -8,12 +8,6 @@ using UotanStudio.FileSystem.Extraction;
 
 namespace UotanStudio.FileSystem.Squashfs;
 
-/// <summary>
-/// Read-only parser for SquashFS version 4 images: superblock validation, id and fragment tables, inode
-/// and directory decoding, block-level extraction for the wired compressors (gzip, lzo, xz, lz4, zstd).
-/// <para>SquashFS 版本 4 镜像的只读解析器：超级块校验、id 与 fragment 表、inode 与目录解码，以及已接线
-/// 压缩器（gzip、lzo、xz、lz4、zstd）的块级解包。</para>
-/// </summary>
 internal sealed class SquashfsParser
 {
     internal const int MaximumDepth = 64;
@@ -87,14 +81,10 @@ internal sealed class SquashfsParser
 
     internal SquashfsSuperblock Superblock => _superblock;
 
-    /// <summary>Decoded uid/gid table values in table order. <para>按表顺序解码出的 uid/gid 值。</para></summary>
     internal IReadOnlyList<uint> Ids => _ids;
 
-    /// <summary>Parsed root directory inode. <para>已解析的根目录 inode。</para></summary>
     internal SquashfsInode Root { get; }
 
-    /// <summary>Xattr id count when an xattr table exists; -1 for images without xattrs.
-    /// <para>存在 xattr 表时的 xattr id 计数；无 xattr 镜像为 -1。</para></summary>
     internal long XattrIdCount { get; private set; } = -1;
 
     /// <summary>Walks the tree and yields every entry with its slash-separated image path.
@@ -501,13 +491,6 @@ internal sealed class SquashfsParser
         worker.DecodedInPayload = false;
     }
 
-    /// <summary>
-    /// One decode slot: an independent cursor over the image, a reusable codec context and two pooled block
-    /// buffers. The instance is created once per file and slot, so neither the cursor nor the buffers are
-    /// reallocated per block.
-    /// <para>单个解码槽位：镜像上的独立游标、可复用的编解码上下文与两个池化块缓冲。实例按文件与槽位创建一次，
-    /// 因此游标与缓冲都不会逐块重新分配。</para>
-    /// </summary>
     private sealed class BlockWorker : IDisposable
     {
         internal BlockWorker(IndependentReadStream reader, int compression, int blockSize)
@@ -540,10 +523,6 @@ internal sealed class SquashfsParser
         }
     }
 
-    /// <summary>
-    /// One data block's decode inputs: its block word, absolute image address and expected uncompressed
-    /// length. <para>单个数据块的解码输入：块字、镜像绝对地址与预期未压缩长度。</para>
-    /// </summary>
     private readonly record struct DataBlock(uint Word, long Address, long Expected);
 
     /// <summary>Appends the fragment-backed tail of one inode and returns the advanced byte position.

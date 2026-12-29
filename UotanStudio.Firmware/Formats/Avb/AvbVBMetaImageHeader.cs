@@ -15,11 +15,11 @@ public readonly struct AvbVBMetaImageHeader
     /// <value>The decoded ASCII magic. <para>解码得到的 ASCII 魔数。</para></value>
     public string Magic { get; init; }
 
-    /// <summary>Major libavb version required to interpret this VBMeta (offset 4). <para>解释该 VBMeta 所需的 libavb 主版本号（偏移 4）。</para></summary>
+    /// <summary>Major AVB version required to interpret this VBMeta (offset 4). <para>解释该 VBMeta 所需的 AVB 主版本号（偏移 4）。</para></summary>
     /// <value>The big-endian 32-bit major version. <para>大端 32 位主版本号。</para></value>
     public uint RequiredLibavbVersionMajor { get; init; }
 
-    /// <summary>Minor libavb version required to interpret this VBMeta (offset 8). <para>解释该 VBMeta 所需的 libavb 次版本号（偏移 8）。</para></summary>
+    /// <summary>Minor AVB version required to interpret this VBMeta (offset 8). <para>解释该 VBMeta 所需的 AVB 次版本号（偏移 8）。</para></summary>
     /// <value>The big-endian 32-bit minor version. <para>大端 32 位次版本号。</para></value>
     public uint RequiredLibavbVersionMinor { get; init; }
 

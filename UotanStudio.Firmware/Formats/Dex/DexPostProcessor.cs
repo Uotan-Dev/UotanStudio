@@ -357,18 +357,6 @@ public static class DexPostProcessor
     }
 }
 
-/// <summary>
-/// Rewrites a <c>debug_info_item</c> byte stream in place semantics: events are filtered per the
-/// <see cref="StripDebugOptions"/> while the uleb128 header (line start, parameter names) is rebuilt.
-/// <para>按 <see cref="StripDebugOptions"/> 过滤事件地重写 <c>debug_info_item</c> 字节流，
-/// uleb128 头部（起始行号、参数名）同步重建。</para>
-/// </summary>
-/// <remarks>
-/// Special opcodes (≥0x0A) fuse a PC advance with a line advance; when line events are dropped the
-/// PC component survives as an explicit <c>ADVANCE_PC</c> so addresses stay monotonic.
-/// <para>特殊操作码（≥0x0A）把 PC 前进与行号前进合并；删除行事件时 PC 分量改写为显式
-/// <c>ADVANCE_PC</c>，保证地址单调。</para>
-/// </remarks>
 internal static class DebugInfoRewriter
 {
     /// <summary>Applies the options to one debug stream.

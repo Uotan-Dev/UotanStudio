@@ -820,12 +820,6 @@ public sealed class SprdPacSchemeStep(
     public bool IsErase => Operation.StartsWith("EraseFlash", StringComparison.OrdinalIgnoreCase);
 }
 
-/// <summary>
-/// The parsed scheme of one PAC package: the two loader addresses and the flashing sequence, produced from a
-/// single pass over the <c>BMAConfig</c> document so the loaders and the sequence can never disagree.
-/// <para>一个 PAC 包解析出的 scheme：两级加载器地址与刷写序列，由对 <c>BMAConfig</c> 文档的单次解析产出，
-/// 因此加载器与该序列不可能互相矛盾。</para>
-/// </summary>
 internal sealed class SprdPacScheme(
     uint first,
     uint second,

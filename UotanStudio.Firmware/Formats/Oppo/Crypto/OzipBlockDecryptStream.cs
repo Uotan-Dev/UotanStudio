@@ -4,22 +4,6 @@ using UotanStudio.Firmware.Formats.Oppo.Exceptions;
 
 namespace UotanStudio.Firmware.Formats.Oppo.Crypto;
 
-/// <summary>
-/// Read-only, seekable view over the encrypted payload region of an OZip container. The region is a
-/// sequence of 0x4010-byte units, each holding a 16-byte AES-128-ECB encrypted prefix followed by up to
-/// 0x4000 stored plaintext bytes: only the prefix is decrypted, and it is decrypted once per unit and
-/// cached while reads stay inside that unit. Bytes past a unit prefix are copied straight from the
-/// inner stream at <c>OzipHeader.DataOffset + position</c>, so a read never buffers more than one unit.
-/// The position is a logical offset into the decrypted data and is independent of the inner stream
-/// position, which the view repositions on demand.
-/// <para>
-/// OZip 容器加密负载区的只读、可寻址视图。该区域由若干 0x4010 字节的单元顺序组成，每个单元包含一个
-/// 16 字节的 AES-128-ECB 加密前缀，后随最多 0x4000 字节的直存明文：只有前缀会被解密，且在同一单元内
-/// 的读取只解密一次并缓存。超出前缀的字节直接从内部流的 <c>OzipHeader.DataOffset + position</c> 处复制，
-/// 因此单次读取不会缓冲超过一个单元。当前位置是解密数据内的逻辑偏移，与内部流位置无关，
-/// 该视图按需重设内部流位置。
-/// </para>
-/// </summary>
 internal sealed class OzipBlockDecryptStream : Stream
 {
     private const int EncryptionUnitSize = OzipDecryptor.EncryptionUnitSize;

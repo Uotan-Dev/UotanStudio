@@ -3,14 +3,6 @@ using UotanStudio.FileSystem.Erofs.Models.Inodes;
 
 namespace UotanStudio.FileSystem.Erofs.Planner;
 
-/// <summary>
-/// Optional byte sink for the inode and tree planners. The buffer manager only pads blocks through
-/// <see cref="IErofsPlannerDevice"/>, so the module that owns the bytes writes them through this optional
-/// surface when the device also implements it; a device that does not implement it turns the run into a
-/// pure allocation plan.
-/// <para>inode 与树规划器可选的字节出口。缓冲管理器只经 <see cref="IErofsPlannerDevice"/> 填充块，因此拥有
-/// 字节的模块在设备同时实现本接口时经它写出；设备不实现本接口时整次运行退化为纯分配规划。</para>
-/// </summary>
 internal interface IErofsPlannerByteSink
 {
     /// <summary>Writes bytes at an absolute image position, extending the image when needed.
@@ -22,15 +14,6 @@ internal interface IErofsPlannerByteSink
     int Write(ulong position, ReadOnlySpan<byte> data);
 }
 
-/// <summary>
-/// Optional seam through which the extended-attribute module emits the two byte areas it reserved during the
-/// pre-walk phases. The contract exposes the sizes but not the reserved bytes, so a module that owns them
-/// implements this interface and writes them through <see cref="IErofsPlannerByteSink"/>; the walk then never
-/// produces an image whose xattr areas are structurally valid but empty.
-/// <para>扩展属性模块在遍历前阶段预留的两段字节区所经的可选接缝。契约给出尺寸但不给出预留字节，因此拥有它们的
-/// 模块实现本接口并经 <see cref="IErofsPlannerByteSink"/> 写出；这样遍历绝不会产出 xattr 区结构合法但内容为空的
-/// 镜像。</para>
-/// </summary>
 internal interface IErofsPlannerXattrAreaWriter
 {
     /// <summary>Writes the shared-xattr area and the long-prefix table at the offsets the module reserved.
@@ -41,66 +24,25 @@ internal interface IErofsPlannerXattrAreaWriter
     int WriteXattrAreas(ErofsPlanContext context);
 }
 
-/// <summary>
-/// Build-time switches of the inode module: the record reservation, the tail write and the record-width
-/// decision read these.
-/// <para>inode 模块的构建期开关：记录预留、尾部写出与记录宽度判定会读取这些开关。</para>
-/// </summary>
 internal sealed class ErofsInodePlannerOptions
 {
-    /// <summary>Force-inode-version option. <see cref="ErofsInodeFormat.Compact"/>
-    /// additionally implies <see cref="IgnoreMtime"/>; a caller that builds the options itself has to reproduce
-    /// that pairing.
-    /// <para>强制 inode 形态的选项。<see cref="ErofsInodeFormat.Compact"/> 还隐含
-    /// <see cref="IgnoreMtime"/>；自行构造选项的调用方必须复现这一配对。</para></summary>
     internal ErofsInodeFormat InodeFormat { get; init; } = ErofsInodeFormat.Auto;
 
-    /// <summary>Whether a differing mtime is clamped to the epoch instead of widening the record
-    /// (<c>params-&gt;ignore_mtime</c>). <para>mtime 不同时是否钳到 epoch 而不是拓宽记录
-    /// （<c>params-&gt;ignore_mtime</c>）。</para></summary>
     internal bool IgnoreMtime { get; init; }
 
-    /// <summary>Whether a regular file's data may not be inlined (<c>params-&gt;no_datainline</c>).
-    /// <para>常规文件的数据是否不得内联（<c>params-&gt;no_datainline</c>）。</para></summary>
     internal bool NoDataInline { get; init; }
 
-    /// <summary>Extended-attribute module used to export an inline ibody at flush time, or
-    /// <see langword="null"/> to trust the bytes already stored on the inode.
-    /// <para>刷出时用于导出内联 ibody 的扩展属性模块；为 <see langword="null"/> 时信任 inode 上已存的字节。</para></summary>
     internal IErofsXattrPlanner? XattrPlanner { get; init; }
 
-    /// <summary>Compression module that supplies the metadata bytes reserved behind a compressed record, or
-    /// <see langword="null"/> for an image without compressed inodes.
-    /// <para>提供压缩记录之后预留元数据字节的压缩模块；为 <see langword="null"/> 时镜像不含压缩 inode。</para></summary>
     internal IErofsPlannerCompressMetaSource? CompressMetaSource { get; init; }
 
-    /// <summary>Metadata module that decides which buffer manager a record is reserved from and which store its
-    /// bytes are written to, or <see langword="null"/> for an image without a metadata box or zone.
-    /// <para>决定记录从哪个缓冲管理器预留、其字节写进哪个存储的元数据模块；镜像没有元数据盒或元数据区时为
-    /// <see langword="null"/>。</para></summary>
     internal ErofsMetaboxPlanner? Metadata { get; init; }
 
-    /// <summary>Chunk-based file module that resolves the chunk format word and serializes the chunk index table, or
-    /// <see langword="null"/> for an image without chunk-based inodes. The record flush calls it at exactly these two
-    /// points.
-    /// <para>解析 chunk 格式字并序列化 chunk 索引表的 chunk-based 文件模块；镜像不含 chunk-based inode 时为
-    /// <see langword="null"/>。记录刷出正是在这两处调用它。</para></summary>
     internal IErofsChunkPlanner? ChunkPlanner { get; init; }
 }
 
-/// <summary>
-/// The inode-record module. It reserves the record together with the inline tail and the inode serial number, marks the
-/// record deferred while a directory is not yet written, decides the record width, and serializes the record when the
-/// buffer manager flushes its block.
-/// <para>inode 记录模块。它连同内联尾部与 inode 序号一起预留记录，在目录数据尚未写出时把记录标记为延后，
-/// 判定记录宽度，并在缓冲管理器刷出其块时序列化记录。</para>
-/// </summary>
 internal sealed class ErofsInodePlanner : IErofsInodePlanner
 {
-    /// <summary>Byte offset of the extended record's block-address high-half slot, the four-byte-aligned word
-    /// between the mode and size fields (<c>struct erofs_inode_extended</c>).
-    /// <para>扩展记录的块地址高半部槽的字节偏移，即模式字段与大小字段之间的四字节对齐字
-    /// （<c>struct erofs_inode_extended</c>）。</para></summary>
     private const int BlockAddressHighHalfOffset = 6;
 
     private readonly ErofsInodePlannerOptions _options;

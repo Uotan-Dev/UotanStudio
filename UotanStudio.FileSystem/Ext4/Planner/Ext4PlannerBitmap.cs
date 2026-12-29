@@ -1,7 +1,5 @@
 namespace UotanStudio.FileSystem.Ext4.Planner;
 
-/// <summary>Compact block and inode bit map with LSB-first packed ranges.
-/// <para>采用 LSB 优先打包区间的紧凑块与 inode 位图。</para></summary>
 internal sealed class Ext4PlannerBitmap
 {
     private readonly long start;

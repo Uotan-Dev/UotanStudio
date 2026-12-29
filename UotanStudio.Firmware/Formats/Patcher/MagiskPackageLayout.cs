@@ -1,12 +1,5 @@
 namespace UotanStudio.Firmware.Formats.Patcher;
 
-/// <summary>
-/// Derives the Magisk payload layout and the installable runtime entries from package entry names, so the
-/// analyzer and the patcher agree without consulting version strings, which forked builds do not publish in a
-/// parseable form.
-/// <para>根据包内条目名推导 Magisk 载荷布局与可安装的运行时条目，使分析器与修补器不依赖版本字符串取得一致，
-/// 因为分支构建并不发布可解析的版本号。</para>
-/// </summary>
 internal static class MagiskPackageLayout
 {
     /// <summary>Reports whether the package splits the daemon into 32-bit and 64-bit native libraries.

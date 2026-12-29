@@ -3,13 +3,6 @@ using UotanStudio.Firmware.Formats.Sparse.Models;
 
 namespace UotanStudio.Firmware.Formats.Sparse;
 
-/// <summary>
-/// Disposable logical view over an expanded sparse container: it owns the <see cref="SparseReadStream"/> and the
-/// <see cref="SparseFile"/> behind it, so disposing the view releases both, and it never disposes an underlying
-/// container stream supplied by the caller.
-/// <para>已展开稀疏容器的可释放逻辑视图：持有 <see cref="SparseReadStream"/> 与其后的 <see cref="SparseFile"/>，
-/// 因此释放视图会同时释放两者，且绝不释放由调用方提供的底层容器流。</para>
-/// </summary>
 sealed class SparseLogicalView(SparseFile model, SparseReadStream logicalStream) : Core.Bridges.ISparseLogicalView
 {
     /// <summary>

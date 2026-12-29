@@ -1,9 +1,5 @@
 namespace UotanStudio.FileSystem.Metadata;
 
-/// <summary>
-/// Outcome category of one <see cref="SelinuxFileContexts.Lookup(string, int)"/> call.
-/// <para>一次 <see cref="SelinuxFileContexts.Lookup(string, int)"/> 调用的结果类别。</para>
-/// </summary>
 internal enum SelinuxLookupStatus
 {
     /// <summary>A rule matched and produced a security context.
@@ -28,20 +24,10 @@ internal enum SelinuxLookupStatus
     Error,
 }
 
-/// <summary>
-/// Result of one file-contexts lookup, carrying the <c>errno</c> distinction between a missing match
-/// (<c>ENOENT</c>) and an invalid key (<c>EINVAL</c>) while keeping <c>&lt;&lt;none&gt;&gt;</c> visible to callers.
-/// <para>一次 file_contexts 查找的结果：保留未命中（<c>ENOENT</c>）与非法键（<c>EINVAL</c>）的 <c>errno</c>
-/// 区分，同时让调用方看见 <c>&lt;&lt;none&gt;&gt;</c> 排除。</para>
-/// </summary>
 internal readonly record struct SelinuxLookupResult
 {
-    /// <summary>Linux <c>ENOENT</c> value returned for misses, exclusions and match errors.
-    /// <para>未命中、排除与匹配错误时返回的 Linux <c>ENOENT</c> 值。</para></summary>
     internal const int Enoent = 2;
 
-    /// <summary>Linux <c>EINVAL</c> value returned for a null or empty key.
-    /// <para>键为 null 或空串时返回的 Linux <c>EINVAL</c> 值。</para></summary>
     internal const int Einval = 22;
 
     private SelinuxLookupResult(SelinuxLookupStatus status, string? label, int errno, string? diagnostic)
@@ -52,23 +38,14 @@ internal readonly record struct SelinuxLookupResult
         Diagnostic = diagnostic;
     }
 
-    /// <summary>Gets the outcome category. <para>获取结果类别。</para></summary>
     internal SelinuxLookupStatus Status { get; }
 
-    /// <summary>Gets the matched context when <see cref="Status"/> is <see cref="SelinuxLookupStatus.Found"/>.
-    /// <para>当 <see cref="Status"/> 为 <see cref="SelinuxLookupStatus.Found"/> 时获取命中的上下文。</para></summary>
     internal string? Label { get; }
 
-    /// <summary>Gets the Linux <c>errno</c> value; zero when a context was found.
-    /// <para>获取 Linux <c>errno</c> 值；命中上下文时为零。</para></summary>
     internal int Errno { get; }
 
-    /// <summary>Gets optional diagnostics for <see cref="SelinuxLookupStatus.Error"/> results.
-    /// <para>获取 <see cref="SelinuxLookupStatus.Error"/> 结果的可选诊断信息。</para></summary>
     internal string? Diagnostic { get; }
 
-    /// <summary>Gets a value indicating whether a security context was found.
-    /// <para>获取是否命中安全上下文。</para></summary>
     internal bool IsFound => Status == SelinuxLookupStatus.Found;
 
     /// <summary>Creates a found result. <para>创建命中结果。</para></summary>

@@ -2,21 +2,8 @@ using System.Text;
 
 namespace UotanStudio.FileSystem.F2fs.Planner;
 
-/// <summary>
-/// One encoded F2FS extended-attribute name: the on-disk name index and the short name bytes following it.
-/// <para>一个编码后的 F2FS 扩展属性名：磁盘名称索引与其后的短名称字节。</para>
-/// </summary>
-/// <param name="Index">On-disk name index stored in the attribute entry.
-/// <para>属性条目中存储的磁盘名称索引。</para></param>
-/// <param name="Name">Short name stored after the index, encoded as UTF-8.
-/// <para>索引之后存储的短名称，按 UTF-8 编码。</para></param>
 internal readonly record struct F2fsXattrName(byte Index, string Name);
 
-/// <summary>
-/// Maps prefixed extended-attribute names to the on-disk index and short name layout F2FS stores, and validates
-/// name and value bounds before any inode is modified.
-/// <para>把带前缀的扩展属性名映射为 F2FS 存储的磁盘索引与短名称布局，并在修改任何 inode 之前校验名称与值边界。</para>
-/// </summary>
 internal static class F2fsXattrNames
 {
     private const int MaximumNameBytes = 255;

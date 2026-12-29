@@ -5,14 +5,6 @@ using UotanStudio.Hash.CpbCrc16;
 
 namespace UotanStudio.Firmware.Formats.Cpb;
 
-/// <summary>
-/// Detection, metadata reading and unpacking entry point for Coolpad CPB firmware packages.
-/// <para>酷派 CPB 固件包的检测、元数据读取与解包入口。</para>
-/// </summary>
-/// <remarks>
-/// CPB is a read-only container: this handler lists and extracts the stored images and never repacks.
-/// <para>CPB 是只读容器：本处理器只列举并提取已存储的镜像，不会重打包。</para>
-/// </remarks>
 internal sealed class CpbFormatHandler : IReadonlyFormatHandler
 {
     /// <summary>Display name of the Coolpad CPB package format.

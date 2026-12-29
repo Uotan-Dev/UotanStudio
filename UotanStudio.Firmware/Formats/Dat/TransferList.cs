@@ -149,7 +149,6 @@ public sealed class TransferList
     public long NewDataBlocks { get; }
 }
 
-/// <summary>Parses transfer-list versions 1 through 4. <para>解析传输列表版本 1 至 4。</para></summary>
 internal static class TransferListParser
 {
     private const int MaximumLineLength = 256 * 1024;

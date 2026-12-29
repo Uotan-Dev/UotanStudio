@@ -2,14 +2,6 @@ using UotanStudio.Core;
 
 namespace UotanStudio.FileSystem.Fat;
 
-/// <summary>
-/// Read-only format handler for exFAT volume images: detection by the volume boot record and its declared
-/// geometry, metadata reading and tree extraction. Extraction tolerates a vendor volume whose declared
-/// capacity exceeds the file it ships in, publishing the covered entries and reporting the unreadable tail
-/// instead of failing the whole image.
-/// <para>exFAT 卷镜像的只读格式处理器：按卷引导记录及其声明几何识别、读取元数据并解包目录树。解包容忍厂商卷
-/// 的声明容量大于实际文件长度：仍发布覆盖到的条目并报告不可读的尾部，而不是让整张镜像失败。</para>
-/// </summary>
 internal sealed class ExFatFormatHandler : IReadonlyFormatHandler
 {
     /// <summary>Name of the format this handler serves.

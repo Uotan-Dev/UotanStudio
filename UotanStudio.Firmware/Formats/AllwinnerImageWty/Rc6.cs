@@ -3,11 +3,6 @@ using System.Numerics;
 
 namespace UotanStudio.Firmware.Formats.AllwinnerImageWty;
 
-/// <summary>
-/// RC6-32/20 block cipher used by encrypted IMAGEWTY containers: 128-bit blocks, 20 rounds and a
-/// 32-bit word size, keyed with a 256-bit key and operating on little-endian words.
-/// <para>加密 IMAGEWTY 容器使用的 RC6-32/20 分组密码：128 位分组、20 轮、32 位字，使用 256 位密钥并以小端字运算。</para>
-/// </summary>
 internal sealed class Rc6
 {
     private const int Rounds = 20;

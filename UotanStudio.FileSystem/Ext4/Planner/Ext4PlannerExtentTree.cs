@@ -3,7 +3,6 @@ using UotanStudio.Hash.Crc32c;
 
 namespace UotanStudio.FileSystem.Ext4.Planner;
 
-/// <summary>Result codes of the extent tree operations. <para>extent 树操作返回码。</para></summary>
 internal enum Ext4PlannerExtentStatus
 {
     Ok,
@@ -25,7 +24,6 @@ internal enum Ext4PlannerExtentStatus
     InlineDataNoBlock,
 }
 
-/// <summary>Decoded logical extent. <para>解码后的逻辑 extent。</para></summary>
 internal struct Ext4PlannerExtent
 {
     /// <summary>First physical block. <para>起始物理块。</para></summary>
@@ -41,7 +39,6 @@ internal struct Ext4PlannerExtent
     public int Flags;
 }
 
-/// <summary>One level of the extent tree traversal path (<c>struct extent_path</c>). <para>extent 树遍历路径的一层（<c>struct extent_path</c>）。</para></summary>
 internal sealed class Ext4PlannerExtentPath
 {
     internal byte[] Buffer = [];
@@ -55,7 +52,6 @@ internal sealed class Ext4PlannerExtentPath
     internal int Current = -1;
 }
 
-/// <summary>Mutable extent tree handle. <para>可变的 extent 树句柄。</para></summary>
 internal sealed class Ext4PlannerExtentHandle
 {
     internal required Ext4PlannerFileSystem Fs { get; init; }
@@ -68,10 +64,6 @@ internal sealed class Ext4PlannerExtentHandle
     internal Ext4PlannerExtentPath[] Paths = [];
 }
 
-/// <summary>
-/// Implements the ext4 extent tree, extent block mapping and regular-file writer used by the populate layer.
-/// <para>实现填充层使用的 ext4 extent 树、extent 块映射与常规文件写入器。</para>
-/// </summary>
 internal static class Ext4PlannerExtentTree
 {
     internal const int HeaderSize = 12;
@@ -1677,7 +1669,6 @@ internal static class Ext4PlannerExtentTree
     }
 }
 
-/// <summary>File write path over the extent block map. <para>基于 extent 块映射的文件写入路径。</para></summary>
 internal sealed class Ext4PlannerFileHandle
 {
     private readonly Ext4PlannerFileSystem _fs;

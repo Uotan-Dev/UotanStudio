@@ -6,12 +6,6 @@ using UotanStudio.Hash.Simd;
 
 namespace UotanStudio.Firmware.Formats.Avb;
 
-/// <summary>Generates and compares Android AVB Reed-Solomon FEC parity over a raw partition prefix.
-/// <para>对原始分区前缀生成并比较 Android AVB Reed-Solomon FEC 校验码。</para></summary>
-/// <remarks>Uses 4096-byte interleaving and RS(255, 255 - roots) over GF(256) with polynomial 0x11d.
-/// The output contains only parity, without any trailing footer block.
-/// <para>使用 4096 字节交织与基于多项式 0x11d 的 GF(256) RS(255, 255 - roots)。
-/// 输出只包含校验码，不含末尾 footer 块。</para></remarks>
 internal static class AvbFecCodec
 {
     private const int BlockSize = 4096;
@@ -20,36 +14,16 @@ internal static class AvbFecCodec
     private static readonly byte[] Exponents = CreateExponents();
     private static readonly byte[] Logarithms = CreateLogarithms();
 
-    /// <summary>
-    /// The lane width the nibble-split field multiply works on.
-    /// <para>nibble-split 域乘法处理的通道宽度。</para>
-    /// </summary>
     private const int VectorLane = 16;
     private const int Vector256Lane = 32;
     private const int Vector512Lane = 64;
 
-    /// <summary>
-    /// The mask that isolates one nibble of each lane.
-    /// <para>隔离每个通道一个半字节的掩码。</para>
-    /// </summary>
     private static readonly Vector128<byte> NibbleMask = Vector128.Create((byte)0x0F);
 
     private static readonly Vector256<byte> NibbleMask256 = Vector256.Create(NibbleMask, NibbleMask);
 
     private static readonly Vector512<byte> NibbleMask512 = Vector512.Create(NibbleMask256, NibbleMask256);
 
-    /// <summary>
-    /// Whether the process instruction-set ceiling still permits a vector field-multiply kernel on this processor.
-    /// The x86 baseline is x86-64-v3, so AVX2 provides the narrowest x86 kernel: <c>vpshufb</c> at 32 bytes and
-    /// <c>vpermb</c> at 64 bytes under AVX-512BW. ARM64 uses <c>tbl</c> under AdvSIMD. GFNI is not part of the baseline
-    /// and stays an optional affine transform guarded by its own <c>IsSupported</c> check. Every candidate is gated by
-    /// <see cref="SimdOps.IsFamilyAllowed(SimdIsa)"/> so the settings page's downgrade choices are honoured by this
-    /// algorithm-level dispatch.
-    /// <para>进程级指令族上限是否仍允许本处理器执行向量域乘法内核。x86 基线为 x86-64-v3，因此 AVX2 提供最窄的 x86
-    /// 内核：32 字节的 <c>vpshufb</c>，AVX-512BW 下是 64 字节的 <c>vpermb</c>；ARM64 使用 AdvSIMD 的 <c>tbl</c>。
-    /// GFNI 不属于基线，保留为由自身 <c>IsSupported</c> 保护的可选仿射变换。每个候选内核都经
-    /// <see cref="SimdOps.IsFamilyAllowed(SimdIsa)"/> 门控，使设置页的降级选择对这种算法级分派同样生效。</para>
-    /// </summary>
     private static bool CanVectorizeMultiply
         => (AdvSimd.IsSupported && SimdOps.IsFamilyAllowed(SimdIsa.AdvSimd))
            || (Gfni.IsSupported && SimdOps.IsFamilyAllowed(SimdIsa.Avx2))

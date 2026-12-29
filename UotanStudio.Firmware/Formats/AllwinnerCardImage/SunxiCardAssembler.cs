@@ -43,9 +43,6 @@ public sealed record SunxiCardAssemblyResult(string ImagePath, long ImageBytes, 
 /// </remarks>
 public static class SunxiCardAssembler
 {
-    /// <summary>Backup blocks reserved after the last partition by the GPT layout.
-    /// <para>GPT 布局在最后一个分区之后保留的后备块数。</para>
-    /// </summary>
     private const ulong BackupBlocks = 34;
 
     /// <summary>

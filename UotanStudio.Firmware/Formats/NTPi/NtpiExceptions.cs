@@ -110,11 +110,6 @@ public sealed class IntegrityVerificationException : NtpiException
     public IntegrityVerificationException(string message, Exception innerException) : base(message, innerException) { }
 }
 
-/// <summary>
-/// Signals that the LZMA codec could not compress or decompress a payload, including a declared plaintext or
-/// compressed size that the codec output cannot satisfy.
-/// <para>表示 LZMA 编解码器无法压缩或解压载荷，包括编解码输出与声明的明文或压缩长度不一致。</para>
-/// </summary>
 internal sealed class Lzma2CompressionException : NtpiException
 {
     /// <summary>

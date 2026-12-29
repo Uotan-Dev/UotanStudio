@@ -4,32 +4,14 @@ using UotanStudio.Core;
 
 namespace UotanStudio.FileSystem.Fat;
 
-/// <summary>
-/// Shared bounded directory walk, file copy and tree extraction over a mounted FAT-family volume. The
-/// on-disk decoding belongs to the managed the managed filesystem implementation file system; this class only enforces the limits the
-/// firmware pipeline requires for untrusted images: an entry-count ceiling, a depth ceiling, a cumulative
-/// output budget, and per-file backing checks supplied by the calling parser.
-/// <para>FAT 家族卷挂载之后共用的有界目录遍历、文件复制与整树解包。磁盘解码由托管的托管文件系统实现
-/// 文件系统完成，本类只负责固件流水线面对不可信镜像时必须施加的约束：条目数上限、深度上限、累计输出预算，
-/// 以及由调用方解析器提供的逐文件数据区间校验。</para>
-/// </summary>
 internal static class FatVolumeTree
 {
     internal const int MaximumEntries = 200_000;
     internal const int MaximumDepth = 64;
     internal const int CopyChunkBytes = 81_920;
 
-    /// <summary>
-    /// Raised when a declared file extent cannot be fully served because the volume image ends early.
-    /// <para>因镜像提前结束而无法读完声明的文件数据区间时抛出。</para>
-    /// </summary>
     internal sealed class FatVolumeTruncatedException(string message) : IOException(message);
 
-    /// <summary>
-    /// Path index of the entries discovered during a walk, keyed the same way the file system is:
-    /// case-insensitively.
-    /// <para>遍历过程中发现的条目路径索引；与文件系统一致，按不区分大小写比较。</para>
-    /// </summary>
     internal sealed class Index
     {
         private readonly Dictionary<string, string> _libraryPaths = new(StringComparer.OrdinalIgnoreCase);
@@ -38,10 +20,6 @@ internal static class FatVolumeTree
 
         internal IReadOnlyList<FatVolumeEntry> Entries => _entries;
 
-        /// <summary>Gets the cumulative byte size of the files recorded so far, accumulated during the walk so
-        /// extraction does not enumerate the entry list again.
-        /// <para>获取已记录文件的累计字节数；在遍历时累加，使解包无需再次枚举条目列表。</para>
-        /// </summary>
         internal long TotalFileBytes { get; private set; }
 
         internal void Add(FatVolumeEntry entry, string libraryPath)

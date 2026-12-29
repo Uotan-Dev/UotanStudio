@@ -3,10 +3,6 @@ using UotanStudio.Firmware.Formats.Avb.Signing;
 
 namespace UotanStudio.Firmware.Formats.BootWorkflow;
 
-/// <summary>
-/// Explicit inputs for a combined fstab and vbmeta verification-disable transaction.
-/// <para>fstab 与 vbmeta 校验禁用组合事务的显式输入。</para>
-/// </summary>
 internal sealed record AndroidSecurityDisableRequest
 {
     /// <summary>
@@ -66,10 +62,6 @@ internal sealed record AndroidSecurityDisableRequest
 /// <param name="Changes">Per-file descriptions of the changes actually applied. <para>对实际已应用变更的逐文件描述。</para></param>
 public sealed record AndroidSecurityDisableResult(IReadOnlyList<string> OutputPaths, IReadOnlyList<string> Changes);
 
-/// <summary>
-/// Stages and publishes a combined fstab/vbmeta verification-disable operation as one transaction.
-/// <para>以单一事务方式暂存并发布 fstab/vbmeta 校验禁用组合操作。</para>
-/// </summary>
 internal static class AndroidSecurityDisableService
 {
     private const int MaximumFstabBytes = 4 * 1024 * 1024;

@@ -1,9 +1,5 @@
 namespace UotanStudio.FileSystem.F2fs.Planner;
 
-/// <summary>
-/// Curseg allocation types in their numeric order (<c>CURSEG_HOT_DATA</c> through <c>CURSEG_COLD_NODE</c>).
-/// <para>按数值顺序排列的 curseg 分配类型（<c>CURSEG_HOT_DATA</c> 到 <c>CURSEG_COLD_NODE</c>）。</para>
-/// </summary>
 internal enum F2fsPlannerCursegType
 {
     HotData = 0,
@@ -19,10 +15,6 @@ internal enum F2fsPlannerCursegType
     ColdNode = 5,
 }
 
-/// <summary>
-/// Resolved F2FS layout: every superblock geometry field, the derived curseg placement, the quota and lost+found inode numbers, the format timestamp and identity bytes.
-/// <para>解析后的 F2FS 布局：全部超级块几何字段、推导出的 curseg 位置、quota 与 lost+found inode 号、格式化时间戳与身份字节。</para>
-/// </summary>
 internal sealed record F2fsPlannerLayout
 {
     public required F2fsPlannerConfiguration Configuration { get; init; }
@@ -120,10 +112,6 @@ internal sealed record F2fsPlannerLayout
     public uint QuotaInode(uint quotaType) => QuotaInodeNumbers[quotaType];
 }
 
-/// <summary>
-/// Computes the complete F2FS layout from a configuration without touching any stream.
-/// <para>从配置计算完整 F2FS 布局，不触碰任何流。</para>
-/// </summary>
 internal static class F2fsPlannerGeometry
 {
     private const int AlignmentBytes = F2fsPlannerConstants.SegmentSize;

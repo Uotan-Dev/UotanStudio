@@ -1,15 +1,5 @@
 namespace UotanStudio.FileSystem.Erofs.Planner;
 
-/// <summary>
-/// The single byte outlet of a planned build: a seekable staging stream that both pads flushed blocks
-/// (<see cref="IErofsPlannerDevice"/>) and receives the explicit byte areas the superblock, inode,
-/// directory and xattr modules own (<see cref="IErofsPlannerByteSink"/>). One instance per build; the tree
-/// driver and the superblock planner share it so no module can write through a different stream than the
-/// buffer manager pads.
-/// <para>一次规划构建的唯一字节出口：可定位的暂存流，既填充刷出的块（<see cref="IErofsPlannerDevice"/>），
-/// 也接收超级块、inode、目录与 xattr 模块拥有的显式字节区（<see cref="IErofsPlannerByteSink"/>）。
-/// 每次构建一个实例；树驱动与超级块规划器共用它，因此任何模块都不可能写到缓冲管理器填充之外的另一个流。</para>
-/// </summary>
 internal sealed class ErofsPlannerImageSink : IErofsPlannerDevice, IErofsPlannerByteSink
 {
     private readonly byte[] _zeros;
@@ -26,12 +16,8 @@ internal sealed class ErofsPlannerImageSink : IErofsPlannerDevice, IErofsPlanner
         _zeros = new byte[ErofsLayoutConstants.MaxBlockSize];
     }
 
-    /// <summary>Staging stream the image is written to, also handed to modules that need a stream.
-    /// <para>镜像写入的暂存流，同时也交给需要流的模块。</para></summary>
     internal Stream Stream { get; }
 
-    /// <summary>Current image length in bytes.
-    /// <para>当前镜像字节长度。</para></summary>
     internal ulong Length => (ulong)Stream.Length;
 
     /// <summary>Pads a tail region with zeros.

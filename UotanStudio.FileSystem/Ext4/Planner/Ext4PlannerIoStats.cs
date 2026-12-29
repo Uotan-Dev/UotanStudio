@@ -1,7 +1,5 @@
 namespace UotanStudio.FileSystem.Ext4.Planner;
 
-/// <summary>Simulates an 8-block write cache to compute the bytes-written accounting used by <c>s_kbytes_written</c>.
-/// <para>模拟 8 块写入缓存，计算 <c>s_kbytes_written</c> 依赖的写入字节统计。</para></summary>
 internal sealed class Ext4PlannerIoStats
 {
     private const int CacheSize = 8;

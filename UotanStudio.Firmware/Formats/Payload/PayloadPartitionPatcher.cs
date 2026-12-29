@@ -6,8 +6,6 @@ using UotanStudio.Paths;
 
 namespace UotanStudio.Firmware.Formats.Payload;
 
-/// <summary>Structural edits applied to an existing payload, mirroring the avbroot-extend <c>ota patch</c> verbs.
-/// <para>对已有载荷施加的结构性改动，对应 avbroot-extend 的 <c>ota patch</c> 动作。</para></summary>
 internal sealed record PayloadPartitionPatch
 {
     /// <summary>Partition names to drop from the manifest. <para>要从清单移除的分区名。</para></summary>
@@ -29,15 +27,6 @@ internal sealed record PayloadPartitionPatch
     public RSA? SigningKey { get; init; }
 }
 
-/// <summary>Rebuilds an A/B payload after adding, deleting or replacing partitions.
-/// <para>在增删或替换分区后重建 A/B 载荷。</para></summary>
-/// <remarks>
-/// Every retained partition is extracted to its full target image and re-emitted as REPLACE operations, so the result is a
-/// self-contained full payload rather than a delta. Postinstall flags are carried from the original manifest entries. Source-image
-/// dictionaries are required only when a retained partition uses SOURCE operations.
-/// <para>每个保留分区都会导出为完整目标镜像并重新以 REPLACE 操作输出，因此结果是自包含的完整载荷而非增量。postinstall 标志继承自原清单条目。
-/// 仅当保留分区使用 SOURCE 操作时才需要源镜像字典。</para>
-/// </remarks>
 internal static class PayloadPartitionPatcher
 {
     /// <summary>Parses <paramref name="source"/>, applies <paramref name="patch"/>, and writes a rebuilt payload to <paramref name="destination"/>.

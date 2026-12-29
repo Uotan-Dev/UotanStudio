@@ -19,11 +19,11 @@ public enum BootPatchCompatibilityProblem
     /// <summary>The explicitly selected ABI differs from the boot kernel ABI.
     /// <para>显式选择的 ABI 与 boot 内核 ABI 不一致。</para></summary>
     SelectedArchitectureMismatch,
-    /// <summary>Neither the boot kernel nor the caller supplies a KMI for a KernelSU LKM patch.
-    /// <para>KernelSU LKM 修补既未从 boot 内核取得 KMI，调用方也未提供。</para></summary>
+    /// <summary>Neither the boot kernel nor the caller supplies a KMI for an LKM patch.
+    /// <para>LKM 修补既未从 boot 内核取得 KMI，调用方也未提供。</para></summary>
     KmiUnknown,
-    /// <summary>The KernelSU package has no module for the selected or boot KMI.
-    /// <para>KernelSU 包没有适用于所选或 boot KMI 的模块。</para></summary>
+    /// <summary>The kernel module package has no module for the selected or boot KMI.
+    /// <para>内核模块包没有适用于所选或 boot KMI 的模块。</para></summary>
     KernelSuKmiMismatch,
     /// <summary>The GKI package kernel KMI differs from the boot kernel KMI.
     /// <para>GKI 包内核 KMI 与 boot 内核 KMI 不一致。</para></summary>
@@ -134,8 +134,8 @@ public static class BootPatchCompatibility
     /// </summary>
     /// <param name="kind">Detected package family. <para>检测到的包类型族。</para></param>
     /// <param name="mode">Resolved patch mode. <para>已解析的修补模式。</para></param>
-    /// <returns><see langword="true"/> for Magisk and for KernelSU LKM patches.
-    /// <para>Magisk 与 KernelSU LKM 修补为 <see langword="true"/>。</para></returns>
+    /// <returns><see langword="true"/> for ramdisk script patches and for LKM patches.
+    /// <para>ramdisk 脚本修补与 LKM 修补为 <see langword="true"/>。</para></returns>
     public static bool RequiresRamdisk(BootPatchKind kind, BootPatchMode mode)
         => kind is BootPatchKind.Magisk or BootPatchKind.KernelSuLkm
             || (kind == BootPatchKind.KernelSu && mode == BootPatchMode.Lkm);

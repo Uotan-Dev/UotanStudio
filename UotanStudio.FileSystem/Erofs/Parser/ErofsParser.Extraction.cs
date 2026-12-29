@@ -187,13 +187,6 @@ public sealed partial class ErofsParser
     }
 }
 
-/// <summary>
-/// Host operations used while restoring extracted metadata. Linux and macOS expose these calls through the C runtime;
-/// every call is best effort, so an unsupported filesystem or insufficient privilege leaves the extracted entry in
-/// place without failing the extraction.
-/// <para>还原解出元数据时使用的宿主操作。Linux 与 macOS 通过 C 运行时提供这些调用；每次调用都是尽力而为，因此文件系统
-/// 不支持或权限不足时只是保留已解出的条目，不使解包失败。</para>
-/// </summary>
 internal static unsafe partial class ErofsHostExtraction
 {
     private const uint ModeTypeMask = 0xF000;

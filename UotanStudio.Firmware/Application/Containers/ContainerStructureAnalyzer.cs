@@ -24,28 +24,14 @@ public static class ContainerStructureAnalyzer
         ".img", ".raw", ".ext4", ".erofs", ".f2fs", ".simg", ".sparse"
     ];
 
-    /// <summary>
-    /// Extensions of vendor bundle packages a ZIP may carry as one member, so the new-project list can show and
-    /// extract an inner whole-firmware package instead of only image members.
-    /// <para>ZIP 成员可能携带的厂商 bundle 包扩展名，使新建项目列表能列出并提取内部整包，
-    /// 而不只是镜像成员。</para>
-    /// </summary>
     private static readonly HashSet<string> VendorBundleExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
         "ofp", "ops", "ozip", "ftf", "sin", "pac", "nb0", "ntpi", "ruu", "mpk", "cpb", "dz", "kdz",
         "rkfw", "rkaf", "app", "aml", "ampack", "insert"
     };
 
-    /// <summary>Standard payload entry name inside a ZIP. <para>ZIP 内 payload 条目的标准名称。</para></summary>
     private const string PayloadMarker = "payload.bin";
 
-    /// <summary>
-    /// Upper bound on the entries listed from one vendor container; a package declaring more keeps its leading
-    /// entries and reports <see cref="ContainerStructure.IsTruncated"/>, so an untrusted header cannot make the
-    /// list unbounded and the package stays analyzable.
-    /// <para>单个厂商容器最多列出的条目数；声明更多的包保留前若干条并通过
-    /// <see cref="ContainerStructure.IsTruncated"/> 上报，使不可信头部无法让列表无界膨胀，同时整包仍可分析。</para>
-    /// </summary>
     private const int MaximumVendorEntries = 10000;
 
     /// <summary>
@@ -594,14 +580,6 @@ public static class ContainerStructureAnalyzer
             FromPayload: false);
     }
 
-    /// <summary>
-    /// Result of reading a vendor package's entry list: the listed entries and whether the handler declared more
-    /// than the per-container bound.
-    /// <para>读取厂商包条目列表的结果：已列出的条目，以及处理器是否声明了超过单容器上限的条目。</para>
-    /// </summary>
-    /// <param name="Entries">The listed entries in display order. <para>按展示顺序排列的已列出条目。</para></param>
-    /// <param name="IsTruncated">Whether further entries were dropped at the bound.
-    /// <para>是否因触顶丢弃了后续条目。</para></param>
     private readonly record struct VendorListing(IReadOnlyList<ContainerEntry> Entries, bool IsTruncated);
 
     /// <summary>

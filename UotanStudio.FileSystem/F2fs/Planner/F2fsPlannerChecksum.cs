@@ -3,10 +3,6 @@ using UotanStudio.Hash.Crc32Register;
 
 namespace UotanStudio.FileSystem.F2fs.Planner;
 
-/// <summary>
-/// F2FS checksum helpers: the reflected CRC-32 register without final inversion, checkpoint checksums, checkpoint CRC values and inode checksums.
-/// <para>F2FS 校验和辅助：无最终取反的反射 CRC-32 寄存器、checkpoint 校验和、checkpoint CRC 值与 inode 校验和。</para>
-/// </summary>
 internal static class F2fsPlannerChecksum
 {
     internal static uint Crc32(uint seed, ReadOnlySpan<byte> data) => Crc32Register.Compute(data, seed);

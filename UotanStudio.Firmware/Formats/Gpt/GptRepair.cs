@@ -6,10 +6,6 @@ using UotanStudio.Hash.Crc32Ieee;
 
 namespace UotanStudio.Firmware.Formats.Gpt;
 
-/// <summary>
-/// Enumerates the structural problems a GPT disk image can carry.
-/// <para>枚举 GPT 磁盘镜像可能存在的结构性问题。</para>
-/// </summary>
 internal enum GptValidationIssueCode
 {
     /// <summary>The primary header block has no <c>EFI PART</c> signature. <para>主头部块缺少 <c>EFI PART</c> 签名。</para></summary>
@@ -38,22 +34,8 @@ internal enum GptValidationIssueCode
     ProtectiveMbrInvalid
 }
 
-/// <summary>
-/// One structural finding with a human-readable detail string.
-/// <para>一条结构性发现，附带可读的详情字符串。</para>
-/// </summary>
-/// <param name="Code">
-/// The issue class. <para>问题类别。</para>
-/// </param>
-/// <param name="Detail">
-/// Offsetting or field context for the issue. <para>问题涉及的偏移或字段上下文。</para>
-/// </param>
 internal sealed record GptValidationIssue(GptValidationIssueCode Code, string Detail);
 
-/// <summary>
-/// The action a <see cref="GptRepair"/> call performed.
-/// <para><see cref="GptRepair"/> 调用执行的动作。</para>
-/// </summary>
 internal enum GptRepairAction
 {
     /// <summary>No output was produced. <para>未生成输出。</para></summary>
@@ -62,40 +44,9 @@ internal enum GptRepairAction
     RebuiltFromBackup
 }
 
-/// <summary>
-/// The result of analyzing a GPT disk image, optionally with the repair action that was performed.
-/// <para>GPT 磁盘镜像分析结果，可选地附带已执行的修复动作。</para>
-/// </summary>
-/// <param name="PrimaryValid">
-/// Whether the primary header and its entry array validate independently. <para>主头部与其条目数组是否独立校验通过。</para>
-/// </param>
-/// <param name="BackupValid">
-/// Whether the backup header and its entry array validate independently. <para>备份头部与其条目数组是否独立校验通过。</para>
-/// </param>
-/// <param name="Repairable">
-/// Whether the primary copy can be rebuilt from the backup copy. <para>能否由备份副本重建主副本。</para>
-/// </param>
-/// <param name="Action">
-/// The action performed by <see cref="GptRepair.Repair"/>; inspection always reports <see cref="GptRepairAction.None"/>.
-/// <para><see cref="GptRepair.Repair"/> 执行的动作；检查操作始终报告 <see cref="GptRepairAction.None"/>。</para>
-/// </param>
-/// <param name="Issues">
-/// Structural findings in discovery order. <para>按发现顺序排列的结构性问题。</para>
-/// </param>
 internal sealed record GptRepairReport(bool PrimaryValid, bool BackupValid, bool Repairable,
     GptRepairAction Action, IReadOnlyList<GptValidationIssue> Issues);
 
-/// <summary>
-/// Analyzes file-based GPT disk images and rebuilds a damaged primary copy from a valid backup.
-/// The backup is located through the primary header's alternate LBA when that header still parses,
-/// otherwise a bounded backward scan from the end of the image looks for <c>EFI PART</c> blocks whose
-/// CRC and self-consistency hold. Repair writes a new file through a temporary publication file and
-/// refuses to publish anything that the read-only <see cref="GptReader"/> cannot validate; it never
-/// touches real devices and never rewrites the input in place.
-/// <para>分析基于文件的 GPT 磁盘镜像，并在主副本受损时由有效备份重建。若主头部仍可解析则经其备用 LBA 定位备份，
-/// 否则从镜像末尾进行有界的反向扫描，寻找 CRC 与自一致性均成立的 <c>EFI PART</c> 块。修复操作经临时发布文件写出新文件，
-/// 且拒绝发布任何无法通过只读 <see cref="GptReader"/> 校验的结果；绝不触碰真实设备，也绝不对输入就地重写。</para>
-/// </summary>
 internal static class GptRepair
 {
     /// <summary>Block size assumed when the caller does not negotiate one.

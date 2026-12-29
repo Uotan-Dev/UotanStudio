@@ -2,23 +2,8 @@ using System.Text;
 
 namespace UotanStudio.FileSystem;
 
-/// <summary>
-/// On-disk representability guard for directory-entry names: a 255 UTF-8-byte length limit and a
-/// component charset rule that rejects empty names, <c>'/'</c>, NUL and the synthesised dot records.
-/// <para>目录项名称的磁盘可表示性守卫：255 字节 UTF-8 长度上限，以及拒绝空名称、<c>'/'</c>、NUL 与
-/// 合成点记录的组件字符集规则。</para>
-/// </summary>
 internal static class FileSystemNameLimits
 {
-    /// <summary>
-    /// The shared per-name limit of the three packable filesystems, counted in UTF-8 bytes rather
-    /// than in UTF-16 characters, which is what a host <see cref="string"/> length reports.
-    /// <para>三种可打包文件系统共用的单名称上限，按 UTF-8 字节数计算，而不是宿主 <see cref="string"/>
-    /// 长度所给的 UTF-16 字符数。</para>
-    /// </summary>
-    /// <value>The largest UTF-8 byte length a single directory-entry name may have.
-    /// <para>单个目录项名称允许的最大 UTF-8 字节数。</para>
-    /// </value>
     internal const int MaximumNameBytes = 255;
 
     /// <summary>

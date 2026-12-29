@@ -2,7 +2,6 @@ using UotanStudio.Firmware.Formats.AXml;
 
 namespace UotanStudio.Firmware.Formats.Aab;
 
-/// <summary>Converts aapt2 proto XML documents from an Android App Bundle into binary AXML.</summary>
 internal static class AabProtoXmlConverter
 {
     private const int MaximumDepth = 256;

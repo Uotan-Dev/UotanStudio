@@ -1,10 +1,5 @@
 namespace UotanStudio.FileSystem.Erofs.Planner;
 
-/// <summary>
-/// Rounding and comparison helpers the allocator relies on: rounding up to a power-of-two or arbitrary
-/// alignment, truncating down to one, and a three-way comparison of unsigned values.
-/// <para>分配器依赖的取整与比较助手：向上取整到二次幂或任意对齐、向下截断到对齐，以及无符号值的三路比较。</para>
-/// </summary>
 internal static class ErofsPlannerMath
 {
     /// <summary>Rounds a byte offset up to the next multiple of a power-of-two alignment.

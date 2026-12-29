@@ -396,12 +396,6 @@ public static partial class FileSystemPreservation
         };
     }
 
-    /// <summary>
-    /// Counters an extraction records for warnings the caller must see, such as symlinks that could only be
-    /// materialized as text files. The instance is ambient so a nested parser does not need a result handle.
-    /// <para>解包为调用方必须看到的警告（例如只能用文本文件物化的符号链接）记录的计数器。实例是环境值，
-    /// 使嵌套的解析器无需结果句柄即可上报。</para>
-    /// </summary>
     private sealed class ExtractionFallbackNotes
     {
         internal int SymlinkFallbacks;
@@ -414,12 +408,6 @@ public static partial class FileSystemPreservation
     private static readonly AsyncLocal<long?> ActiveMaximumOutputBytes = new();
     private static readonly long DefaultMaximumOutputBytes = new UnpackOptions().MaximumOutputBytes;
 
-    /// <summary>Budget a parser created on the current unpack flow must apply to one logical payload.
-    /// <para>当前解包流上创建的解析器必须应用到单个逻辑负载的预算。</para>
-    /// </summary>
-    /// <value>A positive byte ceiling; a non-positive caller value falls back to the option default so the
-    /// bound can never be disabled by a zero budget.
-    /// <para>正的字节上限；调用方给出非正值时回落到选项默认值，使该上限不会因零预算而失效。</para></value>
     internal static long RequestedMaximumOutputBytes =>
         ActiveMaximumOutputBytes.Value is { } requested && requested > 0 ? requested : DefaultMaximumOutputBytes;
 

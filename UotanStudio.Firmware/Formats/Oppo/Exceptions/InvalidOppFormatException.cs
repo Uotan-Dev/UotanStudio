@@ -1,10 +1,5 @@
 namespace UotanStudio.Firmware.Formats.Oppo.Exceptions;
 
-/// <summary>
-/// Raised when an OPPO container deviates from its expected structure, such as a wrong magic value,
-/// a truncated file, or an unparsable size field.
-/// <para>当 OPPO 容器偏离预期结构时抛出，例如魔数错误、文件被截断或大小字段无法解析。</para>
-/// </summary>
 internal sealed class InvalidOppFormatException : OppException
 {
     /// <summary>

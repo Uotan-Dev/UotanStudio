@@ -12,52 +12,21 @@ using ZLinq;
 
 namespace UotanStudio.FileSystem.Metadata;
 
-/// <summary>
-/// Generates Android-style filesystem metadata files (<c>fs_config</c>, <c>file_contexts</c>, <c>partition_info</c>)
-/// from parser inode data after extraction. The flat files are an export for external consumers and an optional
-/// hand-written input for a fresh directory build; the lossless channel stays <c>metadata.json</c>, so each
-/// writer emits only the platform fs_config, file_contexts and partition_info grammars and reports, without throwing, every entry the grammar cannot hold.
-/// <para>从解析器 inode 数据生成 Android 风格的文件系统元数据文件（<c>fs_config</c>、<c>file_contexts</c>、
-/// <c>partition_info</c>）。这些扁平文件是供外部消费方读取的导出物，也是全新目录构建时的可选人工输入；
-/// 无损通道始终是 <c>metadata.json</c>，因此各写入器只输出严格的 fs_config、file_contexts 与 partition_info
-/// 语法，并对语法无法承载的条目
-/// 以警告（而非异常）方式上报。</para>
-/// </summary>
 internal static class FileSystemMetadataGenerator
 {
     private const string DefaultSelinuxLabel = "u:object_r:system_file:s0";
     private const string SelinuxXattrName = "security.selinux";
     private const string CapabilityXattrName = "security.capability";
 
-    /// <summary>
-    /// The <c>magic_etc</c> revision field of a <c>security.capability</c> xattr (<c>VFS_CAP_REVISION_MASK</c>)
-    /// plus the three revisions whose layout is read here. Revisions 2 and 3 keep the same two 32-bit halves for
-    /// the permitted and inheritable sets; revision 3 only appends a namespace root id.
-    /// <para><c>security.capability</c> xattr 中 <c>magic_etc</c> 的版本字段（<c>VFS_CAP_REVISION_MASK</c>）
-    /// 以及此处可读取的三个版本。版本 2 与 3 对 permitted 与 inheritable 两组权限使用相同的两个 32 位半字；
-    /// 版本 3 仅在其后追加命名空间 root id。</para>
-    /// </summary>
     private const uint VfsCapabilityRevisionMask = 0xFF000000;
     private const uint VfsCapabilityRevision1 = 0x01000000;
     private const uint VfsCapabilityRevision2 = 0x02000000;
     private const uint VfsCapabilityRevision3 = 0x03000000;
 
-    /// <summary>
-    /// Accepted byte sizes for a <c>security.capability</c> record: 12 for revision 1, 20 for the plain
-    /// revision 2 or 3 record, and 24 when the namespace root id is stored.
-    /// <para><c>security.capability</c> 记录的有效字节长度：版本 1 为 12，常规版本 2 或 3 记录为 20，
-    /// 存入命名空间 root id 时为 24。</para>
-    /// </summary>
     private const int VfsCapabilityRevision1Size = 12;
     private const int VfsCapabilityRecordSize = 20;
     private const int VfsCapabilityNamespaceSize = 24;
 
-    /// <summary>
-    /// BOM-free UTF-8 for every flat export, matching <c>PortableExtractionPaths.NameEncoding</c>: the
-    /// <see cref="Encoding.UTF8"/> singleton would prepend <c>EF BB BF</c> and break a reader on line 1.
-    /// <para>所有扁平导出使用的无 BOM UTF-8，与 <c>PortableExtractionPaths.NameEncoding</c> 一致：
-    /// <see cref="Encoding.UTF8"/> 单例会在文件开头写入 <c>EF BB BF</c>，使读取方在第一行即失败。</para>
-    /// </summary>
     private static readonly UTF8Encoding MetadataEncoding = new(false, true);
 
     /// <summary>Generates all three metadata files for an EXT4 extraction.

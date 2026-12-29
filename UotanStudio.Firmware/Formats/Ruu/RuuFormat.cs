@@ -4,8 +4,6 @@ using UotanStudio.Diagnostics;
 
 namespace UotanStudio.Firmware.Formats.Ruu;
 
-/// <summary>Container variant carried by an RUU ROM ZIP.</summary>
-/// <para>RUU ROM ZIP 的容器变体。</para>
 internal enum RuuContainerKind
 {
     /// <summary>Ordinary ZIP with no HTC framing.<para>没有 HTC 封装的普通 ZIP。</para></summary>
@@ -21,46 +19,18 @@ internal enum RuuContainerKind
     LargeZip
 }
 
-/// <summary>One start/length range in a LaR@eZip container.</summary>
-/// <para>LaR@eZip 容器中的一段起始/长度范围。</para>
-/// <param name="Start">Absolute start offset.<para>绝对起始偏移。</para></param>
-/// <param name="Length">Range length in bytes.<para>范围的字节长度。</para></param>
 internal readonly record struct RuuRange(long Start, long Length);
 
-/// <summary>Parsed RUU ROM ZIP header.</summary>
-/// <para>已解析的 RUU ROM ZIP 头。</para>
-/// <param name="Kind">Container variant.<para>容器变体。</para></param>
-/// <param name="HeaderOffset">Offset where the magic was found.<para>发现魔数的偏移。</para></param>
-/// <param name="KeymapIndex">HTTP-style keymap index from the AES header.<para>AES 头中的密钥映射索引。</para></param>
-/// <param name="Chunks">Chunk exponent from the AES header.<para>AES 头中的分块指数。</para></param>
-/// <param name="Mainver">Published main version string.<para>公布的主版本号。</para></param>
-/// <param name="Ranges">Embedded ranges for LaR@eZip.<para>LaR@eZip 的内嵌范围。</para></param>
 internal sealed record RuuHeader(RuuContainerKind Kind, long HeaderOffset, int KeymapIndex, int Chunks, string Mainver, IReadOnlyList<RuuRange> Ranges);
 
-/// <summary>AES key and IV pair derived from the published RUU key tables.</summary>
-/// <para>从公布的 RUU 密钥表派生的 AES 密钥与 IV 对。</para>
-/// <param name="Key">16-byte AES key.<para>16 字节 AES 密钥。</para></param>
-/// <param name="Iv">16-byte AES IV.<para>16 字节 AES IV。</para></param>
 internal sealed record RuuKeys(byte[] Key, byte[] Iv);
 
-/// <summary>
-/// Parses the HTC RUU ROM ZIP family: plain ZIP, signature-prefixed ZIP, the AES-encrypted
-/// Htc@egi$ container and the LaR@eZip multi-ZIP container.
-/// <para>解析 HTC RUU 的 ROM ZIP 家族：普通 ZIP、带签名前缀的 ZIP、AES 加密的 Htc@egi$
-/// 容器以及 LaR@eZip 多 ZIP 容器。</para>
-/// </summary>
 internal static class RuuFormat
 {
-    /// <summary>Length of the fixed HTC AES header.</summary>
-    /// <para>HTC AES 固定头长度。</para>
     internal const int HeaderLength = 0x80;
 
-    /// <summary>Length of the InstallShield signature prefix used by signed RUUs.</summary>
-    /// <para>已签名 RUU 使用的 InstallShield 签名前缀长度。</para>
     internal const int SignaturePrefixLength = 0x100;
 
-    /// <summary>AES key and IV length in bytes.</summary>
-    /// <para>AES 密钥与 IV 的字节长度。</para>
     internal const int KeyLength = 16;
 
     private const int KeydataEntryLength = 0x60;

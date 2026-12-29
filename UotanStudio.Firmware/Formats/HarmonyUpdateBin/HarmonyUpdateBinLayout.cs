@@ -1,10 +1,5 @@
 namespace UotanStudio.Firmware.Formats.HarmonyUpdateBin;
 
-/// <summary>
-/// Component-table generation of a HarmonyOS <c>update.bin</c> package. The generation fixes both the record
-/// width and the width of the component-name field.
-/// <para>HarmonyOS <c>update.bin</c> 包的组件表代际。代际同时决定记录宽度与组件名字段宽度。</para>
-/// </summary>
 internal enum HarmonyUpdateBinLayout
 {
     /// <summary>Legacy L1 table: a 16-byte name field and 71-byte records, marked by header type <c>0x11</c>.

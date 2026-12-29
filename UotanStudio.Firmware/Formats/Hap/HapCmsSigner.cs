@@ -5,19 +5,6 @@ using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Firmware.Formats.Hap;
 
-/// <summary>
-/// Builds the attached CMS SignedData the HAP signature block requires: the digest message as encapsulated content,
-/// <c>contentType</c>/<c>signingTime</c>/<c>messageDigest</c> signed attributes and the full supplied certificate
-/// chain embedded alongside the signer.
-/// <para>构造 HAP 签名块所需的 attached CMS SignedData：摘要消息作为封装内容、
-/// <c>contentType</c>/<c>signingTime</c>/<c>messageDigest</c> 已签属性，以及随签名者一并内嵌的完整证书链。</para>
-/// </summary>
-/// <remarks>
-/// RSA keys sign with RSASSA-PSS and ECDSA keys with the DER-encoded signature the device verifier expects; the
-/// signer is identified by issuer and serial number as the on-device parser requires.
-/// <para>RSA 密钥以 RSASSA-PSS 签名，ECDSA 密钥以设备验签方期望的 DER 签名输出；签名者按设备解析器要求以
-/// 颁发者与序列号标识。</para>
-/// </remarks>
 internal static class HapCmsSigner
 {
     /// <summary>

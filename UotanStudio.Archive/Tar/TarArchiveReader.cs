@@ -4,10 +4,6 @@ using UotanStudio.Archive.Models;
 
 namespace UotanStudio.Archive.Tar;
 
-/// <summary>
-/// Reads TAR archives through <c>System.Formats.Tar</c>, mapping entry types and PAX or vendor extended attributes.
-/// <para>通过 <c>System.Formats.Tar</c> 读取 TAR 归档，映射条目类型以及 PAX 或厂商扩展属性。</para>
-/// </summary>
 internal sealed class TarArchiveReader
 {
     /// <summary>Reads all TAR entries from a stream into memory.

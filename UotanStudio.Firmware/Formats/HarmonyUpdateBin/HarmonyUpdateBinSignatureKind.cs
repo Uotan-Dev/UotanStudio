@@ -1,9 +1,5 @@
 namespace UotanStudio.Firmware.Formats.HarmonyUpdateBin;
 
-/// <summary>
-/// Metadata TLVs that follow the component table of a HarmonyOS <c>update.bin</c> package.
-/// <para>HarmonyOS <c>update.bin</c> 包组件表之后的元数据 TLV 形态。</para>
-/// </summary>
 internal enum HarmonyUpdateBinSignatureKind
 {
     /// <summary>A single signature TLV (<c>0x08</c>) follows the reserved field.

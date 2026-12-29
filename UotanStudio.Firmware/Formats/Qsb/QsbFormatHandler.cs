@@ -3,11 +3,6 @@ using UotanStudio.Core;
 
 namespace UotanStudio.Firmware.Formats.Qsb;
 
-/// <summary>
-/// Detection, metadata reading and chunk-merging unpacking entry point for Lenovo/ZUK QSB
-/// rawprogram XML manifests.
-/// <para>Lenovo/ZUK QSB rawprogram XML 清单的检测、元数据读取与分块合并解包入口。</para>
-/// </summary>
 internal sealed class QsbFormatHandler : IReadonlyFormatHandler
 {
     /// <summary>Display name of the QSB rawprogram format.

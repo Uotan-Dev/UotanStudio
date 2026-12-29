@@ -2,29 +2,6 @@ using System.Buffers;
 
 namespace UotanStudio.Firmware.Formats.Sparse.DataProviders;
 
-/// <summary>
-/// Data provider over a byte range of an existing <see cref="Stream"/>. Offsets are absolute within
-/// the stream when it supports seeking; on a non-seekable stream reads continue from the current
-/// position, so such a source can only be consumed once and in order.
-/// <para>基于已有 <see cref="Stream"/> 某个字节范围的提供程序。流支持寻址时偏移是流内的绝对位置；
-/// 不可寻址的流则从当前位置继续读取，因此这种源只能顺序消费一次。</para>
-/// </summary>
-/// <param name="stream">
-/// Source stream carrying the raw bytes; its lifetime is governed by <paramref name="leaveOpen"/>.
-/// <para>承载原始字节的源流；其生命周期由 <paramref name="leaveOpen"/> 决定。</para>
-/// </param>
-/// <param name="offset">
-/// Absolute stream position where the window starts, used only when the stream can seek.
-/// <para>窗口开始的流内绝对位置，仅在流可寻址时使用。</para>
-/// </param>
-/// <param name="length">
-/// Byte length of the window.
-/// <para>窗口的字节长度。</para>
-/// </param>
-/// <param name="leaveOpen">
-/// When <see langword="true"/>, disposing the provider leaves the source stream open for the caller.
-/// <para>为 <see langword="true"/> 时，释放提供程序不会关闭源流，仍由调用方负责。</para>
-/// </param>
 internal class StreamDataProvider(Stream stream, long offset, long length, bool leaveOpen = true) : ISparseDataProvider
 {
     private readonly Stream _stream = stream;

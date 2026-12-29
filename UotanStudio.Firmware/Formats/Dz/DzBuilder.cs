@@ -16,9 +16,9 @@ namespace UotanStudio.Firmware.Formats.Dz;
 /// Supplies decoded chunk content and its preserved 512-byte DZ header.
 /// <para>提供解压后的块内容及其保留的 512 字节 DZ 头。</para>
 /// </summary>
-/// <param name="Header">The complete chunk header template. 完整块头模板。</param>
-/// <param name="FilePath">The decoded content path. 解压后内容的文件路径。</param>
-/// <param name="Compression">Zlib or Zstandard encoding. Zlib 或 Zstandard 编码。</param>
+/// <param name="Header">The complete chunk header template. <para>完整块头模板。</para></param>
+/// <param name="FilePath">The decoded content path. <para>解压后内容的文件路径。</para></param>
+/// <param name="Compression">Zlib or Zstandard encoding. <para>Zlib 或 Zstandard 编码。</para></param>
 public sealed record DzChunkSource(byte[] Header, string FilePath, CompressionFormat Compression = CompressionFormat.Zlib);
 
 /// <summary>
@@ -39,13 +39,13 @@ public static class DzBuilder
     /// Rebuilds a DZ container from preserved headers and decoded files.
     /// <para>根据保留的头部和解压后的文件重建 DZ 容器。</para>
     /// </summary>
-    /// <param name="header">The complete 512-byte DZ 2.1 file header. 完整的 512 字节 DZ 2.1 文件头。</param>
-    /// <param name="chunks">The ordered chunk sources. 按顺序排列的块来源。</param>
-    /// <param name="outputPath">The verified output path. 经验证的输出路径。</param>
+    /// <param name="header">The complete 512-byte DZ 2.1 file header. <para>完整的 512 字节 DZ 2.1 文件头。</para></param>
+    /// <param name="chunks">The ordered chunk sources. <para>按顺序排列的块来源。</para></param>
+    /// <param name="outputPath">The verified output path. <para>经验证的输出路径。</para></param>
     /// <param name="logicalBlockSize">The explicitly verified sector size, or null to limit each chunk to its original decoded size.
     /// <para>经明确确认的扇区大小，或为 null 以将每个块限制在其原始解压大小内。</para></param>
-    /// <param name="cancellationToken">The cancellation token. 取消令牌。</param>
-    /// <returns>A task completing after verified publication. 验证并发布完成后的任务。</returns>
+    /// <param name="cancellationToken">The cancellation token. <para>取消令牌。</para></param>
+    /// <returns>A task completing after verified publication. <para>验证并发布完成后的任务。</para></returns>
     public static Task BuildAsync(byte[] header, IReadOnlyList<DzChunkSource> chunks, string outputPath,
         int? logicalBlockSize = null, CancellationToken cancellationToken = default)
     {

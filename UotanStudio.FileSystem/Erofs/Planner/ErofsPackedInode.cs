@@ -3,62 +3,28 @@ using UotanStudio.FileSystem.Erofs.Models.Inodes;
 
 namespace UotanStudio.FileSystem.Erofs.Planner;
 
-/// <summary>
-/// One fragment recorded in the packed inode: the fragment's full length, the position of its end inside the
-/// staged packed data (zero while it only lives in memory) and the retained tail bytes the matcher compares.
-/// <para>packed inode 中记录的一段 fragment：条目的完整长度、其在暂存 packed 数据中末端的偏移
-/// （仅存在于内存时为零），以及匹配器比较的保留尾部字节。</para>
-/// </summary>
 internal sealed class ErofsFragmentItem
 {
-    /// <summary>Tail bytes kept for matching, at most
-    /// <see cref="ErofsPackedInode.InMemorySizeMax"/> bytes.
-    /// <para>用于匹配而保留的尾部字节，至多 <see cref="ErofsPackedInode.InMemorySizeMax"/> 字节。</para></summary>
     internal byte[] Data { get; set; } = [];
 
-    /// <summary>Full length of the fragment.
-    /// <para>该 fragment 的完整长度。</para></summary>
     internal long Length { get; set; }
 
-    /// <summary>End of the fragment inside the staged packed data, or zero while it only lives in memory.
-    /// <para>该 fragment 在暂存 packed 数据中的末端；仅存在于内存时为零。</para></summary>
     internal long Position { get; set; }
 
-    /// <summary>Whether the item is linked into a hash bucket.
-    /// <para>该条目是否已链入哈希桶。</para></summary>
     internal bool InBucket { get; set; }
 }
 
-/// <summary>
-/// One bucket of the fragment matcher: the planner builds single-threaded, so the list is the whole bucket.
-/// Entries keep insertion order because the matcher appends at the tail and scans from the head.
-/// <para>fragment 匹配器的一个桶：规划器单线程构建，因此该表就是整个桶。
-/// 条目保持插入顺序，因为匹配器在表尾追加并从表头扫描。</para>
-/// </summary>
 internal sealed class ErofsFragmentBucket
 {
-    /// <summary>Fragments whose tail hash lands in this bucket.
-    /// <para>尾部哈希落在本桶中的 fragment。</para></summary>
     internal List<ErofsFragmentItem> Items { get; } = [];
 }
 
-/// <summary>
-/// The staged packed data: an append-only byte area whose length is the file position every fragment offset is derived
-/// from. <para>暂存的 packed 数据：一个只追加的字节区，其长度正是推导每个 fragment 偏移所用的文件位置。</para>
-/// </summary>
 internal sealed class ErofsPackedStaging
 {
     private byte[] _buffer = new byte[8192];
 
-    /// <summary>Length of the staged file, i.e. the end of the last byte ever written, which is what the packed
-    /// inode's size becomes.
-    /// <para>暂存文件的长度，即最后一个已写出字节的末尾；packed inode 的尺寸就是它。</para></summary>
     internal long Length { get; private set; }
 
-    /// <summary>Position the next write lands at. It can sit past <see cref="Length"/> after a seek over the
-    /// padding of the long-prefix table, which is a hole until bytes are written there.
-    /// <para>下一次写入所在的位置。跳过长前缀表的补齐字节后，它可能落在 <see cref="Length"/> 之后；
-    /// 在写进字节之前那里是一个空洞。</para></summary>
     internal long Position { get; private set; }
 
     /// <summary>Appends bytes at the write position, zero-filling the hole a seek left behind.
@@ -147,11 +113,6 @@ internal sealed class ErofsPackedStaging
     }
 }
 
-/// <summary>
-/// Random-access read side of the file a fragment is taken from: positioned reads for the hash and match windows plus
-/// the whole-file copy the packer performs.
-/// <para>fragment 来源文件的随机读取面：用于哈希与匹配窗口的定位读取，以及打包时的整文件拷贝。</para>
-/// </summary>
 internal interface IErofsFragmentSource
 {
     /// <summary>Length of the source. <para>源的长度。</para></summary>
@@ -166,11 +127,6 @@ internal interface IErofsFragmentSource
     int ReadAt(long position, Span<byte> destination);
 }
 
-/// <summary>
-/// A fragment source over an in-memory byte range, used by the packed inode's own compression and by compressed
-/// directories whose payload was generated in memory.
-/// <para>基于内存字节区间的 fragment 源，用于 packed inode 自身的压缩，以及负载在内存中生成的压缩目录。</para>
-/// </summary>
 internal sealed class ErofsMemoryFragmentSource : IErofsFragmentSource
 {
     private readonly byte[] _data;
@@ -205,12 +161,6 @@ internal sealed class ErofsMemoryFragmentSource : IErofsFragmentSource
     }
 }
 
-/// <summary>
-/// A fragment source over a seekable stream, used for host files. Each read restores the stream position, so the
-/// segment loop keeps reading sequentially from where it was while the fragment matcher reads random windows.
-/// <para>基于可定位流的 fragment 源，用于宿主文件。每次读取都恢复流位置，使段循环继续从原处顺序读取，而 fragment
-/// 匹配器读取随机窗口。</para>
-/// </summary>
 internal sealed class ErofsStreamFragmentSource : IErofsFragmentSource
 {
     private readonly Stream _stream;
@@ -279,28 +229,14 @@ internal sealed class ErofsStreamFragmentSource : IErofsFragmentSource
     }
 }
 
-/// <summary>
-/// The synthetic packed inode's build state: the staged packed data, the fragment hash table (present only for
-/// fragment builds) and the nid the packed inode ends up with.
-/// <para>合成 packed inode 的构建状态：暂存的 packed 数据、fragment 哈希表（仅 fragment 构建存在）
-/// 以及 packed inode 最终取得的 nid。</para>
-/// </summary>
 internal sealed class ErofsPackedInode
 {
-    /// <summary>Source path the packed inode carries.
-    /// <para>packed inode 携带的源路径。</para></summary>
     internal const string PackedName = "packed_file";
 
-    /// <summary>Largest fragment tail kept in memory.
-    /// <para>内存中保留的最大 fragment 尾部。</para></summary>
     internal const int InMemorySizeMax = 256 * 1024;
 
-    /// <summary>Trailing bytes the tail hash covers.
-    /// <para>尾部哈希覆盖的尾随字节数。</para></summary>
     internal const int TailHashLength = 64;
 
-    /// <summary>Number of fragment hash buckets.
-    /// <para>fragment 哈希桶数。</para></summary>
     internal const int BucketCount = 65536;
 
     private readonly ErofsFragmentBucket[]? _buckets;
@@ -323,14 +259,10 @@ internal sealed class ErofsPackedInode
         }
     }
 
-    /// <summary>Staged packed data. <para>暂存的 packed 数据。</para></summary>
     internal ErofsPackedStaging Staging { get; } = new();
 
-    /// <summary>Whether the fragment hash table exists. <para>fragment 哈希表是否存在。</para></summary>
     internal bool HasFragmentTable => _buckets is not null;
 
-    /// <summary>Nid of the packed inode, zero until it is built.
-    /// <para>packed inode 的 nid，构建之前为零。</para></summary>
     internal ulong Nid { get; set; }
 
     /// <summary>Bucket a tail hash selects.
@@ -346,23 +278,6 @@ internal sealed class ErofsPackedInode
             : _buckets[tofh & (BucketCount - 1)];
 }
 
-/// <summary>
-/// The synthetic packed inode of a build that configured no codec: the staged area leaves as ordinary flat-inline
-/// payload and the only content it can carry is the long-prefix table.
-/// <para>未配置编解码器的构建所使用的合成 packed inode：暂存区按普通平坦内联负载写出，它能承载的内容只有长前缀表。</para>
-/// </summary>
-/// <remarks>
-/// <para>The staged packed file exists for a fragment build before any codec is involved, so fragments without
-/// compression still carry the long-prefix table in that file, raise the fragments bit and point the packed nid at
-/// the resulting inode. Only the encoder is optional: with no compression algorithm available the whole staged
-/// area leaves as ordinary flat-inline payload. The fragment hash table is left out because a build without a codec
-/// can never commit a fragment: only the compression module packs file data, so the staged area holds nothing but the
-/// long-prefix table.</para>
-/// <para>暂存的 packed 文件在任何编解码器参与之前就为 fragment 构建存在，因此未压缩的 fragments 仍把长前缀表承载在
-/// 该文件里、置起 fragments 位并让 packed nid 指向随之产生的 inode。可选的只有编码器：
-/// 没有可用压缩算法时整个暂存区按普通平坦内联负载写出。fragment 哈希表不在此分配，
-/// 因为没有编解码器就永远提交不了 fragment：只有压缩模块会打包文件数据，暂存区里除长前缀表之外没有别的内容。</para>
-/// </remarks>
 internal sealed class ErofsPackedInodePlanner
 {
     /// <summary>Creates the state of one build.
@@ -372,17 +287,10 @@ internal sealed class ErofsPackedInodePlanner
     /// <para>是否分配 fragment 哈希表，而它只有压缩模块会用到。</para></param>
     internal ErofsPackedInodePlanner(bool fragmentTable) => Inode = new ErofsPackedInode(fragmentTable);
 
-    /// <summary>Staged packed data of this build.
-    /// <para>本次构建暂存的 packed 数据。</para></summary>
     internal ErofsPackedInode Inode { get; }
 
-    /// <summary>Incompat bits this build raised so far, which for a build without
-    /// a codec is the fragments bit alone. <para>本次构建至今置起的 incompat 位；
-    /// 对没有编解码器的构建而言只有 fragments 位。</para></summary>
     internal uint FeatureIncompat { get; private set; }
 
-    /// <summary>Nid of the packed inode, zero when no packed inode was written.
-    /// <para>packed inode 的 nid；未写出 packed inode 时为零。</para></summary>
     internal ulong PackedNid { get; private set; }
 
     /// <summary>Raises the fragments feature, which a build without a codec only

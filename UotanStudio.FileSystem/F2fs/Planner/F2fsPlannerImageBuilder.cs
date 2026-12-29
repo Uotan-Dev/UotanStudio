@@ -8,13 +8,6 @@ using UotanStudio.Paths;
 
 namespace UotanStudio.FileSystem.F2fs.Planner;
 
-/// <summary>
-/// Builds a complete F2FS image from a host tree by running the format and tree-loading planners in sequence: the
-/// selected profile defaults, superblock identity and feature bits, layout tuning, optional cluster compression and
-/// permission, SELinux and extended-attribute overrides.
-/// <para>依次运行格式化与目录树装载规划器从宿主目录树构建完整 F2FS 镜像：应用所选配置档默认值、超级块身份与特性位、
-/// 布局调节、可选簇压缩，以及权限、SELinux 与扩展属性覆盖。</para>
-/// </summary>
 internal static class F2fsPlannerImageBuilder
 {
     private const long SegmentBytes = 2L * 1024 * 1024;

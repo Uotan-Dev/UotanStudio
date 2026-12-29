@@ -229,7 +229,7 @@ public enum ErofsEntryKind
     /// <summary>Block device. <para>块设备。</para></summary>
     BlockDevice = 5,
 
-    /// <summary>FIFO. <para>FIFO。</para></summary>
+    /// <summary>Named pipe (FIFO). <para>命名管道（FIFO）。</para></summary>
     Fifo = 6,
 
     /// <summary>Socket. <para>套接字。</para></summary>

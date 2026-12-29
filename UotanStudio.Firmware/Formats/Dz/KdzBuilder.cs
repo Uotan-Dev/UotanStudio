@@ -9,34 +9,16 @@ using UotanStudio.Paths;
 
 namespace UotanStudio.Firmware.Formats.Dz;
 
-/// <summary>Identifies one opaque member of a KDZ container.
-/// <para>标识 KDZ 容器中的一个不透明成员。</para></summary>
-/// <param name="Name">Safe relative name encoded as UTF-8 in the table.
-/// <para>目录表中以 UTF-8 编码的安全相对名称。</para></param>
-/// <param name="FilePath">Path of the member's complete bytes.
-/// <para>包含成员完整字节的路径。</para></param>
 internal sealed record KdzSource(string Name, string FilePath);
 
-/// <summary>Builds LG KDZ outer containers without modifying or signing embedded members.
-/// <para>构建 LG KDZ 外层容器，不修改或签名内嵌成员。</para></summary>
 internal static class KdzBuilder
 {
     internal const int MaximumEntries = 65536;
     internal const long MaximumLayoutBytes = 64 * 1024 * 1024;
     internal static readonly Encoding NameEncoding = new UTF8Encoding(false, true);
 
-    /// <summary>
-    /// Width of the KDZ record name slot: <see cref="KdzHeader.Size"/> minus the two 64-bit payload fields.
-    /// <para>KDZ 记录名称槽位的宽度：<see cref="KdzHeader.Size"/> 减去两个 64 位负载字段。</para>
-    /// </summary>
     private const int NameFieldBytes = 256;
 
-    /// <summary>
-    /// UTF-8 bytes a member name may use, one fewer than <see cref="NameFieldBytes"/> because the slot ends
-    /// with the NUL that terminates it for readers scanning for the end of the name.
-    /// <para>成员名可使用的 UTF-8 字节数，比 <see cref="NameFieldBytes"/> 少一字节，因为槽位末尾要保留 NUL，
-    /// 供按名称结尾扫描的读取器识别终止符。</para>
-    /// </summary>
     private const int MaximumNameBytes = NameFieldBytes - 1;
 
     /// <summary>Writes and verifies a KDZ v2 container before atomically replacing the destination.

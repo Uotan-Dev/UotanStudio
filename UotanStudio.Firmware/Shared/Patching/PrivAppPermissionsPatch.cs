@@ -3,10 +3,6 @@ using System.Xml.Linq;
 
 namespace UotanStudio.Firmware.Shared.Patching;
 
-/// <summary>
-/// Recognised storage shape of one privapp-permissions allow entry inside an XML document.
-/// <para>privapp-permissions 授权条目在 XML 文档中的存储形态。</para>
-/// </summary>
 internal enum PrivAppPermissionShape
 {
     /// <summary>A <c>&lt;permission name="..."/&gt;</c> child of a <c>&lt;privapp-permissions package="..."&gt;</c> container.
@@ -22,33 +18,8 @@ internal enum PrivAppPermissionShape
     FlatAllow
 }
 
-/// <summary>
-/// One parsed package/permission allow pair.
-/// <para>解析得到的一条包名/权限授权对。</para>
-/// </summary>
-/// <param name="Package">Granting application package name. <para>授权目标应用包名。</para></param>
-/// <param name="Permission">Requested permission identifier. <para>申请的权限标识。</para></param>
-/// <param name="Shape">Document shape that carried the entry. <para>承载该条目的文档形态。</para></param>
 internal sealed record PrivAppPermissionEntry(string Package, string Permission, PrivAppPermissionShape Shape);
 
-/// <summary>
-/// Parses and edits the XML allow lists that grant privileged apps their signature-restricted permissions:
-/// the nested <c>&lt;privapp-permissions package="..."&gt;&lt;permission name="..."/&gt;&lt;/privapp-permissions&gt;</c>
-/// whitelist shape, the flat <c>&lt;permission name="..." package="..."/&gt;</c> shape, and the
-/// <c>&lt;allow name="..." package="..."/&gt;</c> override shape. Edits are idempotent (applying the same change
-/// twice equals applying it once), preserve unrelated elements, comments and processing instructions verbatim,
-/// and keep the original declaration prefix and newline style. The document format explicitly allows comments;
-/// they are treated as first-class preserved content, never stripped. Untrusted documents are size-bounded by
-/// <see cref="TextPatch.MaxCharacters"/>, parsed with DTD processing prohibited, and malformed entries are
-/// rejected with <see cref="InvalidDataException"/>.
-/// <para>解析并编辑授予特权应用签名级权限的 XML 允许列表：嵌套白名单形态
-/// <c>&lt;privapp-permissions package="..."&gt;&lt;permission name="..."/&gt;&lt;/privapp-permissions&gt;</c>、
-/// 扁平形态 <c>&lt;permission name="..." package="..."/&gt;</c>，以及覆盖形态 <c>&lt;allow name="..." package="..."/&gt;</c>。
-/// 编辑具备幂等性（应用两次等于一次），逐字保留无关元素、注释与处理指令，并保留原有声明前缀与换行风格。
-/// 该文件格式明确允许注释；注释被视为必须保留的一等内容，绝不剥离。不可信文档按
-/// <see cref="TextPatch.MaxCharacters"/> 限制大小，解析时禁用 DTD，格式错误的条目会以
-/// <see cref="InvalidDataException"/> 拒绝。</para>
-/// </summary>
 internal static class PrivAppPermissionsPatch
 {
     private const int MaximumPackageNameLength = 200;

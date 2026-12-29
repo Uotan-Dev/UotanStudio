@@ -26,16 +26,8 @@ public sealed class NtpiReader : IDisposable
 
     private const int DefaultBufferSize = 81920;
 
-    /// <summary>
-    /// Largest Region6 range the in-memory <see cref="Parse"/> path materializes; larger packages must be unpacked to disk.
-    /// <para>内存型 <see cref="Parse"/> 路径可物化的最大 Region6 范围；更大的包必须解包到磁盘。</para>
-    /// </summary>
     internal const long MaximumInMemoryRegion6Bytes = 256L * 1024 * 1024;
 
-    /// <summary>
-    /// Largest cumulative decoded file payload the in-memory <see cref="Parse"/> path holds alongside Region6.
-    /// <para>内存型 <see cref="Parse"/> 路径与 Region6 同时持有的累计解码文件载荷上限。</para>
-    /// </summary>
     internal const long MaximumInMemoryExtractedBytes = 512L * 1024 * 1024;
 
     /// <summary>Initializes a new instance of NtpiReader with the specified crypto provider and compressor.

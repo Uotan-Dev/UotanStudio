@@ -5,43 +5,14 @@ using UotanStudio.FileSystem.Erofs.Models.Inodes;
 
 namespace UotanStudio.FileSystem.Erofs.Planner;
 
-/// <summary>
-/// The directory module of the planner: dot entries, the name-byte merge sort, the directory <c>i_size</c>, the
-/// deferred data-block reservation and the block-by-block dirent serialization. One instance serves one image.
-/// <para>规划器的目录模块：点项、按名字字节的归并排序、目录 <c>i_size</c>、延后的数据块预留与逐块 dirent
-/// 序列化。每次镜像一个实例。</para>
-/// </summary>
-/// <remarks>
-/// <para>The tree walk owns the child table: <c>ErofsInode.Children</c> plays the role of <c>dir-&gt;i_subdirs</c>.
-/// The module therefore keeps one dentry table per directory of its own: it holds the encoded name bytes, the
-/// dirent file type, the nid cache and the list links the merge sort rewrites. The name of each entry comes from
-/// <c>ErofsInode.ChildEntryNames</c>, the list the importer fills in step with <c>Children</c>, because a hard link
-/// lets several entries name one shared inode record. <c>Children</c> and that name list are reordered to the sorted
-/// order afterwards, so the tree walk later iterates the same list in dirent order.</para>
-/// <para>遍历拥有子项表：<c>ErofsInode.Children</c> 承担 <c>dir-&gt;i_subdirs</c> 的角色。因此本模块为每个目录
-/// 维护自己的 dentry 表：编码后的名字字节、dirent 文件类型、nid 缓存与归并排序会改写的链表。每个条目的名字取自
-/// 导入器与 <c>Children</c> 同步填好的 <c>ErofsInode.ChildEntryNames</c>，因为硬链接允许多个条目指名同一个共享的
-/// inode 记录。随后 <c>Children</c> 与该名字表会被重排成排序后的顺序，使随后的树遍历按 dirent 顺序读同一个表。</para>
-/// </remarks>
 internal sealed class ErofsDirectoryPlanner : IErofsDirectoryPlanner
 {
-    /// <summary>Layout marker meaning compression planning has not decided the directory layout yet, so it is
-    /// replaced with the inline layout and the compressor is asked afterwards. <see cref="ErofsDataLayout"/> has no
-    /// named member for it because the value is not a layout; cast the field back to compare.
-    /// <para>表示压缩规划尚未决定目录布局的布局标记，因此它会被换成内联布局，之后才询问压缩器。
-    /// <see cref="ErofsDataLayout"/> 没有对应成员，因为该值不是布局；比较时把字段转回该类型即可。</para></summary>
     internal const ErofsDataLayout UndecidedLayout = (ErofsDataLayout)7;
 
-    /// <summary>Name bytes one directory entry may carry.
-    /// <para>单个目录项允许携带的名字字节数。</para></summary>
     private const int NameLengthLimit = 255;
 
-    /// <summary>Size of <c>struct erofs_dirent</c>.
-    /// <para><c>struct erofs_dirent</c> 的字节数。</para></summary>
     private const int DirentSize = ErofsDirectoryEntry.DirentSize;
 
-    /// <summary>Byte step of the merge sort.
-    /// <para>归并排序的字节步长。</para></summary>
     private const int MergeSortStep = 1;
 
     private readonly ErofsPlanContext _context;
@@ -784,12 +755,8 @@ internal sealed class ErofsDirectoryPlanner : IErofsDirectoryPlanner
     /// <param name="offset">Byte index the current comparison starts at.
     /// <para>当前比较起始的字节下标。</para></param>
     /// <remarks>
-    /// <para>The ring is turned into a NULL-terminated chain so the merge knows where the remaining run ends, which is
-    /// why a node link may hold <see langword="null"/> here; <see cref="NodeSlot"/> stands in for the
-    /// <c>struct list_head **greatp</c> cursor that both reads and advances a link.</para>
-    /// <para>环被改成以 NULL 结尾的链，以便归并知道剩余段在哪里结束，因此这里的节点链接可以为
-    /// <see langword="null"/>；<see cref="NodeSlot"/> 替代既读取又推进链接的 <c>struct list_head **greatp</c>
-    /// 游标。</para>
+    /// The merge operates on a null-terminated chain. <see cref="NodeSlot"/> reads and advances each link.
+    /// <para>归并操作使用以 <see langword="null"/> 结尾的链，<see cref="NodeSlot"/> 负责读取和推进链接。</para>
     /// </remarks>
     private static void MergeSort(ErofsListNode entries, int offset)
     {
@@ -928,38 +895,19 @@ internal sealed class ErofsDirectoryPlanner : IErofsDirectoryPlanner
             ? throw new InvalidOperationException("The directory merge sort reached a missing list link.")
             : (Dentry)node.Container!;
 
-    /// <summary>
-    /// The planned entry table of one directory: the list the merge sort reorders plus the counts derived from
-    /// the imported children.
-    /// <para>单个目录的已规划条目表：归并排序重排的链表，以及由已导入子项得出的计数。</para>
-    /// </summary>
     private sealed class DirectoryPlan
     {
-        /// <summary>List head of the table. <para>表的链表头。</para></summary>
         internal ErofsListNode Head { get; } = new();
 
-        /// <summary>Number of imported children before the dot entries are added.
-        /// <para>加入点项之前的已导入子项数量。</para></summary>
         internal int SubdirectoryCount { get; set; }
 
-        /// <summary>Number of imported children that are directories, i.e. the links beyond <c>.</c> and <c>..</c>.
-        /// <para>已导入子项中属于目录的数量，即 <c>.</c> 与 <c>..</c> 之外的链接。</para></summary>
         internal int ChildDirectoryCount { get; set; }
 
-        /// <summary>Whether the child table was imported into dentries already.
-        /// <para>子项表是否已导入 dentry。</para></summary>
         internal bool ChildrenImported { get; set; }
 
-        /// <summary>Whether the dot entries were added, the table sorted and the directory size computed.
-        /// <para>是否已加入点项、排序整表并算出目录大小。</para></summary>
         internal bool Finalised { get; set; }
     }
 
-    /// <summary>
-    /// One entry of a planned directory table. The encoding keeps the encoded name bytes, the file type, the nid
-    /// cache and the list links itself.
-    /// <para>已规划目录表中的一个条目。本编码自行保存编码后的名字字节、文件类型、nid 缓存与链表链接。</para>
-    /// </summary>
     private sealed class Dentry
     {
         /// <summary>Creates one entry. <para>创建一个条目。</para></summary>
@@ -979,43 +927,25 @@ internal sealed class ErofsDirectoryPlanner : IErofsDirectoryPlanner
             Links.Container = this;
         }
 
-        /// <summary>Node in the directory table (<c>d-&gt;d_child</c>). <para>目录表中的节点（<c>d-&gt;d_child</c>）。</para></summary>
         internal ErofsListNode Links { get; } = new();
 
-        /// <summary>Entry name as text, kept for diagnostics. <para>条目名的文本形式，用于诊断。</para></summary>
         internal string Name { get; }
 
-        /// <summary>Entry name as the bytes the dirent stores. <para>条目名在 dirent 中存放的字节。</para></summary>
         internal byte[] NameBytes { get; }
 
-        /// <summary>Inode the entry names. <para>条目指名的 inode。</para></summary>
         internal ErofsInode Inode { get; }
 
-        /// <summary>Dirent file type (<c>d-&gt;type</c>). <para>dirent 文件类型（<c>d-&gt;type</c>）。</para></summary>
         internal byte FileType { get; }
 
-        /// <summary>Whether this is one of the synthesized dot entries. <para>是否为合成的点项之一。</para></summary>
         internal bool IsDot { get; }
 
-        /// <summary>Length of the entry name in bytes (<c>d-&gt;namelen</c>).
-        /// <para>条目名的字节长度（<c>d-&gt;namelen</c>）。</para></summary>
         internal int NameLength => NameBytes.Length;
 
-        /// <summary>Nid written into the dirent (<c>d-&gt;nid</c>). <para>写进 dirent 的 nid（<c>d-&gt;nid</c>）。</para></summary>
         internal ulong Nid { get; set; }
 
-        /// <summary>Whether <see cref="Nid"/> was resolved already (<c>EROFS_DENTRY_FLAG_VALIDNID</c>).
-        /// <para><see cref="Nid"/> 是否已解析（<c>EROFS_DENTRY_FLAG_VALIDNID</c>）。</para></summary>
         internal bool NidValid { get; set; }
     }
 
-    /// <summary>
-    /// A writable reference to a list link (<c>struct list_head **greatp</c>): it addresses either a local variable or
-    /// the <see cref="ErofsListNode.Next"/> field of a node, so one assignment moves the cursor along the remaining run
-    /// without copying the node.
-    /// <para>指向某个链表链接的可写引用（<c>struct list_head **greatp</c>）：它要么指向局部变量，要么指向某个节点的
-    /// <see cref="ErofsListNode.Next"/> 字段，因此一次赋值就能把游标沿剩余段推进，而不必复制节点。</para>
-    /// </summary>
     private sealed class NodeSlot
     {
         private readonly ErofsListNode? _owner;
@@ -1040,7 +970,6 @@ internal sealed class ErofsDirectoryPlanner : IErofsDirectoryPlanner
         /// <returns>The slot. <para>该槽位。</para></returns>
         internal static NodeSlot ForNextOf(ErofsListNode owner) => new(owner, null);
 
-        /// <summary>Value of the addressed link. <para>所指向链接的值。</para></summary>
         internal ErofsListNode? Value
         {
             get => _owner is null ? _variable : _owner.Next;
@@ -1059,14 +988,6 @@ internal sealed class ErofsDirectoryPlanner : IErofsDirectoryPlanner
     }
 }
 
-/// <summary>
-/// Pairs a directory payload request with the record state its dot entries need: the compression module only knows
-/// the directory inode (<see cref="IErofsDirectoryPayloadSource"/>), while the nids of <c>.</c> and <c>..</c> are
-/// derived from the record head and the assigned nid held by <see cref="ErofsInodeRecordState"/>.
-/// <para>把目录负载请求与该目录点项所需的记录状态配对：压缩模块只知道目录 inode
-/// （<see cref="IErofsDirectoryPayloadSource"/>），而 <c>.</c> 与 <c>..</c> 的 nid 由
-/// <see cref="ErofsInodeRecordState"/> 中的记录头与已分配 nid 推导。</para>
-/// </summary>
 internal sealed class ErofsDirectoryPayloadAdapter : IErofsDirectoryPayloadSource
 {
     private readonly ErofsDirectoryPlanner _planner;

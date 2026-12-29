@@ -12,10 +12,8 @@ namespace UotanStudio.Firmware.Formats.Gpt;
 /// </summary>
 public static class GptImageEditor
 {
-    /// <summary>Maximum partition-entry count accepted by the image editor. <para>镜像编辑器接受的分区表项数量上限。</para></summary>
     private const int MaximumEntryCount = 1024;
 
-    /// <summary>Maximum byte distance searched around a header for its entry array. <para>在头部附近搜索条目数组的最大字节距离。</para></summary>
     private const long MaximumMetadataDistance = 1024 * 1024;
 
     /// <summary>
@@ -606,13 +604,5 @@ public static class GptImageEditor
         return Encoding.Unicode.GetString(units[..end]);
     }
 
-    /// <summary>
-    /// A header and its entry array located inside the source image.
-    /// <para>头部与其条目数组在源镜像中的定位。</para>
-    /// </summary>
-    /// <param name="HeaderOffset">Byte offset of the header within the image. <para>头部在镜像内的字节偏移。</para></param>
-    /// <param name="HeaderSize">Header size in bytes as recorded by the header. <para>头部自记的字节大小。</para></param>
-    /// <param name="EntriesOffset">Byte offset of the entry array within the image. <para>条目数组在镜像内的字节偏移。</para></param>
-    /// <param name="EntryCount">Declared number of partition entries. <para>声明的分区表项数量。</para></param>
     private readonly record struct GptCopy(long HeaderOffset, int HeaderSize, long EntriesOffset, uint EntryCount);
 }

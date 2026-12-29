@@ -4,19 +4,8 @@ using UotanStudio.FileSystem.Metadata;
 
 namespace UotanStudio.FileSystem.Ext4.Planner;
 
-/// <summary>One parsed entry of a canned <c>fs_config</c> file. <para>canned <c>fs_config</c> 文件中解析出的一条记录。</para></summary>
-/// <param name="Path">Path without a leading slash, as stored by the parser. <para>去掉前导斜杠后的路径，与解析器保存的形式一致。</para></param>
-/// <param name="Uid">Owner id written to the inode. <para>写入 inode 的属主 ID。</para></param>
-/// <param name="Gid">Group id written to the inode. <para>写入 inode 的属组 ID。</para></param>
-/// <param name="Mode">Octal mode token without the file type bits. <para>八进制权限位，不含文件类型位。</para></param>
-/// <param name="Capabilities">Capability mask from the optional <c>capabilities=</c> token. <para>可选 <c>capabilities=</c> 标记给出的能力掩码。</para></param>
 internal readonly record struct Ext4PlannerFsConfigEntry(string Path, uint Uid, uint Gid, uint Mode, ulong Capabilities);
 
-/// <summary>
-/// Parses and resolves canned <c>fs_config</c> entries with whitespace tokenization, last-entry-wins lookup and
-/// missing-entry failure semantics.
-/// <para>按空白记号切分、后项覆盖查找与缺项失败语义解析并查询 canned <c>fs_config</c> 记录。</para>
-/// </summary>
 internal sealed class Ext4PlannerFsConfig
 {
     private const int MaxLineLength = 65536;
@@ -28,7 +17,6 @@ internal sealed class Ext4PlannerFsConfig
         _entries = entries;
     }
 
-    /// <summary>Number of distinct paths after later duplicates replaced earlier ones. <para>后出现的重复路径覆盖前者后不同路径的数量。</para></summary>
     internal int Count => _entries.Count;
 
     /// <summary>
@@ -270,16 +258,12 @@ internal sealed class Ext4PlannerFsConfig
     }
 }
 
-/// <summary>Encodes the <c>vfs_cap_data</c> revision 2 structure used for <c>security.capability</c>. <para>编码用于 <c>security.capability</c> 的 <c>vfs_cap_data</c> 第 2 版结构。</para></summary>
 internal static class Ext4PlannerCapabilities
 {
-    /// <summary><c>VFS_CAP_REVISION_2</c>. <para><c>VFS_CAP_REVISION_2</c>。</para></summary>
     internal const uint VfsCapRevision2 = 0x02000000;
 
-    /// <summary><c>VFS_CAP_FLAGS_EFFECTIVE</c>. <para><c>VFS_CAP_FLAGS_EFFECTIVE</c>。</para></summary>
     internal const uint VfsCapFlagsEffective = 0x000001;
 
-    /// <summary>Byte size of a revision 2 capability value. <para>第 2 版能力值的字节数。</para></summary>
     internal const int VfsCapDataSize = 20;
 
     /// <summary>
@@ -299,15 +283,8 @@ internal static class Ext4PlannerCapabilities
     }
 }
 
-/// <summary>
-/// Bridges the file-contexts path list to <see cref="SelinuxFileContexts"/>: comma-separated paths bounded at eight,
-/// the null handle used when no path is supplied, and fatal lookup failures.
-/// <para>把 file_contexts 路径列表桥接到 <see cref="SelinuxFileContexts"/>：最多八个以逗号分隔的路径、未提供路径时
-/// 使用的空句柄，以及失败的致命查找。</para>
-/// </summary>
 internal static class Ext4PlannerSelinux
 {
-    /// <summary>Maximum number of comma-separated file-context paths. <para>最大逗号分隔 file_contexts 路径数。</para></summary>
     internal const int MaxPaths = 8;
 
     /// <summary>
@@ -408,10 +385,8 @@ internal static class Ext4PlannerSelinux
     }
 }
 
-/// <summary>Encodes directory entry names as UTF-8 byte sequences for byte-oriented on-disk structures. <para>把目录项名称编码为 UTF-8 字节序列，供面向字节的磁盘结构使用。</para></summary>
 internal static class Ext4PlannerNameEncoding
 {
-    /// <summary>Maximum directory entry name length in bytes. <para>目录项名称的最大字节长度。</para></summary>
     internal const int MaxNameLength = 255;
 
     /// <summary>Encodes a name and rejects names longer than the ext4 directory entry limit. <para>编码名称并拒绝超过 ext4 目录项上限的名称。</para></summary>
@@ -436,10 +411,8 @@ internal static class Ext4PlannerNameEncoding
     }
 }
 
-/// <summary>Compares directory names by the unsigned byte order of their UTF-8 encodings. <para>按 UTF-8 编码的无符号字节序比较目录名。</para></summary>
 internal sealed class Ext4PlannerAlphasort : IComparer<string>
 {
-    /// <summary>Shared comparer instance. <para>共享比较器实例。</para></summary>
     internal static readonly Ext4PlannerAlphasort Instance = new();
 
     /// <summary>Compares two names byte by byte in UTF-8. <para>按 UTF-8 逐字节比较两个名称。</para></summary>

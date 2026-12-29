@@ -28,11 +28,6 @@ public class Nb0Exception : Exception
     public Nb0Exception(string message, Exception innerException) : base(message, innerException) { }
 }
 
-/// <summary>
-/// Raised when NB0 structure fails validation: an entry count beyond the supported bound, a header
-/// table larger than the file, or an entry range that overflows or exceeds the stream length.
-/// <para>当 NB0 结构校验失败时抛出：条目数超出支持上限、头部表大于文件，或条目范围溢出并超出流长度。</para>
-/// </summary>
 internal sealed class Nb0CorruptedException : Nb0Exception
 {
     /// <summary>

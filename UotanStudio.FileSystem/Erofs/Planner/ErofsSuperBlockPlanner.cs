@@ -4,15 +4,6 @@ using UotanStudio.Hash.Crc32c;
 
 namespace UotanStudio.FileSystem.Erofs.Planner;
 
-/// <summary>
-/// Byte channel the superblock and the extra-device table read and write through, instead of going through a
-/// buffer head.
-/// <para>超级块与额外设备表读写所用的字节通道，不经缓冲头。</para>
-/// </summary>
-/// <remarks>
-/// <para>The channel is the primary device in image coordinates: offset <c>0</c> is the first byte of the image.</para>
-/// <para>该通道为镜像坐标下的主设备：偏移 <c>0</c> 即镜像首字节。</para>
-/// </remarks>
 internal static class ErofsPlannerImageIo
 {
     /// <summary>Writes bytes at an absolute image offset.
@@ -91,185 +82,65 @@ internal static class ErofsPlannerImageIo
     }
 }
 
-/// <summary>
-/// Superblock fields neither the buffer manager nor the planning context carries, transcribed one to one from the
-/// <c>struct erofs_sb_info</c> members the superblock writer serializes, plus their defaults.
-/// <para>缓冲管理器与规划上下文都不携带的超级块字段，逐项取自超级块写出方序列化的 <c>struct erofs_sb_info</c>
-/// 成员及其默认值。</para>
-/// </summary>
-/// <remarks>
-/// <para>Every member whose default is not zero starts out at that default: <c>feature_compat</c> advertises the
-/// superblock checksum and the recorded inode mtime, the volume name is sixteen zero bytes when no <c>-L</c> is
-/// given, and the UUID stays zero until the caller passes the generated value.</para>
-/// <para>默认值非零的成员都从该默认值起步：<c>feature_compat</c> 声明超级块校验和与已记录的 inode mtime；未给
-/// <c>-L</c> 时卷标为 16 个零字节；UUID 在调用方传入生成值之前保持为零。</para>
-/// </remarks>
 internal sealed class ErofsSuperBlockPlanSettings
 {
-    /// <summary>Settings of a clean build, i.e. every field at its default.
-    /// <para>一次干净构建的设置，即每个字段都取默认值。</para></summary>
     internal static ErofsSuperBlockPlanSettings UpstreamDefault { get; } = new();
 
-    /// <summary>Compatibility feature word (<c>sbi-&gt;feature_compat</c>); the superblock checksum bit is masked out
-    /// while the superblock is written and set again when the checksum is stored.
-    /// <para>兼容特性字（<c>sbi-&gt;feature_compat</c>）；写出超级块时校验和位被屏蔽，存储校验和时再置回。</para></summary>
-    /// <remarks>
-    /// <para>The default is <c>SB_CHKSUM | MTIME</c>; both bits are always set and no path clears either bit.</para>
-    /// <para>默认值为 <c>SB_CHKSUM | MTIME</c>；两位始终置起，且没有路径清除任一位。</para>
-    /// </remarks>
     internal uint FeatureCompat { get; set; } = ErofsSuperblock.CompatSbChecksum | ErofsSuperblock.CompatMtime;
 
-    /// <summary>Incompatible feature word (<c>sbi-&gt;feature_incompat</c>); the device-table bit is OR-ed in while this
-    /// build reserves a device table. <para>不兼容特性字（<c>sbi-&gt;feature_incompat</c>）；本次构建预留设备表时
-    /// 会被或上设备表位。</para></summary>
     internal uint FeatureIncompat { get; set; }
 
-    /// <summary>Volume UUID (<c>sbi-&gt;uuid</c>), at most 16 bytes and zero-padded; the driver supplies the value.
-    /// <para>卷 UUID（<c>sbi-&gt;uuid</c>），最多 16 字节并补零；由驱动提供该值。</para></summary>
     internal ReadOnlyMemory<byte> Uuid { get; init; }
 
-    /// <summary>Volume label bytes (<c>sbi-&gt;volume_name</c>), at most 16 bytes and zero-padded by the writer.
-    /// <para>卷标字节（<c>sbi-&gt;volume_name</c>），最多 16 字节，由写入方补零。</para></summary>
-    /// <remarks>
-    /// <para>Empty means the field is sixteen zero bytes: the name is filled only for an explicit <c>-L</c> option,
-    /// and the writer copies the whole array verbatim.</para>
-    /// <para>空表示该字段为 16 个零字节：只有显式给出 <c>-L</c> 时才填名，写出方原样复制整个数组。</para>
-    /// </remarks>
     internal ReadOnlyMemory<byte> VolumeName { get; init; }
 
-    /// <summary>Fixed nanosecond part of compact inode timestamps (<c>sbi-&gt;fixed_nsec</c>).
-    /// <para>紧凑 inode 时间戳的固定纳秒部分（<c>sbi-&gt;fixed_nsec</c>）。</para></summary>
     internal uint FixedNanoseconds { get; init; }
 
-    /// <summary>First block of the shared xattr area (<c>sbi-&gt;xattr_blkaddr</c>); zero when the image shares no xattrs.
-    /// <para>共享 xattr 区的首个块（<c>sbi-&gt;xattr_blkaddr</c>）；镜像不共享 xattr 时为零。</para></summary>
     internal uint XattrBlockAddress { get; set; }
 
-    /// <summary>Number of long xattr name prefixes (<c>sbi-&gt;xattr_prefix_count</c>).
-    /// <para>长 xattr 名字前缀的数量（<c>sbi-&gt;xattr_prefix_count</c>）。</para></summary>
     internal byte XattrPrefixCount { get; set; }
 
-    /// <summary>Start of the long xattr name prefix table in four-byte units (<c>sbi-&gt;xattr_prefix_start</c>, stored
-    /// as <c>offset &gt;&gt; 2</c>). <para>长 xattr 名字前缀表的起点，以 4 字节为单位
-    /// （<c>sbi-&gt;xattr_prefix_start</c>，存为 <c>offset &gt;&gt; 2</c>）。</para></summary>
     internal uint XattrPrefixStart { get; set; }
 
-    /// <summary>Nid of the packed inode (<c>sbi-&gt;packed_nid</c>); zero when fragments are not used.
-    /// <para>打包 inode 的 nid（<c>sbi-&gt;packed_nid</c>）；不使用 fragment 时为零。</para></summary>
     internal ulong PackedNid { get; set; }
 
-    /// <summary>Long-prefix id of the inode-shared xattr set (<c>sbi-&gt;ishare_xattr_prefix_id</c>); only the low seven
-    /// bits are stored. <para>inode 间共享 xattr 集的长前缀 id（<c>sbi-&gt;ishare_xattr_prefix_id</c>）；盘上只存低
-    /// 7 位。</para></summary>
     internal byte IshareXattrPrefixId { get; set; }
 
-    /// <summary>Compressor bitmap stored in <c>s_u1</c> when the image declares compression configuration records
-    /// (<c>sbi-&gt;available_compr_algs</c>). <para>镜像声明压缩配置记录时存入 <c>s_u1</c> 的压缩器位图
-    /// （<c>sbi-&gt;available_compr_algs</c>）。</para></summary>
     internal ushort AvailableComprAlgorithms { get; init; }
 
-    /// <summary>Customized LZ4 sliding window stored in <c>s_u1</c> when no compression configuration records follow the
-    /// superblock (<c>sbi-&gt;lz4.max_distance</c>). <para>超级块后不跟随压缩配置记录时存入 <c>s_u1</c> 的自定义 LZ4
-    /// 滑动窗口（<c>sbi-&gt;lz4.max_distance</c>）。</para></summary>
     internal ushort Lz4MaxDistance { get; init; }
 
-    /// <summary>Directory block size in bit shift (<c>s_dirblkbits</c>); zero means the filesystem block size.
-    /// <para>以位移表示的目录块大小（<c>s_dirblkbits</c>）；零表示等于文件系统块大小。</para></summary>
     internal byte DirectoryBlockBits { get; init; }
 
-    /// <summary>Nid of the metabox container inode (<c>sbi-&gt;metabox_nid</c>); serialized only when the metabox feature is
-    /// declared, because the field lives in the first extended slot.
-    /// <para>元数据盒容器 inode 的 nid（<c>sbi-&gt;metabox_nid</c>）；仅在声明 metabox 特性时序列化，因为该字段位于首个
-    /// 扩展槽内。</para></summary>
     internal ulong MetaboxNid { get; set; }
 
-    /// <summary>Extra devices whose slots the device table carries (<c>sbi-&gt;devs</c>), in slot order.
-    /// <para>设备表槽位所承载的额外设备（<c>sbi-&gt;devs</c>），按槽位顺序。</para></summary>
     internal IReadOnlyList<ErofsDeviceTableSlot> Devices { get; init; } = [];
 
-    /// <summary>Block count of the primary device (<c>sbi-&gt;primarydevice_blocks</c>), or <see langword="null"/> to
-    /// derive it from the buffer manager before writing the device table and the superblock.
-    /// <para>主设备的块数（<c>sbi-&gt;primarydevice_blocks</c>）；为 <see langword="null"/> 时在写设备表与超级块之前
-    /// 从缓冲管理器推导。</para></summary>
-    /// <remarks>
-    /// <para>Only a preserved or incremental build needs an explicit value: a fresh build must let the planner pin every
-    /// pending block first, which is exactly what the derivation does.</para>
-    /// <para>只有保留式或增量构建需要显式给出该值：全新构建必须让规划器先把所有待定块钉住，这正是推导所做的事。</para>
-    /// </remarks>
     internal ulong? PrimaryDeviceBlocks { get; init; }
 
-    /// <summary>Block multiple the primary device block count is rounded up to (<c>params-&gt;fsalignblks</c>);
-    /// <c>1</c> disables the alignment. <para>主设备块数向上取整到的块倍数（<c>params-&gt;fsalignblks</c>）；
-    /// <c>1</c> 表示不取整。</para></summary>
     internal uint FileSystemAlignBlocks { get; init; } = 1;
 
-    /// <summary>Published <c>s_sb_extslots</c>, or <see langword="null"/> to derive it from the metabox feature.
-    /// <para>发布的 <c>s_sb_extslots</c>；为 <see langword="null"/> 时由 metabox 特性推导。</para></summary>
-    /// <remarks>
-    /// <para>The base size is 128 bytes, raised to 136 and rounded up to 144 only when the metabox feature needs
-    /// <c>s_metabox_nid</c> inside the first extended slot. The override exists for a preserved rebuild that must
-    /// reproduce a recorded slot count.</para>
-    /// <para>基础尺寸为 128 字节，只有当 metabox 特性需要在首个扩展槽内放置 <c>s_metabox_nid</c> 时才抬到 136 并向上
-    /// 取整为 144。该覆盖项用于必须复现已记录槽数的保留式重建。</para>
-    /// </remarks>
     internal byte? SuperBlockExtSlotCount { get; init; }
 }
 
-/// <summary>
-/// The superblock module of the planner: it pins block 0, serializes the superblock and its CRC32c, and drives
-/// the extra-device table. One instance per build, created before the first allocation.
-/// <para>规划器的超级块模块：钉住块 0，序列化超级块与其 CRC32c，并驱动额外设备表。每次构建一个实例，在第一次
-/// 分配之前创建。</para>
-/// </summary>
-/// <remarks>
-/// <para>The superblock head is the one buffer whose reservation order is observable in the image: it is allocated
-/// before any inode record, ballooned over the whole 1024 + <c>sb_size</c> bytes and pinned to block 0, which is why
-/// every other metadata buffer lands behind it.</para>
-/// <para>超级块头是预留顺序在镜像中可观测的那个缓冲：它在任何 inode 记录之前分配，被气球撑满
-/// 1024 + <c>sb_size</c> 字节并钉在块 0，这正是其它每个元数据缓冲都落在它之后的原因。</para>
-/// </remarks>
 internal sealed class ErofsSuperBlockPlanner : IErofsSuperBlockPlanner
 {
-    /// <summary><c>-EFAULT</c>: the superblock is not pinned at block 0, or the region read back is not an EROFS
-    /// superblock. <para><c>-EFAULT</c>：超级块未被钉在块 0，或读回的区域不是 EROFS 超级块。</para></summary>
-    /// <remarks>
-    /// <para><see cref="ErofsPlannerStatus"/> has no constant for it, so the errno value is repeated here rather than
-    /// borrowing an unrelated one.</para>
-    /// <para><see cref="ErofsPlannerStatus"/> 没有对应常量，因此这里直接重复该 errno 值，而不是借用无关常量。</para>
-    /// </remarks>
     private const int DefaultFault = -14;
 
-    /// <summary>Offset of the magic word inside the superblock, i.e. inside the checksum window.
-    /// <para>魔数字在超级块内、也就是校验和窗口内的偏移。</para></summary>
     private const int RegionMagicOffset = 0;
 
-    /// <summary>Offset of the checksum word inside the superblock.
-    /// <para>校验和字在超级块内的偏移。</para></summary>
     private const int RegionChecksumOffset = 4;
 
-    /// <summary>Offset of the compatibility feature word inside the superblock.
-    /// <para>兼容特性字在超级块内的偏移。</para></summary>
     private const int RegionCompatOffset = 8;
 
-    /// <summary>Offset of <c>s_metabox_nid</c>, i.e. the first extended superblock slot.
-    /// <para><c>s_metabox_nid</c> 的偏移，即首个超级块扩展槽。</para></summary>
     private const int MetaboxNidOffset = 128;
 
-    /// <summary>Offset of the word shared by <c>s_root_nid</c> and <c>s_blocks_hi</c>.
-    /// <para><c>s_root_nid</c> 与 <c>s_blocks_hi</c> 共用字的偏移。</para></summary>
     private const int RootNidFieldOffset = 14;
 
-    /// <summary>Width of the volume UUID field (<c>s_uuid</c>).
-    /// <para>卷 UUID 字段的宽度（<c>s_uuid</c>）。</para></summary>
     private const int UuidSize = 16;
 
-    /// <summary>Width of the volume name field (<c>s_volume_name</c>).
-    /// <para>卷标字段的宽度（<c>s_volume_name</c>）。</para></summary>
     private const int VolumeNameSize = 16;
 
-    /// <summary>Mask that keeps the long-prefix id of <c>s_ishare_xattr_prefix_id</c>
-    /// (<c>EROFS_XATTR_LONG_PREFIX_MASK</c>). <para>保留 <c>s_ishare_xattr_prefix_id</c> 长前缀 id 的掩码
-    /// （<c>EROFS_XATTR_LONG_PREFIX_MASK</c>）。</para></summary>
     private const byte LongPrefixMask = 0x7f;
 
     private readonly ErofsPlanContext _context;
@@ -305,22 +176,12 @@ internal sealed class ErofsSuperBlockPlanner : IErofsSuperBlockPlanner
         }
     }
 
-    /// <summary>Size of the superblock slot reserved in block 0 (<c>sbi-&gt;sb_size</c>); zero until
-    /// <see cref="ReserveSuperBlock"/> or an explicit slot count decided it.
-    /// <para>块 0 中预留的超级块槽尺寸（<c>sbi-&gt;sb_size</c>）；在 <see cref="ReserveSuperBlock"/> 或显式槽数决定它之前
-    /// 为零。</para></summary>
     internal int SuperBlockSize => _superBlockSize;
 
-    /// <summary>Head reserving the superblock, exposed so the compression configuration records can be attached
-    /// behind it (<c>sbi-&gt;bh_sb</c>). <para>预留超级块的缓冲头，供压缩配置记录附着在其后（<c>sbi-&gt;bh_sb</c>）。</para></summary>
     internal ErofsBufferHead? SuperBlockHead => _superBlockHead;
 
-    /// <summary>Block count of the primary device (<c>sbi-&gt;primarydevice_blocks</c>), derived on first use.
-    /// <para>主设备的块数（<c>sbi-&gt;primarydevice_blocks</c>），在首次使用时推导。</para></summary>
     internal ulong PrimaryDeviceBlocks => ResolvePrimaryDeviceBlocks();
 
-    /// <summary>Total block count published by the last <see cref="WriteDeviceTable"/> (<c>sbi-&gt;total_blocks</c>).
-    /// <para>最近一次 <see cref="WriteDeviceTable"/> 发布的块总数（<c>sbi-&gt;total_blocks</c>）。</para></summary>
     internal ulong TotalBlocks => _deviceTable.TotalBlocks;
 
     /// <inheritdoc/>
@@ -561,8 +422,6 @@ internal sealed class ErofsSuperBlockPlanner : IErofsSuperBlockPlanner
     private static int SuperBlockSizeOf(byte slots)
         => ErofsSuperblock.SuperblockSize + (slots * ErofsSuperblock.ExtSlotSize);
 
-    /// <summary>Whether the image declares the metabox feature, which is what makes the superblock grow past its base
-    /// block. <para>镜像是否声明 metabox 特性，正是该特性让超级块越过基础块生长。</para></summary>
     private bool HasMetabox => (_settings.FeatureIncompat & ErofsSuperblock.IncompatMetabox) != 0;
 
     /// <summary>Resolves <c>sbi-&gt;primarydevice_blocks</c>, deriving it from the buffer manager when the caller did not

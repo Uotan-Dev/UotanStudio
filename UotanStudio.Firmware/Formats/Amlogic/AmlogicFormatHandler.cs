@@ -21,8 +21,6 @@ public enum AmlogicImageVersion : uint
     V2 = 2
 }
 
-/// <summary>Groups the caller-supplied choices for creating an AMLogic ampack image.
-/// <para>集中管理创建 AMLogic ampack 镜像时由调用方指定的选项。</para></summary>
 internal sealed class AmlogicPackOptions
 {
     /// <summary>The header generation to emit.
@@ -49,24 +47,15 @@ internal sealed class AmlogicPackOptions
     /// <para>为 <see langword="true"/> 时对输出执行完整 CRC 与 SHA-1 校验，为 <see langword="false"/> 时跳过；默认值为 <see langword="true"/>。</para></value>
     public bool VerifyOutput { get; init; } = true;
 
-    /// <summary>Resolves the effective item alignment.<para>解析实际生效的条目对齐。</para></summary>
-    /// <returns>The configured value, or the version default when it is <c>0</c>.
-    /// <para>配置值；为 <c>0</c> 时返回版本默认值。</para></returns>
     internal uint EffectiveAlignment => Alignment == 0 ? AmlogicImageLayout.GetDefaultAlignment(Version) : Alignment;
 }
 
-/// <summary>Reads, validates, converts and creates AMLogic USB burning images.
-/// <para>读取、校验、转换并创建 AMLogic USB 烧录镜像。</para></summary>
 internal sealed class AmlogicFormatHandler : IFormatHandler, IRepackMetadataProvider
 {
-    /// <summary>The packing option key holding the recorded image version.<para>记录镜像版本的打包选项键。</para></summary>
     internal const string VersionOption = "Version";
 
-    /// <summary>The packing option key holding the recorded item alignment.<para>记录条目对齐的打包选项键。</para></summary>
     internal const string AlignmentOption = "Alignment";
 
-    /// <summary>The packing option key listing the entry names whose SHA-1 records are regenerated.
-    /// <para>列出需要重新生成 SHA-1 记录的条目名的打包选项键。</para></summary>
     internal const string VerifiedEntriesOption = "VerifiedEntries";
 
     private const int MaximumMetadataEntries = 1024;

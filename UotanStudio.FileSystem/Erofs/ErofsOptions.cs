@@ -10,8 +10,8 @@ namespace UotanStudio.FileSystem.Erofs;
 public sealed class ErofsOptions
 {
     /// <summary>Logical block size of the image in bytes. <para>镜像的逻辑块大小（字节）。</para></summary>
-    /// <value>Default 4096; validation requires a power of two between 512 and 65536.
-    /// <para>默认 4096；校验要求为 512 到 65536 之间的 2 的幂。</para></value>
+    /// <value>Defaults to 4096. Option validation accepts powers of two from 512 to 65536; the image planner supports 512 to 4096.
+    /// <para>默认 4096。选项校验接受 512 到 65536 之间的 2 的幂，镜像规划器支持 512 到 4096。</para></value>
     public int BlockSize { get; set; } = 4096;
 
     /// <summary>Whether file data is stored compressed. <para>文件数据是否压缩存储。</para></summary>
@@ -41,13 +41,6 @@ public sealed class ErofsOptions
 
     /// <summary>The maximum physical compressed cluster (pcluster) size in bytes; zero selects the default.
     /// <para>最大物理压缩簇（pcluster）字节数；0 表示使用默认值。</para>
-    /// This caps how many bytes a pcluster's compressed stream may occupy. Keeping LZ4's output close
-    /// to a source image is instead governed by how much *input* one pcluster covers: a byte-granular
-    /// (dense) planner fills each physical block from arbitrarily placed pclusters, while a planner
-    /// that restarts every pcluster on a logical cluster boundary wastes the remainder of each block.
-    /// <para>该值只限制 pcluster 压缩流的字节数。让 LZ4 输出接近源镜像的关键其实是单个 pcluster 覆盖
-    /// 多少输入：按字节粒度（dense）的规划器会用任意起点的 pcluster 填满每个物理块，而每个 pcluster
-    /// 都在逻辑簇边界重启的规划器会浪费每块剩余空间。</para>
     /// </summary>
     /// <value>0 selects the builder default, which is <see cref="BlockSize"/> (one logical block per
     /// pcluster); validation requires a block-aligned value
@@ -82,15 +75,10 @@ public sealed class ErofsOptions
     /// 32768 字节窗口（内置 DEFLATE 引擎总是编码该窗口，记录更小的值会低估帧可能引用的距离）。LZ4 忽略该值。</para></value>
     public int DictionarySize { get; set; }
 
-    /// <summary>Explicit DEFLATE window bits or Zstandard window log; zero derives the recorded value.
-    /// <para>显式的 DEFLATE 窗口位数或 Zstandard 窗口对数；0 表示推导记录下来的值。</para></summary>
-    /// <value>Only the value range is validated (8..15 for DEFLATE, 10..20 for Zstandard); the planner does not
-    /// record it. The compression configuration record carries the algorithm id and the dictionary only, so the
-    /// value has no on-disk field and does not take part in the recorded configuration; DEFLATE builds with
-    /// <see cref="WindowBits"/> 13 or 0 produce byte-identical images, as the byte-parity matrix confirms.
-    /// <para>只校验取值范围（DEFLATE 8..15、Zstandard 10..20），规划器不记录它：压缩配置记录只携带算法 id 与字典，
-    /// 因此该取值没有对应的盘上字段，也不参与记录下来的配置；把 <see cref="WindowBits"/> 设为 13 或 0 的 DEFLATE
-    /// 构建产出逐字节相同的镜像，这一点由字节一致性矩阵确认。</para></value>
+    /// <summary>Gets or sets the DEFLATE window bits or Zstandard window log for validation.
+    /// <para>获取或设置用于范围校验的 DEFLATE 窗口位数或 Zstandard 窗口对数。</para></summary>
+    /// <value>Zero or a value in the range 8–15 for DEFLATE or 10–20 for Zstandard. The planner does not store this option in the image.
+    /// <para>可设为零；非零时 DEFLATE 取 8–15，Zstandard 取 10–20。规划器不将此选项写入镜像。</para></value>
     public int WindowBits { get; set; }
 
     /// <summary>LZ4 maximum match distance; zero denotes the 65535-byte default.
@@ -100,18 +88,8 @@ public sealed class ErofsOptions
     public ushort Lz4MaxDistance { get; set; }
 
     /// <summary>
-    /// Selects the LZ4HC block encoder (bounded search over match candidates) instead of the fast
-    /// single-hash matcher for <see cref="ErofsCompressionAlgorithm.Lz4"/> payloads.
-    /// <para>为 <see cref="ErofsCompressionAlgorithm.Lz4"/> 数据选择 LZ4HC 块编码器（在候选匹配上做
-    /// 有界搜索），而不是快速的单哈希匹配器。</para>
-    /// EROFS stores no encoder identity: the on-disk codec is LZ4 either way, and a reader only sees
-    /// the resulting block, so this flag trades build time for density without changing the declared
-    /// algorithm. <see cref="CompressionLevel"/> selects the HC search depth over the range 0..12; levels 10..12
-    /// select the optimal parser and are accepted, though the planner may then spend more time for a frame that is
-    /// not smaller on every span.
-    /// <para>EROFS 不记录编码器身份：磁盘上的编解码器始终是 LZ4，读取方只见最终数据块，因此该开关只用构建时间
-    /// 换取压缩率，不改变声明的算法。<see cref="CompressionLevel"/> 在 0..12 区间选择 HC 搜索深度；10..12 选择最优
-    /// 解析器并被接受，只是规划器可能为并不更小的帧花费更多时间。</para>
+    /// Selects the LZ4HC encoder without changing the on-disk LZ4 algorithm. Levels 10 through 12 use optimal parsing.
+    /// <para>选择 LZ4HC 编码器，磁盘算法仍为 LZ4。等级 10 至 12 使用最优解析。</para>
     /// </summary>
     /// <value>Off by default; when on, LZ4 payloads go through the LZ4HC encoder and
     /// <see cref="CompressionLevel"/> selects its search depth.
@@ -119,18 +97,10 @@ public sealed class ErofsOptions
     /// 决定其搜索深度。</para></value>
     public bool Lz4HighCompression { get; set; }
 
-    /// <summary>DEFLATE encoder name to honour. Every encoder emits a raw DEFLATE stream and records the same
-    /// on-disk algorithm, so this selection only picks which encoder implementation runs; it changes the emitted
-    /// bytes but never the algorithm id.
-    /// <para>要兑现的 DEFLATE 编码器名称。所有编码器都输出原始 DEFLATE 流并记录同一个磁盘算法，因此本选择只决定运行
-    /// 哪个编码器实现；它改变输出字节，但绝不改变算法 id。</para></summary>
-    /// <value><see cref="ErofsDeflateEncoder.Kite"/> by default, the built-in DEFLATE encoder.
-    /// <see cref="ErofsDeflateEncoder.Zlib"/> selects the built-in DEFLATE engine, and
-    /// <see cref="ErofsDeflateEncoder.LibDeflate"/> is accepted for callers that name it and routes through the
-    /// same built-in DEFLATE engine.
-    /// <para>默认 <see cref="ErofsDeflateEncoder.Kite"/>，即内置 DEFLATE 编码器。
-    /// <see cref="ErofsDeflateEncoder.Zlib"/> 选择内置 DEFLATE 引擎，<see cref="ErofsDeflateEncoder.LibDeflate"/> 为兼容
-    /// 指明该名称的调用方而接受，当前经同一个内置 DEFLATE 引擎实现。</para></value>
+    /// <summary>Selects the raw DEFLATE encoder without changing the on-disk algorithm identifier.
+    /// <para>选择原始 DEFLATE 流的编码器，不改变磁盘算法标识。</para></summary>
+    /// <value>Defaults to <see cref="ErofsDeflateEncoder.Kite"/>. The other two values share the stream encoder.
+    /// <para>默认使用 <see cref="ErofsDeflateEncoder.Kite"/>。其余两个值使用同一个流式编码器。</para></value>
     public ErofsDeflateEncoder DeflateEncoder { get; set; } = ErofsDeflateEncoder.Kite;
 
     /// <summary>Optional second on-disk compression algorithm, which turns the image into the two-algorithm form.
@@ -178,8 +148,6 @@ public sealed class ErofsOptions
     /// <para>按次编解码器自身的范围校验。</para></value>
     public int? SecondaryWindowBits { get; set; }
 
-    /// <summary>Reports whether a second compression algorithm is declared.
-    /// <para>判断是否声明了第二种压缩算法。</para></summary>
     internal bool HasSecondaryAlgorithm => SecondaryAlgorithm is not null;
 
     /// <summary>Optional source epoch and nanoseconds used by compact inodes.
@@ -213,45 +181,7 @@ public sealed class ErofsOptions
     internal bool SourceXattrFilterFeature { get; set; }
     internal bool SourceSharedEaInMetabox { get; set; }
     internal bool SourceMetaboxCompressed { get; set; }
-    /// <summary>
-    /// Compression algorithm the source image's metabox container was encoded with, recovered from the
-    /// algorithm nibble of the container inode's own map header. The container is an ordinary compressed
-    /// inode, so its codec is recorded beside its index the same way a regular file's is; nothing else in
-    /// the image repeats it, which is why a preserved rebuild has to read it from the container itself.
-    /// <para>源镜像 metabox 容器所用的压缩算法，取自容器 inode 自身映射头的算法半字节。容器就是普通压缩
-    /// inode，其编解码器与常规文件一样记录在索引旁；镜像中再无第二处重复该信息，因此保留式重建必须从容器
-    /// 自身读取它。</para>
-    /// </summary>
-    /// <value>The recovered algorithm, or <see langword="null"/> when the source carried no metabox container
-    /// or stored it verbatim. <para>还原出的算法；源没有 metabox 容器或以明文存放容器时为
-    /// <see langword="null"/>。</para></value>
     internal ErofsCompressionAlgorithm? SourceMetaboxAlgorithm { get; set; }
-    /// <summary>
-    /// Whether this build encodes the metabox container's body instead of storing it verbatim.
-    /// <para>本次构建是否对 metabox 容器本体编码，而不是按明文存放。</para>
-    /// </summary>
-    /// <value><see langword="true"/> only when the build is on the preserved-rebuild path
-    /// (<see cref="SourceInodes"/> carries records), <see cref="Metabox"/> is on, <see cref="Compress"/> is on,
-    /// the source recorded a container algorithm, and that algorithm is one this build can re-encode — that is,
-    /// it has a configuration record behind it (the same criterion
-    /// <c>ErofsRebuildMetadata.CanReencodeWithRecords</c> applies to preserved inodes), or, when the profile
-    /// restored no records at all, it is exactly <see cref="Algorithm"/>. The preserved-path requirement is
-    /// what keeps this property and the metabox guard in <c>VerifyPreservedStorageStrategies</c> covering the
-    /// same builds: the container codec is a source-replay input, so a fresh directory build has nothing to
-    /// replay and always stores the container verbatim. The codec half of the test is what keeps the promise
-    /// honest: the superblock bitmap is built from the encodable algorithms and a reader consumes the records
-    /// in ascending bit order, so a container encoded with a codec that carries no record would name an
-    /// algorithm the image cannot declare. With those conditions unmet the caller must keep refusing the
-    /// rebuild rather than emit a container whose declared form it cannot back.
-    /// <para>仅当构建处于保留式重建路径（<see cref="SourceInodes"/> 携带记录）、<see cref="Metabox"/> 与
-    /// <see cref="Compress"/> 均开启、源记录了容器算法、且该算法是本次构建能重新编码的算法时为
-    /// <see langword="true"/>——即它背后存在配置记录（与 <c>ErofsRebuildMetadata.CanReencodeWithRecords</c>
-    /// 对保留 inode 使用的判据相同），或在档案完全未还原记录时恰好等于 <see cref="Algorithm"/>。要求处于保留
-    /// 路径正是让本属性与 <c>VerifyPreservedStorageStrategies</c> 中的 metabox 守卫覆盖同一批构建的条件：容器
-    /// 编解码器是源重放输入，因此全新目录构建没有可重放的内容，始终按明文存放容器。判据中关于编解码器的部分正是
-    /// 承诺成立的前提：超级块位图由可编码算法集合构成，读取方按位升序消费记录，因此用没有配置记录的编解码器编码
-    /// 容器会让镜像指名一个它无法声明的算法。上述条件不满足时调用方必须继续拒绝重建，而不是写出声明无法支撑其
-    /// 形态的容器。</para></value>
     internal bool MetaboxContainerCompressed
         => SourceInodes is { Count: > 0 }
             && Metabox
@@ -260,49 +190,9 @@ public sealed class ErofsOptions
             && (SourceCompressionOptions is { } records
                 ? records.ContainsKey(algorithm)
                 : algorithm == Algorithm);
-    /// <summary>
-    /// Start block of the source image's metadata area as recorded in <c>s_meta_blkaddr</c>. A nonzero value
-    /// means the source kept its inode records in a metadata zone of their own instead of at the head of the
-    /// image; a preserved rebuild has to place the same zone
-    /// again, otherwise every inode number would silently resolve to a different byte offset.
-    /// <para>源镜像元数据区的起始块，取自 <c>s_meta_blkaddr</c>。非零表示源把 inode 记录放在独立的元数据区
-    /// 而不是镜像头部之后；保留式重建必须重新放置同一区块，
-    /// 否则每个 inode 编号都会静默解析到不同的字节偏移。</para>
-    /// </summary>
-    /// <value>The recorded block number, or zero when the source kept its metadata at the image head.
-    /// <para>记录的块号；源把元数据留在镜像头部之后时为零。</para></value>
     internal uint SourceMetaBlkAddr { get; set; }
-    /// <summary>
-    /// Slot count of the source image's extended superblock area, as recorded in <c>s_sb_extslots</c>. The
-    /// compression configuration records do not follow the fixed 128-byte superblock; they follow that many
-    /// extra 16-byte slots, so a rebuild that replays the records has to replay the slot count or every reader
-    /// looks for them at the wrong offset.
-    /// <para>源镜像扩展超级块区的槽数，取自 <c>s_sb_extslots</c>。压缩配置记录并不紧跟固定的 128 字节超级块，
-    /// 而是跟在同样数量的额外 16 字节槽位之后，因此重放这些记录的重建必须一并重放槽数，否则每个读取方都会
-    /// 到错误偏移处查找它们。</para>
-    /// </summary>
-    /// <value>The captured slot count, or <see langword="null"/> when the options carry no captured source
-    /// geometry and the writer keeps its own default.
-    /// <para>已采集的槽数；选项未携带已采集的源几何时为 <see langword="null"/>，此时写入方保持自身默认值。</para></value>
     internal byte? SourceSbExtSlots { get; set; }
-    /// <summary>
-    /// Directory block size shift of the source image, as recorded in <c>dirblkbits</c>. A nonzero value means
-    /// the source packed directory data in units larger than one filesystem block, so a rebuild that emitted one
-    /// filesystem block per directory block would change the geometry readers derive from this field.
-    /// <para>源镜像的目录块大小位移，取自 <c>dirblkbits</c>。非零表示源以大于一个文件系统块的单位打包目录数据，
-    /// 因此仍按每目录块一个文件系统块重建会改变读取方由该字段推导出的几何。</para>
-    /// </summary>
-    /// <value>The captured shift, or <see langword="null"/> when the options carry no captured source geometry
-    /// and the writer keeps its own default.
-    /// <para>已采集的位移；选项未携带已采集的源几何时为 <see langword="null"/>，此时写入方保持自身默认值。</para></value>
     internal byte? SourceDirBlkBits { get; set; }
-    /// <summary>
-    /// Long-prefix records the preserved source image carried, replayed so xattr names that needed them
-    /// encode against the same table instead of registering new records. Null or empty when the source
-    /// defined no long prefixes.
-    /// <para>保留式源镜像携带的长前缀记录；重放它们使原本依赖这些记录的 xattr 名称按同一张表编码，
-    /// 而不是注册新记录。源未定义长前缀时为 null 或空表。</para>
-    /// </summary>
     internal IReadOnlyList<(byte BaseIndex, string Infix)>? SourceXattrPrefixes { get; set; }
 
     /// <summary>
@@ -590,16 +480,8 @@ public sealed class ErofsOptions
     public ErofsDedupeMode DedupeMode { get; set; }
 
     /// <summary>
-    /// Per-bit declaration channel for the on-disk <c>s_feature_compat</c> and <c>s_feature_incompat</c>
-    /// words. A preserved rebuild restores the source words exactly, while a fresh build derives only the
-    /// bits its planned layout requires.
-    /// <para>磁盘 <c>s_feature_compat</c> 与 <c>s_feature_incompat</c> 字的逐位声明通道。保留式重建逐字
-    /// 还原源镜像的特性字，而全新构建只推导其规划布局确实需要的位。</para>
-    /// A derived (<see cref="ErofsFeatureSet.Auto"/>) set keeps both words computed from the layout
-    /// options; an explicit set is authoritative exactly as given, and validation resolves it into this
-    /// property without adding or removing bits.
-    /// <para><see cref="ErofsFeatureSet.Auto"/> 的推导式集合会让两个字继续跟随布局选项；显式集合按原样
-    /// 具备权威，校验只把它写回本属性，不添加也不移除任何位。</para>
+    /// Declares the <c>s_feature_compat</c> and <c>s_feature_incompat</c> words. Explicit words are preserved verbatim; automatic values follow the layout.
+    /// <para>声明 <c>s_feature_compat</c> 和 <c>s_feature_incompat</c> 特性字。显式值按原样保留，自动值根据布局推导。</para>
     /// </summary>
     /// <value>Defaults to <see cref="ErofsFeatureSet.Auto"/>. After validation an authoritative
     /// declaration carries the declared words unchanged, while a purely derived one stays
@@ -629,43 +511,12 @@ public sealed class ErofsOptions
     /// 写到对应记录上。</para></value>
     public ErofsTriStateFeature DotOmitted { get; set; } = ErofsTriStateFeature.Auto;
 
-    /// <summary>
-    /// Set by validation once an explicit declaration or an inherited source profile has resolved both
-    /// feature words. While it is clear, the builder derives the words from the layout options.
-    /// <para>当显式声明或继承的源档案解析出两个特性字后由校验置位。其为 false 时打包器仍按布局选项推导
-    /// 这两个字。</para>
-    /// </summary>
-    /// <value><see langword="true"/> when <see cref="Features"/> is authoritative for the build.
-    /// <para><see cref="Features"/> 对本次构建具备权威时为 <see langword="true"/>。</para></value>
     internal bool FeaturesAuthoritative { get; set; }
 
-    /// <summary>
-    /// Compat bits the builder removes from the resolved declaration because the planned layout does not
-    /// produce their structures; recorded for the caller to report.
-    /// <para>打包器因规划的布局不会产出对应结构而从解析后的声明中移除的 compat 位，记录下来供调用方报告。</para>
-    /// </summary>
-    /// <value>Raw <c>s_feature_compat</c> mask of the dropped bits; empty until the builder
-    /// reconciles the declaration. <para>被移除位的原始 <c>s_feature_compat</c> 掩码；打包器完成对账前为空。</para></value>
     internal uint DroppedCompatBits { get; set; }
 
-    /// <summary>
-    /// Incompat bits the builder adds to the resolved declaration because the planned layout requires
-    /// them; recorded for the caller to report.
-    /// <para>打包器因规划的布局必须使用而添加到解析后声明中的 incompat 位，记录下来供调用方报告。</para>
-    /// </summary>
-    /// <value>Raw <c>s_feature_incompat</c> mask of the added bits; empty until the builder
-    /// reconciles the declaration. <para>新增位的原始 <c>s_feature_incompat</c> 掩码；打包器完成对账前为空。</para></value>
     internal uint AddedIncompatBits { get; set; }
 
-    /// <summary>
-    /// Incompat bits a source profile could not honour while it was read back: the structures behind a declared
-    /// bit cannot be re-emitted, so the bit is absent from <see cref="Features"/> as well.
-    /// <para>源档案在读回时无法兑现的 incompat 位：已声明位背后的结构无法重新输出，因此这些位在
-    /// <see cref="Features"/> 中同样不存在。</para>
-    /// </summary>
-    /// <value>Raw <c>s_feature_incompat</c> mask of the dropped bits; empty unless a preserved source
-    /// profile narrowed the inherited declaration.
-    /// <para>被移除位的原始 <c>s_feature_incompat</c> 掩码；只有被保留的源档案收窄继承声明时才非空。</para></value>
     internal uint DroppedIncompatBits { get; set; }
 
     /// <summary>Optional filesystem UUID; extracted images retain their original identity.
@@ -692,31 +543,8 @@ public sealed class ErofsOptions
     /// 不添加任何内容。</para></value>
     public IReadOnlyDictionary<string, IReadOnlyList<ErofsXattrEntry>>? FileXattrs { get; set; }
 
-    /// <summary>Source manifest entries the build must publish, keyed by image-relative path (the root is the
-    /// empty string), or <see langword="null"/> when every attribute is read from the host.
-    /// <para>构建必须发布的源清单条目，按镜像内相对路径（根为空字符串）索引；为 <see langword="null"/> 时全部属性
-    /// 从宿主读取。</para></summary>
-    /// <value>The planner treats the manifest as the authority for each entry's kind, owner, group,
-    /// permissions, timestamp, link target, device number, hard-link grouping and extended attributes; the host then
-    /// supplies only the entry name and, for a regular file, its content. A path the manifest does not name keeps the
-    /// host representation. <see langword="null"/> or an empty dictionary restores the host-only behaviour, which is
-    /// what every build outside a preserved rebuild uses.
-    /// <para>规划器把清单视为每个条目类型、属主、属组、权限、时间戳、链接目标、设备号、硬链接归组与扩展
-    /// 属性的权威；宿主此时只提供条目名，常规文件另提供内容。清单未指名的路径保留宿主表示。为
-    /// <see langword="null"/> 或空字典时恢复纯宿主行为，即保留式重建之外的每次构建。</para></value>
     internal IReadOnlyDictionary<string, FileSystemSourceEntry>? SourceEntries { get; set; }
 
-    /// <summary>Host-relative paths of manifest entries the extraction had to rename, keyed by image-relative
-    /// path, or <see langword="null"/> when every image path is also the host name.
-    /// <para>解包不得不重命名的清单条目的宿主相对路径，按镜像内相对路径索引；为 <see langword="null"/> 时每个镜像路径
-    /// 同时就是宿主名。</para></summary>
-    /// <value>Each value is the host path relative to the build root with <c>/</c> separators. The collector walks
-    /// the host tree, resolves each visited path through this map and reads the manifest entry under the image path
-    /// it names; without the map a renamed host name would not match any manifest entry. Only meaningful together
-    /// with <see cref="SourceEntries"/>; <see langword="null"/> or an empty dictionary means host names equal image
-    /// names. <para>每个值是相对构建根的宿主路径，以 <c>/</c> 分隔。收集器遍历宿主树时用该表把每个访问到的路径解析
-    /// 成它指名的镜像路径，再从清单取对应条目；没有该表，被重命名的宿主名匹配不到任何清单条目。仅与
-    /// <see cref="SourceEntries"/> 一起有意义；为 <see langword="null"/> 或空字典表示宿主名等于镜像名。</para></value>
     internal IReadOnlyDictionary<string, string>? SourceHostPaths { get; set; }
 
     /// <summary>Whether sub-block file tails may be stored inline next to their indexes.
@@ -795,33 +623,14 @@ public sealed class ErofsOptions
 
     /// <summary>Shares physical storage between files with identical content.
     /// <para>让内容相同的文件共享同一份物理数据。</para></summary>
-    /// <value>Off by default; when on, data blocks and fragments are reused by content hash while
-    /// <see cref="DedupeMode"/> is <see cref="ErofsDedupeMode.WholeFile"/>. The whole-file pass is skipped
-    /// when <see cref="DedupeMode"/> selects the encoded-pcluster comparison, because the two modes compare
-    /// different objects and running both would make the reused set depend on the pass order.
-    /// <para>默认关闭；开启后当 <see cref="DedupeMode"/> 为 <see cref="ErofsDedupeMode.WholeFile"/> 时按内容
-    /// 哈希复用数据块与 fragment。当 <see cref="DedupeMode"/> 选择编码后 pcluster 比较时跳过整文件处理，
-    /// 因为两种模式比较的对象不同，同时运行会让复用集合取决于处理顺序。</para></value>
+    /// <value>Disabled by default. The planner deduplicates encoded pclusters for compressed data and uses block-sized chunks for uncompressed data without an explicit chunk size.
+    /// <para>默认关闭。规划器对压缩数据按编码后的 pcluster 去重；未指定 chunk 大小时，对未压缩数据按文件系统块大小划分 chunk 去重。</para></value>
     public bool Dedup { get; set; }
 
-    /// <summary>Number of bytes the encoded-pcluster reuse kept out of the image.
-    /// <para>编码后 pcluster 复用为镜像省下的字节数。</para></summary>
-    /// <value><see langword="null"/> when no pcluster was reused, including for every whole-file build;
-    /// otherwise the summed length of the reused frames. It is a build statistic and is never stored on
-    /// disk. <para>没有 pcluster 被复用（包括所有整文件构建）时为 <see langword="null"/>；否则为被复用帧的
-    /// 长度之和。它是构建统计量，绝不落盘。</para></value>
     internal long? SavedByDeduplication { get; set; }
 
     private readonly System.Collections.Concurrent.ConcurrentQueue<string> buildWarnings = new();
 
-    /// <summary>
-    /// Build-time warnings the builder recorded instead of silently discarding a rule the caller supplied.
-    /// <para>打包器记录的构建期警告：调用方给出的规则被丢弃时不会静默，而是记录于此。</para>
-    /// </summary>
-    /// <value>Empty until a build records a warning, such as a <see cref="CompressHints"/> entry whose pattern the
-    /// engine rejects. It is a build statistic and is never stored on disk.
-    /// <para>构建记录警告前为空，例如 <see cref="CompressHints"/> 条目中引擎拒绝的模式。它是构建统计量，
-    /// 绝不落盘。</para></value>
     internal IReadOnlyCollection<string> BuildWarnings => buildWarnings;
 
     /// <summary>Records one build-time warning for the caller to report.
@@ -942,11 +751,6 @@ public sealed class ErofsOptions
     /// <see cref="FsConfig"/> 或 <see cref="FsConfigPath"/> 提供表时生效。</para></value>
     public string? MountPoint { get; set; }
 
-    /// <summary>Preloaded override tables. <see cref="FsConfig"/> takes precedence over <see cref="FsConfigPath"/>;
-    /// <see cref="FileContexts"/> holds exact-path preserved labels applied only when <see cref="FileContextsPath"/>
-    /// is unset, and never replaces a label an existing xattr already carries.
-    /// <para>预加载的覆盖表。<see cref="FsConfig"/> 优先于 <see cref="FsConfigPath"/>；<see cref="FileContexts"/>
-    /// 保存精确路径的保留标签，仅在未设置 <see cref="FileContextsPath"/> 时应用，且绝不替换已有 xattr 已携带的标签。</para></summary>
     internal IReadOnlyDictionary<string, Metadata.FsConfigEntry>? FsConfig { get; set; }
     internal IReadOnlyDictionary<string, string>? FileContexts { get; set; }
 
@@ -1167,22 +971,8 @@ public sealed class ErofsOptions
     }
 
     /// <summary>
-    /// Resolves <see cref="Features"/> into authoritative superblock words when the caller declared them
-    /// or an inherited source profile makes the declaration authoritative, resolves <see cref="DotOmitted"/>
-    /// and copies the outcome into every codec record so a preserved rebuild honors it. A declared word is
-    /// kept exactly as given; only a derived declaration is computed from the layout options.
-    /// <para>当调用方显式声明特性字，或继承的源档案使声明具备权威时，把 <see cref="Features"/> 解析为权威的
-    /// 超级块字，解析 <see cref="DotOmitted"/>，并把结果复制到每个编解码器记录，使保留式重建同样遵循该声明。
-    /// 声明的字按原样保留，只有推导式声明才由布局选项计算。</para>
-    /// Layout-implied bits (device table, fragments/dedupe, ztailpacking and metabox) stay out of the
-    /// derived baseline because the builder reconciles them against the actual planned layout and records
-    /// the outcome in <see cref="AddedIncompatBits"/> and <see cref="DroppedCompatBits"/>.
-    /// <para>布局隐含位（设备表、fragments/dedupe、ztailpacking 与 metabox）不写入推导基线：打包器会按实际
-    /// 规划的布局与声明对账，并把结果记录到 <see cref="AddedIncompatBits"/> 与 <see cref="DroppedCompatBits"/>。</para>
-    /// The inherited profile is the one a preserved rebuild seeds, recognized here by its source inode
-    /// records or its per-codec options, because those are the fields only a parsed source image fills.
-    /// <para>继承的档案即保留式重建所种下的档案，此处以源 inode 记录或逐编解码器选项识别，因为只有解析源镜像
-    /// 才会填充这些字段。</para>
+    /// Resolves <see cref="Features"/> and <see cref="DotOmitted"/> for every codec. Preserves explicit or inherited words and leaves layout-dependent bits for the builder to reconcile.
+    /// <para>为各编解码器解析 <see cref="Features"/> 和 <see cref="DotOmitted"/>。显式或继承的特性字按原值保留，依赖布局的特性位由构建器核对。</para>
     /// </summary>
     private void ResolveFeatureDeclaration()
     {
@@ -1247,46 +1037,12 @@ public sealed class ErofsOptions
         return bits;
     }
 
-    /// <summary>
-    /// Reports whether this build may lay an uncompressed pcluster out with the interlaced byte rotation
-    /// named by <c>Z_EROFS_ADVISE_INTERLACED_PCLUSTER</c>. The advise is raised when fragments are enabled, the
-    /// dedupe dimension is not forced to whole-file comparison, and the build does not lay compressed data out
-    /// unaligned.
-    /// <para>判断本次构建是否可以按 <c>Z_EROFS_ADVISE_INTERLACED_PCLUSTER</c> 所指的字节旋转来存放未压缩
-    /// pcluster。启用 fragments、去重维度未强制为整文件比较、且本次构建不以非对齐方式存放压缩数据时，
-    /// 该 advise 置起。</para>
-    /// </summary>
-    /// <value>
-    /// <see langword="true"/> when every clause holds. A build without compression never rotates: the advise
-    /// describes the layout of a compressed inode's plain pcluster, so it is only meaningful while the
-    /// compression layout is in use.
-    /// <para>每个子句都成立时为 <see langword="true"/>。未启用压缩的构建绝不旋转：该 advise 描述的是压缩 inode 的
-    /// 原样 pcluster 布局，因此只在压缩布局生效时才有意义。</para></value>
-    /// <remarks>
-    /// The dedupe clause follows the explicit whole-file dedupe request modeled by <see cref="ErofsDedupeMode"/>
-    /// together with <see cref="Dedup"/>; the unaligned clause is the one that matters in practice: a build that
-    /// declares 48-bit block counts, or that pins the compressed extent size away from the block size, rotates
-    /// nothing.
-    /// <para>去重子句遵循由 <see cref="ErofsDedupeMode"/> 与 <see cref="Dedup"/> 共同表达的显式整文件去重请求；
-    /// 真正起作用的是非对齐子句：声明 48 位块数、或把压缩 extent 大小钉到块大小之外的构建不会旋转任何内容。</para>
-    /// </remarks>
     internal bool InterlacedPlainPclusters
         => Compress
            && Fragments
            && !(Dedup && DedupeMode == ErofsDedupeMode.WholeFile)
            && !CompressedDataLaysOutUnaligned;
 
-    /// <summary>
-    /// Reports whether this build would lay compressed data out without block alignment, which is the
-    /// condition that makes the interlaced layout unavailable: it is raised by a declared 48-bit layout and
-    /// by a compressed extent size that is not a whole number of blocks.
-    /// <para>判断本次构建是否会以非块对齐的方式存放压缩数据，而这一条件正是交错布局不可用的原因：声明 48 位布局、
-    /// 以及压缩 extent 大小不是整数个块，都会置起它。</para>
-    /// </summary>
-    /// <value><see langword="true"/> when either the 48-bit feature is declared or
-    /// <see cref="MaxPclusterSize"/> is set to a value that is not a multiple of <see cref="BlockSize"/>.
-    /// <para>声明了 48 位特性，或 <see cref="MaxPclusterSize"/> 被设为 <see cref="BlockSize"/> 的非整数倍时
-    /// 为 <see langword="true"/>。</para></value>
     internal bool CompressedDataLaysOutUnaligned
         => Features.Contains(ErofsFeature.FortyEightBit)
            || (MaxPclusterSize > 0 && MaxPclusterSize % BlockSize != 0);
@@ -1305,13 +1061,6 @@ public sealed class ErofsOptions
     }
 }
 
-/// <summary>
-/// The storage shape a source inode used for the part of its payload that does not fill a logical cluster.
-/// A preserved rebuild replays the same shape instead of re-deriving it from the file size, because the
-/// on-disk format distinguishes these cases, so the shape is kept instead of re-derived.
-/// <para>源 inode 对填不满一个逻辑簇的那段负载所采用的存放形态。保留式重建按同一形态重放，而不是从文件
-/// 大小重新推导，因为磁盘格式区分这几种情形。</para>
-/// </summary>
 internal enum ErofsFragmentShape
 {
     /// <summary>The payload is stored in its own blocks or pclusters, with nothing in the packed inode.
@@ -1349,16 +1098,6 @@ internal enum ErofsFragmentShape
 /// </param>
 public sealed record ErofsDeviceSpec(string Tag, long SizeBytes)
 {
-    /// <summary>
-    /// Raw tag bytes the device slot holds; authoritative over <see cref="Tag"/> when present. The on-disk tag
-    /// field is a fixed 64-byte array that holds a digest for blob-backed devices, so those bytes
-    /// cannot always be represented as text and are carried verbatim instead.
-    /// <para>设备槽携带的原始 tag 字节；存在时优先于 <see cref="Tag"/>。磁盘 tag 字段是固定 64 字节数组，
-    /// blob 支撑的设备会在其中填入摘要，因此这些字节并不总能表示为文本，改为按原样携带。</para>
-    /// </summary>
-    /// <value>The authoritative raw bytes, or <see langword="null"/> when the descriptor was authored from text
-    /// only and the writer has to fall back to <see cref="Tag"/>.
-    /// <para>权威原始字节；描述符仅由文本构造时为 <see langword="null"/>，此时写入方回退到 <see cref="Tag"/>。</para></value>
     internal byte[]? TagBytes { get; init; }
 }
 

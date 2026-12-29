@@ -8,7 +8,6 @@ using UotanStudio.Firmware.Formats.Payload;
 
 namespace UotanStudio.Firmware.Formats.Diff;
 
-/// <summary>Applies standard PUF1 patches with lossless DEFLATE token transforms. <para>通过无损 DEFLATE 标记转换应用标准 PUF1 补丁。</para></summary>
 internal static class PuffDiffApplier
 {
     private const int MaximumBufferBytes = 256 * 1024 * 1024;

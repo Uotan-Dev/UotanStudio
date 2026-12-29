@@ -24,11 +24,6 @@ public static partial class DatWriter
 
     private const int StreamBufferSize = 1024 * 1024;
 
-    /// <remarks>
-    /// A block-diff run longer than this many blocks (16 MiB) is split across several commands so one command's
-    /// source and target regions stay bounded in memory.
-    /// <para>超过该块数（16 MiB）的差分区段会拆成多条命令，使单条命令的源/目标区域在内存中有界。</para>
-    /// </remarks>
     private const long MaximumBlocksPerPatchCommand = 4096;
 
     /// <summary>Writes a raw image as a DAT image pair.<para>将原始镜像写出为 DAT 镜像对。</para></summary>

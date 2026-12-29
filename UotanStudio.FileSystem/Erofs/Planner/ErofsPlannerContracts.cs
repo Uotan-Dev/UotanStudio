@@ -2,12 +2,6 @@ using UotanStudio.FileSystem.Erofs.Models.Inodes;
 
 namespace UotanStudio.FileSystem.Erofs.Planner;
 
-/// <summary>
-/// Seam between the tree driver and the inode-record module. One instance per build; the driver calls these
-/// methods in the order the record layout requires and owns nothing else of the record layout.
-/// <para>树驱动与 inode 记录模块之间的接缝。每次构建一个实例；驱动按记录布局要求的顺序调用这些方法，
-/// 记录布局的其余部分都归本接口的实现所有。</para>
-/// </summary>
 internal interface IErofsInodePlanner
 {
     /// <summary>Decides the 32-byte compact or 64-byte extended record and stores the verdict on the state.
@@ -47,11 +41,6 @@ internal interface IErofsInodePlanner
     int FlushInode(ErofsPlanContext context, ErofsInode inode, ErofsInodeRecordState state);
 }
 
-/// <summary>
-/// Seam between the tree driver and the directory module: dot entries, the merged sort, the directory
-/// <c>i_size</c>, the record reservation for a directory and the deferred directory data write.
-/// <para>树驱动与目录模块之间的接缝：点项、归并排序、目录 <c>i_size</c>、目录记录预留，以及延后的目录数据写出。</para>
-/// </summary>
 internal interface IErofsDirectoryPlanner
 {
     /// <summary>Fills the subdirectory list, the link count and the entry count of one directory.
@@ -81,11 +70,6 @@ internal interface IErofsDirectoryPlanner
     int WriteDirectoryFile(ErofsPlanContext context, ErofsInode directory, ErofsInodeRecordState state);
 }
 
-/// <summary>
-/// Seam between the tree driver and the extended-attribute module: the inline body size, its serialization,
-/// the shared xattr area and the long name-prefix table.
-/// <para>树驱动与扩展属性模块之间的接缝：内联体尺寸、其序列化、共享 xattr 区与长名字前缀表。</para>
-/// </summary>
 internal interface IErofsXattrPlanner
 {
     /// <summary>Computes <c>i_xattr_icount</c> and the inline body size for one node.
@@ -122,11 +106,6 @@ internal interface IErofsXattrPlanner
     int FlushNamePrefixes(ErofsPlanContext context);
 }
 
-/// <summary>
-/// Seam between the tree driver and the superblock module: reserving block 0, writing the superblock and the
-/// extra-device table.
-/// <para>树驱动与超级块模块之间的接缝：预留块 0、写超级块与额外设备表。</para>
-/// </summary>
 internal interface IErofsSuperBlockPlanner
 {
     /// <summary>Pins the superblock buffer at block 0 and balloons it over the whole superblock area.

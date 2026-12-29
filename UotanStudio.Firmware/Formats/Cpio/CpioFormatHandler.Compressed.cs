@@ -27,18 +27,8 @@ public sealed partial class CpioFormatHandler
     private const int MaximumEntries = 65536;
     private const int MaximumNameLength = 4096;
 
-    /// <summary>
-    /// Compression suffixes accepted on an archive that is wrapped in a single compression stream.
-    /// <para>单层压缩流包裹的归档所接受的压缩后缀。</para>
-    /// </summary>
     private static readonly string[] CompressedArchiveSuffixes = [".gz", ".xz", ".zst", ".lz4", ".bz2", ".lzma", ".lzo"];
 
-    /// <summary>
-    /// Archive base names that may carry a compression suffix. <c>tgz</c>/<c>tbz2</c>/<c>txz</c>/<c>tzst</c>
-    /// are the short spellings of the same containers.
-    /// <para>可带压缩后缀的归档基础名。<c>tgz</c>/<c>tbz2</c>/<c>txz</c>/<c>tzst</c>
-    /// 是同类容器的简写形式。</para>
-    /// </summary>
     private static readonly string[] CompressedArchiveBaseNames = ["cpio", "tar"];
 
     private static bool IsCompressedCpioPath(string path)
@@ -98,8 +88,6 @@ public sealed partial class CpioFormatHandler
         return LooksLikeTarHeader(probe.ToArray());
     }
 
-    /// <summary>Leading bytes kept from a decompressed archive so its framing can be identified.</summary>
-    /// <para>从解压后的归档保留的起始字节数，用于识别其封装形式。</para>
     private const int ArchivePrefixBytes = 1024;
 
     private sealed class ArchivePrefixProbe : Stream
@@ -426,11 +414,10 @@ public sealed partial class CpioFormatHandler
     /// <remarks>
     /// Encoding is delegated to <c>Bzip2Compressor.Compress</c>, which appends the encoded stream at the
     /// current position of <paramref name="destination"/>, leaves that stream open for the caller's follow-up writes and never
-    /// disposes <paramref name="source"/>. A read, encode or write failure surfaces as <see cref="CompressionException"/> instead
-    /// of the compressor's own exception type.
+    /// disposes <paramref name="source"/>. Read, encode and write failures raise <see cref="CompressionException"/>.
     /// <para>编码委托给 <c>Bzip2Compressor.Compress</c>：它在 <paramref name="destination"/> 的当前位置追加写出编码流，
     /// 保持该流打开以供调用方继续写入，并且不会释放 <paramref name="source"/>。读取、编码或写入失败会以 <see cref="CompressionException"/>
-    /// 抛出，而不再是压缩库自身的异常类型。</para>
+    /// 抛出。</para>
     /// </remarks>
     /// <param name="source">Uncompressed CPIO body positioned at its first byte.
     /// <para>定位在起始处的未压缩 CPIO 主体。</para></param>

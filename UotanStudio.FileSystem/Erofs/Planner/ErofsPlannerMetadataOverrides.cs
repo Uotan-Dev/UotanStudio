@@ -5,31 +5,8 @@ using UotanStudio.FileSystem.Metadata;
 
 namespace UotanStudio.FileSystem.Erofs.Planner;
 
-/// <summary>
-/// Applies the Android-style metadata overrides (fs_config uid/gid/mode and file_contexts SELinux labels) to a
-/// collected node tree before the planner walks it. The overrides decide the inode record width and the payload
-/// bytes, so they run after collection and before the shared-xattr census.
-/// <para>在规划器遍历目录树之前，把 Android 风格的元数据覆盖（fs_config 的 uid/gid/mode 与 file_contexts 的 SELinux
-/// 标签）应用到已收集的节点树。覆盖决定 inode 记录宽度与负载字节，因此在收集之后、共享 xattr 普查之前运行。</para>
-/// </summary>
-/// <remarks>
-/// <para>The tree is visited in pre-order so a parent is rewritten before its children, and each node is keyed by its
-/// image-relative path built from the parent links. A configured <see cref="ErofsOptions.FileContextsPath"/> opens
-/// the shared SELinux context engine: the lookup key is the
-/// root-relative path prefixed by <see cref="ErofsOptions.MountPoint"/> when set, any source
-/// <c>security.selinux</c> attribute is dropped, and a found context is added without a terminating NUL at its
-/// sorted position. A preloaded exact-path table is only consulted when no engine is configured and never
-/// replaces a label an existing attribute already carries.</para>
-/// <para>目录树按前序遍历，使父节点先于子节点改写，每个节点用由父链构造的镜像内相对路径作为键。配置了
-/// <see cref="ErofsOptions.FileContextsPath"/> 时打开共享的 SELinux 上下文引擎：
-/// 查找键为根相对路径，设置了 <see cref="ErofsOptions.MountPoint"/> 时先加其前缀；
-/// 已有源 <c>security.selinux</c> 属性会被丢弃，命中的上下文以不带终止 NUL 的字节加入排序后的位置。预加载的精确
-/// 路径表只在未配置引擎时查询，且绝不替换已有属性携带的标签。</para>
-/// </remarks>
 internal static class ErofsPlannerMetadataOverrides
 {
-    /// <summary>Full name of the SELinux context attribute stored on disk.
-    /// <para>磁盘上保存的 SELinux 上下文属性全名。</para></summary>
     private const string SelinuxXattrName = "security.selinux";
 
     /// <summary>

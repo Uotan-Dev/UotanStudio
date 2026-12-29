@@ -1,15 +1,9 @@
 namespace UotanStudio.FileSystem.F2fs.Planner;
 
-/// <summary>
-/// Parses filename encoding text of the form <c>encoding[:flag,...]</c> into <c>s_encoding</c> and <c>s_encoding_flags</c> values.
-/// <para>把 <c>encoding[:flag,...]</c> 形式的文件名编码文本解析为 <c>s_encoding</c> 与 <c>s_encoding_flags</c> 取值。</para>
-/// </summary>
 internal static class F2fsPlannerEncoding
 {
-    /// <summary>The only supported encoding: <c>utf8</c> (id 1). <para>唯一支持的编码：<c>utf8</c>（id 1）。</para></summary>
     internal const ushort Utf8 = F2fsPlannerConstants.EncodingUtf8;
 
-    /// <summary>The <c>strict</c> flag (<c>F2FS_ENC_STRICT_MODE_FL</c> = 1). <para><c>strict</c> 标志（<c>F2FS_ENC_STRICT_MODE_FL</c> = 1）。</para></summary>
     internal const ushort StrictModeFlag = F2fsPlannerConstants.EncodingStrictModeFlag;
 
     /// <summary>

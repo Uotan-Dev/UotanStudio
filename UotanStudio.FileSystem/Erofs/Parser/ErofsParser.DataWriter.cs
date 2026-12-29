@@ -284,27 +284,10 @@ public sealed partial class ErofsParser
 
     private const int FullIndexStartPad = 8;
 
-    /// <summary>
-    /// Byte size of one compact-index slot in the 4-byte (non-amortized) form.
-    /// <para>紧凑索引 4 字节（非摊薄）形式的槽位字节大小。</para>
-    /// </summary>
     private const int CompactIndexSlotSize = 4;
 
-    /// <summary>
-    /// Extra bytes the compact-index read window reserves beyond the index entries themselves, covering the aligned index packs (up to 32 bytes) read while decoding compact indexes.
-    /// <para>紧凑索引读取窗口在索引条目本身之外额外预留的字节数，用于覆盖解码紧凑索引时按对齐索引包（最多 32 字节）的读取。</para>
-    /// </summary>
     private const int CompactIndexWindowPadding = 64;
 
-    /// <summary>
-    /// Worst-case bytes one parallel pcluster worker holds — the encoded staging buffer capped at
-    /// <see cref="ErofsCompression.MaxPclusterSize"/> plus the decoded buffer capped at
-    /// <see cref="ErofsCompression.MaxPclusterDecompressedSize"/> — used to cap the worker count against the
-    /// shared worker memory budget.
-    /// <para>单个并行 pcluster 工作者最坏情况下占用的字节数：编码暂存缓冲上限
-    /// <see cref="ErofsCompression.MaxPclusterSize"/> 加上解码缓冲上限
-    /// <see cref="ErofsCompression.MaxPclusterDecompressedSize"/>，用于按共享工作者内存预算限制工作者数量。</para>
-    /// </summary>
     private const long CompressedPclusterWorkerBytes =
         (long)ErofsCompression.MaxPclusterSize + ErofsCompression.MaxPclusterDecompressedSize;
 
@@ -1227,8 +1210,6 @@ public sealed partial class ErofsParser
         WriteDecodedPcluster(context.Output, slot.Frame);
     }
 
-    /// <summary>How one logical cluster run is written: skipped, streamed as plain or fragment data, or decoded as an encoded pcluster.
-    /// <para>一个逻辑簇区段的写出方式：跳过、作为 plain 或 fragment 流式写出，或作为编码 pcluster 解码。</para></summary>
     private enum CompressedRunKind
     {
         Skip,
@@ -1237,8 +1218,6 @@ public sealed partial class ErofsParser
         Encoded,
     }
 
-    /// <summary>One encoded pcluster whose frame is staged and waiting for a worker to decode it.
-    /// <para>编码帧已暂存、等待工作者解码的单个编码 pcluster。</para></summary>
     private readonly record struct EncodedPcluster(
         long Lcn,
         ErofsAlgorithm Algorithm,
@@ -1252,13 +1231,6 @@ public sealed partial class ErofsParser
         int ClusterOfs,
         bool PartialReference);
 
-    /// <summary>
-    /// Per-call state shared by the compressed write loop and its branch writers: inode identity,
-    /// map header fields, index geometry, advise flags, the output sink and the pooled scratch
-    /// buffers.
-    /// <para>压缩写出循环及其分支写出方法共享的每次调用状态：inode 标识、映射头字段、索引几何参数、
-    /// advise 标志、输出流与池化临时缓冲。</para>
-    /// </summary>
     private sealed class CompressedWriteContext
     {
         public required ulong Nid { get; init; }
@@ -1289,27 +1261,12 @@ public sealed partial class ErofsParser
         public required byte[] Decoded { get; set; }
     }
 
-    /// <summary>
-    /// Per-call pooled extent buffers shared by every extent of one compressed-inode walk: the
-    /// encoded-input and decoded-output arrays grow in place to the largest extent seen so far, so a
-    /// file with many extents rents from the pool a small number of times instead of once per extent.
-    /// Instances are call-scoped because parser instances are shared across threads.
-    /// <para>单次调用内、被一个压缩 inode 的全部 extent 共享的池化缓冲：压缩输入与解码输出数组按
-    /// 已遇到的最大 extent 就地扩容，因此含大量 extent 的文件只从池中租借少量次数而非每个 extent
-    /// 一次。实例必须按调用作用域持有，因为解析器实例是跨线程共享的。</para>
-    /// </summary>
     internal sealed class ExtentWriteScratch : IDisposable
     {
-        /// <summary>Pooled encoded-extent buffer, at least the last requested encoded length.
-        /// <para>池化的压缩 extent 缓冲，不小于最近一次请求的压缩长度。</para></summary>
         internal byte[] Compressed = [];
 
-        /// <summary>Pooled decoded-extent buffer, at least the last requested logical length.
-        /// <para>池化的解码 extent 缓冲，不小于最近一次请求的逻辑长度。</para></summary>
         internal byte[] Decoded = [];
 
-        /// <summary>Number of pool rentals this scratch has performed.
-        /// <para>本缓冲组已执行的池租借次数。</para></summary>
         internal int RentCount { get; private set; }
 
         /// <summary>
@@ -1369,12 +1326,6 @@ public sealed partial class ErofsParser
         }
     }
 
-    /// <summary>
-    /// Per-iteration state of one logical cluster run inside the compressed write loop, shared by
-    /// the plain, interlaced and encoded pcluster writers.
-    /// <para>压缩写出循环中单个逻辑簇区段的每次迭代状态，供 plain、interlaced 与压缩 pcluster 写出
-    /// 方法共享。</para>
-    /// </summary>
     private sealed class ClusterIteration
     {
         public required LclusterEntry Head { get; init; }
@@ -1928,10 +1879,6 @@ public sealed partial class ErofsParser
         output.Write(decoded, checked((int)windowFrom), checked((int)windowLength));
     }
 
-    /// <summary>
-    /// Shared zero buffer for zero-fill writes, avoiding a fresh allocation per call.
-    /// <para>补零写入的共享零缓冲，避免每次调用新分配。</para>
-    /// </summary>
     private static readonly byte[] SharedZeroBuffer = new byte[1 << 16];
 
     private static void WriteZeroes(Stream output, long count)
@@ -1946,13 +1893,6 @@ public sealed partial class ErofsParser
         }
     }
 
-    /// <summary>
-    /// Half-open logical byte window a mapped read requests from an inode. The whole-inode window is
-    /// <see cref="Whole"/>; a packed-fragment read passes only the range it needs, so the extent walk can skip
-    /// extents outside it and each writer emits just the intersecting bytes.
-    /// <para>映射读取向 inode 请求的半开逻辑字节窗口。整 inode 窗口为 <see cref="Whole"/>；packed 片段读取只传入
-    /// 所需区间，使 extent 遍历跳过窗口之外的 extent，各写出方法只输出相交的字节。</para>
-    /// </summary>
     private readonly struct LogicalWindow
     {
         private LogicalWindow(long start, long end)
@@ -1961,13 +1901,10 @@ public sealed partial class ErofsParser
             End = end;
         }
 
-        /// <summary>The window covering the whole inode. <para>覆盖整个 inode 的窗口。</para></summary>
         internal static LogicalWindow Whole => new(0, long.MaxValue);
 
-        /// <summary>Inclusive logical start of the window. <para>窗口的逻辑起点（含）。</para></summary>
         internal long Start { get; }
 
-        /// <summary>Exclusive logical end of the window. <para>窗口的逻辑终点（不含）。</para></summary>
         internal long End { get; }
 
         /// <summary>Creates a window from two logical offsets.
@@ -2115,9 +2052,6 @@ public sealed partial class ErofsParser
         return AlignUp(position + 1, packSize);
     }
 
-    /// <summary>Bytes of decoded packed-inode pclusters the cache keeps alive at once.
-    /// <para>缓存同时保留的已解码 packed inode pcluster 字节数。</para>
-    /// </summary>
     private const long PackedRangeCacheBudgetBytes = 8L * 1024 * 1024;
 
     private bool _loadingPackedData;
@@ -2487,12 +2421,6 @@ public sealed partial class ErofsParser
         }
     }
 
-    /// <summary>
-    /// Bounded least-recently-used cache of decoded packed-inode pcluster bytes, keyed by the pcluster's
-    /// logical start. Instances are parser-scoped and touched only under the parser stream lock.
-    /// <para>按 pcluster 逻辑起点索引的已解码 packed inode 字节的有界 LRU 缓存。实例按解析器作用域持有，且只在
-    /// 解析器流锁内访问。</para>
-    /// </summary>
     private sealed class PackedRangeCache(long capacity)
     {
         private sealed class Entry(long start, byte[] data)

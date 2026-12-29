@@ -26,111 +26,43 @@ public enum ErofsTimestampPolicy
     Fixed = 2,
 }
 
-/// <summary>
-/// Import parameters of the tree collector: the switches the import reads while a host directory is imported.
-/// <para>树收集器的导入参数：导入宿主目录时读取的开关。</para>
-/// </summary>
 internal sealed class ErofsNodeCollectOptions
 {
-    /// <summary>Whether every inode is owned by root.
-    /// <para>是否把所有 inode 的属主设为 root。</para></summary>
     internal bool AllRoot { get; init; }
 
-    /// <summary>Forced owner id, or <see langword="null"/> to keep the host id.
-    /// <para>强制属主 id；<see langword="null"/> 时保留宿主 id。</para></summary>
     internal uint? FixedUid { get; init; }
 
-    /// <summary>Forced group id, or <see langword="null"/> to keep the host id.
-    /// <para>强制属组 id；<see langword="null"/> 时保留宿主 id。</para></summary>
     internal uint? FixedGid { get; init; }
 
-    /// <summary>Value added to every owner id.
-    /// <para>加到每个属主 id 上的值。</para></summary>
     internal uint UidOffset { get; init; }
 
-    /// <summary>Value added to every group id.
-    /// <para>加到每个属组 id 上的值。</para></summary>
     internal uint GidOffset { get; init; }
 
-    /// <summary>Whether hard links are dereferenced into distinct inodes.
-    /// <para>是否把硬链接解引用为不同 inode。</para></summary>
     internal bool HardDereference { get; init; }
 
-    /// <summary>Timestamp policy applied to the host time. <para>应用到宿主时间的时间戳策略。</para></summary>
     internal ErofsTimestampPolicy TimestampPolicy { get; init; } = ErofsTimestampPolicy.None;
 
-    /// <summary>Base of compact-inode timestamps.
-    /// <para>紧凑 inode 时间戳的基准。</para></summary>
     internal ulong Epoch { get; init; }
 
-    /// <summary>Seconds added to the epoch for the build time.
-    /// <para>加在纪元上构成构建时间的秒数。</para></summary>
     internal uint BuildTime { get; init; }
 
-    /// <summary>Sub-second part shared by compact inodes.
-    /// <para>紧凑 inode 共用的亚秒部分。</para></summary>
     internal uint FixedNanoseconds { get; init; }
 
-    /// <summary>Image-relative exclusion rules applied before a child is read.
-    /// <para>在读取子项之前应用的镜像内排除规则。</para></summary>
     internal ErofsExclusions Exclusions { get; init; } = ErofsExclusions.Empty;
 
-    /// <summary>Absolute host paths to leave out, or <see langword="null"/> for none.
-    /// <para>要排除的宿主绝对路径；无则为 <see langword="null"/>。</para></summary>
     internal IReadOnlySet<string>? ExcludedHostPaths { get; init; }
 
-    /// <summary>Observer called once per newly imported inode with its image-relative path, before the node
-    /// is linked into its parent; the caller applies fs_config, file contexts or an edit plan there.
-    /// <para>每导入一个新 inode 时以其镜像内相对路径调用的观察者，调用发生在节点挂入父项之前；调用方在此应用
-    /// fs_config、file contexts 或编辑计划。</para></summary>
     internal Action<ErofsInode, string>? InodeCollected { get; init; }
 
-    /// <summary>Whether each imported node reads its extended attributes from the host. Only Linux exposes the
-    /// needed non-following calls; every other host reports none.
-    /// <para>导入每个节点时是否从宿主读取其扩展属性。只有 Linux 提供所需的不跟随符号链接调用；
-    /// 其他宿主一律报告为空。</para></summary>
     internal bool ReadHostXattrs { get; init; }
 
-    /// <summary>Extended attributes to attach by image-relative path (the root is the empty string), on top of
-    /// the host scan; an entry whose name already exists replaces it. This is the cross-platform source a host
-    /// without <c>user.*</c> attributes cannot provide. <para>按镜像内相对路径（根为空字符串）附加的扩展属性，
-    /// 叠加在宿主扫描之上；同名条目替换已有条目。这是没有 <c>user.*</c> 属性的宿主无法提供的跨平台来源。</para></summary>
     internal IReadOnlyDictionary<string, IReadOnlyList<ErofsXattrEntry>>? FileXattrs { get; init; }
 
-    /// <summary>Source manifest entries the collector publishes instead of the host representation, keyed by
-    /// image-relative path (the root is the empty string), or <see langword="null"/> to read every attribute from the
-    /// host. <para>收集器据以取代宿主表示的源清单条目，按镜像内相对路径（根为空字符串）索引；为
-    /// <see langword="null"/> 时全部属性从宿主读取。</para></summary>
-    /// <remarks>
-    /// <para>An entry is authoritative for its kind, identity, permissions, timestamp, link target, device number,
-    /// hard-link group and extended attributes, so the host contributes only the entry name and, for a regular file,
-    /// the content bytes; a host placeholder standing in for a symbolic link, a device node or a FIFO is ignored. An
-    /// entry the manifest does not name keeps the host metadata and the inherited-attribute rule of a host-only walk.
-    /// The importer parameters of this class still apply on top of a manifest value, just as they apply on top of the
-    /// metadata a host entry reports.</para>
-    /// <para>条目对其类型、身份、权限、时间戳、链接目标、设备号、硬链接归组与扩展属性具有权威性，因此宿主只贡献
-    /// 条目名，常规文件另贡献内容字节；代表符号链接、设备节点或 FIFO 的宿主占位物一律忽略。清单未指名的条目保留
-    /// 宿主元数据与纯宿主遍历的属性继承规则。本类的导入参数仍叠加在清单值之上，正如它们叠加在宿主条目的元数据之上。</para>
-    /// </remarks>
     internal IReadOnlyDictionary<string, FileSystemSourceEntry>? SourceEntries { get; init; }
 
-    /// <summary>Host-relative paths of manifest entries the extraction had to rename, keyed by image-relative path
-    /// with <c>/</c> separators, or <see langword="null"/> when every host name equals its image name.
-    /// <para>解包不得不重命名的清单条目的宿主相对路径，按镜像内相对路径索引并以 <c>/</c> 分隔；为
-    /// <see langword="null"/> 时每个宿主名都等于其镜像名。</para></summary>
-    /// <remarks>Only meaningful together with <see cref="SourceEntries"/>; the collector resolves every visited host
-    /// path through this map and builds directory entries with the image name.
-    /// <para>仅与 <see cref="SourceEntries"/> 一起有意义；收集器经该表解析每个访问到的宿主路径，并以镜像名建立目录项。</para></remarks>
     internal IReadOnlyDictionary<string, string>? SourceHostPaths { get; init; }
 }
 
-/// <summary>
-/// Imports one host directory tree. One instance belongs to one build: it keeps the hard-link identity map and the
-/// image path of every node, so a directory can be imported exactly when the walk reaches it and a hard link
-/// resolves to the inode it first created.
-/// <para>导入单个宿主目录树。每次构建一个实例：它保存硬链接身份映射与每个节点的镜像内路径，因此目录可以在遍历
-/// 到达时按需导入，硬链接也解析到它首次创建的 inode。</para>
-/// </summary>
 internal sealed partial class ErofsNodeCollector
 {
     private readonly ErofsNodeCollectOptions _options;
@@ -138,34 +70,18 @@ internal sealed partial class ErofsNodeCollector
     private readonly Dictionary<ErofsInode, string> _imagePaths = new(ReferenceEqualityComparer.Instance);
     private readonly HashSet<ErofsInode> _importedChildren = new(ReferenceEqualityComparer.Instance);
 
-    /// <summary>Manifest entries keyed by image-relative path, or <see langword="null"/> for a host-only import.
-    /// <para>按镜像内相对路径索引的清单条目；纯宿主导入时为 <see langword="null"/>。</para></summary>
     private readonly IReadOnlyDictionary<string, FileSystemSourceEntry>? _manifest;
 
-    /// <summary>Host-relative host path of each renamed manifest entry, keyed by its image-relative path.
-    /// <para>每个被重命名清单条目的宿主相对路径，按其镜像内相对路径索引。</para></summary>
     private readonly IReadOnlyDictionary<string, string>? _imageToHostPaths;
 
-    /// <summary>Image-relative path of each visited host-relative path, the reverse of
-    /// <see cref="ErofsNodeCollectOptions.SourceHostPaths"/>.
-    /// <para>每个访问到的宿主相对路径对应的镜像内相对路径，即 <see cref="ErofsNodeCollectOptions.SourceHostPaths"/> 的反向映射。</para></summary>
     private readonly Dictionary<string, string> _hostToImagePaths = new(StringComparer.Ordinal);
 
-    /// <summary>Absolute host root the walk started from, used to turn visited paths into relative host paths.
-    /// <para>遍历的宿主根绝对路径，用于把访问到的路径转为宿主相对路径。</para></summary>
     private string _sourceRoot = string.Empty;
 
-    /// <summary>Manifest entries indexed by the image path of their parent directory.
-    /// <para>按父目录镜像内路径索引的清单条目。</para></summary>
     private readonly Dictionary<string, List<FileSystemSourceEntry>> _manifestChildren = new(StringComparer.Ordinal);
 
-    /// <summary>Inodes created from a manifest hard-link group, keyed by the group.
-    /// <para>由清单硬链接组创建的 inode，按组索引。</para></summary>
     private readonly Dictionary<int, ErofsInode> _manifestHardlinks = new();
 
-    /// <summary>Identity a manifest entry published, keyed by the inode it created, so an fs_config or file_contexts
-    /// override cannot replace what the manifest recorded. <para>清单条目已发布的身份，按其所创建的 inode 索引，使
-    /// fs_config 或 file_contexts 覆盖无法取代清单记录的内容。</para></summary>
     private readonly Dictionary<ErofsInode, (uint Uid, uint Gid, ushort Mode)> _manifestIdentity =
         new(ReferenceEqualityComparer.Instance);
 
@@ -212,11 +128,6 @@ internal sealed partial class ErofsNodeCollector
         }
     }
 
-    /// <summary>Image-relative path of every imported inode, exposed so a caller that rewrites metadata after the walk
-    /// can restore the manifest authority by path. <para>每个已导入 inode 的镜像内相对路径，供遍历之后改写元数据的
-    /// 调用方按路径恢复清单权威。</para></summary>
-    /// <value>One entry per imported inode; a hard link shares the path of the entry that created its inode.
-    /// <para>每个已导入 inode 一项；硬链接共享创建其 inode 的那个条目的路径。</para></value>
     internal IReadOnlyDictionary<ErofsInode, string> CollectedImagePaths => _imagePaths;
 
     /// <summary>Restores the identity every manifest entry published, undoing an fs_config or file_contexts override

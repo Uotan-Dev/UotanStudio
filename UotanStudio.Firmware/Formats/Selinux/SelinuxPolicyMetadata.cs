@@ -1,9 +1,5 @@
 namespace UotanStudio.Firmware.Formats.Selinux;
 
-/// <summary>
-/// Read-only metadata from the bounded prefix of a SELinux binary policy.
-/// <para>从 SELinux 二进制策略有界前缀读取的只读元数据。</para>
-/// </summary>
 internal sealed record SelinuxPolicyMetadata
 {
     /// <summary>The accepted SELinux kernel or module magic value.

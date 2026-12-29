@@ -4,10 +4,6 @@ using UotanStudio.Firmware.Formats.BootImage.Models;
 
 namespace UotanStudio.Firmware.Formats.BootImage.Formats;
 
-/// <summary>
-/// Parses the compact NVIDIA Tegra boot blob format.
-/// <para>解析紧凑的 NVIDIA Tegra 启动 blob 格式。</para>
-/// </summary>
 internal static class TegraBlobTool
 {
     private const int HeaderSize = 256;

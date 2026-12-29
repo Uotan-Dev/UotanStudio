@@ -2,10 +2,6 @@ using UotanStudio.Diagnostics;
 
 namespace UotanStudio.Firmware.Formats.Dex;
 
-/// <summary>
-/// Reads and writes the 32-bit unsigned and signed LEB128 encodings used by the DEX binary format.
-/// <para>读写 DEX 二进制格式使用的 32 位无符号与有符号 LEB128 编码。</para>
-/// </summary>
 internal static class Leb128
 {
     /// <summary>

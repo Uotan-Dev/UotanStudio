@@ -3,11 +3,6 @@ using UotanStudio.Diagnostics;
 
 namespace UotanStudio.Firmware.Formats.Apk.Signing;
 
-/// <summary>
-/// Parses and builds the APK Signing Block that sits immediately before the ZIP central directory.
-/// All numeric fields are little-endian per the APK v2/v3 specification.
-/// <para>解析并构建紧邻 ZIP 中央目录之前的 APK 签名分块。所有数字字段按 APK v2/v3 规范采用小端序。</para>
-/// </summary>
 internal static class ApkSigningBlock
 {
     /// <summary>Locates the APK Signing Block in the stream (if present) and returns its offset and contents.

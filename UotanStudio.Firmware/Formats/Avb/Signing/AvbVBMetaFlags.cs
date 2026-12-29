@@ -29,10 +29,10 @@ public enum AvbVBMetaFlag : uint
 public static partial class AvbSigner
 {
     /// <summary>
-    /// Sets or clears one VBMeta verification flag in place, mirroring fastboot's
+    /// Sets or clears one VBMeta verification flag in place. The flags correspond to
     /// <c>--disable-verity</c> and <c>--disable-verification</c>: only the big-endian flags field of the
     /// VBMeta struct is rewritten, and the stored hash, signature and descriptors are left untouched.
-    /// <para>原地设置或清除一个 VBMeta 校验标志位，复现 fastboot 的 <c>--disable-verity</c> 与
+    /// <para>原地设置或清除一个 VBMeta 校验标志位，对应 <c>--disable-verity</c> 与
     /// <c>--disable-verification</c>：只改写 VBMeta 结构的大端标志字段，已存储的哈希、签名与描述符保持不变。</para>
     /// </summary>
     /// <param name="imagePath">

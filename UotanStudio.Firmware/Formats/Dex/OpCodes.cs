@@ -2,10 +2,6 @@ using System.Collections.Frozen;
 
 namespace UotanStudio.Firmware.Formats.Dex;
 
-/// <summary>
-/// Encoding layout of a Dalvik instruction, named by total code-unit count and operand fields.
-/// <para>Dalvik 指令的编码布局，按代码单元总数与操作数字段命名。</para>
-/// </summary>
 internal enum InstructionFormat
 {
     /// <summary>
@@ -145,10 +141,6 @@ internal enum InstructionFormat
     Payload
 }
 
-/// <summary>
-/// Kind of constant-pool region an instruction's index operand points into.
-/// <para>指令索引操作数所指向的常量池区域类型。</para>
-/// </summary>
 internal enum RefKind
 {
     /// <summary>
@@ -193,30 +185,8 @@ internal enum RefKind
     MethodHandle
 }
 
-/// <summary>
-/// Immutable metadata for one Dalvik opcode: smali mnemonic, encoding format and constant-pool reference kind.
-/// <para>单个 Dalvik 操作码的不可变元数据：smali 助记符、编码格式与常量池引用类型。</para>
-/// </summary>
-/// <param name="Mnemonic">
-/// Smali-style mnemonic as used in disassembly output.
-/// <para>反汇编输出中使用的 smali 风格助记符。</para>
-/// </param>
-/// <param name="Format">
-/// Encoding layout of the instruction.
-/// <para>指令的编码布局。</para>
-/// </param>
-/// <param name="RefKind">
-/// Constant-pool kind the index operand points into, or <see cref="RefKind.None"/> when there is no reference.
-/// <para>索引操作数指向的常量池类型；无引用时为 <see cref="RefKind.None"/>。</para>
-/// </param>
 internal sealed record OpCodeInfo(string Mnemonic, InstructionFormat Format, RefKind RefKind);
 
-/// <summary>
-/// Static lookup table for standard DEX opcodes, including the DEX 038 and 039 additions,
-/// exposing mnemonic, format, reference kind and instruction width per opcode.
-/// <para>标准 DEX 操作码的静态查找表，包含 DEX 038 与 039 的新增指令，
-/// 提供每个操作码的助记符、格式、引用类型与指令宽度查询。</para>
-/// </summary>
 internal static class OpCodes
 {
     private static readonly OpCodeInfo?[] Table = BuildTable();

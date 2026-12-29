@@ -9,7 +9,6 @@ using UotanStudio.Hash.RockchipCrc32;
 
 namespace UotanStudio.Firmware.Formats.Rockchip;
 
-/// <summary>Reads and extracts RKFW and RKAF containers.<para>读取并提取 RKFW 和 RKAF 容器。</para></summary>
 internal static class RockchipExtractor
 {
     /// <summary>Lists RKFW loader/image entries or RKAF package files.<para>列出 RKFW 加载器和镜像，或 RKAF 包文件。</para></summary>

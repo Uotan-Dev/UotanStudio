@@ -145,7 +145,6 @@ public static class SunxiCardMaterialReader
     /// <summary>Name of the boot package file. <para>启动包文件名。</para></summary>
     public const string BootPackageFileName = "boot_package.fex";
 
-    /// <summary>Largest partition table the reader accepts. <para>读取器接受的分区表上限。</para></summary>
     private const int MaximumTableBytes = 64 * 1024;
 
     /// <summary>

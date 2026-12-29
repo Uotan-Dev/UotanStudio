@@ -4,13 +4,6 @@ using System.Text.RegularExpressions;
 
 namespace UotanStudio.FileSystem.Metadata;
 
-/// <summary>
-/// Shared file-contexts lookup engine. It parses text and compiled binary <c>file_contexts</c> files, applies
-/// stem filtering, type-prefix checks, exact-before-regex ordering and last-match-wins lookup, and distinguishes
-/// <c>ENOENT</c> from <c>EINVAL</c> in its lookup results.
-/// <para>共享 file_contexts 查找引擎。它解析文本与已编译二进制 <c>file_contexts</c>，执行 stem 过滤、类型前缀判定、
-/// 精确规则优先与后匹配覆盖，并在查找结果中区分 <c>ENOENT</c> 与 <c>EINVAL</c>。</para>
-/// </summary>
 internal sealed class SelinuxFileContexts
 {
     private const uint CompiledMagic = 0xf97cff8au;
@@ -28,8 +21,6 @@ internal sealed class SelinuxFileContexts
         this.stemIndex = stemIndex;
     }
 
-    /// <summary>Gets the number of loaded specifications after sorting.
-    /// <para>获取排序后已载入的规则数量。</para></summary>
     internal int RuleCount => rules.Length;
 
     /// <summary>

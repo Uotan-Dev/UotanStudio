@@ -6,8 +6,6 @@ using UotanStudio.FileSystem.Metadata;
 
 namespace UotanStudio.FileSystem.Rebuilding;
 
-/// <summary>Resolves filesystem packing options from the captured metadata context.
-/// <para>从已采集的元数据上下文解析文件系统打包选项。</para></summary>
 internal static class FileSystemPackingOptions
 {
     /// <summary>Builds the option map a filesystem packer consumes for an extraction or staging directory.
@@ -85,14 +83,6 @@ internal static class FileSystemPackingOptions
         return new PreservedTables(document.FsConfig, document.FileContexts);
     }
 
-    /// <summary>
-    /// The POSIX attribute and SELinux label tables taken from a structured preservation payload.
-    /// <para>取自结构化保留负载的 POSIX 属性表与 SELinux 标签表。</para>
-    /// </summary>
-    /// <param name="FsConfig">Ownership and permission table keyed by image path.
-    /// <para>以镜像路径为键的属主与权限表。</para></param>
-    /// <param name="FileContexts">SELinux label table keyed by image path.
-    /// <para>以镜像路径为键的 SELinux 标签表。</para></param>
     internal readonly record struct PreservedTables(
         IReadOnlyDictionary<string, FsConfigEntry> FsConfig,
         IReadOnlyDictionary<string, string> FileContexts);

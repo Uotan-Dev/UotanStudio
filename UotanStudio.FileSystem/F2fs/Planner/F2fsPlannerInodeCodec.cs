@@ -1,10 +1,6 @@
 using System.Buffers.Binary;
 namespace UotanStudio.FileSystem.F2fs.Planner;
 
-/// <summary>
-/// Builds and writes F2FS inode node pages, including extra attribute sizing and checksum fields.
-/// <para>构造并写入 F2FS inode 节点页，含扩展属性尺寸与校验和字段。</para>
-/// </summary>
 internal static class F2fsPlannerInodeCodec
 {
     /// <summary>

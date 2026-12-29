@@ -1,24 +1,5 @@
 namespace UotanStudio.Firmware.Formats.Sparse.DataProviders;
 
-/// <summary>
-/// Data provider over a slice of an in-memory byte array. The array is borrowed, not copied, and the
-/// caller must keep it unchanged and alive while the provider is in use; a negative
-/// <c>length</c> argument means "up to the end of the array".
-/// <para>基于内存字节数组某个切片的提供程序。数组按引用借用而非复制，调用方必须在提供程序使用期间保持数组不变且存活；
-/// <c>length</c> 为负数表示“直到数组末尾”。</para>
-/// </summary>
-/// <param name="data">
-/// Array holding the bytes; it is referenced, never copied, and must stay unchanged while in use.
-/// <para>承载字节的数组；只被引用而不会复制，使用期间必须保持不变。</para>
-/// </param>
-/// <param name="offset">
-/// Index in <paramref name="data"/> where the visible slice starts.
-/// <para>可见切片在 <paramref name="data"/> 中的起始索引。</para>
-/// </param>
-/// <param name="length">
-/// Byte length of the slice; a negative value selects the rest of the array.
-/// <para>切片字节长度；负数表示取到数组末尾。</para>
-/// </param>
 internal class MemoryDataProvider(byte[] data, int offset = 0, int length = -1) : ISparseDataProvider
 {
     private readonly byte[] _data = data;

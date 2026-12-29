@@ -2,26 +2,11 @@ using System.Buffers.Binary;
 
 namespace UotanStudio.FileSystem.F2fs.Planner;
 
-/// <summary>
-/// One 9-byte NAT entry: version, inode number and block address.
-/// <para>一条 9 字节 NAT 条目：版本、inode 号与块地址。</para>
-/// </summary>
 internal readonly record struct F2fsPlannerNatEntry(byte Version, uint Ino, uint BlockAddress)
 {
-    /// <summary>Alias for <see cref="BlockAddress"/> using the on-disk field name <c>block_addr</c>. <para>使用磁盘字段名 <c>block_addr</c> 的 <see cref="BlockAddress"/> 别名。</para></summary>
     internal uint BlockAddr => BlockAddress;
 }
 
-/// <summary>
-/// SIT/NAT/SSA on-disk addressing and entry encoding for the shared 4096-byte block device.
-/// <para>共享 4096 字节块设备上的 SIT/NAT/SSA 磁盘寻址与条目编码。</para>
-/// </summary>
-/// <remarks>
-/// SIT and NAT version bitmaps use MSB-first bit order, unlike the LSB-first directory bitmap. The NAT area interleaves the two copies per segment:
-/// copy 1 and copy 2 of a NAT segment are adjacent 512-block runs.
-/// <para>SIT 与 NAT 版本位图使用每字节高位在前的位序，与每字节低位在前的目录位图不同。
-/// NAT 区按段交错两个副本：同一 NAT 段的副本 1 与副本 2 是相邻的两个 512 块区间。</para>
-/// </remarks>
 internal static class F2fsPlannerSitNatCodec
 {
     internal static uint SitBlocksPerCopy(F2fsPlannerLayout layout) => (layout.SegmentCountSit / 2) * F2fsPlannerConstants.BlocksPerSegment;

@@ -5,10 +5,6 @@ using UotanStudio.Diagnostics;
 
 namespace UotanStudio.Firmware.Formats.SonySin;
 
-/// <summary>
-/// Reads Sony SIN v1-v3 images and extracts MMCF/GPTP ADDR and LZ4A segments.
-/// <para>读取索尼 SIN v1—v3 镜像，并解出 MMCF/GPTP 中的 ADDR 与 LZ4A 段。</para>
-/// </summary>
 internal sealed class SonySinFormatHandler : IReadonlyFormatHandler
 {
     private const int MaximumSegments = 65_536;

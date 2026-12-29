@@ -4,19 +4,10 @@ using UotanStudio.Paths;
 
 namespace UotanStudio.Firmware.Formats.Ruu;
 
-/// <summary>
-/// Detection, metadata reading and unpacking for HTC RUU ROM ZIP containers.
-/// <para>HTC RUU ROM ZIP 容器的检测、元数据读取与解包入口。</para>
-/// </summary>
 internal sealed class RuuFormatHandler : IReadonlyFormatHandler
 {
-    /// <summary>Maximum number of inner ZIP entries listed by a metadata read.
-    /// <para>元数据读取最多列出的内层 ZIP 条目数。</para></summary>
     private const int MaximumListedEntries = 4096;
 
-    /// <summary>Largest payload staged into the temporary directory for listing; a bigger container keeps its
-    /// metadata but reports no entry list. <para>为列条目而暂存到临时目录的最大负载；更大的容器只保留元数据，
-    /// 不列出条目。</para></summary>
     private const long MaximumStagedPayloadBytes = 8L * 1024 * 1024 * 1024;
 
     /// <summary>Display name and registration key.</summary>

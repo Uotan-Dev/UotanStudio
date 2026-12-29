@@ -3,11 +3,6 @@ using UotanStudio.Firmware.Formats.Dex.Models;
 
 namespace UotanStudio.Firmware.Formats.Dex.Decompile;
 
-/// <summary>
-/// Renders DEX annotations as readable Java-style annotation lines and builds Java expressions for
-/// encoded values used by static field initializers.
-/// <para>把 DEX 注解渲染为可读的 Java 风格注解行，并为静态字段初值使用的编码值构建 Java 表达式。</para>
-/// </summary>
 internal static class AnnotationRenderer
 {
     private const string OverrideDescriptor = "Ldalvik/annotation/Override;";
@@ -401,11 +396,6 @@ internal static class AnnotationRenderer
         => type.EndsWith("[]", StringComparison.Ordinal) ? type[..^2] : type;
 }
 
-/// <summary>
-/// Expression node that emits pre-rendered text verbatim, used for readable constructs that have no
-/// dedicated Java expression node such as method references and nested annotations.
-/// <para>原样输出预渲染文本的表达式节点，用于方法引用与嵌套注解等没有专用 Java 表达式节点的可读构造。</para>
-/// </summary>
 internal sealed class RawExpr : JavaExpr
 {
     /// <summary>Pre-rendered text emitted by <see cref="WriteTo"/>.

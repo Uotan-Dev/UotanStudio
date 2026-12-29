@@ -1,12 +1,5 @@
 namespace UotanStudio.FileSystem.Erofs.Planner;
 
-/// <summary>
-/// A directory the planning tree walk still has to process, linked through a single queue link.
-/// The inode module implements this interface on its own inode
-/// type; the planner only needs the link to reproduce the walk order.
-/// <para>规划目录树遍历仍需处理的目录，经单条队列链接串联。
-/// inode 模块在自己的 inode 类型上实现该接口；规划器只需要这条链来复现遍历顺序。</para>
-/// </summary>
 internal interface IErofsDirectoryQueueNode
 {
     /// <summary>Next directory to process (<c>inode-&gt;next_dirwrite</c>), or <see langword="null"/> at the end
@@ -14,22 +7,6 @@ internal interface IErofsDirectoryQueueNode
     IErofsDirectoryQueueNode? NextDirectory { get; set; }
 }
 
-/// <summary>
-/// The directory chain advance of the tree walk. Each round takes the chain head, walks its children, and re-splices the chain so that the
-/// subdirectories found in this round precede the directories that were already waiting; the directory's own
-/// data job is submitted last.
-/// <para>目录树遍历的目录链推进。每轮取下
-/// 链头、遍历其子项，并重新拼接链表使本轮发现的子目录排到已在等待的目录之前；该目录自身的数据作业最后提交。</para>
-/// </summary>
-/// <remarks>
-/// <para>The queue splices <c>*last = dumpdir; dumpdir = head;</c> after collecting the subdirectories of the
-/// current directory, so the next directory visited is the first subdirectory, not the next queued sibling.
-/// That exact order is observable in the image because it fixes which directory's record is reserved
-/// next.</para>
-/// <para>队列在收集完当前目录的子目录后执行 <c>*last = dumpdir; dumpdir = head;</c>，因此下一个被访问的目录是
-/// 第一个子目录，而不是队列中的下一个同级目录。该顺序会体现在镜像中，因为正是它决定了下一个预留的是哪个
-/// 目录的记录。</para>
-/// </remarks>
 internal static class ErofsDirectoryQueue
 {
     /// <summary>Returns the directory that follows a chain head (<c>dumpdir = dir-&gt;next_dirwrite</c>).

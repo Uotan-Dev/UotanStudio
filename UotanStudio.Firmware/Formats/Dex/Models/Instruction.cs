@@ -1,99 +1,21 @@
 namespace UotanStudio.Firmware.Formats.Dex.Models;
 
-/// <summary>
-/// An immediate operand decoded from one instruction format and widened to <see cref="long"/>.
-/// <para>从某个指令格式解码并加宽为 <see cref="long"/> 的立即数操作数。</para>
-/// </summary>
-/// <param name="Value">Literal value after the sign handling the decoder applies per format; it is negative
-/// whenever the format sign-extends or the widened pattern has its high bit set, and a wide literal keeps all
-/// 64 bits. <para>经解码器按格式施加的符号处理后的字面值；只要格式带符号扩展，或加宽后的位模式最高位为 <c>1</c>，其值即为负；
-/// 宽立即数保留全部 64 位。</para></param>
 internal sealed record LiteralOperand(long Value);
 
-/// <summary>
-/// A reference to a <c>type_ids</c> entry carried as the descriptor text stored in the table.
-/// <para>指向 <c>type_ids</c> 表项的引用，保存表中记录的原样描述符文本。</para>
-/// </summary>
-/// <param name="Descriptor">Descriptor exactly as recorded in <c>type_ids</c>, for example
-/// <c>Ljava/lang/String;</c>; <c>"?"</c> when the reference index was out of range.
-/// <para>与 <c>type_ids</c> 中完全一致的描述符，例如 <c>Ljava/lang/String;</c>；引用索引越界时为 <c>"?"</c>。</para></param>
 internal sealed record TypeRefOperand(string Descriptor);
 
-/// <summary>
-/// A resolved <c>field_ids</c> reference used by the <c>iget</c>/<c>iput</c>/<c>sget</c>/<c>sput</c> families.
-/// <para>已解析的 <c>field_ids</c> 引用，用于 <c>iget</c>/<c>iput</c>/<c>sget</c>/<c>sput</c> 系列指令。</para>
-/// </summary>
-/// <param name="OwnerClass">Owning class in readable descriptor form, for example <c>com.x.Foo</c>;
-/// <c>"?"</c> when the class index does not resolve.
-/// <para>所属类的可读描述符形式，例如 <c>com.x.Foo</c>；类索引无法解析时为 <c>"?"</c>。</para></param>
-/// <param name="Name">Field name decoded from <c>string_ids</c>; empty when the name index is out of range.
-/// <para>由 <c>string_ids</c> 解码的字段名；名称索引越界时为空字符串。</para></param>
-/// <param name="Type">Field type in readable descriptor form, for example <c>int</c> or <c>com.x.Foo[]</c>.
-/// <para>字段类型的可读描述符形式，例如 <c>int</c> 或 <c>com.x.Foo[]</c>。</para></param>
 internal sealed record FieldRefOperand(string OwnerClass, string Name, string Type);
 
-/// <summary>
-/// A resolved <c>method_ids</c> reference used by the invoke instructions.
-/// <para>已解析的 <c>method_ids</c> 引用，用于 invoke 系列指令。</para>
-/// </summary>
-/// <param name="OwnerClass">Declaring class in readable descriptor form; <c>"?"</c> when the class index
-/// does not resolve. <para>声明类的可读描述符形式；类索引无法解析时为 <c>"?"</c>。</para></param>
-/// <param name="Name">Method name decoded from <c>string_ids</c>; empty when the name index is out of range.
-/// <para>由 <c>string_ids</c> 解码的方法名；名称索引越界时为空字符串。</para></param>
-/// <param name="ReturnType">Return type in readable descriptor form; <c>"?"</c> when the proto index of the
-/// method does not resolve. <para>返回类型的可读描述符形式；方法的 proto 索引无法解析时为 <c>"?"</c>。</para></param>
-/// <param name="Parameters">Parameter type descriptors in declaration order; empty when the method takes no
-/// parameters or its proto index does not resolve.
-/// <para>按声明顺序排列的参数类型描述符；方法无参数或 proto 索引无法解析时为空数组。</para></param>
 internal sealed record MethodRefOperand(string OwnerClass, string Name, string ReturnType, string[] Parameters);
 
-/// <summary>Describes a method prototype operand using DEX type descriptors.
-/// <para>使用 DEX 类型描述符表示方法原型操作数。</para></summary>
-/// <param name="ReturnType">Return type descriptor. <para>返回类型描述符。</para></param>
-/// <param name="Parameters">Parameter descriptors in declaration order. <para>按声明顺序排列的参数描述符。</para></param>
 internal sealed record ProtoRefOperand(string ReturnType, string[] Parameters);
 
-/// <summary>Identifies a method-handle table operand.
-/// <para>标识方法句柄表操作数。</para></summary>
-/// <param name="Index">Zero-based index in the owning DEX method-handle table.
-/// <para>所属 DEX 方法句柄表中的零基索引。</para></param>
 internal sealed record MethodHandleRefOperand(int Index);
 
-/// <summary>Identifies a call-site table operand used by invoke-custom instructions.
-/// <para>标识 invoke-custom 指令使用的调用点表操作数。</para></summary>
-/// <param name="Index">Zero-based index in the owning DEX call-site table.
-/// <para>所属 DEX 调用点表中的零基索引。</para></param>
 internal sealed record CallSiteRefOperand(int Index);
 
-/// <summary>
-/// The destination of a branch, expressed as an offset inside the same method body.
-/// <para>跳转目标，以同一方法体内的偏移量表示。</para>
-/// </summary>
-/// <param name="Offset">Absolute byte offset computed as <c>(unit index + relative units) * 2</c> from the
-/// start of the instruction stream. The decoder keeps the arithmetic result without checking that it lands on
-/// a decoded instruction or stays inside the stream.
-/// <para>由 <c>(代码单元下标 + 相对单元数) * 2</c> 得到的、相对指令流起点的绝对字节偏移。解码器保留运算结果，
-/// 不校验其是否落在某条已解码指令上，也不校验是否仍在流内。</para></param>
 internal sealed record BranchTargetOperand(int Offset);
 
-/// <summary>
-/// A switch or array-data payload decoded at the branch target of a wide literal reference instruction.
-/// <para>在宽立即数引用指令的跳转目标处解码出的 switch 或数组数据有效负载。</para>
-/// </summary>
-/// <param name="Kind">Payload discriminator: <c>packed-switch</c>, <c>sparse-switch</c>,
-/// <c>fill-array-data</c>, or <c>targets</c> for the companion offset list of a sparse switch. The smali
-/// writer combines these operands into complete directive blocks.
-/// <para>负载类型标识：<c>packed-switch</c>、<c>sparse-switch</c>、<c>fill-array-data</c>，
-/// 或 <c>targets</c>（稀疏 switch 的配套偏移列表）。smali 输出将这些操作数组合成完整指令块。</para></param>
-/// <param name="FirstKey">First switch key for <c>packed-switch</c>; element width in bytes for
-/// <c>fill-array-data</c>; <c>0</c> for <c>sparse-switch</c> and <c>targets</c>.
-/// <para><c>packed-switch</c> 的首个 switch 键值；<c>fill-array-data</c> 的元素字节宽度；
-/// <c>sparse-switch</c> 与 <c>targets</c> 为 <c>0</c>。</para></param>
-/// <param name="Values">Relative branch offsets in code units for <c>packed-switch</c> and <c>targets</c>;
-/// sparse-switch match keys for <c>sparse-switch</c>; the raw 16-bit data units backing the array for
-/// <c>fill-array-data</c>. The decoder validates the complete payload against the instruction stream before allocation.
-/// <para><c>packed-switch</c> 与 <c>targets</c> 为以代码单元计的相对跳转偏移；<c>sparse-switch</c>
-/// 为稀疏 switch 的匹配键；<c>fill-array-data</c> 为数组对应的原始 16 位数据单元。解码器在分配之前校验完整负载不越过指令流。</para></param>
 internal sealed record PayloadOperand(string Kind, long FirstKey, int[] Values)
 {
     /// <summary>Gets the array element count independently of code-unit padding.

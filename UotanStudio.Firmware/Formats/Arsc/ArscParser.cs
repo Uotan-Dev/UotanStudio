@@ -299,13 +299,6 @@ public static class ArscParser
     private static uint U32(byte[] data, int pos) => BinaryPrimitives.ReadUInt32LittleEndian(data.AsSpan(pos));
 }
 
-/// <summary>
-/// Raised when a resource table fails structural validation: a wrong magic, a header or chunk size that reaches
-/// past its owning span, an entry offset outside its type chunk, non-increasing sparse indices, or a package
-/// count that disagrees with the table header.
-/// <para>当资源表未通过结构校验时抛出：魔数错误、头部或块大小超出其所属范围、条目偏移越出其类型块、
-/// 稀疏索引未递增，或包数量与资源表头部不一致。</para>
-/// </summary>
 internal sealed class ArscException : Exception
 {
     /// <summary>Initializes a resource table exception. <para>初始化资源表异常。</para></summary>

@@ -1,9 +1,5 @@
 namespace UotanStudio.Firmware.Formats.Dex.Decompile;
 
-/// <summary>
-/// Maps between readable Java type names and DEX type descriptors for decompiled output.
-/// <para>在反编译输出中，于可读的 Java 类型名与 DEX 类型描述符之间做映射。</para>
-/// </summary>
 internal static class DescriptorRenderer
 {
     /// <summary>

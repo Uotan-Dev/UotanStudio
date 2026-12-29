@@ -9,17 +9,6 @@ using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Firmware.Formats.BootImage;
 
-/// <summary>
-/// Builds Android boot images with the <c>ANDROID!</c> magic for header versions 0 through 4, serializing the header,
-/// kernel, ramdisk, second-stage, recovery DTBO, DTB and V4 signature as page-aligned segments to a stream.
-/// <para>构建魔数为 <c>ANDROID!</c>、头部版本 0 至 4 的 Android Boot 镜像：将头部、kernel、ramdisk、second、recovery DTBO、DTB 与 V4 签名按页对齐序列化到流。</para>
-/// </summary>
-/// <example>
-/// <code>
-/// var packer = new BootImagePacker { Header = header, Kernel = kernelBytes };
-/// packer.PackToFile("out.img");
-/// </code>
-/// </example>
 internal class BootImagePacker
 {
     private const string BootMagic = "ANDROID!";

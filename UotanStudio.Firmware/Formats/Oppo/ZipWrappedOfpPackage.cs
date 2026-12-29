@@ -11,10 +11,6 @@ using OppFormatDetector = UotanStudio.Firmware.Formats.Oppo.Parsers.OppFormatDet
 
 namespace UotanStudio.Firmware.Formats.Oppo;
 
-/// <summary>
-/// Unwraps ZIP-sealed OFP vendor firmware packages: detects the ZIP wrapper, extracts the sealed entries with the fixed password, locates the inner firmware file, and reads metadata and archive entries from it.
-/// <para>解包 ZIP 封装的 OFP 厂商固件包：检测 ZIP 包裹、使用固定口令解压密封条目、定位内部固件文件，并从中读取元数据与归档条目。</para>
-/// </summary>
 internal sealed class ZipWrappedOfpPackage
 {
     private const int DefaultBufferSize = 81920;
@@ -142,10 +138,6 @@ internal sealed class ZipWrappedOfpPackage
         };
     }
 
-    /// <summary>
-    /// The temporary directory of one unwrapped ZIP-wrapped OFP plus the inner firmware stream read from it.
-    /// <para>一次 ZIP 包裹 OFP 解包产生的临时目录，以及从中读取的内部固件流。</para>
-    /// </summary>
     internal sealed class UnwrappedPackage : IDisposable
     {
         private bool _disposed;
@@ -156,12 +148,8 @@ internal sealed class ZipWrappedOfpPackage
             InnerStream = innerStream;
         }
 
-        /// <summary>Directory holding the extracted ZIP members. <para>存放已解压 ZIP 成员的目录。</para></summary>
-        /// <value>The absolute temporary directory path. <para>临时目录的绝对路径。</para></value>
         internal string DirectoryPath { get; }
 
-        /// <summary>Inner firmware file opened for sequential reading. <para>以顺序读取方式打开的内部固件文件。</para></summary>
-        /// <value>An open read-only stream owned by this scope. <para>由本作用域持有的已打开只读流。</para></value>
         internal FileStream InnerStream { get; }
 
         /// <summary>Closes the inner stream and deletes the temporary directory once.

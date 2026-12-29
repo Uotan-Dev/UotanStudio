@@ -10,53 +10,49 @@ namespace UotanStudio.Firmware.Formats.Art;
 /// Describes an OAT DEX record matched to its companion VDEX entry.
 /// <para>描述与配套 VDEX 条目相匹配的 OAT DEX 记录。</para>
 /// </summary>
-/// <param name="Location">The embedded DEX location, never used as an output path. 内嵌 DEX 位置，不作为输出路径。</param>
-/// <param name="Dex">The matched VDEX entry. 匹配的 VDEX 条目。</param>
-/// <param name="ClassOffsets">The OAT-relative class offsets. OAT 内的类偏移表。</param>
-/// <param name="LayoutHints">The optional version 131 layout hints. 可选的 131 版本布局提示。</param>
-/// <param name="MethodMappings">The optional version 131 method BSS mappings. 可选的 131 版本方法 BSS 映射。</param>
+/// <param name="Location">The embedded DEX location, never used as an output path. <para>内嵌 DEX 位置，不作为输出路径。</para></param>
+/// <param name="Dex">The matched VDEX entry. <para>匹配的 VDEX 条目。</para></param>
+/// <param name="ClassOffsets">The OAT-relative class offsets. <para>OAT 内的类偏移表。</para></param>
+/// <param name="LayoutHints">The optional version 131 layout hints. <para>可选的 131 版本布局提示。</para></param>
+/// <param name="MethodMappings">The optional version 131 method BSS mappings. <para>可选的 131 版本方法 BSS 映射。</para></param>
 public sealed record OatDexEntry(string Location, VdexEntry Dex, IReadOnlyList<uint> ClassOffsets,
     IReadOnlyList<OatLayoutHint> LayoutHints, IReadOnlyList<OatMethodMapping> MethodMappings);
 
 /// <summary>Describes a version 131 DEX layout subsection.
 /// <para>描述 131 版本的 DEX 布局子区间。</para></summary>
-/// <param name="Section">The code or string section index. 代码或字符串区索引。</param>
-/// <param name="Kind">The layout hint kind, from zero to four. 从零到四的布局提示类型。</param>
-/// <param name="Offset">The DEX-relative offset. DEX 内偏移。</param>
-/// <param name="Size">The byte length. 字节长度。</param>
+/// <param name="Section">The code or string section index. <para>代码或字符串区索引。</para></param>
+/// <param name="Kind">The layout hint kind, from zero to four. <para>从零到四的布局提示类型。</para></param>
+/// <param name="Offset">The DEX-relative offset. <para>DEX 内偏移。</para></param>
+/// <param name="Size">The byte length. <para>字节长度。</para></param>
 public sealed record OatLayoutHint(int Section, int Kind, uint Offset, uint Size);
 
 /// <summary>Describes an OAT method BSS mapping without dereferencing runtime memory.
 /// <para>描述 OAT 方法 BSS 映射，不解引用运行时内存。</para></summary>
-/// <param name="MethodIndex">The highest method index. 最高方法索引。</param>
-/// <param name="IndexMask">The preceding sixteen-index mask. 前十六个索引的掩码。</param>
-/// <param name="BssOffset">The runtime BSS-relative offset. 运行时 BSS 内偏移。</param>
+/// <param name="MethodIndex">The highest method index. <para>最高方法索引。</para></param>
+/// <param name="IndexMask">The preceding sixteen-index mask. <para>前十六个索引的掩码。</para></param>
+/// <param name="BssOffset">The runtime BSS-relative offset. <para>运行时 BSS 内偏移。</para></param>
 public sealed record OatMethodMapping(ushort MethodIndex, ushort IndexMask, uint BssOffset);
 
 /// <summary>
 /// Contains validated OAT metadata, not a machine-code or runtime trust verdict.
 /// <para>包含经过检查的 OAT 元数据，不代表机器码或运行时信任验证结果。</para>
 /// </summary>
-/// <param name="Version">The supported OAT version, 124 or 131. 支持的 OAT 版本 124 或 131。</param>
-/// <param name="InstructionSet">The ART instruction-set identifier. ART 指令集标识。</param>
-/// <param name="Metadata">The bounded key/value store. 有界键值存储。</param>
-/// <param name="DexFiles">The ordered companion DEX records. 有序配套 DEX 记录。</param>
+/// <param name="Version">The supported OAT version, 124 or 131. <para>支持的 OAT 版本 124 或 131。</para></param>
+/// <param name="InstructionSet">The ART instruction-set identifier. <para>ART 指令集标识。</para></param>
+/// <param name="Metadata">The bounded key/value store. <para>有界键值存储。</para></param>
+/// <param name="DexFiles">The ordered companion DEX records. <para>有序配套 DEX 记录。</para></param>
 public sealed record OatInfo(int Version, uint InstructionSet, IReadOnlyDictionary<string, string> Metadata, IReadOnlyList<OatDexEntry> DexFiles);
 
-/// <summary>
-/// Parses Android 8.0/8.1 OAT/ODEX 124/131 metadata and binds it to VDEX 006/010 respectively.
-/// <para>解析 Android 8.0/8.1 OAT/ODEX 124/131 元数据，分别与 VDEX 006/010 配对。</para>
-/// </summary>
 internal static class OatFile
 {
     /// <summary>
     /// Reads raw OAT data or an ELF .rodata section and validates companion locations and class tables.
     /// <para>读取原始 OAT 数据或 ELF 的 .rodata 节，并验证配套条目与类表。</para>
     /// </summary>
-    /// <param name="oatPath">The OAT or ART ODEX file, not Dalvik dey/ODEX. OAT 或 ART ODEX 文件，不是 Dalvik dey/ODEX。</param>
-    /// <param name="vdexPath">The companion VDEX file. 配套 VDEX 文件。</param>
-    /// <param name="cancellationToken">The cancellation token. 取消令牌。</param>
-    /// <returns>Validated metadata and matched entries. 检查后的元数据与配对条目。</returns>
+    /// <param name="oatPath">The OAT or ART ODEX file, not Dalvik dey/ODEX. <para>OAT 或 ART ODEX 文件，不是 Dalvik dey/ODEX。</para></param>
+    /// <param name="vdexPath">The companion VDEX file. <para>配套 VDEX 文件。</para></param>
+    /// <param name="cancellationToken">The cancellation token. <para>取消令牌。</para></param>
+    /// <returns>Validated metadata and matched entries. <para>检查后的元数据与配对条目。</para></returns>
     public static OatInfo Inspect(string oatPath, string vdexPath, CancellationToken cancellationToken = default)
     {
         using var oat = File.OpenRead(oatPath);

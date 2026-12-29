@@ -2,8 +2,6 @@ using System.Buffers.Binary;
 
 namespace UotanStudio.FileSystem.Ext4.Planner;
 
-/// <summary>In-memory filesystem model for the planner: superblock, group descriptors, bitmaps, inode cache, block store and allocation.
-/// <para>规划器的内存文件系统模型：超级块、组描述符、位图、inode 缓存、块存储与分配逻辑。</para></summary>
 internal sealed class Ext4PlannerFileSystem
 {
     internal const int FlagRw = 0x01;
@@ -943,7 +941,7 @@ internal sealed class Ext4PlannerFileSystem
         fsFlags |= FlagChanged;
     }
 
-    /// <summary>Overlays only the 128-byte base inode onto the on-disk inode, preserving extra bytes and tail.</summary>
+    /// <summary>Overlays only the 128-byte base inode onto the on-disk inode, preserving extra bytes and tail. <para>仅覆盖磁盘 inode 的 128 字节基本区，保留扩展区与尾部。</para></summary>
     public void WriteInode(uint ino, Ext4PlannerInode inode)
     {
         var existing = ReadInodeBytes(ino);
@@ -972,7 +970,7 @@ internal sealed class Ext4PlannerFileSystem
         StoreInodeBytes(ino, bytes);
     }
 
-    /// <summary>Fills base times if zero, zeroes the large-inode area, sets extra_isize and crtime, then writes the full inode.</summary>
+    /// <summary>Fills base times if zero, zeroes the large-inode area, sets extra_isize and crtime, then writes the full inode. <para>填充为零的基本时间，清零扩展区域，设置 extra_isize 和创建时间后写入完整 inode。</para></summary>
     public void WriteNewInode(uint ino, Ext4PlannerInode inode)
     {
         if (inode.GetTimeClamped(Ext4PlannerTimeKind.Atime) == 0)
@@ -1134,7 +1132,7 @@ internal sealed class Ext4PlannerFileSystem
         blockStore[block] = data;
     }
 
-    /// <summary>Writes bitmaps, accounts bytes written into s_kbytes_written, then flushes superblocks and descriptors.</summary>
+    /// <summary>Writes bitmaps, accounts bytes written into s_kbytes_written, then flushes superblocks and descriptors. <para>写入位图，更新 s_kbytes_written，再刷出超级块与描述符。</para></summary>
     public void Close()
     {
         if (closed)
@@ -1145,7 +1143,7 @@ internal sealed class Ext4PlannerFileSystem
         closed = true;
     }
 
-    /// <summary>Closes the populate stage using its own io statistics.</summary>
+    /// <summary>Closes the populate stage using its own io statistics. <para>按填充阶段独立的 I/O 统计结束该阶段。</para></summary>
     internal void CloseAndroidStage()
     {
         if (closed)
@@ -1156,7 +1154,7 @@ internal sealed class Ext4PlannerFileSystem
         closed = true;
     }
 
-    /// <summary>Starts the populate stage with fresh io statistics, inode cache and bitmap reads.</summary>
+    /// <summary>Starts the populate stage with fresh io statistics, inode cache and bitmap reads. <para>重置 I/O 统计与 inode 缓存，读取位图并开始填充阶段。</para></summary>
     internal void BeginAndroidStage()
     {
         ioStats = new Ext4PlannerIoStats(BlockSize);

@@ -7,9 +7,9 @@ namespace UotanStudio.Firmware.Formats.Art;
 /// Describes a bounded DEX entry in a VDEX 006 or 010 container.
 /// <para>描述 VDEX 006 或 010 容器中经过边界检查的 DEX 条目。</para>
 /// </summary>
-/// <param name="Offset">The container-relative offset. 容器内偏移。</param>
-/// <param name="Size">The DEX byte length. DEX 字节长度。</param>
-/// <param name="LocationChecksum">The original location checksum. 原始位置校验和。</param>
+/// <param name="Offset">The container-relative offset. <para>容器内偏移。</para></param>
+/// <param name="Size">The DEX byte length. <para>DEX 字节长度。</para></param>
+/// <param name="LocationChecksum">The original location checksum. <para>原始位置校验和。</para></param>
 public sealed record VdexEntry(long Offset, uint Size, uint LocationChecksum)
 {
     internal bool Compact { get; init; }
@@ -18,23 +18,15 @@ public sealed record VdexEntry(long Offset, uint Size, uint LocationChecksum)
     internal uint QuickTable { get; init; }
 }
 
-/// <summary>
-/// Reads Android 8.0/8.1 VDEX 006/010 containers and restores their standard DEX instructions.
-/// <para>读取 Android 8.0/8.1 VDEX 006/010 容器并恢复标准 DEX 指令。</para>
-/// </summary>
-/// <remarks>
-/// Shared code items, CompactDex and vendor layouts are rejected. DEX hashes are checked, but ART semantic verification is not performed.
-/// <para>拒绝共享代码项、CompactDex 和厂商布局。检查 DEX 哈希，但不执行 ART 语义验证。</para>
-/// </remarks>
 internal static partial class VdexFile
 {
     /// <summary>
     /// Inspects the complete section layout without allocating DEX images.
     /// <para>检查完整分区布局，不将 DEX 镜像载入内存。</para>
     /// </summary>
-    /// <param name="path">The VDEX input path. VDEX 输入路径。</param>
-    /// <param name="cancellationToken">The cancellation token. 取消令牌。</param>
-    /// <returns>The ordered DEX entries. 按顺序排列的 DEX 条目。</returns>
+    /// <param name="path">The VDEX input path. <para>VDEX 输入路径。</para></param>
+    /// <param name="cancellationToken">The cancellation token. <para>取消令牌。</para></param>
+    /// <returns>The ordered DEX entries. <para>按顺序排列的 DEX 条目。</para></returns>
     public static IReadOnlyList<VdexEntry> Inspect(string path, CancellationToken cancellationToken = default)
     {
         using var input = File.OpenRead(path);
@@ -45,10 +37,10 @@ internal static partial class VdexFile
     /// Atomically publishes dequickened DEX files into a new directory after original hash verification.
     /// <para>去除 quickening 并验证原始哈希后，将 DEX 文件原子发布到新目录。</para>
     /// </summary>
-    /// <param name="path">The VDEX input path. VDEX 输入路径。</param>
-    /// <param name="outputDirectory">A directory that must not exist. 必须尚不存在的输出目录。</param>
-    /// <param name="cancellationToken">The cancellation token. 取消令牌。</param>
-    /// <returns>A task completing after all entries are published. 全部条目发布后完成的任务。</returns>
+    /// <param name="path">The VDEX input path. <para>VDEX 输入路径。</para></param>
+    /// <param name="outputDirectory">A directory that must not exist. <para>必须尚不存在的输出目录。</para></param>
+    /// <param name="cancellationToken">The cancellation token. <para>取消令牌。</para></param>
+    /// <returns>A task completing after all entries are published. <para>全部条目发布后完成的任务。</para></returns>
     public static async Task ExtractAsync(string path, string outputDirectory, CancellationToken cancellationToken = default)
     {
         var destination = Path.GetFullPath(outputDirectory);
@@ -118,11 +110,11 @@ internal static partial class VdexFile
     /// <para>使用经过验证的标准 DEX 替换所有条目并清除失效的 ART 缓存。</para></summary>
     /// <remarks>The result requires runtime verification and OAT recompilation; existing compiled code must not be reused.
     /// <para>结果需要运行时重新验证和重新编译 OAT，不得复用原有机器码。</para></remarks>
-    /// <param name="templatePath">The VDEX 006 or 010 template. VDEX 006 或 010 模板路径。</param>
-    /// <param name="dexPaths">Replacement DEX paths in original order. 按原始顺序排列的替换 DEX 路径。</param>
-    /// <param name="outputPath">The atomically replaced output path. 原子替换的输出路径。</param>
-    /// <param name="cancellationToken">The cancellation token. 取消令牌。</param>
-    /// <returns>A task completing after publication. 发布后完成的任务。</returns>
+    /// <param name="templatePath">The VDEX 006 or 010 template. <para>VDEX 006 或 010 模板路径。</para></param>
+    /// <param name="dexPaths">Replacement DEX paths in original order. <para>按原始顺序排列的替换 DEX 路径。</para></param>
+    /// <param name="outputPath">The atomically replaced output path. <para>原子替换的输出路径。</para></param>
+    /// <param name="cancellationToken">The cancellation token. <para>取消令牌。</para></param>
+    /// <returns>A task completing after publication. <para>发布后完成的任务。</para></returns>
     public static async Task RebuildAsync(string templatePath, IReadOnlyList<string> dexPaths, string outputPath,
         CancellationToken cancellationToken = default)
     {

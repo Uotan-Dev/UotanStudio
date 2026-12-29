@@ -20,8 +20,6 @@ public enum SelinuxSwitchMode
     Disable
 }
 
-/// <summary>Produces an auditable SELinux command-line switch plan and optionally applies it to boot.
-/// <para>生成可审计的 SELinux 命令行切换方案，并可选择将其应用到 boot 镜像。</para></summary>
 internal sealed class SelinuxSwitchService
 {
     /// <summary>Reads the boot image command line and builds an immutable switch plan without modifying the input file.

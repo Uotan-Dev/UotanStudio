@@ -1,14 +1,7 @@
 namespace UotanStudio.FileSystem.Erofs.Planner;
 
-/// <summary>
-/// Maps a requested buffer kind to the alignment its data needs inside a block and reports the placement
-/// kind the buffer blocks are bucketed by.
-/// <para>把请求的缓冲种类映射为其数据在块内所需的对齐，并给出缓冲块分桶所用的放置种类。</para>
-/// </summary>
 internal static class ErofsBufferAlignment
 {
-    /// <summary>Number of placement kinds, i.e. the <c>META + 1</c> bound of the per-kind placement tallies.
-    /// <para>放置种类的数量，即逐放置种类计数数组的 <c>META + 1</c> 上界。</para></summary>
     internal const int PlacementKindCount = 2;
 
     /// <summary>Resolves the alignment and placement kind of a requested buffer kind.

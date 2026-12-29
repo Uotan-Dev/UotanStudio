@@ -1,10 +1,5 @@
 namespace UotanStudio.Firmware.Formats.Diff.Zucchini;
 
-/// <summary>
-/// Executable-type identifier a Zucchini patch element carries; the stored value is the four ASCII bytes of the
-/// element name read as a little-endian unsigned integer.
-/// <para>Zucchini 补丁元素携带的可执行类型标识；存储值即元素名四个 ASCII 字节按小端无符号整数读取的结果。</para>
-/// </summary>
 internal enum ZucchiniExecutableType : uint
 {
     /// <summary>

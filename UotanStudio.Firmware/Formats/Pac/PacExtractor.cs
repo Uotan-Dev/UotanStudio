@@ -20,14 +20,6 @@ public enum ExtractionMode
     Check = 2
 }
 
-/// <summary>
-/// Reads SPRD/Unisoc PAC firmware images: lists entries, extracts them to disk, and verifies header and data CRC.
-/// <para>读取 SPRD/展锐 PAC 固件镜像：列出条目、将其提取到磁盘，并校验头部与数据区 CRC。</para>
-/// </summary>
-/// <remarks>
-/// PAC files, their directory table and CRC fields are treated as untrusted input; every offset, length and count is bounded before use and extraction writes are staged through a temporary file and atomically moved.
-/// <para>PAC 文件及其目录表与 CRC 字段均被视为不可信输入；每个偏移、长度和计数在使用前都会做上限校验，提取写出会经由临时文件暂存后原子移动。</para>
-/// </remarks>
 internal static class PacExtractor
 {
     private const int ChunkSize = 1024 * 1024;

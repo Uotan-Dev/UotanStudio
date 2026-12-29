@@ -1,7 +1,5 @@
 namespace UotanStudio.FileSystem.Ext4.Planner;
 
-/// <summary>Planner entry point producing an ext4 image for the selected profile.
-/// <para>规划器入口，按所选配置生成 ext4 镜像。</para></summary>
 internal static class Ext4PlannerImageBuilder
 {
     internal static void Build(string sourceDir, string outputPath, Ext4PlannerOptions options)

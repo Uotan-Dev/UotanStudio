@@ -37,12 +37,12 @@ public sealed record HapCodeSignerOptions
 }
 
 /// <summary>
-/// Builds the OpenHarmony fs-verity code-sign payload carried as the value of the property block
+/// Builds the HAP fs-verity code-sign payload carried as the value of the property block
 /// (<c>0x20000003</c>): an fs-verity superblock with three segments (fs-verity info, HAP info, native library
 /// info), Merkle trees over the aligned container prefix and native entries, one detached CMS per fs-verity
 /// digest, and the optional permission-signing sub-block. The layout is fixed byte for byte except for the
 /// inherently random CMS signatures and signing times.
-/// <para>构建 OpenHarmony fs-verity code-sign 载荷（property 块 <c>0x20000003</c> 的值）：fs-verity
+/// <para>构建 HAP fs-verity code-sign 载荷（property 块 <c>0x20000003</c> 的值）：fs-verity
 /// 超级块含三段（fs-verity 信息、HAP 信息、native 库信息），Merkle 树覆盖对齐后的容器前缀与 native 条目，
 /// 每个 fs-verity 摘要各对应一个分离式 CMS，并可选附带权限签名子块。除 CMS 签名与签名时间的固有随机性外，
 /// 布局逐字节固定。</para>
@@ -378,11 +378,6 @@ public static class HapCodeSigner
 
     private sealed record PageInfoFacts(long MapOffset, long MapSize);
 
-    /// <summary>Streaming fs-verity Merkle tree builder: page digests feed higher levels, the last page and each
-    /// level's block tail are zero-padded, the tree bytes order page-aligned levels top-down, and the root hash is
-    /// the digest of the top padded block.
-    /// <para>流式 fs-verity Merkle 树构建器：页摘要喂入上层，末页与各层块尾补零，树字节按页对齐的层级自顶向下
-    /// 排列，根哈希是顶层补齐块的摘要。</para></summary>
     private sealed class MerkleAccumulator
     {
         private readonly List<byte> _leaves = new();
@@ -1289,10 +1284,6 @@ public static class HapCodeSigner
         AppendUInt32(output, checked((uint)size));
     }
 
-    /// <summary>DER encoding helpers used by the code-sign CMS builders, backed by <see cref="AsnWriter"/>.
-    /// <c>SET OF</c> values are DER-sorted while the implicit certificate set preserves insertion order.
-    /// <para>code-sign CMS 构建器使用的 DER 编码辅助，由 <see cref="AsnWriter"/> 承载；
-    /// <c>SET OF</c> 按 DER 排序，而隐式证书集保持插入顺序。</para></summary>
     internal static class Der
     {
         private static byte[] Encode(Action<AsnWriter> write)

@@ -2,8 +2,6 @@ using UotanStudio.Diagnostics;
 
 namespace UotanStudio.Firmware.Formats.Art;
 
-/// <summary>Reads ART compact offset tables with modular UInt32 deltas.
-/// <para>读取 ART 紧凑偏移表，其中差值采用 UInt32 模运算。</para></summary>
 internal sealed class CompactOffsetTable
 {
     private readonly ArtData _data;

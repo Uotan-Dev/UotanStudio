@@ -4,41 +4,14 @@ using UotanStudio.FileSystem.Erofs.Models;
 
 namespace UotanStudio.FileSystem.Erofs.Planner;
 
-/// <summary>
-/// Reads one host file's extended attributes through the host's non-following listing and lookup calls.
-/// Those calls never follow a symbolic link, so a link reports its own (usually empty) attribute set instead
-/// of its target's. Only Linux exposes these names; every other host reports an empty set, which is what a host
-/// without extended attributes looks like anyway.
-/// <para>
-/// 通过宿主不跟随符号链接的扩展属性枚举与查询调用读取单个宿主文件的扩展属性。这些调用不跟随符号链接，
-/// 因此链接报告自己的（通常为空的）属性集，而不是目标的属性集。只有 Linux 提供这些名称；其他宿主一律返回空集，
-/// 这也正是没有扩展属性的宿主的形态。
-/// </para>
-/// </summary>
-/// <remarks>
-/// <para>The returned list uses the per-inode order the format fixes: the key bytes, then the value bytes.</para>
-/// <para>返回列表采用格式固定的逐 inode 顺序：先键字节、后值字节。</para>
-/// <para>An attribute name is modeled as a string, so a name whose bytes are not valid UTF-8 cannot be
-/// represented and is skipped; Linux attribute names in the namespaces EROFS stores are ASCII in practice.</para>
-/// <para>属性名按字符串建模，因此字节不是合法 UTF-8 的名称无法表示并被跳过；EROFS 所存命名空间的
-/// Linux 属性名实际均为 ASCII。</para>
-/// </remarks>
 internal static unsafe partial class ErofsHostXattrReader
 {
-    /// <summary>Host error code both probes report for an attribute that does not exist.
-    /// <para>两个探测在属性不存在时报告的宿主错误码。</para></summary>
     private const int ErrorNoData = 61;
 
-    /// <summary>Host error code meaning the filesystem carries no extended attributes at all.
-    /// <para>表示该文件系统完全不携带扩展属性的宿主错误码。</para></summary>
     private const int ErrorNotSupported = 95;
 
-    /// <summary>Upper bound of one name list, which keeps a hostile host from making the reader allocate unbounded
-    /// memory. <para>单个名称列表的上限，防止恶意宿主让读取方分配无界内存。</para></summary>
     private const int MaxListBytes = 1 << 16;
 
-    /// <summary>Upper bound of one value (<c>XATTR_SIZE_MAX</c>). <para>单个属性值的上限
-    /// （<c>XATTR_SIZE_MAX</c>）。</para></summary>
     private const int MaxValueBytes = 1 << 16;
 
     /// <summary>Reads every extended attribute of one host path, without following a symbolic link.

@@ -8,12 +8,6 @@ using UotanStudio.Compress.Processor.Zstd;
 
 namespace UotanStudio.FileSystem.Squashfs;
 
-/// <summary>
-/// Block decompression for the SquashFS v4 compressor ids, wired to the repository codecs. Each call
-/// decompresses one independent block into a caller-provided buffer, so no intermediate array is allocated.
-/// <para>SquashFS v4 压缩器标识的逐块解压，接线到仓库内的编解码器。每次调用把一个独立块解压到调用方提供的
-/// 缓冲区，因此不会产生中间数组。</para>
-/// </summary>
 internal static class SquashfsDecompression
 {
     /// <summary>Maps a superblock compressor id to its display name.
@@ -34,13 +28,6 @@ internal static class SquashfsDecompression
     };
 }
 
-/// <summary>
-/// Reusable per-worker decoder for one SquashFS compressor. The instance keeps the zstd context and the LZO1X
-/// scratch buffer alive between blocks and writes decoded bytes into a pooled destination buffer bounded by the
-/// caller's capacity; a single worker owns it at any time.
-/// <para>单个 SquashFS 压缩器的可复用逐工作者解码器。实例在块之间保留 zstd 上下文与 LZO1X 暂存缓冲区，并把
-/// 解码字节写入由调用方容量约束的池化目标缓冲；同一时间只由一个工作者持有。</para>
-/// </summary>
 internal sealed class SquashfsBlockDecoder : IDisposable
 {
     private readonly int _compression;
@@ -240,12 +227,6 @@ internal sealed class SquashfsBlockDecoder : IDisposable
     private static bool IsZstdMagic(byte[] payload) =>
         payload[0] == 0x28 && payload[1] == 0xB5 && payload[2] == 0x2F && payload[3] == 0xFD;
 
-    /// <summary>
-    /// Forward-only write sink over a pooled array that rejects any write beyond its capacity, so a decoder
-    /// cannot grow the destination; <see cref="Reset"/> rebinds it to the next block's destination.
-    /// <para>基于池化数组的仅向前写接收端，拒绝超出容量的写入，使解码器无法扩张目标；<see cref="Reset"/>
-    /// 把它重新绑定到下一块的目标。</para>
-    /// </summary>
     private sealed class BoundedBufferStream(byte[] buffer) : Stream
     {
         private byte[] _buffer = buffer;
@@ -294,12 +275,6 @@ internal sealed class SquashfsBlockDecoder : IDisposable
         public override void SetLength(long value) => throw new NotSupportedException();
     }
 
-    /// <summary>
-    /// Forward-only read source over the caller's block array; <see cref="Reset"/> rebinds it to the next block,
-    /// so no per-block <c>MemoryStream</c> wrapper is created.
-    /// <para>基于调用方块数组的仅向前读取源；<see cref="Reset"/> 把它重新绑定到下一块，因此不会逐块创建
-    /// <c>MemoryStream</c> 包装。</para>
-    /// </summary>
     private sealed class BufferReadStream : Stream
     {
         private byte[] _buffer = [];

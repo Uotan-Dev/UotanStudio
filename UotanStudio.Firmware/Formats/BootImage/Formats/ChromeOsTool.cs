@@ -3,10 +3,6 @@ using UotanStudio.Diagnostics;
 
 namespace UotanStudio.Firmware.Formats.BootImage.Formats;
 
-/// <summary>
-/// Recognises ChromeOS kernel images by their leading ASCII magic.
-/// <para>依据开头的 ASCII 魔数识别 ChromeOS 内核镜像。</para>
-/// </summary>
 internal static class ChromeOsTool
 {
     private const int SignatureDescriptorSize = 24;
@@ -240,10 +236,6 @@ internal static class ChromeOsTool
         return BinaryPrimitives.ReadUInt64LittleEndian(data[offset..]);
     }
 
-    /// <summary>
-    /// The kind of ChromeOS image reported by detection.
-    /// <para>检测得出的 ChromeOS 镜像种类。</para>
-    /// </summary>
     internal enum ChromeOsImageType
     {
         /// <summary>

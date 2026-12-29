@@ -302,8 +302,8 @@ public sealed class ErofsFormatHandler : IFormatHandler, IRepackMetadataProvider
     }
 
     /// <summary>Packs a directory into an erofs image.<para>将目录打包为 erofs 镜像。</para></summary>
-    /// <param name="inputPath">Unpacked directory tree; when preserved rebuild parameters exist for it, the original-image reconstruction path is taken first and replays the source feature words verbatim. A fresh pack defaults to a 4096-byte block size, LZ4, compression level 9, full (non-compacted) indexes and a pcluster limit equal to one block, declaring only the feature bits that layout requires.
-    /// <para>已解包的目录树；若存在为其保留的重建参数，会优先走原镜像重建路径并逐字重放源特性字。全新打包默认使用 4096 字节块大小、LZ4、压缩级别 9、完整（非紧凑）索引与等于一个块的 pcluster 上限，只声明该布局确实需要的特性位。</para></param>
+    /// <param name="inputPath">A directory or tar archive. Directory builds first try the preserved profile. Fresh builds default to 4096-byte blocks and LZ4.
+    /// <para>输入目录或 tar 归档。目录优先使用保留档案重建；新建镜像默认使用 4096 字节块与 LZ4。</para></param>
     /// <param name="outputPath">Destination image file, overwritten by a successful build.
     /// <para>目标镜像文件；构建成功后被覆盖。</para></param>
     /// <param name="cancellationToken">Token checked at task start, throughout preserved-image restoration and during the image build.
@@ -317,8 +317,8 @@ public sealed class ErofsFormatHandler : IFormatHandler, IRepackMetadataProvider
 
     /// <summary>Packs a directory into an erofs image with byte-level progress.
     /// <para>带字节级进度将目录打包为 erofs 镜像。</para></summary>
-    /// <param name="inputPath">Unpacked directory tree; when preserved rebuild parameters exist for it, the original-image reconstruction path is taken first and replays the source feature words verbatim. A fresh pack defaults to a 4096-byte block size, LZ4, compression level 9, full (non-compacted) indexes and a pcluster limit equal to one block, declaring only the feature bits that layout requires.
-    /// <para>已解包的目录树；若存在为其保留的重建参数，会优先走原镜像重建路径并逐字重放源特性字。全新打包默认使用 4096 字节块大小、LZ4、压缩级别 9、完整（非紧凑）索引与等于一个块的 pcluster 上限，只声明该布局确实需要的特性位。</para></param>
+    /// <param name="inputPath">A directory or tar archive. Directory builds first try the preserved profile. Fresh builds default to 4096-byte blocks and LZ4.
+    /// <para>输入目录或 tar 归档。目录优先使用保留档案重建；新建镜像默认使用 4096 字节块与 LZ4。</para></param>
     /// <param name="outputPath">Destination image file, overwritten by a successful build.
     /// <para>目标镜像文件；构建成功后被覆盖。</para></param>
     /// <param name="progress">Reporter receiving byte progress for the building stage; <see langword="null"/> reports nothing.

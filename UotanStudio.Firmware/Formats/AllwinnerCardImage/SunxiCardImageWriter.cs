@@ -80,7 +80,6 @@ public static class SunxiCardImageWriter
     /// <para>提供启动包时其写入的逻辑块。</para></summary>
     public const ulong BootPackageBlock = 32_800;
 
-    /// <summary>Partition-entry capacity of the emitted GPT. <para>产出 GPT 的分区条目容量。</para></summary>
     private const int EntryCapacity = 128;
 
     /// <summary>Logical block the primary partition-entry array starts at. LBA 2 would overlap the eGON loader at
@@ -89,11 +88,8 @@ public static class SunxiCardImageWriter
     /// 把数组放在 LBA 2048。</para></summary>
     public const ulong EntryArrayBlock = 2048;
 
-    /// <summary>Byte length of one partition entry. <para>单个分区条目的字节长度。</para></summary>
     private const int EntrySize = 128;
 
-    /// <summary>Upper bound for one partition payload, so a hostile file cannot drive an unbounded write.
-    /// <para>单个分区负载的上限，避免恶意文件驱动无界写入。</para></summary>
     private const long MaximumPayloadBytes = 512L << 30;
 
     private static readonly Guid DefaultTypeId = new("0FC63DAF-8483-4772-8E79-3D69D8477DE4");

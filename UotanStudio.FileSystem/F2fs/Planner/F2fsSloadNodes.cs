@@ -1,9 +1,5 @@
 namespace UotanStudio.FileSystem.F2fs.Planner;
 
-/// <summary>
-/// Result of resolving one logical block of an inode to its leaf node (inode page or direct node page) and address slot.
-/// <para>把一个 inode 逻辑块解析到其叶节点（inode 页或直接节点页）与地址槽的结果。</para>
-/// </summary>
 internal sealed class F2fsSloadDnode
 {
     public required byte[] InodeBlock { get; init; }
@@ -36,10 +32,6 @@ internal enum F2fsSloadWriteMode
     AddressTag,
 }
 
-/// <summary>
-/// Node and data block IO of the tree-loading stage: inode address arithmetic, dnode path allocation, data writes and extent computation.
-/// <para>目录树装载阶段的节点与数据块 IO：inode 地址计算、dnode 路径分配、数据写入与 extent 计算。</para>
-/// </summary>
 internal sealed partial class F2fsSloadState
 {
     internal const uint NullAddress = 0;

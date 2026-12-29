@@ -97,6 +97,8 @@ public static class QualcommProgrammerProbe
         return stream.Read(magic) == magic.Length && magic.SequenceEqual("\u007fELF"u8);
     }
 
+    /// <summary>Counts embedded ELF components to distinguish single images from containers.
+    /// <para>统计内嵌 ELF 组件以区分单个镜像与容器。</para></summary>
     /// <remarks>
     /// One component is a single ELF and only a second one proves a container; the probe still needs the
     /// count of one to tell a scattered layout, whose first ELF is not at offset zero, from an unknown file.

@@ -2,10 +2,6 @@ using System.Buffers.Binary;
 
 namespace UotanStudio.FileSystem.F2fs.Planner;
 
-/// <summary>
-/// Builds the default two-block VFS v1 quota file for user, group and project quotas.
-/// <para>构造用户、组与项目配额的默认两块 VFS v1 配额文件。</para>
-/// </summary>
 internal static class F2fsPlannerQuotaCodec
 {
     /// <summary>

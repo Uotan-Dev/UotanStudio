@@ -25,10 +25,6 @@ public sealed class ImgDiffSelfVerificationException : Exception
     }
 }
 
-/// <summary>
-/// Options for <see cref="ImageDeltaBuilder"/>: after-generation self-verification and an input size ceiling.
-/// <para><see cref="ImageDeltaBuilder"/> 的选项：生成后自校验与输入大小上限。</para>
-/// </summary>
 internal sealed class ImgDiffBuilderOptions
 {
     /// <summary>Applies the freshly built container back against the source and compares it with the target.
@@ -52,22 +48,6 @@ internal sealed class ImgDiffBuilderOptions
     public long MaximumImageBytes { get; set; } = 512L * 1024 * 1024;
 }
 
-/// <summary>
-/// Produces IMGDIFF2 containers from a raw source and target image: one NORMAL chunk whose
-/// payload is a BSDIFF1 stream covering the block-aligned common prefix, plus one RAW chunk carrying the
-/// block-misaligned target tail verbatim.
-/// <para>由原始源镜像与目标镜像生成 IMGDIFF2 容器：一个 NORMAL 块，其载荷为覆盖块对齐公共前缀的 BSDIFF1 流；
-/// 外加一个 RAW 块，原样携带未块对齐的目标尾部。</para>
-/// </summary>
-/// <remarks>
-/// The builder always self-checks by default (see <see cref="ImgDiffBuilderOptions.SelfVerify"/>): the generated
-/// container is applied back to the source and compared with the target before the caller can publish it.
-/// Correctness is preferred over patch size; this builder never emits DEFLATE-aware chunks,
-/// so callers must not claim compression-aware diffs.
-/// <para>构建器默认自校验（见 <see cref="ImgDiffBuilderOptions.SelfVerify"/>）：生成的容器会先回放到源镜像并与
-/// 目标比较，之后才交由调用方发布。正确性优先于补丁大小；本构建器不发射 DEFLATE 感知块，
-/// 调用方不得声称具备压缩感知差分。</para>
-/// </remarks>
 internal static class ImageDeltaBuilder
 {
     /// <summary>The block size the container layout assumes by default. <para>容器布局默认采用的块大小。</para></summary>
