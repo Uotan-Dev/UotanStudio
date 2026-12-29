@@ -158,6 +158,79 @@ public sealed class AmlProtocolRegressionTests
         Assert.Empty(transport.Writes);
     }
 
+    [Theory]
+    [InlineData(false, "10000000")]
+    [InlineData(true, "01000000")]
+    public async Task MediaWriteAsync_SecondChunkRetry_UsesSelectedSequenceAndRestartsNextPartition(bool unitStep, string secondSequence)
+    {
+        var options = unitStep
+            ? new AmlogicFlashOptions { MediaSequencePolicy = AmlogicMediaSequencePolicy.Step1 }
+            : new AmlogicFlashOptions();
+        var transport = new BootTransport { Identity = [3, 0, 0, 0] };
+        transport.Replies.Enqueue("OK!!"u8.ToArray());
+        transport.Replies.Enqueue("FAIL"u8.ToArray());
+        transport.Replies.Enqueue("OK!!"u8.ToArray());
+        transport.Replies.Enqueue("OK!!"u8.ToArray());
+        var session = await IdentifyAsync(transport);
+        var bytes = new byte[0x10000 + 3];
+        bytes[0] = 0x7B;
+        bytes[^3] = 1;
+        bytes[^2] = 2;
+        bytes[^1] = 3;
+        using var source = new MemoryStream(bytes);
+        using var next = new MemoryStream([0xA5]);
+
+        await session.MediaWriteAsync(source, bytes.Length, options.MediaSequencePolicy, null, TestContext.Current.CancellationToken);
+        await session.MediaWriteAsync(next, 1, options.MediaSequencePolicy, null, TestContext.Current.CancellationToken);
+
+        const string suffix = "EF000002000000000000000000000000";
+        Assert.Collection(transport.ControlPayloads,
+            p => Assert.Equal("0000000000000100000000007B000000" + suffix, Convert.ToHexString(p)),
+            p => Assert.Equal("0000000003000000" + secondSequence + "01020300" + suffix, Convert.ToHexString(p)),
+            p => Assert.Equal("0100000003000000" + secondSequence + "01020300" + suffix, Convert.ToHexString(p)),
+            p => Assert.Equal("000000000100000000000000A5000000" + suffix, Convert.ToHexString(p)));
+        Assert.All(transport.Controls, c => Assert.Equal(((byte)0x32, (ushort)1, (ushort)0xFFFF), c));
+        Assert.Collection(transport.Writes,
+            p => Assert.Equal(bytes[..0x10000], p),
+            p => Assert.Equal(new byte[] { 1, 2, 3 }, p),
+            p => Assert.Equal(new byte[] { 1, 2, 3 }, p),
+            p => Assert.Equal(new byte[] { 0xA5 }, p));
+        Assert.Empty(transport.Replies);
+    }
+
+    [Fact]
+    public async Task MediaWriteAsync_RetryBudgetExhausted_DoesNotSendNextChunk()
+    {
+        var transport = new BootTransport { Identity = [3, 0, 0, 0] };
+        transport.Replies.Enqueue("FAIL"u8.ToArray());
+        transport.Replies.Enqueue("FAIL"u8.ToArray());
+        transport.Replies.Enqueue("FAIL"u8.ToArray());
+        var session = await IdentifyAsync(transport);
+        using var source = new MemoryStream(new byte[0x10001]);
+
+        await Assert.ThrowsAsync<AmlogicProtocolException>(() => session.MediaWriteAsync(source, 0x10001,
+            AmlogicMediaSequencePolicy.Step1, null, TestContext.Current.CancellationToken));
+
+        Assert.Equal(0x10000L, source.Position);
+        Assert.Equal(new byte[] { 0, 1, 2 }, transport.ControlPayloads.Select(p => p[0]));
+        Assert.All(transport.ControlPayloads, p => Assert.Equal(0u, BinaryPrimitives.ReadUInt32LittleEndian(p.AsSpan(8))));
+        Assert.Empty(transport.Replies);
+    }
+
+    [Fact]
+    public void Validate_UndefinedMediaSequencePolicy_RefusesConfirmedFlash()
+    {
+        var options = new AmlogicFlashOptions
+        {
+            FlashConfirmation = "FLASH",
+            MediaSequencePolicy = (AmlogicMediaSequencePolicy)2
+        };
+
+        var error = Assert.Throws<InvalidOperationException>(options.Validate);
+
+        Assert.Contains(nameof(AmlogicFlashOptions.MediaSequencePolicy), error.Message, StringComparison.Ordinal);
+    }
+
     private static async Task<AmlogicSession> IdentifyAsync(BootTransport transport)
     {
         var session = new AmlogicSession(transport);
@@ -190,6 +263,7 @@ public sealed class AmlProtocolRegressionTests
         public Queue<byte[]> Replies { get; } = new();
         public List<byte[]> Writes { get; } = [];
         public List<(byte, ushort, ushort)> Controls { get; } = [];
+        public List<byte[]> ControlPayloads { get; } = [];
 
         public Task<int> ControlInAsync(byte request, ushort value, ushort index, Memory<byte> buffer, int timeoutMs,
             CancellationToken cancellationToken)
@@ -203,6 +277,7 @@ public sealed class AmlProtocolRegressionTests
             int timeoutMs, CancellationToken cancellationToken)
         {
             Controls.Add((request, value, index));
+            ControlPayloads.Add(data.ToArray());
             return Task.FromResult(data.Length);
         }
 

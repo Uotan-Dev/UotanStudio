@@ -5,12 +5,6 @@ using UotanStudio.Hash.Crc32Ieee;
 
 namespace UotanStudio.Comm.Protocols.Bootrom;
 
-/// <summary>
-/// Rockchip rockusb CBW/CSW frame structures for the UFI-style bulk protocol. The CBW is
-/// 31 bytes and the CSW is 13 bytes.
-/// <para>Rockchip rockusb 的 UFI 风格批量协议 CBW/CSW 帧结构。CBW 为 31 字节，
-/// CSW 为 13 字节。</para>
-/// </summary>
 internal static class RkdlFrame
 {
     /// <summary>
@@ -66,10 +60,6 @@ internal static class RkdlFrame
     public const byte CbwcbLengthLong = 0x0A;
 }
 
-/// <summary>
-/// DEVICE_RESET sub codes sent with the reset command (RESET_SUBCODE).
-/// <para>随复位命令发送的 DEVICE_RESET 子码（RESET_SUBCODE）。</para>
-/// </summary>
 internal static class RkdlResetSubCode
 {
     /// <summary>No sub code. <para>无子码。</para></summary>
@@ -88,23 +78,6 @@ internal static class RkdlResetSubCode
     public const byte DisconnectReset = 4;
 }
 
-/// <summary>
-/// Command Block Wrapper (CBW) for the Rockchip rockusb protocol.
-/// <para>Rockchip rockusb 协议的命令块包装（CBW）。</para>
-/// </summary>
-/// <param name="operationCode">The rockusb operation code. <para>rockusb 操作码。</para></param>
-/// <param name="flags">The direction flags for the data phase. <para>数据阶段的方向标志。</para></param>
-/// <param name="transferLength">The data phase length in bytes (dwCBWTransferLength). <para>数据阶段长度（字节，dwCBWTransferLength）。</para></param>
-/// <param name="cbwcbLength">Length of the command block (0x06 or 0x0A). <para>命令块长度（0x06 或 0x0A）。</para></param>
-/// <param name="subCode">The value stored in the reserved command-block byte: a sub code for
-/// reset/erase-system commands or the LUN for erase commands. <para>存入命令块保留字节的值：复位/擦除系统盘
-/// 命令的子码，或擦除命令的 LUN。</para></param>
-/// <param name="address">The LBA address, stored big-endian in the command block. <para>LBA 地址，在命令块中按大端序存储。</para></param>
-/// <param name="sectorLength">The sector count, stored big-endian in the command block. <para>扇区数，在命令块中按大端序存储。</para></param>
-/// <param name="flashCs">The value of the <c>ucFlashCS</c> command byte, carried in the CBW LUN
-/// byte (byte 13) as <c>RKU_EraseBlock</c> does; zero keeps the previous wire value.
-/// <para><c>ucFlashCS</c> 命令字节，按 <c>RKU_EraseBlock</c> 的方式放入 CBW 的 LUN 字节（第 13 字节）；
-/// 零保持原有的线上取值。</para></param>
 internal sealed class RkdlCbw(RkdlCommand operationCode, byte flags, uint transferLength, byte cbwcbLength,
     byte subCode = 0, uint address = 0, ushort sectorLength = 0, byte flashCs = 0)
 {
@@ -215,10 +188,6 @@ internal sealed class RkdlCbw(RkdlCommand operationCode, byte flags, uint transf
     }
 }
 
-/// <summary>
-/// Command Status Wrapper (CSW) for the Rockchip rockusb protocol.
-/// <para>Rockchip rockusb 协议的命令状态包装（CSW）。</para>
-/// </summary>
 internal sealed class RkdlCsw
 {
     private RkdlCsw(uint tag, uint dataResidue, byte status)
@@ -290,21 +259,14 @@ internal sealed class RkdlCsw
     }
 }
 
-/// <summary>
-/// CRC helpers for the RKDL protocol: CRC-16/CCITT for the loader download and CRC-32
-/// for the GPT header checksums. Both parameter sets come from
-/// <c>UotanStudio.Hash</c>.
-/// <para>RKDL 协议的 CRC 辅助方法：loader 下载用 CRC-16/CCITT，GPT 头校验用 CRC-32。两组参数都取自
-/// <c>UotanStudio.Hash</c>。</para>
-/// </summary>
 internal static class RkdlCrc
 {
     /// <summary>
     /// Computes CRC-16/CCITT (poly 0x1021, init 0xFFFF, MSB-first, no final XOR) over the data.
     /// The polynomial, seed and absence of a final XOR come from
-    /// <c>Crc16CcittFalse.Compute</c> in <c>UotanStudio.Hash</c>.
+    /// <c>Crc16CcittFalse.Compute</c> in the checksum library.
     /// <para>计算数据的 CRC-16/CCITT（多项式 0x1021，初值 0xFFFF，高位优先，无最终异或）。多项式、初值与
-    /// 不做最终异或的约定都取自 <c>UotanStudio.Hash</c> 的 <c>Crc16CcittFalse.Compute</c>。</para>
+    /// 不做最终异或的约定都取自 校验库的 <c>Crc16CcittFalse.Compute</c>。</para>
     /// </summary>
     /// <param name="data">The data to checksum. <para>待校验数据。</para></param>
     /// <returns>The CRC-16/CCITT value. <para>CRC-16/CCITT 值。</para></returns>
@@ -315,9 +277,9 @@ internal static class RkdlCrc
 
     /// <summary>
     /// Computes the standard CRC-32 (IEEE 802.3, poly 0xEDB88320, init 0xFFFFFFFF, final XOR).
-    /// The polynomial, seed and final XOR come from <c>Crc32Ieee.Compute</c> in <c>UotanStudio.Hash</c>.
+    /// The polynomial, seed and final XOR come from <c>Crc32Ieee.Compute</c> in the checksum library.
     /// <para>计算标准 CRC-32（IEEE 802.3，多项式 0xEDB88320，初值 0xFFFFFFFF，最终异或）。多项式、初值与
-    /// 最终异或的约定都取自 <c>UotanStudio.Hash</c> 的 <c>Crc32Ieee.Compute</c>。</para>
+    /// 最终异或的约定都取自 校验库的 <c>Crc32Ieee.Compute</c>。</para>
     /// </summary>
     /// <param name="data">The data to checksum. <para>待校验数据。</para></param>
     /// <returns>The CRC-32 value. <para>CRC-32 值。</para></returns>
@@ -327,10 +289,6 @@ internal static class RkdlCrc
     }
 }
 
-/// <summary>
-/// GPT layout helpers that build and update the master and backup GPT tables.
-/// <para>构建并更新主 GPT 表与备份 GPT 表的布局辅助方法。</para>
-/// </summary>
 internal static class RkdlGpt
 {
     /// <summary>Sectors of the primary GPT table (protective MBR + header + 128 entries). <para>主 GPT 表扇区数（保护 MBR + 头 + 128 个条目）。</para></summary>
@@ -509,36 +467,21 @@ public sealed record RkdlGptTable(
 {
     private const int NameBytes = 72;
 
-    /// <summary>
-    /// Decodes one GPT entry at the given offset; a zeroed entry yields <see langword="null"/> and marks
-    /// the end of the table.
-    /// <para>解码给定偏移处的一个 GPT 条目；全零条目得到 <see langword="null"/>，并标记表的结束。</para>
-    /// </summary>
-    /// <param name="entryArray">Raw entry-array bytes.<para>条目数组的原始字节。</para></param>
-    /// <param name="offset">Byte offset of the entry.<para>条目的字节偏移。</para></param>
-    /// <param name="entrySize">Declared entry size in bytes, used for stride validation.
-    /// <para>声明的条目字节数，用于步进校验。</para></param>
-    /// <returns>The decoded entry, or <see langword="null"/> for a zeroed slot.
-    /// <para>解码出的条目；全零槽位为 <see langword="null"/>。</para></returns>
-    internal static RkdlGptPartition? DecodeEntry(byte[] entryArray, int offset, int entrySize)
+    /// <summary>Decodes a validated slot; an empty type GUID marks an unused slot, not the end of the array.
+    /// <para>解码已校验的槽位；空类型 GUID 表示空闲槽位，而非数组结束。</para></summary>
+    internal static RkdlGptPartition? DecodeEntry(ReadOnlySpan<byte> entry, int index)
     {
-        if (offset < 0 || entrySize < 56 || offset + entrySize > entryArray.Length)
+        var typeGuid = new Guid(entry[..16]);
+        if (typeGuid == Guid.Empty)
         {
             return null;
         }
 
-        if (entryArray.AsSpan(offset, entrySize).IndexOfAnyExcept((byte)0) < 0)
-        {
-            return null;
-        }
-
-        var typeGuid = new Guid(entryArray.AsSpan(offset, 16));
-        var uniqueGuid = new Guid(entryArray.AsSpan(offset + 16, 16));
-        var firstLba = System.Buffers.Binary.BinaryPrimitives.ReadUInt64LittleEndian(entryArray.AsSpan(offset + 32));
-        var lastLba = System.Buffers.Binary.BinaryPrimitives.ReadUInt64LittleEndian(entryArray.AsSpan(offset + 40));
-        var attributes = System.Buffers.Binary.BinaryPrimitives.ReadUInt64LittleEndian(entryArray.AsSpan(offset + 48));
-        var name = System.Text.Encoding.Unicode.GetString(entryArray, offset + 56, Math.Min(NameBytes, entrySize - 56));
-        name = name.TrimEnd('\0');
-        return new RkdlGptPartition(0, name, typeGuid, uniqueGuid, firstLba, lastLba, attributes);
+        var uniqueGuid = new Guid(entry.Slice(16, 16));
+        var firstLba = System.Buffers.Binary.BinaryPrimitives.ReadUInt64LittleEndian(entry[32..]);
+        var lastLba = System.Buffers.Binary.BinaryPrimitives.ReadUInt64LittleEndian(entry[40..]);
+        var attributes = System.Buffers.Binary.BinaryPrimitives.ReadUInt64LittleEndian(entry[48..]);
+        var name = System.Text.Encoding.Unicode.GetString(entry.Slice(56, NameBytes)).TrimEnd('\0');
+        return new RkdlGptPartition(index, name, typeGuid, uniqueGuid, firstLba, lastLba, attributes);
     }
 }

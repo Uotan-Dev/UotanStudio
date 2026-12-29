@@ -193,6 +193,22 @@ public sealed class UnisocStorageSession
         }
     }
 
+    internal static void ValidateImageSource(Stream source, long length)
+    {
+        ArgumentNullException.ThrowIfNull(source);
+        if (!source.CanRead || !source.CanSeek)
+        {
+            throw new ArgumentException("The partition image source must be readable and seekable.", nameof(source));
+        }
+
+        ArgumentOutOfRangeException.ThrowIfLessThan(length, 1);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(length, 0x1_0000_0000L);
+        if (source.Length - source.Position < length)
+        {
+            throw new ArgumentException("The image source is shorter than the declared length.", nameof(source));
+        }
+    }
+
     /// <summary>
     /// Reads the native partition table FDL2 reports. Size values carry the device's own unit, which is not
     /// confirmable from the table itself; the last record may mark all remaining capacity.
@@ -458,17 +474,7 @@ public sealed class UnisocStorageSession
             throw new ArgumentException("The flash confirmation phrase does not match.", nameof(confirmation));
         }
 
-        if (!source.CanSeek)
-        {
-            throw new ArgumentException("The partition image source must be seekable.", nameof(source));
-        }
-
-        ArgumentOutOfRangeException.ThrowIfLessThan(length, 1);
-        ArgumentOutOfRangeException.ThrowIfGreaterThan(length, 0x1_0000_0000L);
-        if (source.Length < length)
-        {
-            throw new ArgumentException("The image source is shorter than the declared length.", nameof(source));
-        }
+        ValidateImageSource(source, length);
 
         var mode64 = length > uint.MaxValue;
         await _session.SendAndExpectAckAsync(UnisocCommand.StartData,
@@ -550,11 +556,11 @@ public sealed class UnisocStorageSession
             BinaryPrimitives.WriteUInt32LittleEndian(midst, (uint)chunk);
             if (mode64)
             {
-                BinaryPrimitives.WriteUInt64LittleEndian(midst[4..], (ulong)(offset + transferred));
+                BinaryPrimitives.WriteUInt64LittleEndian(midst.AsSpan(4), (ulong)(offset + transferred));
             }
             else
             {
-                BinaryPrimitives.WriteUInt32LittleEndian(midst[4..], (uint)(offset + transferred));
+                BinaryPrimitives.WriteUInt32LittleEndian(midst.AsSpan(4), (uint)(offset + transferred));
             }
 
             var reply = await _session.ExchangeAsync(UnisocCommand.ReadMidst, midst,

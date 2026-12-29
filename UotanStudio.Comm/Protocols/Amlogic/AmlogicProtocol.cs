@@ -100,15 +100,6 @@ public enum AmlogicFlashMode
     BootImage = 1
 }
 
-/// <summary>
-/// Vendor requests of the Amlogic WorldCup USB burning protocol.
-/// <para>Amlogic WorldCup USB 烧录协议的厂商请求号。</para>
-/// </summary>
-/// <remarks>
-/// The numbers are the <c>bRequest</c> bytes of vendor control transfers (<c>bmRequestType</c> <c>0x40</c> OUT or
-/// <c>0xC0</c> IN).
-/// <para>这些值是厂商控制传输的 <c>bRequest</c> 字节（<c>bmRequestType</c> 为 OUT 的 <c>0x40</c> 或 IN 的 <c>0xC0</c>）。</para>
-/// </remarks>
 internal enum AmlogicRequest : byte
 {
     /// <summary>Writes up to 64 bytes at a raw address. <para>在裸地址写入最多 64 字节。</para></summary>
@@ -166,10 +157,6 @@ internal enum AmlogicRequest : byte
     AmlcCommand = 0x60
 }
 
-/// <summary>
-/// Wire and budget constants of the Amlogic WorldCup USB burning protocol.
-/// <para>Amlogic WorldCup USB 烧录协议的线路与预算常量。</para>
-/// </summary>
 internal static class AmlogicConstants
 {
     /// <summary>Amlogic's USB vendor id. <para>Amlogic 的 USB 厂商 ID。</para></summary>
@@ -213,9 +200,6 @@ internal static class AmlogicConstants
 
     /// <summary>Bulk IN acknowledgement length advertised in a media control packet. <para>媒体控制包中声明的批量 IN 应答复应长度。</para></summary>
     public const ushort MediaBulkAckLength = 0x0200;
-
-    /// <summary>Sequence step of consecutive media chunks. <para>连续媒体分块的序号步长。</para></summary>
-    public const uint MediaSequenceStep = 16;
 
     /// <summary>Length of an unpadded AMLC command header. <para>未填充的 AMLC 命令头长度。</para></summary>
     public const int AmlcHeaderBytes = 18;
@@ -362,15 +346,6 @@ internal static class AmlogicConstants
     public const int DdrSignatureOffset = 16;
 }
 
-/// <summary>
-/// The stage tuple the identify exchange returned.
-/// <para>身份交互返回的阶段元组。</para>
-/// </summary>
-/// <param name="Major">Major firmware version. <para>固件主版本。</para></param>
-/// <param name="Minor">Minor firmware version. <para>固件次版本。</para></param>
-/// <param name="StageMajor">Stage-major version. <para>阶段主版本。</para></param>
-/// <param name="StageMinor">Stage-minor version. <para>阶段次版本。</para></param>
-/// <param name="RequiresPassword">Whether byte 5 of the answer marks a password-protected chip. <para>应答第 5 字节是否标记受密码保护的芯片。</para></param>
 internal sealed record AmlogicIdentify(int Major, int Minor, int StageMajor, int StageMinor, bool RequiresPassword)
 {
     /// <summary>Gets the stage the tuple names. <para>获取该元组所指的阶段。</para></summary>
@@ -415,18 +390,6 @@ public sealed class AmlogicStageTransitionException : IOException
     public AmlogicBootStage Stage { get; }
 }
 
-/// <summary>
-/// Classifies identify tuples and decides which requests a stage may receive.
-/// <para>分类身份元组并判定某个阶段可以接收哪些请求。</para>
-/// </summary>
-/// <remarks>
-/// The matrix follows the vendor flow: the boot ROM answers the raw memory and AMLC requests, the SPL answers
-/// raw memory reads and writes, large-memory writes, RUN and textual commands, while the media channel, password
-/// request and AMLC handshake wedge it. A <c>v2_burning</c> u-boot no longer needs AMLC. A wrong request at the
-/// SPL costs a physical power-cycle, so the check runs before the first byte of every request.
-/// <para>该矩阵与厂商流程一致：boot ROM 应答裸内存与 AMLC 请求；SPL 应答裸内存读写、大内存写、RUN 与文本命令，而对媒体通道、
-/// 密码请求与 AMLC 握手会卡死；<c>v2_burning</c> u-boot 不再需要 AMLC。在 SPL 上发错请求需要物理断电恢复，因此每次请求的首字节之前都会运行该检查。</para>
-/// </remarks>
 internal static class AmlogicStagePolicy
 {
     /// <summary>Classifies one identify tuple into its stage. <para>把一个身份元组分类为阶段。</para></summary>
@@ -488,10 +451,6 @@ internal static class AmlogicStagePolicy
     }
 }
 
-/// <summary>
-/// Checksums the Amlogic burning protocol uses, kept apart because the two channels do not share one algorithm.
-/// <para>Amlogic 烧录协议使用的校验和；两者分开放置，因为两条通道并不共用同一算法。</para>
-/// </summary>
 internal static class AmlogicChecksums
 {
     /// <summary>

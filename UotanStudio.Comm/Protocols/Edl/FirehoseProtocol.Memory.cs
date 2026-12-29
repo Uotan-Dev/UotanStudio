@@ -1,4 +1,4 @@
-﻿using UotanStudio.Hash.Digests;
+using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Comm.Protocols.Edl;
 
@@ -182,11 +182,6 @@ public sealed partial class FirehoseProtocol
         return new EdlStreamReadResult(written, totalBytes, sha256Hex, response);
     }
 
-    /// <summary>
-    /// A write-through stream that hashes every byte appended and never disposes the wrapped
-    /// destination.
-    /// <para>透传写入流，对每个追加字节计算哈希，且绝不释放被包装的目标流。</para>
-    /// </summary>
     private sealed class DigestWriteStream(Stream inner) : Stream
     {
         private readonly DigestAccumulator _hash = Sha256.CreateAccumulator();
@@ -427,20 +422,8 @@ public sealed partial class FirehoseProtocol
         }
     }
 
-    /// <summary>
-    /// Delay between two reads that completed with a zero length, so a target that keeps answering an empty
-    /// completion immediately cannot spin the budget away.
-    /// <para>两次零长度完成读取之间的停顿，使立即返回空完成的目标无法以紧循环耗掉预算。</para>
-    /// </summary>
     private const int ZeroLengthReadRetryDelayMs = 2;
 
-    /// <summary>
-    /// How many consecutive zero-length completions are tolerated before the payload is reported as silent.
-    /// The programmer emits one at every negotiated payload block boundary, so the bound only has to cover the
-    /// programmable block density of a slow target and never the whole transfer.
-    /// <para>连续多少次零长度完成之后把负载报告为静默。programmer 在每个协商负载块边界发出一次，
-    /// 因此该上限只需覆盖慢速目标的块间距，而不是整次传输。</para>
-    /// </summary>
     private const int MaximumSilentRawReads = 512;
 
     /// <summary>

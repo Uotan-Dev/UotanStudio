@@ -2,24 +2,8 @@ using System.Buffers.Binary;
 
 namespace UotanStudio.Comm.Protocols.Amlogic;
 
-/// <summary>
-/// Executes an Amlogic flash plan against a session, choosing the path the identified stage allows: the boot ROM
-/// handshake, a single boot-image memory load, or the storage flow of a <c>v2_burning</c> u-boot. A request the
-/// stage would wedge is refused before it reaches the wire.
-/// <para>对会话执行 Amlogic 烧录计划，并按已识别阶段选择路径：boot ROM 握手、单次引导镜像内存加载，或
-/// <c>v2_burning</c> u-boot 的存储流程。会让阶段卡死的请求在触线之前被拒绝。</para>
-/// </summary>
-/// <remarks>
-/// The storage flow executes in this order: <c>disk_initial</c>, one <c>download</c> command and media-channel
-/// stream per partition, <c>download get_status</c>, the SHA-1 <c>verify</c> commands, <c>save_setting</c>, then
-/// <c>burn_complete</c> and the stage exit.
-/// <para>存储流程按以下顺序执行：<c>disk_initial</c>、每个分区一条 <c>download</c> 命令加媒体通道流、
-/// <c>download get_status</c>、SHA-1 <c>verify</c> 命令、<c>save_setting</c>，最后 <c>burn_complete</c> 与离开阶段。</para>
-/// </remarks>
 internal sealed class AmlogicFlasher
 {
-    /// <summary>Bytes between two download progress reports, so a multi-gigabyte partition does not flood the sink.
-    /// <para>两次下载进度上报之间的字节数，使数 GB 的分区不会淹没接收器。</para></summary>
     private const long ProgressStep = 4 * 1024 * 1024;
 
     private const uint ParameterMagic = 0x3412CDAB;
@@ -437,7 +421,8 @@ internal sealed class AmlogicFlasher
         await using (var payload = _plan.OpenPayload(entry))
         {
             var relay = new ByteRelay(progress, "download", entry.Name, entry.SizeBytes);
-            await _session.MediaWriteAsync(payload, entry.SizeBytes, relay, cancellationToken).ConfigureAwait(false);
+            await _session.MediaWriteAsync(payload, entry.SizeBytes, _options.MediaSequencePolicy, relay, cancellationToken)
+                .ConfigureAwait(false);
         }
 
         var status = await _session.BulkCommandAsync("download get_status", cancellationToken).ConfigureAwait(false);

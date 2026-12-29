@@ -1,4 +1,4 @@
-﻿using System.Buffers.Binary;
+using System.Buffers.Binary;
 using System.Numerics;
 using System.Text;
 using UotanStudio.Comm.Transports.Abstractions;
@@ -17,11 +17,6 @@ public sealed partial class StreamingProtocol(ICommTransport transport, int? tim
 {
     private const int DisposalGateTimeoutMs = 250;
 
-    /// <summary>
-    /// The ASCII marker this host writes in front of every section name: <c>0:</c> followed by the
-    /// name.
-    /// <para>本主机在每个段名前写入的 ASCII 标记：<c>0:</c> 加段名。</para>
-    /// </summary>
     private const string SectionNamePrefix = "0:";
 
     private readonly ICommTransport _transport = transport ?? throw new ArgumentNullException(nameof(transport));

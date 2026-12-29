@@ -1,4 +1,4 @@
-﻿using System.Buffers;
+using System.Buffers;
 using UotanStudio.Comm.Transports.Abstractions;
 using UotanStudio.Firmware.Formats.Sparse.IO;
 using UotanStudio.Firmware.Formats.Sparse.Models;
@@ -386,7 +386,7 @@ public sealed partial class FirehoseProtocol
         return await EraseOwnedAsync(startSector, numSectors, physicalPartition, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Erases while the caller holds the operation lease.</summary>
+    /// <summary>Erases while the caller holds the operation lease. <para>在调用方持有操作租约时擦除。</para></summary>
     internal async Task<FirehoseResponse> EraseOwnedAsync(FirehoseSectorAddress startSector, long numSectors,
         int physicalPartition, CancellationToken cancellationToken, long pagesPerBlock = 0)
     {
@@ -404,9 +404,9 @@ public sealed partial class FirehoseProtocol
             skipResponseAcknowledgement: Configuration.SkipResponseOnErase ? SkipResponseAcknowledgement(false) : null);
     }
 
-    /// <summary>Applies a patch to a partition via &lt;patch&gt;. Patches targeting filename="DISK" are skipped (they apply to no physical partition).
-    /// <para>通过 &lt;patch&gt; 向分区应用补丁。目标为 filename="DISK" 的补丁会被跳过（其不 针对任何物理分区）。</para></summary>
-    /// <param name="filename">The target filename.<para>目标文件名。</para></param>
+    /// <summary>Applies a physical storage patch via &lt;patch&gt;.
+    /// <para>通过 &lt;patch&gt; 向物理存储应用补丁。</para></summary>
+    /// <param name="filename">Must be <c>DISK</c>.<para>必须为 <c>DISK</c>。</para></param>
     /// <param name="physicalPartition">The physical partition number.<para>物理分区编号。</para></param>
     /// <param name="startSector">The starting sector.<para>起始扇区。</para></param>
     /// <param name="byteOffset">The byte offset within the sector.<para>扇区内字节偏移。</para></param>
@@ -420,8 +420,7 @@ public sealed partial class FirehoseProtocol
 
     /// <summary>Applies a patch using a constant sector or a bounded NUM_DISK_SECTORS-minus-offset expression.
     /// <para>使用常量扇区或有界的 NUM_DISK_SECTORS 减去偏移量表达式应用补丁。</para></summary>
-    /// <param name="filename">The patch target, including DISK for physical storage.
-    /// <para>补丁目标；对物理存储整体可使用 DISK。</para></param>
+    /// <param name="filename">Must be <c>DISK</c>.<para>必须为 <c>DISK</c>。</para></param>
     /// <param name="physicalPartition">The target storage region or LUN.
     /// <para>目标存储区域或 LUN。</para></param>
     /// <param name="startSector">The constant or disk-relative sector expression.
@@ -440,20 +439,20 @@ public sealed partial class FirehoseProtocol
         return await PatchOwnedAsync(filename, physicalPartition, startSector, byteOffset, value, sizeInBytes, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Patches while the caller holds the operation lease.</summary>
+    /// <summary>Patches while the caller holds the operation lease. <para>在调用方持有操作租约时应用补丁。</para></summary>
     internal async Task<FirehoseResponse> PatchOwnedAsync(string filename, int physicalPartition, string startSector,
         long byteOffset, string value, long sizeInBytes, CancellationToken cancellationToken)
     {
         ThrowIfDisposed();
-        await RequireDestructiveCapabilityAsync(EdlFirehoseCommand.Patch, cancellationToken).ConfigureAwait(false);
         var address = ValidatePatch(Configuration.SectorSize, filename, physicalPartition, startSector, byteOffset, value, sizeInBytes);
+        await RequireDestructiveCapabilityAsync(EdlFirehoseCommand.Patch, cancellationToken).ConfigureAwait(false);
         var xml = FirehoseXmlBuilder.BuildPatch(Configuration.SectorSize, filename, physicalPartition, address, byteOffset,
             value, sizeInBytes, EffectiveSlot);
 
         return await SendCommandAndWaitResponseAsync(xml, cancellationToken);
     }
 
-    /// <summary>Validates patch parameters without accessing the transport.</summary>
+    /// <summary>Validates patch parameters without accessing the transport. <para>校验补丁参数，不访问传输层。</para></summary>
     internal static FirehoseSectorAddress ValidatePatch(long sectorSize, string filename, int physicalPartition,
         string startSector, long byteOffset, string value, long sizeInBytes)
     {
@@ -470,7 +469,11 @@ public sealed partial class FirehoseProtocol
             throw new ArgumentOutOfRangeException(nameof(byteOffset), "A patch must fit within its target sector.");
         }
 
-        ArgumentException.ThrowIfNullOrWhiteSpace(filename);
+        if (filename != "DISK")
+        {
+            throw new ArgumentException("Only DISK patches may be sent to a device.", nameof(filename));
+        }
+
         ArgumentException.ThrowIfNullOrWhiteSpace(value);
         if (value.Length > 256)
         {
@@ -496,7 +499,7 @@ public sealed partial class FirehoseProtocol
         return await WipeOwnedAsync(startSector, numSectors, physicalPartition, zeroFilename, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Programs zeros while the caller holds the operation lease.</summary>
+    /// <summary>Programs zeros while the caller holds the operation lease. <para>在调用方持有操作租约时写零。</para></summary>
     internal async Task<FirehoseResponse> WipeOwnedAsync(long startSector, long numSectors, int physicalPartition,
         string zeroFilename, CancellationToken cancellationToken)
     {
@@ -652,10 +655,6 @@ public sealed partial class FirehoseProtocol
         return response;
     }
 
-    /// <summary>
-    /// A stream that produces an endless sequence of zero bytes (used for wipe operations).
-    /// <para>产生无限零字节的流（用于擦写操作）。</para>
-    /// </summary>
     private sealed class ZeroFilledStream : Stream
     {
         /// <summary>

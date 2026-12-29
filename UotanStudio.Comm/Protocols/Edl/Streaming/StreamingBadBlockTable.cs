@@ -1,4 +1,4 @@
-﻿namespace UotanStudio.Comm.Protocols.Edl.Streaming;
+namespace UotanStudio.Comm.Protocols.Edl.Streaming;
 
 /// <summary>
 /// Policy the streaming transfer applies when a NAND block carries a bad-block marker.
@@ -53,10 +53,6 @@ public sealed class StreamingBadBlockTable(
     uint badBlockInSpareArea,
     StreamingBadBlockPolicy policy)
 {
-    /// <summary>
-    /// The NAND controller register offsets this driver programs.
-    /// <para>本驱动访问的 NAND 控制器寄存器偏移。</para>
-    /// </summary>
     private const int FlashCmdOffset = 0x00;
     private const int Addr0Offset = 0x04;
     private const int Addr1Offset = 0x08;
@@ -68,20 +64,11 @@ public sealed class StreamingBadBlockTable(
     private const int EccCfgOffset = 0x28;
     private const int FlashBufferOffset = 0x100;
 
-    /// <summary>
-    /// The NAND controller command codes this driver issues.
-    /// <para>本驱动下发的 NAND 控制器命令码。</para>
-    /// </summary>
     private const uint CmdSoftReset = 0x01;
     private const uint CmdPageReadAll = 0x34;
     private const uint CmdProgramPageAll = 0x39;
     private const uint CmdBlockErase = 0x3A;
 
-    /// <summary>
-    /// Host-side bound for controller status polls; an unbounded poll loop cannot be justified
-    /// against untrusted targets.
-    /// <para>控制器状态轮询的主机侧上限；对不可信目标不能采用无限轮询循环。</para>
-    /// </summary>
     private const int MaxStatusPolls = 100_000;
 
     private readonly Dictionary<uint, bool> _cache = [];

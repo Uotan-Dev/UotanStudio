@@ -27,14 +27,8 @@ public sealed partial class FlashBundleOrchestrator
                 var entry = filteredPrograms[i];
                 var displayName = string.IsNullOrEmpty(entry.Label) ? entry.Filename : entry.Label;
 
-                if (string.IsNullOrEmpty(entry.Filename))
+                if (entry.IsErase)
                 {
-                    if (entry.NumPartitionSectors <= 0)
-                    {
-                        result.ProgramEntriesSkipped++;
-                        continue;
-                    }
-
                     RaiseProgress(progress, FlashBundlePhase.Erasing, $"Erasing {displayName}... 擦除 {displayName}...", i, total);
                     var eraseStarted = Stopwatch.GetTimestamp();
                     try
@@ -135,7 +129,7 @@ public sealed partial class FlashBundleOrchestrator
         }
         else
         {
-            result.ProgramEntriesSkipped = filteredPrograms.Count;
+            result.ProgramEntriesSkipped += filteredPrograms.Count;
         }
 
         if (!options.SkipPatch && filteredPatches is { Count: > 0 })

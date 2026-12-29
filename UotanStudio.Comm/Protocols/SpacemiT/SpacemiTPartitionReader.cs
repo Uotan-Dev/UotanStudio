@@ -21,44 +21,36 @@ namespace UotanStudio.Comm.Protocols.SpacemiT;
 /// at the device-reported size.
 /// <para>首轮之前经 <c>getvar partition-size</c> 探测分区：gadget 对其 GPT 中不存在的分区名的应答是
 /// 回退读整盘而不是报错，因此设备未上报的分区会被拒绝，未限定的回读也会按设备上报的大小限定。</para>
-/// The device answers <c>OKAY00000000</c> (staged size 0) once the read offset reaches the
-/// partition end, which terminates the loop. Offsets are sent as <c>0x&lt;hex&gt;</c> because the
-/// device parses the argument with <c>simple_strtoul(..., 0)</c>; the host always advances on the
-/// offsets it receives back so a device that floors unaligned offsets stays consistent.
-/// <para>读偏移到达分区末尾时设备应答 <c>OKAY00000000</c>（暂存 0 字节），循环就此结束。偏移以
-/// <c>0x&lt;十六进制&gt;</c> 发送，因为设备端以 <c>simple_strtoul(..., 0)</c> 解析该参数；宿主始终按
-/// 收到的暂存长度推进偏移，因此把非对齐偏移向下取整的设备也保持一致。</para>
+/// K1 parses the byte offset into a 32-bit unsigned integer. A read may cover at most the first
+/// 4 GiB, and every upload must match the staged length before the offset advances.
+/// <para>K1 用 32 位无符号整数保存字节偏移。读取范围最多覆盖前 4 GiB，且每轮上传长度必须与
+/// 暂存长度一致才能推进偏移。</para>
 /// </remarks>
 public static class SpacemiTPartitionReader
 {
-    /// <summary>Upper bound on the partition name length accepted in an <c>oem read</c> command. <para><c>oem read</c> 命令接受的分区名长度上限。</para></summary>
     private const int MaxPartitionNameLength = 64;
 
-    /// <summary>Round count bound used when no byte limit is given, so a device that keeps staging non-empty buffers cannot loop forever. <para>未给出字节上限时的轮数上限，防止设备不断暂存非空缓冲导致死循环。</para></summary>
     private const int MaxReadRounds = 4096;
-
-    /// <summary>Total byte bound used when no byte limit is given, capping a runaway read at 64 GiB. <para>未给出字节上限时的总字节上限，把失控回读限制在 64 GiB。</para></summary>
-    private const long MaxTotalReadBytes = 64L * 1024 * 1024 * 1024;
-
-    /// <summary>Upper bound on the bytes a device may stage in one round: the vendor gadget caps each stage at CONFIG_FASTBOOT_BUF_SIZE (256 MiB) and MTD NOR rounds the read length up to four bytes, so a larger answer is malformed and would otherwise overflow the running offset. <para>设备单轮暂存字节的上限：厂商 gadget 把每轮暂存限制为 CONFIG_FASTBOOT_BUF_SIZE（256 MiB），MTD NOR 把读长向上取整到四字节，更大的应答即为异常，否则会使运行偏移溢出。</para></summary>
-    private const long MaxStagedBytesPerRound = 256L * 1024 * 1024 + 4;
+    private const long MaxReadBytes = (long)uint.MaxValue + 1;
+    private const long MaxStagedBytesPerRound = 256L * 1024 * 1024;
 
     /// <summary>
-    /// Reads partition content back from the device into <paramref name="output"/>, looping
-    /// <c>oem read</c>/<c>upload</c> rounds until the device stages nothing more or the byte limit
-    /// is reached, and returns the total bytes received.
-    /// <para>把分区内容从设备回读进 <paramref name="output"/>，循环 <c>oem read</c>/<c>upload</c>
-    /// 轮次直到设备不再暂存内容或达到字节上限，并返回接收的总字节数。</para>
+    /// Reads the requested prefix or the whole partition if shorter, failing on premature end of data.
+    /// <para>读取请求的前缀，若分区更短则读取整个分区；数据提前结束时报错。</para>
     /// </summary>
     /// <param name="session">Connected fastboot session for the U-Boot gadget. <para>连接 U-Boot gadget 的 fastboot 会话。</para></param>
     /// <param name="partition">Partition name; must be non-empty, at most 64 characters and free of whitespace or control characters. <para>分区名；不得为空、不超过 64 字符，且不含空白或控制字符。</para></param>
     /// <param name="output">Stream receiving the raw partition bytes at its current position; the caller retains ownership. <para>在当前位置接收分区原始字节的流；所有权由调用方保留。</para></param>
-    /// <param name="maximumBytes">Upper bound on the bytes to read, or <see langword="null"/> to bound the read at the device-reported partition size after the presence probe. <para>读取字节上限；为 <see langword="null"/> 时在存在性探测后按设备上报的分区大小限定。</para></param>
-    /// <param name="progress">Receives the cumulative byte count after each staged payload; may be <see langword="null"/>. <para>每轮暂存负载后接收累计字节数；可为 <see langword="null"/>。</para></param>
+    /// <param name="maximumBytes">Non-negative byte limit, or <see langword="null"/> for the entire partition. The effective length must not exceed 4 GiB.
+    /// <para>非负字节上限；<see langword="null"/> 表示整个分区。实际请求长度不得超过 4 GiB。</para></param>
+    /// <param name="progress">Receives the cumulative byte count written to the output; may be <see langword="null"/>.
+    /// <para>接收累计写入输出流的字节数；可为 <see langword="null"/>。</para></param>
     /// <param name="cancellationToken">Cancels between rounds, during the <c>oem read</c> and <c>upload</c> response waits and during payload transfer. <para>在轮次之间、<c>oem read</c> 与 <c>upload</c> 的应答等待期间以及负载传输期间取消。</para></param>
     /// <returns>The cumulative bytes written to <paramref name="output"/>, never above <paramref name="maximumBytes"/>. <para>写入 <paramref name="output"/> 的累计字节数，绝不超过 <paramref name="maximumBytes"/>。</para></returns>
     /// <exception cref="ArgumentException"><paramref name="partition"/> is empty, longer than 64 characters, or contains whitespace or control characters. <para><paramref name="partition"/> 为空、超过 64 字符，或含空白或控制字符。</para></exception>
-    /// <exception cref="FastbootException">The device does not report the partition through <c>getvar partition-size</c>, an <c>oem read</c> or <c>upload</c> round failed, or the unbounded read exceeded the built-in safety caps. <para>设备未经 <c>getvar partition-size</c> 上报该分区、某轮 <c>oem read</c> 或 <c>upload</c> 失败，或不限长度的回读超出内置安全上限。</para></exception>
+    /// <exception cref="ArgumentOutOfRangeException"><paramref name="maximumBytes"/> is negative. <para><paramref name="maximumBytes"/> 为负。</para></exception>
+    /// <exception cref="FastbootException">The partition is unknown, the request exceeds K1 addressing or round limits, a command failed, or a length is inconsistent.
+    /// <para>分区未知、请求超过 K1 寻址或轮数上限、命令失败或长度不一致。</para></exception>
     /// <exception cref="EndOfStreamException">The device stopped sending before the announced payload size. <para>设备在声明的负载大小传完前停止发送。</para></exception>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled. <para><paramref name="cancellationToken"/> 被取消。</para></exception>
     public static long Read(
@@ -72,6 +64,7 @@ public static class SpacemiTPartitionReader
         ArgumentNullException.ThrowIfNull(session);
         ValidatePartitionName(partition);
         ArgumentNullException.ThrowIfNull(output);
+        ArgumentOutOfRangeException.ThrowIfNegative(maximumBytes.GetValueOrDefault(), nameof(maximumBytes));
 
         var probe = session.ExecuteCommand(
             FastbootConstants.CommandGetVar + FastbootConstants.VarPartitionSizePrefix + partition,
@@ -93,27 +86,22 @@ public static class SpacemiTPartitionReader
                 "so the read-back is not attempted");
         }
 
-        maximumBytes ??= deviceSize;
+        var length = Math.Min(maximumBytes ?? deviceSize, deviceSize);
+        if (length > MaxReadBytes)
+        {
+            throw new FastbootException(FastbootResponseState.Fail,
+                $"oem read {partition} cannot address {length} bytes with K1 32-bit offsets; request at most {MaxReadBytes} bytes.");
+        }
 
         var offset = 0L;
-        var totalRead = 0L;
         var rounds = 0;
-        while (maximumBytes is null || totalRead < maximumBytes.Value)
+        while (offset < length)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (maximumBytes is null)
+            if (++rounds > MaxReadRounds)
             {
-                if (++rounds > MaxReadRounds)
-                {
-                    throw new FastbootException(FastbootResponseState.Fail,
-                        $"oem read {partition} exceeded {MaxReadRounds} rounds; the device keeps staging data at offset 0x{offset:x}");
-                }
-
-                if (totalRead > MaxTotalReadBytes)
-                {
-                    throw new FastbootException(FastbootResponseState.Fail,
-                        $"oem read {partition} exceeded the {MaxTotalReadBytes}-byte safety cap");
-                }
+                throw new FastbootException(FastbootResponseState.Fail,
+                    $"oem read {partition} exceeded {MaxReadRounds} rounds at offset 0x{offset:x}.");
             }
 
             var command = offset == 0
@@ -127,34 +115,18 @@ public static class SpacemiTPartitionReader
             }
 
             var stagedBytes = ParseStagedSize(response.Info);
-            if (stagedBytes <= 0)
-            {
-                break;
-            }
-
-            if (stagedBytes > MaxStagedBytesPerRound)
+            if (stagedBytes <= 0 || stagedBytes > MaxStagedBytesPerRound || stagedBytes > deviceSize - offset)
             {
                 throw new FastbootException(FastbootResponseState.Fail,
-                    $"oem read {partition} staged {stagedBytes} bytes at offset 0x{offset:x}, above the {MaxStagedBytesPerRound}-byte per-round bound");
+                    $"oem read {partition} returned invalid staged size '{response.Info}' at offset 0x{offset:x} of {deviceSize} bytes.");
             }
 
-            var allowed = maximumBytes is null ? long.MaxValue : maximumBytes.Value - totalRead;
-            var limited = new PrefixWriteStream(output, allowed);
-            var uploadProgress = progress is null ? null : new CumulativeProgress(offset, progress);
-            var upload = session.GetStagedToStream(limited, uploadProgress, cancellationToken);
-            upload.ThrowIfFailed();
-
-            var written = limited.Written;
-            offset += stagedBytes;
-            totalRead += written;
-            progress?.Report(totalRead);
-            if (written == 0)
-            {
-                break;
-            }
+            using var limited = new PrefixWriteStream(output, length - offset, offset, progress);
+            session.UploadExact(FastbootConstants.CommandUpload, limited, stagedBytes, null, cancellationToken).ThrowIfFailed();
+            offset += limited.Written;
         }
 
-        return totalRead;
+        return offset;
     }
 
     /// <summary>Rejects partition names that could corrupt or redirect the <c>oem read</c> command line before anything is sent to the device. <para>在向设备发送任何内容之前拒绝可能破坏或劫持 <c>oem read</c> 命令行的分区名。</para></summary>
@@ -196,25 +168,7 @@ public static class SpacemiTPartitionReader
             : 0;
     }
 
-    /// <summary>
-    /// Progress adapter for one upload round: the session reports per-upload cumulative bytes, so
-    /// the reader shifts them by the round's starting offset to keep the sink monotonic across rounds.
-    /// <para>单轮上传的进度适配器：会话上报的是单次上传的累计字节，读取器以该轮起始偏移平移，
-    /// 使进度在多轮之间保持单调。</para>
-    /// </summary>
-    private sealed class CumulativeProgress(long baseOffset, IProgress<long> sink) : IProgress<long>
-    {
-        public void Report(long value) => sink.Report(baseOffset + value);
-    }
-
-    /// <summary>
-    /// Forwards only the first N bytes to the underlying output and discards the rest, so a device
-    /// staging more bytes than <c>maximumBytes</c> cannot overflow the caller's stream while the
-    /// whole staged payload is still drained from the wire.
-    /// <para>只把前 N 字节转发到底层输出流并丢弃其余，使设备暂存超过 <c>maximumBytes</c> 时不会溢出
-    /// 调用方的流，同时整段暂存负载仍从线路上被排空。</para>
-    /// </summary>
-    private sealed class PrefixWriteStream(Stream output, long limit) : Stream
+    private sealed class PrefixWriteStream(Stream output, long limit, long baseOffset, IProgress<long>? progress) : Stream
     {
         private long _written;
 
@@ -256,6 +210,7 @@ public static class SpacemiTPartitionReader
             var take = (int)Math.Min(count, remaining);
             output.Write(buffer, offset, take);
             _written += take;
+            progress?.Report(baseOffset + _written);
         }
 
         public override ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)

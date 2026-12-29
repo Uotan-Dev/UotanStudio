@@ -1,24 +1,18 @@
 namespace UotanStudio.Comm.Protocols.Sunxi;
 
 /// <summary>
-/// Executes a Sunxi flash plan against a FES session: erase by mode,
-/// table, partitions with flash access switched on, the boot images selected from the service answers, per-write
-/// CRC verification, and the completion tool mode at the end. Partitions the package does not carry and
-/// partitions outside the selected scope are reported as skipped; nothing is zero-filled.
-/// <para>对 FES 会话执行全志烧录计划：按模式擦除、分区表、在打开闪存访问后写分区、按服务应答
-/// 选择引导镜像、逐次 CRC 校验，最后切换完成用的工具模式。包内不存在的分区与不在所选范围内的分区按跳过上报；
-/// 不做任何零填充。</para>
+/// Executes a Sunxi flash plan against a FES session. Partition mode requires every named target to resolve
+/// before downloading and sends neither an erase request nor an MBR. Other modes skip missing partitions;
+/// KeepData also preserves the MBR but updates matching boot images.
+/// <para>对 FES 会话执行全志烧录计划。分区模式在下载前要求所有点名目标均能解析，不发送擦除请求或 MBR。
+/// 其他模式跳过包内不存在的分区；保留数据模式还会保留 MBR，但更新匹配的引导镜像。</para>
 /// <para>本类型是 <see cref="IOfflineFlashPlan"/> 包计划与在线 FES 会话之间的编排层：计划只描述主机侧固件包，
 /// 不承载设备会话；会话由调用方拥有。</para>
 /// </summary>
 public sealed class SunxiFlasher
 {
-    /// <summary>Status-verification attempts before an inconclusive verification is reported as such.
-    /// <para>无法判定的校验在上报前的重试次数上限。</para></summary>
     private const int VerifyAttempts = 5;
 
-    /// <summary>Delay between two verification attempts.
-    /// <para>两次校验尝试之间的等待。</para></summary>
     private static readonly TimeSpan VerifyRetryDelay = TimeSpan.FromMilliseconds(100);
 
     private static readonly string[] UserDataPartitions = ["udisk", "private", "reserve"];
@@ -50,11 +44,11 @@ public sealed class SunxiFlasher
     /// <para>在步骤之间与传输分块之间取消。</para></param>
     /// <exception cref="ArgumentNullException"><paramref name="session"/> is <see langword="null"/>.
     /// <para><paramref name="session"/> 为 <see langword="null"/>。</para></exception>
-    /// <exception cref="InvalidOperationException">The options are not confirmed. <para>选项未确认。</para></exception>
-    /// <exception cref="InvalidDataException">The package carries no boot image for the service's boot mode and
-    /// storage type. <para>包内没有与服务启动模式和存储类型匹配的引导镜像。</para></exception>
-    /// <exception cref="SunxiEfexException">The device rejected a stage or reported an authoritative CRC
-    /// mismatch. <para>设备拒绝了某个阶段，或上报了权威的 CRC 不一致。</para></exception>
+    /// <exception cref="InvalidOperationException">The options are invalid. <para>选项无效。</para></exception>
+    /// <exception cref="InvalidDataException">A required boot image is missing, or a named target is absent,
+    /// ambiguous or incompatible. <para>缺少所需的引导镜像，或点名的目标不存在、不唯一或不兼容。</para></exception>
+    /// <exception cref="SunxiEfexException">The device rejected a stage, failed to confirm the erase or MBR
+    /// write, or reported a CRC mismatch. <para>设备拒绝某个阶段、未确认擦除或 MBR 写入，或上报 CRC 不一致。</para></exception>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was canceled.
     /// <para><paramref name="cancellationToken"/> 被取消。</para></exception>
     public async Task ExecuteAsync(SunxiFesSession session, IProgress<SunxiFlashProgress>? progress = null,
@@ -62,24 +56,33 @@ public sealed class SunxiFlasher
     {
         ArgumentNullException.ThrowIfNull(session);
         _options.Validate();
+        var mode = _options.Mode;
+        var eraseFlag = SunxiFlashOptions.GetEraseFlag(mode);
+        var targets = mode == SunxiFlashMode.Partition
+            ? new HashSet<string>(_options.Partitions, StringComparer.OrdinalIgnoreCase)
+            : null;
 
         var secureWord = await session.QuerySecureAsync(cancellationToken).ConfigureAwait(false);
         var storageWord = await session.QueryStorageAsync(cancellationToken).ConfigureAwait(false);
         var bootMode = SunxiBootImageSelector.BootFileModeFromWord(secureWord);
         var storage = SunxiBootImageSelector.StorageKindFromWord(storageWord);
-        var steps = SelectSteps(bootMode, storage, progress);
+        var steps = SelectSteps(mode, targets, bootMode, storage, progress);
 
-        foreach (var missing in _plan.MissingPartitions.Where(IsSelectedPartition))
+        foreach (var missing in _plan.MissingPartitions.Where(name => IsSelectedPartition(mode, targets, name)))
         {
             progress?.Report(new SunxiFlashProgress("skip", missing, null, null,
                 $"No package file for partition '{missing}'; skipped."));
         }
 
-        progress?.Report(new SunxiFlashProgress("erase", null, null, null,
-            $"Erasing storage with flag 0x{(uint)_options.EraseFlag:X}."));
-        await session.EraseAsync(_options.EraseFlag, cancellationToken, SunxiFesSession.EraseTimeoutMilliseconds)
-            .ConfigureAwait(false);
-        await VerifyEraseAsync(session, progress, cancellationToken).ConfigureAwait(false);
+        if (eraseFlag is { } flag)
+        {
+            progress?.Report(new SunxiFlashProgress("erase", null, null, null,
+                $"Sending erase mode 0x{(uint)flag:X}."));
+            await session.EraseAsync(flag, cancellationToken, SunxiFesSession.EraseTimeoutMilliseconds)
+                .ConfigureAwait(false);
+            await RequireStatusAsync(session, SunxiFesDataTag.Erase, "erase", progress, cancellationToken)
+                .ConfigureAwait(false);
+        }
 
         var flashOn = false;
         try
@@ -124,8 +127,8 @@ public sealed class SunxiFlasher
         progress?.Report(new SunxiFlashProgress("done", null, null, null, "Flash run completed."));
     }
 
-    private List<SunxiFlashStep> SelectSteps(SunxiBootFileMode? bootMode, SunxiStorageKind? storage,
-        IProgress<SunxiFlashProgress>? progress)
+    private List<SunxiFlashStep> SelectSteps(SunxiFlashMode mode, HashSet<string>? targets,
+        SunxiBootFileMode? bootMode, SunxiStorageKind? storage, IProgress<SunxiFlashProgress>? progress)
     {
         var steps = new List<SunxiFlashStep>();
         var hasBoot0 = false;
@@ -134,7 +137,11 @@ public sealed class SunxiFlasher
         {
             if (step.Kind == SunxiFlashStepKind.Mbr)
             {
-                steps.Add(step);
+                if (mode is SunxiFlashMode.FullErase or SunxiFlashMode.PartitionErase)
+                {
+                    steps.Add(step);
+                }
+
                 continue;
             }
 
@@ -145,7 +152,7 @@ public sealed class SunxiFlasher
 
             if (step.Kind == SunxiFlashStepKind.Partition)
             {
-                if (IsSelectedPartition(step.Name))
+                if (IsSelectedPartition(mode, targets, step.Name))
                 {
                     steps.Add(step);
                 }
@@ -158,7 +165,8 @@ public sealed class SunxiFlasher
                 continue;
             }
 
-            if (step.BootRole is not { } role
+            if ((targets is not null && !targets.Contains(step.Name))
+                || step.BootRole is not { } role
                 || !SunxiBootImageSelector.Matches(role, bootMode, storage))
             {
                 continue;
@@ -167,6 +175,16 @@ public sealed class SunxiFlasher
             steps.Add(step);
             hasBoot0 |= IsBoot0Role(role);
             hasBoot1 |= IsBoot1Role(role);
+        }
+
+        if (targets is not null)
+        {
+            if (steps.Count != targets.Count || !targets.SetEquals(steps.Select(step => step.Name)))
+            {
+                throw new InvalidDataException("Each selected Sunxi target must match exactly one compatible payload.");
+            }
+
+            return steps;
         }
 
         if (_plan.IsCardImage)
@@ -191,18 +209,9 @@ public sealed class SunxiFlasher
         return steps;
     }
 
-    private bool IsSelectedPartition(string name)
-    {
-        if (_options.Mode == SunxiFlashMode.KeepData
-            && UserDataPartitions.Contains(name, StringComparer.OrdinalIgnoreCase))
-        {
-            return false;
-        }
-
-        return _options.Mode != SunxiFlashMode.Partition
-            || _options.Partitions.Count == 0
-            || _options.Partitions.Contains(name, StringComparer.OrdinalIgnoreCase);
-    }
+    private static bool IsSelectedPartition(SunxiFlashMode mode, HashSet<string>? targets, string name) =>
+        (mode != SunxiFlashMode.KeepData || !UserDataPartitions.Contains(name, StringComparer.OrdinalIgnoreCase))
+        && (targets is null || targets.Contains(name));
 
     private static bool IsBoot0Role(SunxiBootImageRole role) => role is
         SunxiBootImageRole.Boot0NormalNand or SunxiBootImageRole.Boot0NormalCard
@@ -278,45 +287,35 @@ public sealed class SunxiFlasher
         await session.DownloadAsync(step.FirstSector, data, step.Tag, cancellationToken).ConfigureAwait(false);
     }
 
-    private async Task VerifyEraseAsync(SunxiFesSession session, IProgress<SunxiFlashProgress>? progress,
-        CancellationToken cancellationToken)
+    private static async Task RequireStatusAsync(SunxiFesSession session, SunxiFesDataTag tag, string name,
+        IProgress<SunxiFlashProgress>? progress, CancellationToken cancellationToken)
     {
         for (var attempt = 1; attempt <= VerifyAttempts; attempt++)
         {
             await Task.Delay(VerifyRetryDelay, cancellationToken).ConfigureAwait(false);
-            var result = await session.VerifyStatusAsync((uint)SunxiFesDataTag.Erase, cancellationToken)
-                .ConfigureAwait(false);
-            progress?.Report(new SunxiFlashProgress("verify", "erase", null, null,
-                $"Verify erase attempt {attempt}: flag 0x{result.Flag:X8}, media 0x{result.MediaCrc:X8}."));
+            var result = await session.VerifyStatusAsync((uint)tag, cancellationToken).ConfigureAwait(false);
+            progress?.Report(new SunxiFlashProgress("verify", name, null, null,
+                $"Verify {name} attempt {attempt}: flag 0x{result.Flag:X8}, media 0x{result.MediaCrc:X8}."));
             if (result.IsStatusOk)
             {
                 return;
             }
+
+            if (result.IsCrcValid)
+            {
+                throw new SunxiEfexException($"The device reported failure for {name}: status 0x{result.MediaCrc:X8}.");
+            }
         }
 
-        progress?.Report(new SunxiFlashProgress("verify", "erase", null, null,
-            $"Erase verification stayed inconclusive after {VerifyAttempts} attempts; continuing."));
+        throw new SunxiEfexException($"The device did not confirm {name} after {VerifyAttempts} attempts.");
     }
 
-    private async Task VerifyTaggedAsync(SunxiFesSession session, SunxiFlashStep step,
+    private static async Task VerifyTaggedAsync(SunxiFesSession session, SunxiFlashStep step,
         IProgress<SunxiFlashProgress>? progress, CancellationToken cancellationToken)
     {
         if (step.Kind == SunxiFlashStepKind.Mbr)
         {
-            for (var attempt = 1; attempt <= VerifyAttempts; attempt++)
-            {
-                await Task.Delay(VerifyRetryDelay, cancellationToken).ConfigureAwait(false);
-                var result = await session.VerifyStatusAsync((uint)step.Tag, cancellationToken).ConfigureAwait(false);
-                progress?.Report(new SunxiFlashProgress("verify", step.Name, null, null,
-                    $"Verify {step.Name} attempt {attempt}: flag 0x{result.Flag:X8}, media 0x{result.MediaCrc:X8}."));
-                if (result.IsStatusOk)
-                {
-                    return;
-                }
-            }
-
-            progress?.Report(new SunxiFlashProgress("verify", step.Name, null, null,
-                $"Verify {step.Name} stayed inconclusive after {VerifyAttempts} attempts; continuing."));
+            await RequireStatusAsync(session, step.Tag, step.Name, progress, cancellationToken).ConfigureAwait(false);
             return;
         }
 

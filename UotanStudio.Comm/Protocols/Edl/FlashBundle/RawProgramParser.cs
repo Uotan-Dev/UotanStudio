@@ -152,9 +152,10 @@ public static class RawProgramParser
         {
             SectorSizeInBytes = (long?)element.Attribute("SECTOR_SIZE_IN_BYTES") ?? 0,
             NumPartitionSectors = (long?)element.Attribute("num_partition_sectors") ?? 0,
-            Filename = (string?)element.Attribute("filename") ?? (string?)element.Attribute("file") ?? string.Empty,
-            PhysicalPartitionNumber = (int?)element.Attribute("physical_partition_number") ?? 0,
-            StartSector = (string?)element.Attribute("start_sector") ?? "0",
+            Filename = (string?)element.Attribute("filename") ?? (string?)element.Attribute("file")
+                ?? throw new EdlException(EdlErrorCode.XmlParseError, "The program element requires filename or file."),
+            PhysicalPartitionNumber = (int)FlashBundleXml.RequireAttribute(element, "physical_partition_number"),
+            StartSector = FlashBundleXml.RequireAttribute(element, "start_sector").Value,
             FileSectorOffset = (long?)element.Attribute("file_sector_offset") ?? 0,
             Label = (string?)element.Attribute("label") ?? string.Empty,
             IsSparse = ParseSparse((string?)element.Attribute("sparse")),
@@ -171,13 +172,21 @@ public static class RawProgramParser
     private static RawProgramEntry ParseErase(XElement element)
     {
         var slotAttr = element.Attribute("slot");
+        var sectors = (long)FlashBundleXml.RequireAttribute(element, "num_partition_sectors");
+        if (sectors <= 0)
+        {
+            throw new EdlException(EdlErrorCode.XmlParseError, "An erase element requires a positive num_partition_sectors.");
+        }
+
         return new RawProgramEntry
         {
+            IsErase = true,
+            UsesImplicitNandPartition = element.Attribute("physical_partition_number") is null,
             SectorSizeInBytes = (long?)element.Attribute("SECTOR_SIZE_IN_BYTES") ?? 0,
-            NumPartitionSectors = (long?)element.Attribute("num_partition_sectors") ?? 0,
+            NumPartitionSectors = sectors,
             Filename = string.Empty,
             PhysicalPartitionNumber = (int?)element.Attribute("physical_partition_number") ?? 0,
-            StartSector = (string?)element.Attribute("start_sector") ?? "0",
+            StartSector = FlashBundleXml.RequireAttribute(element, "start_sector").Value,
             Label = (string?)element.Attribute("label") ?? string.Empty,
             PagesPerBlock = (int?)element.Attribute("PAGES_PER_BLOCK") ?? 0,
             Slot = slotAttr != null ? (int?)slotAttr : null

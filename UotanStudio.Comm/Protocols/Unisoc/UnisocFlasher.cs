@@ -39,16 +39,27 @@ public sealed class UnisocFlasher
         _progress = progress;
     }
 
-    /// <summary>
-    /// Opens one user-chosen image file as a read-only stream. The caller closes it, exactly like a stream the plan
-    /// opens, so the write path stays identical for packaged and external payloads.
-    /// <para>把一个用户选择的镜像文件打开为只读流。调用方像关闭计划打开的流那样关闭它，因此写入路径对包内负载与
-    /// 外部负载完全一致。</para>
-    /// </summary>
-    /// <param name="path">The chosen image path. <para>所选的镜像路径。</para></param>
-    /// <returns>A read-only stream over the file. <para>覆盖该文件的只读流。</para></returns>
-    private static FileStream OpenExternalImage(string path) => new(
-        path, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 64 * 1024, useAsync: true);
+    private static async Task<(Stream Source, long Length)> OpenExternalImageAsync(string path,
+        CancellationToken cancellationToken)
+    {
+        var source = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read, bufferSize: 4096, useAsync: true);
+        try
+        {
+            var length = source.Length;
+            UnisocStorageSession.ValidateImageSource(source, length);
+            var probe = new byte[1];
+            await source.ReadExactlyAsync(probe, cancellationToken).ConfigureAwait(false);
+            source.Position = length - 1;
+            await source.ReadExactlyAsync(probe, cancellationToken).ConfigureAwait(false);
+            source.Position = 0;
+            return (source, length);
+        }
+        catch
+        {
+            await source.DisposeAsync().ConfigureAwait(false);
+            throw;
+        }
+    }
 
     /// <summary>
     /// Resolves the partitions the device currently exposes: the validated <c>user_partition</c> GPT when present,
@@ -102,9 +113,9 @@ public sealed class UnisocFlasher
     /// <para><paramref name="cancellationToken"/> 被触发。</para></exception>
     /// <param name="externalImages">Per-row replacement image files keyed by plan entry name. A row present here is
     /// read from the named file instead of the package payload, which lets the grid override one image without
-    /// rebuilding the package; a missing or unreadable file fails the run before any write for that row.
-    /// <para>按计划条目名索引的逐行替换镜像文件。出现在此表中的行从指定文件读取而非包内负载，使网格可以只覆盖
-    /// 一个镜像而不重建整包；文件缺失或不可读时在该行任何写入之前失败。</para></param>
+    /// rebuilding the package. All selected sources are checked before repartitioning or erasing.
+    /// <para>按计划条目名索引的逐行替换镜像文件。出现在此表中的行从指定文件读取而非包内负载。
+    /// 在重分区或擦除前检查所有选中的镜像源。</para></param>
     public async Task ExecuteAsync(UnisocFlashPlan plan, UnisocFlashOptions options,
         IReadOnlyList<string>? selectedNames, CancellationToken cancellationToken = default,
         IReadOnlyDictionary<string, string>? externalImages = null)
@@ -118,25 +129,32 @@ public sealed class UnisocFlasher
             ? UnisocStorageSession.RepartitionRequest.Prepare(options, plan.Partitions, plan.ExtTable)
             : null;
 
-        var selected = selectedNames is null
-            ? plan.Images.Select(image => image.Name).ToArray()
-            : [.. selectedNames];
-        if (selected.Length == 0)
+        var images = plan.Images.Where(image => selectedNames is null ||
+            selectedNames.Contains(image.Name, StringComparer.OrdinalIgnoreCase)).ToArray();
+        if (images.Length == 0)
         {
             Report(new UnisocFlashProgress(UnisocFlashPhase.Done, null, 0, 0));
             return;
         }
 
-        var preflight = new Dictionary<string, FileStream>(StringComparer.OrdinalIgnoreCase);
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (images.Any(image => !names.Add(image.Name)))
+        {
+            throw new InvalidDataException("The flash plan contains duplicate image names.");
+        }
+
+        var preflight = new Dictionary<UnisocFlashImage, (Stream Source, long Length)>();
         try
         {
-            foreach (var image in plan.Images)
+            foreach (var image in images)
             {
-                if (image.EraseOnly || !selected.Contains(image.Name, StringComparer.OrdinalIgnoreCase))
+                cancellationToken.ThrowIfCancellationRequested();
+                if (image.EraseOnly)
                 {
                     continue;
                 }
 
+                long length;
                 if (externalImages is not null &&
                     externalImages.TryGetValue(image.Name, out var chosenPath) && chosenPath.Length > 0)
                 {
@@ -146,7 +164,27 @@ public sealed class UnisocFlasher
                             $"The chosen image file '{chosenPath}' for '{image.Name}' does not exist.", chosenPath);
                     }
 
-                    preflight[image.Name] = OpenExternalImage(chosenPath);
+                    var input = await OpenExternalImageAsync(chosenPath, cancellationToken).ConfigureAwait(false);
+                    preflight.Add(image, input);
+                    length = input.Length;
+                }
+                else
+                {
+                    var source = plan.OpenImage(image);
+                    length = image.Length;
+                    preflight.Add(image, (source, length));
+                    UnisocStorageSession.ValidateImageSource(source, length);
+                }
+
+                if (repartition?.Format == UnisocRepartitionFormat.DirectMiB)
+                {
+                    var partition = PartitionName(image);
+                    var planned = plan.Partitions.FirstOrDefault(part =>
+                        string.Equals(part.id, partition, StringComparison.OrdinalIgnoreCase));
+                    if (planned is { fillsRemainingSpace: false })
+                    {
+                        CheckCapacity(partition, length, planned.size);
+                    }
                 }
             }
 
@@ -162,24 +200,43 @@ public sealed class UnisocFlasher
                 .GroupBy(target => target.Name, StringComparer.OrdinalIgnoreCase)
                 .ToDictionary(group => group.Key, group => group.First(), StringComparer.OrdinalIgnoreCase);
 
-            await ExecutePassAsync(storage, plan, options, selected, targetsByName, targets, confirmation, preflight,
+            foreach (var (image, input) in preflight)
+            {
+                if (targetsByName.TryGetValue(PartitionName(image), out var target) && target.Length is long capacity)
+                {
+                    CheckCapacity(target.Name, input.Length, capacity);
+                }
+            }
+
+            await ExecutePassAsync(storage, images, options, targetsByName, targets, confirmation, preflight,
                 cancellationToken).ConfigureAwait(false);
         }
         finally
         {
-            foreach (var stream in preflight.Values)
+            foreach (var (source, _) in preflight.Values)
             {
-                await stream.DisposeAsync().ConfigureAwait(false);
+                await source.DisposeAsync().ConfigureAwait(false);
             }
         }
 
         Report(new UnisocFlashProgress(UnisocFlashPhase.Done, null, 0, 0));
     }
 
-    private async Task ExecutePassAsync(UnisocStorageSession storage, UnisocFlashPlan plan,
-        UnisocFlashOptions options, string[] selected,
-        Dictionary<string, UnisocPartitionTarget> targetsByName, IReadOnlyList<UnisocPartitionTarget> targets,
-        string confirmation, Dictionary<string, FileStream> preflight, CancellationToken cancellationToken)
+    private static string PartitionName(UnisocFlashImage image) =>
+        image.Partition.Length > 0 ? image.Partition : image.Name;
+
+    private static void CheckCapacity(string partition, long length, long capacity)
+    {
+        if (length > capacity)
+        {
+            throw new InvalidDataException($"The {length}-byte image exceeds partition '{partition}' ({capacity} bytes).");
+        }
+    }
+
+    private async Task ExecutePassAsync(UnisocStorageSession storage, IReadOnlyList<UnisocFlashImage> images,
+        UnisocFlashOptions options, Dictionary<string, UnisocPartitionTarget> targetsByName,
+        IReadOnlyList<UnisocPartitionTarget> targets, string confirmation,
+        Dictionary<UnisocFlashImage, (Stream Source, long Length)> preflight, CancellationToken cancellationToken)
     {
         if (options.Mode == UnisocFlashMode.FullErase)
         {
@@ -199,15 +256,10 @@ public sealed class UnisocFlasher
             }
         }
 
-        foreach (var image in plan.Images)
+        foreach (var image in images)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (!selected.Contains(image.Name, StringComparer.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            var partition = image.Partition.Length > 0 ? image.Partition : image.Name;
+            var partition = PartitionName(image);
             if (!targetsByName.TryGetValue(partition, out var target))
             {
                 Report(new UnisocFlashProgress(UnisocFlashPhase.Skip, image.Name, 0, image.Length,
@@ -230,28 +282,17 @@ public sealed class UnisocFlasher
                 continue;
             }
 
+            var (source, length) = preflight[image];
             if (options.Mode == UnisocFlashMode.PartitionErase)
             {
-                Report(new UnisocFlashProgress(UnisocFlashPhase.Erase, image.Name, 0, image.Length));
+                Report(new UnisocFlashProgress(UnisocFlashPhase.Erase, image.Name, 0, length));
                 await storage.ErasePartitionAsync(target.Name, confirmation, cancellationToken)
                     .ConfigureAwait(false);
             }
 
-            Report(new UnisocFlashProgress(UnisocFlashPhase.Flash, image.Name, 0, image.Length));
-            long length;
-            if (preflight.TryGetValue(image.Name, out var externalStream))
-            {
-                length = externalStream.Length;
-                await storage.WritePartitionAsync(target.Name, externalStream, length, confirmation,
-                    cancellationToken, new ReportingProgress(this, image.Name, length)).ConfigureAwait(false);
-            }
-            else
-            {
-                length = image.Length;
-                await using var packaged = plan.OpenImage(image);
-                await storage.WritePartitionAsync(target.Name, packaged, length, confirmation,
-                    cancellationToken, new ReportingProgress(this, image.Name, length)).ConfigureAwait(false);
-            }
+            Report(new UnisocFlashProgress(UnisocFlashPhase.Flash, image.Name, 0, length));
+            await storage.WritePartitionAsync(target.Name, source, length, confirmation,
+                cancellationToken, new ReportingProgress(this, image.Name, length)).ConfigureAwait(false);
 
             Report(new UnisocFlashProgress(UnisocFlashPhase.Flash, image.Name, length, length));
         }

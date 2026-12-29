@@ -6,11 +6,12 @@ namespace UotanStudio.Comm.Protocols.Sunxi;
 /// </summary>
 public enum SunxiFlashMode
 {
-    /// <summary>Write the package without erasing and keep every partition. <para>不擦除写入整包，保留所有分区。</para></summary>
+    /// <summary>Write only named targets, without an erase request, an MBR write or automatic boot updates.
+    /// <para>只写入点名的目标，不发送擦除请求、不写 MBR，也不自动更新引导镜像。</para></summary>
     Partition,
 
-    /// <summary>Erase nothing and skip the user data partitions the vendor list marks as user storage.
-    /// <para>不擦除，并跳过厂商清单标记为用户存储的数据分区。</para></summary>
+    /// <summary>Preserve the MBR and skip user storage partitions while still updating matching boot images.
+    /// <para>保留 MBR，跳过用户存储分区，仍更新与设备匹配的引导镜像。</para></summary>
     KeepData,
 
     /// <summary>Erase the selected partitions before writing. <para>写入前擦除所选分区。</para></summary>
@@ -40,16 +41,18 @@ public sealed class SunxiFlashOptions
     /// <summary>Gets or sets the erase and partition scope of the run. <para>获取或设置本次运行的擦除与分区范围。</para></summary>
     public SunxiFlashMode Mode { get; set; } = SunxiFlashMode.FullErase;
 
-    /// <summary>Gets or sets the partition names a <see cref="SunxiFlashMode.Partition"/> run writes; an empty
-    /// list writes every partition. <para>获取或设置 <see cref="SunxiFlashMode.Partition"/> 运行写入的分区名；
-    /// 空列表表示写入全部分区。</para></summary>
+    /// <summary>Gets or sets the nonempty list of target names for <see cref="SunxiFlashMode.Partition"/>.
+    /// Names match <see cref="SunxiFlashStep.Name"/> case-insensitively. A boot image requires its own file name
+    /// and must match the device. The MBR cannot be selected. Other modes ignore this list.
+    /// <para>获取或设置 <see cref="SunxiFlashMode.Partition"/> 模式的非空目标列表。按
+    /// <see cref="SunxiFlashStep.Name"/> 忽略大小写匹配；引导镜像必须单独指定文件名且与设备匹配。
+    /// MBR 不可选，其他模式忽略此列表。</para></summary>
     public IReadOnlyList<string> Partitions { get; set; } = [];
 
-    /// <summary>Gets or sets whether the run verifies each download against the service-reported CRC. The
-    /// verification fails a partition or table write only when the device reports a valid flag with a mismatch;
-    /// boot images and the erase flag are reported as warnings because not every medium answers them.
-    /// <para>获取或设置是否用服务上报的 CRC 校验每次下载。只有设备给出有效标志且两侧不一致时才判定分区或表写入
-    /// 失败；引导镜像与擦除标志按警告上报，因为并非所有介质都会应答。</para></summary>
+    /// <summary>Gets or sets whether to compare service-reported partition checksums when available.
+    /// Erase and MBR status must be confirmed regardless of this option. Unconfirmed boot writes raise warnings.
+    /// <para>获取或设置是否在服务提供可比较的分区校验值时进行比对。无论此选项如何，擦除与 MBR 写入都必须
+    /// 得到确认。未获确认的引导镜像写入按警告上报。</para></summary>
     public bool VerifyAfter { get; set; } = true;
 
     /// <summary>Gets or sets the mode the service switches to after the last transfer; it is sent as the
@@ -57,22 +60,22 @@ public sealed class SunxiFlashOptions
     /// <para>获取或设置最后一次传输之后服务切换到的模式；它作为工具模式命令的后续模式发送，工具本身保持正常模式。</para></summary>
     public SunxiToolMode CompletionMode { get; set; } = SunxiToolMode.Reboot;
 
-    /// <summary>Erase flag implied by <see cref="Mode"/>. <para>由 <see cref="Mode"/> 隐含的擦除标志。</para></summary>
-    internal SunxiEraseFlag EraseFlag => Mode switch
+    /// <summary>Erase flag for the selected mode, or no request for an explicit target list.
+    /// <para>所选模式对应的擦除标志；显式指定目标时不发送擦除请求。</para></summary>
+    internal static SunxiEraseFlag? GetEraseFlag(SunxiFlashMode mode) => mode switch
     {
         SunxiFlashMode.FullErase => SunxiEraseFlag.Full,
         SunxiFlashMode.PartitionErase => SunxiEraseFlag.PartitionErase,
         SunxiFlashMode.KeepData => SunxiEraseFlag.KeepData,
-        _ => SunxiEraseFlag.Partition
+        _ => null
     };
 
     /// <summary>
     /// Validates the options before any device I/O; a rejected run never touches the wire.
     /// <para>在任何设备 I/O 之前校验选项；被拒绝的运行绝不触线。</para>
     /// </summary>
-    /// <exception cref="InvalidOperationException">The confirmation phrase is missing or wrong, the mode is not
-    /// defined, or the completion mode is not a defined tool mode. <para>确认短语缺失或错误、模式未定义，或完成
-    /// 模式不是已定义的工具模式。</para></exception>
+    /// <exception cref="InvalidOperationException">Confirmation, mode, target list or completion mode is invalid.
+    /// <para>确认短语、模式、目标列表或完成模式无效。</para></exception>
     internal void Validate()
     {
         if (!string.Equals(FlashConfirmation, RequiredConfirmation, StringComparison.Ordinal))
@@ -84,6 +87,12 @@ public sealed class SunxiFlashOptions
         if (!Enum.IsDefined(Mode))
         {
             throw new InvalidOperationException($"Mode {Mode} is not a defined flash mode.");
+        }
+
+        if (Mode == SunxiFlashMode.Partition
+            && (Partitions is not { Count: > 0 } || Partitions.Any(string.IsNullOrWhiteSpace)))
+        {
+            throw new InvalidOperationException("Partition mode requires an explicit list of named targets.");
         }
 
         if (!Enum.IsDefined(CompletionMode))

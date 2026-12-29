@@ -7,7 +7,7 @@ namespace UotanStudio.Comm.Protocols.Edl.FlashBundle;
 /// </summary>
 public sealed class FlashBundleOptions
 {
-    /// <summary>Captures operation policy before callbacks or asynchronous device work.</summary>
+    /// <summary>Captures operation policy before callbacks or asynchronous device work. <para>在回调或异步设备操作前保存操作策略快照。</para></summary>
     internal FlashBundleOptions Snapshot()
     {
         var snapshot = (FlashBundleOptions)MemberwiseClone();
@@ -29,8 +29,8 @@ public sealed class FlashBundleOptions
     /// Gets or sets the optional patch XML file path (e.g. patch0.xml).
     /// <para>获取或设置可选的 patch XML 文件路径（如 patch0.xml）。</para>
     /// </summary>
-    /// <value>The patch XML path, or <see langword="null"/> to parse no patches; a non-empty path must exist on disk.
-    /// <para>patch XML 路径；为 <see langword="null"/> 时不解析补丁；非空路径必须存在于磁盘。</para></value>
+    /// <value>Existing XML path or <see langword="null"/>. Only exact <c>DISK</c> targets are sent to the device.
+    /// <para>已存在的 XML 路径或 <see langword="null"/>。只向设备发送目标严格为 <c>DISK</c> 的补丁。</para></value>
     public string? PatchPath { get; set; }
 
     /// <summary>
@@ -103,6 +103,12 @@ public sealed class FlashBundleOptions
     /// <value>True to skip source resolution, validation and execution of every program and erase entry, including counting them as skipped.
     /// <para>为 true 时跳过全部 program 与 erase 条目的源解析、校验与执行，并将其计为已跳过。</para></value>
     public bool SkipProgram { get; set; }
+
+    /// <summary>Enables the vendor convention that an empty program filename requests an erase.
+    /// <para>启用将空文件名 program 视作擦除请求的厂商约定。</para></summary>
+    /// <value>False by default. Only positive-length placeholders become erases; explicit erase tags are unaffected.
+    /// <para>默认关闭。仅正长度的占位项会转为擦除，显式 erase 标签不受影响。</para></value>
+    public bool EraseEmptyPrograms { get; set; }
 
     /// <summary>
     /// Gets or sets whether patch entries are skipped entirely.

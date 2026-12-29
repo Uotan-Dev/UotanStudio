@@ -22,8 +22,8 @@ public enum FlashBundlePhase
     Programming,
 
     /// <summary>
-    /// Erasing rawprogram regions that carry no filename.
-    /// <para>擦除 rawprogram 中无文件名的区域。</para>
+    /// Erasing explicit regions or opted-in vendor placeholders.
+    /// <para>擦除显式指定的范围或已选择兼容处理的厂商占位项。</para>
     /// </summary>
     Erasing,
 
@@ -221,6 +221,8 @@ public sealed partial class FlashBundleOrchestrator(EdlSession session)
             var filteredWipes = input.Wipes;
             var ufsProvision = input.Ufs;
             var sources = input.Sources;
+            result.ProgramEntriesSkipped = input.SkippedPrograms;
+            result.PatchEntriesSkipped = input.SkippedPatches;
             if (input.AbsentPrograms is { Count: > 0 } absentPrograms)
             {
                 result.ProgramEntriesAbsent = absentPrograms.Count;
@@ -232,8 +234,15 @@ public sealed partial class FlashBundleOrchestrator(EdlSession session)
 
             var hasSectorCommands = (!options.SkipProgram && filteredPrograms.Count > 0)
                 || filteredPatches is { Count: > 0 };
+            var requiresNand = !options.SkipProgram && filteredPrograms.Any(entry => entry.UsesImplicitNandPartition);
+            var configuration = RequireFirehose().Configuration;
+            if (requiresNand && (configuration.StoragePolicy?.StorageType ?? configuration.StorageType) != FirehoseStorageType.Nand)
+            {
+                throw new InvalidDataException("Only NAND erase may omit physical_partition_number.");
+            }
+
             var preflightSectorSize = FlashBundlePreflight.SelectSectorSize(filteredPrograms, filteredPatches,
-                options, RequireFirehose().Configuration.SectorSize);
+                options, configuration.SectorSize);
             List<EdlPhysicalRange>? storageRanges = null;
             if (preflightSectorSize > 0)
             {
@@ -250,8 +259,8 @@ public sealed partial class FlashBundleOrchestrator(EdlSession session)
                 }
 
                 RecordWipePreviews(filteredWipes, options, result, geometries: null);
-                result.ProgramEntriesSkipped = filteredPrograms.Count;
-                result.PatchEntriesSkipped = filteredPatches?.Count ?? 0;
+                result.ProgramEntriesSkipped += filteredPrograms.Count;
+                result.PatchEntriesSkipped += filteredPatches?.Count ?? 0;
                 result.IsSuccess = true;
                 RaiseProgress(progress, FlashBundlePhase.Completed, "Offline bundle inspection completed.", 1, 1);
                 return result;
@@ -288,6 +297,11 @@ public sealed partial class FlashBundleOrchestrator(EdlSession session)
 
             RaiseProgress(progress, FlashBundlePhase.Parsing, "Initializing EDL session... 初始化 EDL 会话...", 0, 0);
             await _session.InitializeOwnedAsync(null, cancellationToken).ConfigureAwait(false);
+            if (requiresNand && firehose.Configuration.StorageType != FirehoseStorageType.Nand)
+            {
+                throw new InvalidDataException("An erase without physical_partition_number requires negotiated NAND storage.");
+            }
+
             if (options.Slot.HasValue)
             {
                 firehose.Configuration.Slot = options.Slot.Value;
@@ -325,8 +339,8 @@ public sealed partial class FlashBundleOrchestrator(EdlSession session)
             {
                 RecordWipePreviews(filteredWipes, options, result, await CollectWipeGeometriesAsync(
                     firehose, filteredWipes, result, cancellationToken).ConfigureAwait(false));
-                result.ProgramEntriesSkipped = filteredPrograms.Count;
-                result.PatchEntriesSkipped = filteredPatches?.Count ?? 0;
+                result.ProgramEntriesSkipped += filteredPrograms.Count;
+                result.PatchEntriesSkipped += filteredPatches?.Count ?? 0;
                 result.IsSuccess = true;
                 return result;
             }

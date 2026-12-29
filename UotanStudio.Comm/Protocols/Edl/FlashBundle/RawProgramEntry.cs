@@ -1,11 +1,19 @@
 namespace UotanStudio.Comm.Protocols.Edl.FlashBundle;
 
 /// <summary>
-/// Represents a single program entry parsed from a rawprogram XML file.
-/// <para>表示从 rawprogram XML 文件解析的单个 program 条目。</para>
+/// Represents a program or erase entry parsed from rawprogram XML.
+/// <para>表示从 rawprogram XML 解析的 program 或 erase 条目。</para>
 /// </summary>
 public sealed class RawProgramEntry
 {
+    /// <summary>Gets whether this is an erase operation rather than an image or placeholder.
+    /// <para>获取此条目是否为擦除操作，而非镜像或占位项。</para></summary>
+    /// <value>Only an explicit <c>erase</c> element sets this during parsing.
+    /// <para>解析时只有显式 <c>erase</c> 元素会设置此标志。</para></value>
+    public bool IsErase { get; internal set; }
+
+    internal bool UsesImplicitNandPartition { get; init; }
+
     /// <summary>
     /// Gets or sets the sector size in bytes for this program entry.
     /// <para>获取或设置此 program 条目的扇区大小（字节）。</para>
@@ -26,24 +34,24 @@ public sealed class RawProgramEntry
     /// Gets or sets the filename of the image to program.
     /// <para>获取或设置待编程镜像的文件名。</para>
     /// </summary>
-    /// <value>Value of the filename attribute; empty marks the entry as an erase request. A non-empty name is resolved against the bundle image directory into <see cref="SourceFile"/>.
-    /// <para>filename 属性的值；为空表示该条目是擦除请求。非空文件名会按本包镜像目录解析并写入 <see cref="SourceFile"/>。</para></value>
+    /// <value>An empty program filename is a placeholder unless <see cref="FlashBundleOptions.EraseEmptyPrograms"/> is enabled.
+    /// <para>program 的文件名为空表示占位项，除非启用了 <see cref="FlashBundleOptions.EraseEmptyPrograms"/>。</para></value>
     public string Filename { get; set; } = string.Empty;
 
     /// <summary>
     /// Gets or sets the physical partition number on the target storage.
     /// <para>获取或设置目标存储的物理分区编号。</para>
     /// </summary>
-    /// <value>Value of physical_partition_number (the LUN on UFS), defaulting to 0; must be non-negative.
-    /// <para>physical_partition_number 的值（UFS 上即 LUN），默认为 0；必须非负。</para></value>
+    /// <value>Non-negative physical_partition_number (LUN on UFS); required for program, optional for NAND erase.
+    /// <para>非负的 physical_partition_number（UFS 的 LUN）；program 必填，NAND 擦除可省略。</para></value>
     public int PhysicalPartitionNumber { get; set; }
 
     /// <summary>
     /// Gets or sets the start sector address, which can be numeric or a label string.
     /// <para>获取或设置起始扇区地址，可以是数字或标签字符串。</para>
     /// </summary>
-    /// <value>The raw start_sector string, default "0"; it is later parsed as decimal, <c>0x</c>-prefixed hex, or a <c>NUM_DISK_SECTORS-</c> relative form with an optional trailing dot.
-    /// <para>原始 start_sector 字符串，默认 "0"；后续按十进制、<c>0x</c> 前缀十六进制或可带结尾句点的 <c>NUM_DISK_SECTORS-</c> 相对形式解析。</para></value>
+    /// <value>Required XML address: decimal, <c>0x</c>-prefixed hex, or a <c>NUM_DISK_SECTORS-</c> relative form with an optional trailing dot.
+    /// <para>XML 必填地址：十进制、<c>0x</c> 前缀十六进制或可带结尾句点的 <c>NUM_DISK_SECTORS-</c> 相对形式。</para></value>
     public string StartSector { get; set; } = "0";
 
     /// <summary>
@@ -107,8 +115,8 @@ public sealed class RawProgramEntry
     /// firmware directory during parsing).
     /// <para>获取或设置磁盘上源镜像文件的完整路径（解析时按固件目录解析）。</para>
     /// </summary>
-    /// <value>Resolved absolute path of <see cref="Filename"/> against the firmware or image directory; empty for erase-only entries, and programming fails when it stays empty.
-    /// <para><see cref="Filename"/> 按固件/镜像目录解析出的绝对路径；纯擦除条目为空，仍为空时编程会失败。</para></value>
+    /// <value>Resolved image path; empty for erase operations and placeholders.
+    /// <para>解析后的镜像路径；擦除操作和占位项为空。</para></value>
     public string SourceFile { get; set; } = string.Empty;
 
     /// <summary>

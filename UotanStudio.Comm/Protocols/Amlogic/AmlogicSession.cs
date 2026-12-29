@@ -2,32 +2,12 @@ using System.Buffers.Binary;
 
 namespace UotanStudio.Comm.Protocols.Amlogic;
 
-/// <summary>
-/// One Amlogic WorldCup wire session: identify, raw memory load, jump, textual commands, the v2 media channel and
-/// the AMLC boot-ROM handshake. Every request passes the stage guard first, reads are bounded, and every exchange
-/// is cancellable.
-/// <para>一个 Amlogic WorldCup 线路会话：身份识别、裸内存加载、跳转、文本命令、v2 媒体通道与 AMLC boot ROM 握手。
-/// 每次请求先经阶段守卫，读取有上限，每次交互都可取消。</para>
-/// </summary>
-/// <remarks>
-/// The device answers are untrusted input: lengths are checked against the buffers that were handed out, text
-/// replies are NUL-trimmed before they are compared, and a reply the protocol cannot explain faults the session.
-/// A call is never concurrent with another call on the same session; the controller serialises commands per device.
-/// <para>设备应答按不可信输入处理：长度按已交出的缓冲区校验，文本应答在比较前按 NUL 截断，协议无法解释的应答会使会话失效。
-/// 同一会话上的调用绝不并发；控制器按设备串行化命令。</para>
-/// </remarks>
 internal sealed class AmlogicSession
 {
-    /// <summary>Largest raw-memory read this client requests in one call, so a caller cannot ask for an unbounded block.
-    /// <para>本客户端单次请求的最大裸内存读取量，使调用方无法请求无界数据块。</para></summary>
     private const int MaximumReadBytes = 4096;
 
-    /// <summary>Largest FIP the AMLC handshake accepts; a typical FIP is below 1 MiB.
-    /// <para>AMLC 握手接受的最大 FIP；典型 FIP 小于 1 MiB。</para></summary>
     private const long MaximumFipBytes = 16 * 1024 * 1024;
 
-    /// <summary>Handshake commands one AMLC session may answer before it is reported as looping.
-    /// <para>一次 AMLC 会话在上报为循环前允许应答的握手命令数。</para></summary>
     private const int MaximumHandshakeCommands = 64;
 
     private readonly IAmlogicTransport _transport;
@@ -73,10 +53,10 @@ internal sealed class AmlogicSession
     /// <summary>
     /// Streams a boot image into RAM with <c>WR_LARGE_MEM</c>. The payload is split into pieces of at most 64 KiB; each
     /// piece gets one control transfer with a 16-byte header carrying the piece address, size and 16-bit
-    /// one's-complement checksum, followed by 4 KiB bulk blocks that add up to the piece. The vendor tool issues
+    /// one's-complement checksum, followed by 4 KiB bulk blocks that add up to the piece. The session sends
     /// every piece on the same open handle with that header layout.
     /// <para>用 <c>WR_LARGE_MEM</c> 把引导镜像流入 RAM。负载按不超过 64 KiB 的片段切分；每个片段发一次控制传输，
-    /// 16 字节头携带片段地址、大小与 16 位一补数校验和，随后是该片段合计的 4 KiB 批量块。厂商工具在同一句柄上以该头部
+    /// 16 字节头携带片段地址、大小与 16 位一补数校验和，随后是该片段合计的 4 KiB 批量块。会话在同一句柄上以该头部
     /// 布局发送每个片段。</para>
     /// </summary>
     /// <param name="address">Destination address in device memory. <para>设备内存中的目标地址。</para></param>
@@ -136,13 +116,14 @@ internal sealed class AmlogicSession
     /// </summary>
     /// <param name="source">Readable stream positioned at the first payload byte. <para>定位在负载首字节的可读流。</para></param>
     /// <param name="length">Payload byte count to transfer. <para>要传输的负载字节数。</para></param>
+    /// <param name="sequencePolicy">Sequence increment after an acknowledged chunk. <para>分块确认后的序号增量。</para></param>
     /// <param name="progress">Optional cumulative byte progress. <para>可选的累计字节进度。</para></param>
     /// <param name="cancellationToken">Cancels between chunks and during busy polling. <para>在分块之间与忙轮询期间取消。</para></param>
     /// <returns>A task that completes when the device acknowledged the last chunk. <para>设备确认最后一块后完成的任务。</para></returns>
     /// <exception cref="AmlogicProtocolException">A chunk was not acknowledged after the retry budget, or the stage
     /// does not carry a media channel. <para>分块在重试预算后仍未获确认，或该阶段不提供媒体通道。</para></exception>
-    public async Task MediaWriteAsync(Stream source, long length, IProgress<long>? progress,
-        CancellationToken cancellationToken)
+    public async Task MediaWriteAsync(Stream source, long length, AmlogicMediaSequencePolicy sequencePolicy,
+        IProgress<long>? progress, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(source);
         ArgumentOutOfRangeException.ThrowIfNegative(length);
@@ -160,7 +141,7 @@ internal sealed class AmlogicSession
             await WriteMediaChunkAsync(packet, buffer.AsMemory(0, chunk), checksum, sequence, cancellationToken)
                 .ConfigureAwait(false);
             completed += chunk;
-            sequence = checked(sequence + AmlogicConstants.MediaSequenceStep);
+            sequence = checked(sequence + (uint)sequencePolicy);
             progress?.Report(completed);
         }
     }

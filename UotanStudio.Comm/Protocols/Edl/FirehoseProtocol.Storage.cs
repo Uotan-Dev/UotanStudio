@@ -1,4 +1,4 @@
-﻿using UotanStudio.Comm.Transports.Abstractions;
+using UotanStudio.Comm.Transports.Abstractions;
 
 namespace UotanStudio.Comm.Protocols.Edl;
 
@@ -301,7 +301,7 @@ public sealed partial class FirehoseProtocol
         return await GetStorageGeometryOwnedAsync(physicalPartitionNumber, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>Queries geometry while the caller holds the operation lease.</summary>
+    /// <summary>Queries geometry while the caller holds the operation lease. <para>在调用方持有操作租约时查询存储几何信息。</para></summary>
     internal async Task<FirehoseStorageGeometry> GetStorageGeometryOwnedAsync(int physicalPartitionNumber,
         CancellationToken cancellationToken)
     {

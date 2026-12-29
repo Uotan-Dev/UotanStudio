@@ -3,12 +3,22 @@ using System.Xml.Linq;
 
 namespace UotanStudio.Comm.Protocols.Edl.FlashBundle;
 
-/// <summary>Reads bounded, flat XML manifests without resolving external resources.</summary>
 internal static class FlashBundleXml
 {
     private const int MaximumCharacters = 4 * 1024 * 1024;
     private const int MaximumEntries = 16384;
     private const int MaximumAttributes = 128;
+
+    internal static XAttribute RequireAttribute(XElement element, string name)
+    {
+        var attribute = element.Attribute(name);
+        if (attribute is null || string.IsNullOrWhiteSpace(attribute.Value))
+        {
+            throw new EdlException(EdlErrorCode.XmlParseError, $"The {element.Name.LocalName} element requires {name}.");
+        }
+
+        return attribute;
+    }
 
     internal static XDocument Load(string path)
     {

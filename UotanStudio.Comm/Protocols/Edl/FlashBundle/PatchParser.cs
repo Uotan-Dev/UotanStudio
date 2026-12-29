@@ -2,10 +2,6 @@ using System.Xml.Linq;
 
 namespace UotanStudio.Comm.Protocols.Edl.FlashBundle;
 
-/// <summary>
-/// Parses patch XML files containing patch entries for EDL flashing.
-/// <para>解析包含 EDL 刷写 patch 条目的 patch XML 文件。</para>
-/// </summary>
 internal static class PatchParser
 {
     /// <summary>
@@ -116,13 +112,21 @@ internal static class PatchParser
         var entries = new List<PatchEntry>();
         foreach (var element in root.Elements("patch"))
         {
+            var filename = FlashBundleXml.RequireAttribute(element, "filename").Value;
+            if (filename == "DISK")
+            {
+                FlashBundleXml.RequireAttribute(element, "physical_partition_number");
+                FlashBundleXml.RequireAttribute(element, "start_sector");
+                FlashBundleXml.RequireAttribute(element, "byte_offset");
+            }
+
             var slotAttr = element.Attribute("slot");
             var entry = new PatchEntry
             {
                 SectorSizeInBytes = (long?)element.Attribute("SECTOR_SIZE_IN_BYTES") ?? 0,
-                Filename = (string?)element.Attribute("filename") ?? string.Empty,
+                Filename = filename,
                 PhysicalPartitionNumber = (int?)element.Attribute("physical_partition_number") ?? 0,
-                StartSector = (string?)element.Attribute("start_sector") ?? "0",
+                StartSector = (string?)element.Attribute("start_sector") ?? string.Empty,
                 ByteOffset = (long?)element.Attribute("byte_offset") ?? 0,
                 Value = (string?)element.Attribute("value") ?? string.Empty,
                 SizeInBytes = (long?)element.Attribute("size_in_bytes") ?? 0,

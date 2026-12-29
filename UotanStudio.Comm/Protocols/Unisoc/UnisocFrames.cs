@@ -7,14 +7,6 @@ using UotanStudio.Hash.Sums;
 
 namespace UotanStudio.Comm.Protocols.Unisoc;
 
-/// <summary>
-/// Byte-exact builders and parsers of the BSL HDLC frames: <c>[7E][type BE16][len BE16][payload][checksum BE16][7E]</c>,
-/// the escape transcoding (<c>7E→7D 5E</c>, <c>7D→7D 5D</c>), the baud probe of repeated header bytes, and the
-/// per-stage checksum algorithms (CRC-16/XMODEM on the Boot ROM, the additive ones-complement checksum on FDL1/FDL2).
-/// <para>BSL HDLC 帧的逐字节构造与解析：<c>[7E][类型 BE16][长度 BE16][负载][校验 BE16][7E]</c>、
-/// 转义变换（<c>7E→7D 5E</c>、<c>7D→7D 5D</c>）、重复帧头字节组成的波特率探测，以及分阶段校验算法
-/// （Boot ROM 用 CRC-16/XMODEM，FDL1/FDL2 用加性一补数校验和）。</para>
-/// </summary>
 internal static class UnisocFrames
 {
     /// <summary>
@@ -43,12 +35,14 @@ internal static class UnisocFrames
     /// <param name="kind">Checksum algorithm of the current stage. <para>当前阶段的校验算法。</para></param>
     /// <param name="transcode">Whether the payload is escape-transcoded on the wire.
     /// <para>负载在线上是否做转义变换。</para></param>
+    /// <param name="useLegacyCommandSum">Use the reply checksum rule for Sum commands.
+    /// <para>对 Sum 命令采用应答校验规则。</para></param>
     /// <returns>The complete encoded frame including both delimiters.
     /// <para>包含两个定界符的完整编码帧。</para></returns>
     /// <exception cref="ArgumentOutOfRangeException">The payload exceeds the 16-bit length field.
     /// <para>负载超出 16 位长度字段。</para></exception>
     public static byte[] EncodeCommand(UnisocCommand command, ReadOnlySpan<byte> payload, UnisocChecksumKind kind,
-        bool transcode)
+        bool transcode, bool useLegacyCommandSum = false)
     {
         if (payload.Length > UnisocConstants.MaximumPayload)
         {
@@ -60,9 +54,10 @@ internal static class UnisocFrames
         BinaryPrimitives.WriteUInt16BigEndian(raw, (ushort)command);
         BinaryPrimitives.WriteUInt16BigEndian(raw.AsSpan(2), (ushort)payload.Length);
         payload.CopyTo(raw.AsSpan(4));
+        var region = raw.AsSpan(0, 4 + payload.Length);
         var checksum = kind == UnisocChecksumKind.Crc16
-            ? Crc16Xmodem.Compute(raw.AsSpan(0, 4 + payload.Length))
-            : SprdChecksum16.Compute(raw.AsSpan(0, 4 + payload.Length));
+            ? Crc16Xmodem.Compute(region)
+            : useLegacyCommandSum ? SprdChecksum16.Compute(region) : SprdChecksum16.ComputeCommand(region);
         BinaryPrimitives.WriteUInt16BigEndian(raw.AsSpan(4 + payload.Length), checksum);
 
         var frame = new byte[2 * (4 + payload.Length + 2) + 2];
@@ -110,21 +105,12 @@ internal static class UnisocFrames
     }
 }
 
-/// <summary>
-/// One decoded BSL frame. <para>一条解码后的 BSL 帧。</para>
-/// </summary>
-/// <param name="Type">Frame type number (command or reply). <para>帧类型号（命令或应答）。</para></param>
-/// <param name="Payload">The payload bytes. <para>负载字节。</para></param>
 internal readonly record struct UnisocFrame(ushort Type, byte[] Payload)
 {
     /// <summary>Gets the payload length. <para>获取负载长度。</para></summary>
     public int PayloadLength => Payload.Length;
 }
 
-/// <summary>
-/// Outcome of one parse attempt over the buffered bytes.
-/// <para>对缓冲字节一次解析尝试的结果。</para>
-/// </summary>
 internal enum UnisocParseStatus
 {
     /// <summary>A complete frame was parsed. <para>解析出一条完整帧。</para></summary>
@@ -138,13 +124,6 @@ internal enum UnisocParseStatus
     Malformed = 2,
 }
 
-/// <summary>
-/// Streaming HDLC frame parser: bytes are appended as they arrive from the transport and complete frames are
-/// extracted one at a time. Bytes before the first delimiter are skipped, the declared length bounds every frame,
-/// and checksum verification uses the caller's per-stage algorithm.
-/// <para>流式 HDLC 帧解析器：字节随传输到达即追加，完整帧逐条取出。首个定界符之前的字节会被跳过，声明的长度
-/// 约束每条帧，校验验证使用调用方给定的分阶段算法。</para>
-/// </summary>
 internal sealed class UnisocFrameParser
 {
     private readonly byte[] _raw = new byte[UnisocConstants.MaximumPayload + 6];
@@ -349,12 +328,6 @@ internal sealed class UnisocFrameParser
     }
 }
 
-/// <summary>
-/// Minimal byte surface the Unisoc sessions need, so the protocol is testable without a device. The session owns
-/// the transport and disposes it on fault, so adapters must dispose the underlying port or USB session.
-/// <para>紫光展锐会话所需的最小字节面，使协议无需设备即可测试。会话持有传输并在失效时释放它，因此适配器必须
-/// 释放底层串口或 USB 会话。</para>
-/// </summary>
 internal interface IUnisocTransport : IDisposable
 {
     /// <summary>Writes one complete buffer. <para>写入一个完整缓冲区。</para></summary>
@@ -395,11 +368,6 @@ internal interface IUnisocTransport : IDisposable
     void SetBaudRate(int baudRate) { }
 }
 
-/// <summary>
-/// Adapter that runs the Unisoc sessions over an opened serial port, the transport the vendor download
-/// drivers (SPRD U2S Diag, usbser) expose.
-/// <para>把紫光展锐会话跑在已打开串口之上的适配器；厂商下载驱动（SPRD U2S Diag、usbser）暴露的就是该形态。</para>
-/// </summary>
 internal sealed class UnisocSerialTransport(SerialTransport serial) : IUnisocTransport
 {
     public bool CanSetBaudRate => true;
@@ -460,13 +428,6 @@ internal sealed class UnisocSerialTransport(SerialTransport serial) : IUnisocTra
     public void Dispose() => serial.Dispose();
 }
 
-/// <summary>
-/// Adapter that runs the Unisoc sessions over an opened USB device session. This adapter has no endpoint descriptor
-/// access, so it does not emit zero-length packets and the USB path stays an explicit opt-in until that behavior
-/// is verified on hardware.
-/// <para>把紫光展锐会话跑在已打开 USB 设备会话之上的适配器。本适配器拿不到端点描述符，因此不发零长度包，
-/// USB 路径在该行为于真机验证前保持显式 opt-in。</para>
-/// </summary>
 internal sealed class UnisocUsbTransport(IUsbDeviceSession session) : IUnisocTransport
 {
     /// <summary>Sends the CDC-class download-mode control (<c>0x21/0x22</c>, value <c>0x601</c>) before every

@@ -3,7 +3,6 @@ using UotanStudio.Firmware.Formats.Sparse;
 
 namespace UotanStudio.Comm.Protocols.Edl.FlashBundle;
 
-/// <summary>Checks all selected source ranges and commands before starting destructive phases.</summary>
 internal static class FlashBundlePreflight
 {
     internal static long SelectSectorSize(IReadOnlyList<RawProgramEntry> programs, IReadOnlyList<PatchEntry>? patches,
@@ -112,7 +111,7 @@ internal static class FlashBundlePreflight
         return ranges;
     }
 
-    /// <summary>Checks device ranges while the caller owns the Firehose operation lease.</summary>
+    /// <summary>Checks device ranges while the caller owns the Firehose operation lease. <para>在调用方持有 Firehose 操作租约时检查设备范围。</para></summary>
     internal static async Task ValidateDeviceRangesOwnedAsync(FirehoseProtocol protocol,
         IReadOnlyList<EdlPhysicalRange> ranges, CancellationToken cancellationToken)
     {
@@ -136,13 +135,10 @@ internal static class FlashBundlePreflight
         ArgumentOutOfRangeException.ThrowIfNegative(entry.FileSectorOffset);
         ArgumentOutOfRangeException.ThrowIfNegative(entry.UnsparseFileSize);
         var address = FirehoseSectorAddress.Parse(entry.StartSector);
-        if (string.IsNullOrEmpty(entry.Filename))
+        if (entry.IsErase)
         {
-            if (entry.NumPartitionSectors > 0)
-            {
-                address.ValidateRange(entry.NumPartitionSectors);
-                _ = checked(entry.NumPartitionSectors * sectorSize);
-            }
+            address.ValidateRange(entry.NumPartitionSectors);
+            _ = checked(entry.NumPartitionSectors * sectorSize);
             return entry.NumPartitionSectors;
         }
 

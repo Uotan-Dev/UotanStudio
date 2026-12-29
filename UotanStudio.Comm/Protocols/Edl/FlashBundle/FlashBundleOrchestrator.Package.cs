@@ -73,7 +73,8 @@ public sealed partial class FlashBundleOrchestrator
                 var input = PrepareBundle(options[i], null, cancellationToken, remainingHandles, remainingEntries);
                 prepared.Add(input);
                 remainingHandles -= input.Sources?.Count ?? 0;
-                remainingEntries -= input.Programs.Count + (input.Patches?.Count ?? 0) + input.Wipes.Count;
+                remainingEntries -= input.Programs.Count + input.SkippedPrograms + (input.Patches?.Count ?? 0)
+                    + input.SkippedPatches + input.Wipes.Count;
                 if (input.Ufs is not null && i != options.Length - 1)
                 {
                     throw new InvalidDataException("Only the final package manifest may provision UFS.");
@@ -162,13 +163,8 @@ public sealed partial class FlashBundleOrchestrator
             {
                 token.ThrowIfCancellationRequested();
                 var lun = program.PhysicalPartitionNumber;
-                if (string.IsNullOrEmpty(program.Filename))
+                if (program.IsErase)
                 {
-                    if (program.NumPartitionSectors <= 0)
-                    {
-                        continue;
-                    }
-
                     var geometry = await GeometryAsync(lun).ConfigureAwait(false);
                     var start = geometry.ResolveRange(program.StartSector, program.NumPartitionSectors);
                     hazards.Add(new(name, FlashBundleItemKind.Erase, geometry, start, program.NumPartitionSectors));
@@ -249,6 +245,25 @@ public sealed partial class FlashBundleOrchestrator
         {
             throw new InvalidDataException("The package exceeds the selected manifest entry limit.");
         }
+
+        var skippedPrograms = programs.RemoveAll(entry =>
+        {
+            if (entry.IsErase || entry.Filename.Length != 0)
+            {
+                return false;
+            }
+
+            ArgumentOutOfRangeException.ThrowIfNegative(entry.NumPartitionSectors);
+            if (!options.EraseEmptyPrograms || entry.NumPartitionSectors == 0)
+            {
+                return true;
+            }
+
+            entry.IsErase = true;
+            return false;
+        });
+        var skippedPatches = patches?.RemoveAll(entry => entry.Filename != "DISK") ?? 0;
+
         UfsProvisionPlan? ufs = null;
         if (!options.SkipUfsProvision)
         {
@@ -260,12 +275,13 @@ public sealed partial class FlashBundleOrchestrator
             }
         }
         var sources = options.SkipProgram ? null : FlashBundleSources.Open(programs, cancellationToken, maximumFiles);
-        return new PreparedBundle(programs, patches, ufs, sources, wipes, absentPrograms);
+        return new PreparedBundle(programs, patches, ufs, sources, wipes, skippedPrograms, skippedPatches, absentPrograms);
     }
 
     private sealed record PreparedBundle(List<RawProgramEntry> Programs, List<PatchEntry>? Patches,
         UfsProvisionPlan? Ufs, FlashBundleSources? Sources,
-        List<WipeManifestEntry> Wipes, List<RawProgramEntry>? AbsentPrograms = null) : IDisposable
+        List<WipeManifestEntry> Wipes, int SkippedPrograms, int SkippedPatches,
+        List<RawProgramEntry>? AbsentPrograms = null) : IDisposable
     {
         internal IReadOnlyDictionary<int, FirehoseStorageGeometry>? HazardGeometry { get; set; }
 

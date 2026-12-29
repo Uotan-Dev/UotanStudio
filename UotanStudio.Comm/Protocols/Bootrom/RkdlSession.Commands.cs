@@ -670,10 +670,10 @@ public sealed partial class RkdlSession
     /// the 34 primary sectors, or the storage carries no GPT header at LBA 1.<para>设备拒绝 READ_LBA 事务、
     /// 返回的字节少于 34 个主表扇区，或介质在 LBA 1 处没有 GPT 头。</para></exception>
     /// <remarks>
-    /// Mirrors the vendor rkdeveloptool <c>ppt</c> path (<c>print_gpt</c>): read LBA 0..33 and validate the
+    /// Reads LBA 0..33 and validates the
     /// "EFI PART" signature. Only the primary table is read, so a truncated backup table still yields the
     /// live layout. CRC values are computed with <see cref="RkdlCrc.Crc32"/> and reported instead of enforced.
-    /// <para>与厂商 rkdeveloptool 的 <c>ppt</c> 路径（<c>print_gpt</c>）一致：读取 LBA 0..33 并校验
+    /// <para>读取 LBA 0..33 并校验
     /// "EFI PART" 签名。这里只读主表，因此备份表损坏仍能得到当前布局。CRC 以 <see cref="RkdlCrc.Crc32"/>
     /// 计算并作为结论报告，而不作为强制门。</para>
     /// The geometry must describe the medium that just answered READ_LBA, so it is read uncached:
@@ -706,35 +706,34 @@ public sealed partial class RkdlSession
         var entrySize = BinaryPrimitives.ReadUInt32LittleEndian(master.AsSpan(headerOffset + 84));
         var storedEntriesCrc = BinaryPrimitives.ReadUInt32LittleEndian(master.AsSpan(headerOffset + 88));
 
-        BinaryPrimitives.WriteUInt32LittleEndian(master.AsSpan(headerOffset + 16), 0);
-        var computedHeaderCrc = RkdlCrc.Crc32(master.AsSpan(headerOffset, Math.Clamp((int)headerSize, 0, RkdlConstants.SectorSize)));
-        BinaryPrimitives.WriteUInt32LittleEndian(master.AsSpan(headerOffset + 16), storedHeaderCrc);
-
-        var totalSectors = ReadFlashInfo().SectorCount;
-        var entries = new List<RkdlGptPartition>();
-        var boundedEntrySize = entrySize is >= 16 and <= 512 ? (int)entrySize : 128;
-        var boundedEntryCount = Math.Min(entryCount, 128u);
-        var computedEntriesCrc = storedEntriesCrc;
-        if (entryLba > 0 && entryLba < uint.MaxValue && boundedEntryCount > 0)
+        if (headerSize is < 92 or > RkdlConstants.SectorSize || entryLba is < 2 or > uint.MaxValue
+            || entryCount is 0 or > 128 || entrySize is not (128 or 256 or 512))
         {
-            var arraySectors = (int)Math.Min((boundedEntryCount * (ulong)boundedEntrySize + RkdlConstants.SectorSize - 1) / RkdlConstants.SectorSize + 1,
-                RkdlGpt.PrimarySectors);
-            var entryBytes = new byte[arraySectors * RkdlConstants.SectorSize];
-            using var entryStream = new MemoryStream(entryBytes, writable: true);
-            var entryRead = ReadLBA((long)entryLba, entryStream, entryBytes.Length, null, cancellationToken, RkdlRwMethod.Lba);
-            if (entryRead == entryBytes.Length)
-            {
-                computedEntriesCrc = RkdlCrc.Crc32(entryBytes.AsSpan(0, (int)(boundedEntryCount * (ulong)boundedEntrySize)));
-                for (var i = 0; i < boundedEntryCount; i++)
-                {
-                    var entry = RkdlGptTable.DecodeEntry(entryBytes, i * boundedEntrySize, boundedEntrySize);
-                    if (entry is null)
-                    {
-                        break;
-                    }
+            throw new RkdlException(RkdlError.ReadFailed,
+                $"Unsupported GPT geometry: header {headerSize}, array LBA {entryLba}, {entryCount} entries of {entrySize} bytes.");
+        }
 
-                    entries.Add(entry);
-                }
+        BinaryPrimitives.WriteUInt32LittleEndian(master.AsSpan(headerOffset + 16), 0);
+        var computedHeaderCrc = RkdlCrc.Crc32(master.AsSpan(headerOffset, (int)headerSize));
+        var totalSectors = ReadFlashInfo().SectorCount;
+        var stride = (int)entrySize;
+        var byteCount = (int)entryCount * stride;
+        var sectorCount = (byteCount + RkdlConstants.SectorSize - 1) / RkdlConstants.SectorSize;
+        if ((long)entryLba + sectorCount > totalSectors)
+        {
+            throw new RkdlException(RkdlError.ReadFailed, "The GPT entry array exceeds the device capacity.");
+        }
+
+        ReadOnlySpan<byte> entryBytes = (long)entryLba + sectorCount <= RkdlGpt.PrimarySectors
+            ? master.AsSpan((int)entryLba * RkdlConstants.SectorSize, byteCount)
+            : ReadLbaSectors((long)entryLba, sectorCount, cancellationToken).AsSpan(0, byteCount);
+        var computedEntriesCrc = RkdlCrc.Crc32(entryBytes);
+        var entries = new List<RkdlGptPartition>();
+        for (var i = 0; i < entryCount; i++)
+        {
+            if (RkdlGptTable.DecodeEntry(entryBytes.Slice(i * stride, stride), i) is { } entry)
+            {
+                entries.Add(entry);
             }
         }
 

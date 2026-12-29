@@ -54,6 +54,10 @@ public sealed record UnisocSessionOptions(
     bool AttachExistingFdl2 = false,
     int TransferBaudRate = 0)
 {
+    /// <summary>Use CHK_ORIG instead of CHK_FIXZERO for odd-length Sum commands. Replies always use CHK_ORIG.
+    /// <para>奇数长度 Sum 命令使用 CHK_ORIG 而非 CHK_FIXZERO。应答始终使用 CHK_ORIG。</para></summary>
+    public bool UseLegacyCommandSum { get; init; }
+
     /// <summary>Validates every value; called by the sessions before any transport is touched.
     /// <para>校验每个取值；会话在触碰任何传输之前调用它。</para></summary>
     /// <exception cref="ArgumentOutOfRangeException">A value is outside its documented range.
@@ -75,13 +79,6 @@ public sealed record UnisocSessionOptions(
     }
 }
 
-/// <summary>
-/// Base BSL session: owns the transport seam, the per-stage checksum and transcode state, the deadline-bounded
-/// receive loop and the fault semantics. A faulted session has closed its transport and refuses every further
-/// command; the caller reconnects instead of retrying.
-/// <para>BSL 会话基类：持有传输接缝、分阶段校验与转义状态、有截止时间的接收循环与失效语义。失效会话已关闭
-/// 传输并拒绝一切后续命令；调用方应重新连接而不是重试。</para>
-/// </summary>
 internal class UnisocSession : IDisposable
 {
     private const int ReceiveChunkSize = UnisocConstants.MaximumEncodedFrame;
@@ -193,7 +190,7 @@ internal class UnisocSession : IDisposable
             throw new UnisocProtocolException("The Unisoc session has faulted and must be reopened.");
         }
 
-        var frame = UnisocFrames.EncodeCommand(command, payload.Span, _checksumKind, _transcode);
+        var frame = UnisocFrames.EncodeCommand(command, payload.Span, _checksumKind, _transcode, _options.UseLegacyCommandSum);
         try
         {
             await _transport.WriteAsync(frame, cancellationToken, timeoutMilliseconds).ConfigureAwait(false);
@@ -487,7 +484,7 @@ internal class UnisocSession : IDisposable
             throw new UnisocProtocolException("The Unisoc session has faulted and must be reopened.");
         }
 
-        var frame = UnisocFrames.EncodeCommand(command, payload.Span, _checksumKind, _transcode);
+        var frame = UnisocFrames.EncodeCommand(command, payload.Span, _checksumKind, _transcode, _options.UseLegacyCommandSum);
         try
         {
             await _transport.WriteAsync(frame, cancellationToken, timeoutMilliseconds).ConfigureAwait(false);
