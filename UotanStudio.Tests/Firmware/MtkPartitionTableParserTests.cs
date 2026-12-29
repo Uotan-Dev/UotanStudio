@@ -180,6 +180,33 @@ public class MtkPartitionTableParserTests
     }
 
     [Fact]
+    public async Task ReadAsync_EmptyDiskGuid_AcceptsTheValidTable()
+    {
+        const int blockSize = 512;
+        const ulong blockCount = 4096;
+        var image = BuildCompactGpt(blockSize, blockCount);
+        foreach (var headerLba in new ulong[] { 1, blockCount - 1 })
+        {
+            var header = image.AsSpan((int)(headerLba * (uint)blockSize), blockSize);
+            header.Slice(56, 16).Clear();
+            header[16..20].Clear();
+            BinaryPrimitives.WriteUInt32LittleEndian(header[16..], Crc32Ieee.Compute(header[..92]));
+        }
+
+        var table = await GptReader.ReadAsync(
+            (offset, destination, _) =>
+            {
+                image.AsSpan((int)offset, destination.Length).CopyTo(destination.Span);
+                return ValueTask.CompletedTask;
+            }, blockSize, blockCount, TestContext.Current.CancellationToken);
+
+        Assert.Equal(Guid.Empty, table.DiskId);
+        var partition = Assert.Single(table.Partitions);
+        Assert.Equal("boot", partition.Name);
+        Assert.Equal(34L * blockSize, partition.ByteOffset);
+    }
+
+    [Fact]
     public async Task ReadBackupCopyAsync_CorruptBackupHeader_Rejects()
     {
         const int blockSize = 512;

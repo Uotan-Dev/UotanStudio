@@ -204,7 +204,7 @@ public static partial class GptReader
         var headerEntrySize = BinaryPrimitives.ReadUInt32LittleEndian(span[84..]);
         var arrayCrc = BinaryPrimitives.ReadUInt32LittleEndian(span[88..]);
         ValidateEntryDimensionOverride(partitionEntryCount, partitionEntrySize);
-        if (current != lba || alternate != (lba == 1 ? blockCount - 1 : 1) || diskId == Guid.Empty
+        if (current != lba || alternate != (lba == 1 ? blockCount - 1 : 1)
             || first > last || last >= blockCount - 1
             || (partitionEntryCount is null && headerCount is 0 or > MaximumEntries)
             || (partitionEntrySize is null

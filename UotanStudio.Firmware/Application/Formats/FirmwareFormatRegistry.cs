@@ -78,6 +78,7 @@ public static class FirmwareFormatRegistry
             Register(new global::UotanStudio.Firmware.Formats.Mpk.MpkFormatHandler());
             Register(new global::UotanStudio.Firmware.Formats.Qsb.QsbFormatHandler());
             Register(new global::UotanStudio.Firmware.Formats.Cpb.CpbFormatHandler());
+            Register(new global::UotanStudio.Firmware.Formats.HisiFwpkg.HisiFwpkgFormatHandler());
             Register(new global::UotanStudio.Firmware.Formats.AllwinnerImageWty.AllwinnerImageWtyFormatHandler());
             Register(new global::UotanStudio.Firmware.Formats.Mtk.MtkFormatHandler());
             Register(new global::UotanStudio.Firmware.Formats.Oppo.OppoSplashFormatHandler());
