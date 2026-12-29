@@ -5,7 +5,7 @@
 - Keep shared streams, bounded IO, repack metadata, operation contracts, and bridge contracts here.
 - Do not reference Firmware, FileSystem, WindowsImage, Comm, UI, or native tools.
 - Use the UotanStudio.Core.* namespaces for all shared types.
-- Keep stable error codes in UotanStudio.Diagnostics.
+- Reference only `UotanStudio.Paths`, `UotanStudio.Assets`, `UotanStudio.Diagnostics`, and `UotanStudio.Hash`. Resolve scratch paths through `PathRoots` and keep stable error codes in `UotanStudio.Diagnostics`.
 
 ## Validation
 

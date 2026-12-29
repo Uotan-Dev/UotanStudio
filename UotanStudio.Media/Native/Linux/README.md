@@ -1,17 +1,17 @@
 # Linux VA-API 解码后端
 
-`VaApiVideoDecoder` 经固定 C ABI 的 `libuotan_media_va.so` 调用 libavcodec 的 VA-API
-硬件后端。libavcodec 负责 H.264/HEVC/AV1 码流语法、参考帧、POC、缩放矩阵、加权预测、
+`VaApiVideoDecoder` 经固定 C ABI 的 `libuotan_media_va.so` 调用原生解码库的 VA-API
+硬件后端。原生解码库负责 H.264/HEVC/AV1 码流语法、参考帧、POC、缩放矩阵、加权预测、
 多切片和硬件参数提交；本桥接只负责设备生命周期、输入/输出、硬件格式约束和像素传输，
-不自行实现码流解析或托管的 libva 参数结构。
+不自行实现码流解析或托管的 VA-API 参数结构。
 
 ## 范围与依赖
 
-- Linux 上需要 libavcodec ≥59、libavutil ≥57、libva、对应 GPU 的 VA 驱动、
+- 构建要求 CMake ≥3.20、C11、线程库及 `pkg-config` 模块 `libavcodec>=59`、`libavutil>=57`、`libva`。运行时需要对应动态库、对应 GPU 的 VA 驱动、
   可访问的 DRM render node，以及针对目标系统构建的桥接库。不是系统内置或纯托管实现，
   不依赖额外的媒体框架，也不启动外部命令行解码进程。
 - 托管 Media 项目零 NuGet 依赖、NativeAOT 兼容；原生库 ABI 由编译器和链接器匹配，
-  不在 C# 中复制 AVCodecContext/AVFrame/libva codec 结构的布局。
+  不在 C# 中复制 `AVCodecContext`、`AVFrame` 或 VA-API 编解码结构的布局。
 - 支持驱动实际提供的 **8-bit 4:2:0 H.264、HEVC Main、AV1 Profile 0**。拒绝 10-bit、
   4:2:2/4:4:4 等不符合当前 NV12 输出接口的格式，不宣称 HDR/P010 支持。
 - `get_format` 仅返回 `AV_PIX_FMT_VAAPI`，接收帧再次验证 VAAPI 格式与硬件帧上下文。
@@ -20,7 +20,7 @@
   已开始处理码流后不静默换后端，错误交给调用者重新选择／连接。
 - 省略 `VideoDecoderOptions.VaApiRenderNode` 时遍历 `/dev/dri/renderD*`；指定路径时只用该设备。
   capability probe 不缓存，设备权限或可见性改变后可以重试。
-- 参数配置包可以单独传入；图片输入须为完整 access unit。显示顺序和 PTS 由 libavcodec
+- 参数配置包可以单独传入；图片输入须为完整 access unit。显示顺序和 PTS 由原生解码库
   保留；未知 PTS 为 `long.MinValue`。每次访问单元最多 32 MiB，像素尺寸上限与
   `VideoFrameLimits` 相同。Drain 完成后须 Reset；Reset 清空待输出帧并保留原生参数集。
 - 通过 `av_hwframe_transfer_data` 完成驱动同步与平面读回，再对下载帧精确裁剪并复制到
@@ -48,7 +48,7 @@ dotnet publish UotanStudio.Desktop -c Release -r linux-x64 \
 `UotanVaNativeLibrary` 指定的桥接库随项目引用传递到 Desktop/测试输出与发布目录。
 不指定时从系统动态库搜索路径加载，例如由发行版包安装到正常库目录。
 桥接库动态链接原生音视频库，部署系统必须提供构建时对应 soname 的运行库；用 `ldd`
-核验依赖，不把不同发行版或架构的二进制混用。桥接不依赖 libswscale。
+核验依赖，不把不同发行版或架构的二进制混用。桥接不使用额外的像素缩放库。
 
 原生音视频库默认许可证为 LGPL 2.1+，启用 GPL 等组件会改变其许可条件。桥接不复制其实现代码；发行版打包、重分发运行库时须保留并遵守所选构建的许可和来源要求。仓库不随源码提交原生二进制。
 
@@ -72,9 +72,3 @@ dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj \
 节点显式指向目标卡。缺少硬件、桥接或驱动时按失败处理，不能用跳过凑通过；硬件输出需与软件
 解码结果逐帧比较，而不是只看是否出帧。未在该类主机上实测前，任何「硬件解码通过」的结论
 都不成立。
-
-仓库内的 `dotnet test` 套件只覆盖 NV12 转换；CPU-only 原生桥接口由上述 CTest 覆盖，需单独构建运行；真实 VA 硬件解码路径没有
-可执行的自动化验收用例，需在具备渲染节点的主机上按上述边界单独实测。
-
-Windows 厂商异步 MFT 的 Poll 路径没有异步硬件运行证据；本机 GPU 测试使用可用的
-D3D11 后端。macOS 没有硬件运行环境，本文件不为该平台声明可用性。

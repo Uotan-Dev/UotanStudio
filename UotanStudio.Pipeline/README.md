@@ -1,6 +1,6 @@
 # UotanStudio.Pipeline
 
-工程／解决方案生命周期与交付产出类库，面向 .NET 11，启用 NativeAOT 兼容分析。引用 `UotanStudio.Hash`、`UotanStudio.Compress`、`UotanStudio.Assets`、`UotanStudio.Firmware` 与 `UotanStudio.Net`，不依赖 UI 框架、停靠布局、节点画布引擎、Comm 或桌面全局状态。
+面向 .NET 11 的工程会话、持久化与交付库，直接引用 `UotanStudio.Paths`、`UotanStudio.Assets`、`UotanStudio.Compress`、`UotanStudio.Firmware`、`UotanStudio.Hash` 和 `UotanStudio.Net`，不依赖桌面 UI 或设备通信库。
 
 命名空间按源码分组：`Projects/` 承载工程会话、`.uotan`／`.uotanfw`／`.uotannode` 持久化、方案快照、Scheme 与 VisualPlugins（`UotanStudio.Pipeline.Projects`，含 `.Schemes` 与 `.Interactions`）；`Delivery/` 承载交付计划校验与 Super／Payload／Recovery、DAT/BR、脚本、ZIP 包、校验和与交付工具准备（`UotanStudio.Pipeline.Delivery`）。程序集为 `UotanStudio.Pipeline`，不提供类型转发，调用方直接引用本库。
 
@@ -57,20 +57,20 @@ await session.CloseAsync(cancellationToken: cancellationToken);
 
 ## 边界与操作契约
 
-- `session.State` 返回只读目录快照。`CurrentProjectPath` 从上下文读取，其 `internal` setter 只作为兼容通道；宿主通过生命周期方法变更路径。目录解析完成后才发布字段，失败保留先前状态。
+- `session.State` 返回只读目录快照。`CurrentProjectPath` 从上下文读取，其公开 setter 调用 `SetCompatibilitySolutionPath`；宿主通过生命周期方法变更路径。目录解析完成后才发布字段，失败保留先前状态。
 - `RenameSubProjectAsync` 修改解决方案引用的显示名称，保留物理目录、文件名和编辑器身份；`RemoveSubProjectAsync` 仅移除引用，不删除文件，拒绝移除最后一个子项目。两者经过会话变更确认和互斥门。
 - `ProjectFiles` 提供有界临时文件复制、不覆盖移动及 `_1` 后缀命名策略。桌面镜像导入、容器导入、导出和删除移动复用这些原语；格式检测、确认、界面集合和历史更新仍在桌面。
 - 完整工程包包含顶层 `.uotan` 和同名数据目录。导入只接受不存在的目标目录，在旁边展开并验证后发布；中央目录预检上限 32 MiB、条目上限 100000、名称总量 8 Mi 字符、展开总量 64 GiB，拒绝越界／重复路径和链接。缺失或位于数据根外的子项目不能打包。工程包不携带 `.git`、`.deleted` 和源机器的可执行撤销历史；导入后历史清空。外部文档内容不保证包含在工程包内。
 - `ProjectHistory.RecordAsync`、`UndoAsync`、`RedoAsync` 和 `ReconstructAsyncOperation` 支持可等待动作；成功后才移动历史栈，异常或取消保留原栈。动作执行期间拒绝历史变更；历史对象由宿主的同一同步上下文访问，不提供任意线程并发保证。优先使用会话的撤销／重做入口，以共用项目操作门。同步 API 同样存在，遇到异步条目必须使用异步入口。
-- 本库的服务能力只经桌面 `ProjectOperationsService` 兼容门面暴露，不新增菜单项，也不改变编辑菜单的撤销目标。
+- 独立调用方使用 `ProjectSession`；桌面宿主通过 `ProjectOperationsService` 适配菜单与撤销目标。
 
 ## 交付（Delivery 部分）
 
-- 交付策略与校验保留在本库：桌面视图只采集 `DeliveryPlan`、调用 `Delivery/Build/DeliveryService.cs` 并呈现进度；宿主通过 `UotanStudio/Services/Delivery/` 的小适配器提供界面与密钥关注点，签名私钥经 `IDeliverySigningKeyProvider` 加载。交付不依赖桌面应用、UI 或密钥库。
+- `DeliveryService` 通过 JSON 接收交付计划，提供校验、输出枚举、工具准备和构建。`IDeliverySigningKeyProvider` 提供签名私钥，`IDeliveryTools` 提供工具；校验与输出枚举不需要下载。
 - 源码分组：`Delivery/Models/` 计划、来源、分组与签名契约；`Delivery/Build/` 输出、打包、Payload、Super、Recovery、校验与容量估算；`Delivery/Scripts/` 脚本生成器及其 preflight/text 分部；`Delivery/Tools/` 交付工具准备与清理。
-- 固定版本的 arm64 原生 `update-binary` 回退**不随程序集分发**：程序集里没有这个文件，`AssetCatalog` 也不暴露 delivery 包；需要时经 `UotanStudio.Assets` 的 `AssetSyncService` 从远程资源仓库 `uotan-dev/uotanstudio.assets` 的 `delivery` bundle 在线同步到宿主可写目录后原子落盘，同步失败必须报错而不是静默沿用旧文件。A/B `ota.zip` 含 `payload.bin`、`payload_properties.txt` 与 Android OTA 元数据，没有设备相关的 `update-binary`：TWRP 将其识别为 A/B OTA 并走自带的 update-engine 路径，安装要求 TWRP 构建支持 A/B OTA 且 payload 被目标设备接受；整包 ZIP 签名只有当公钥位于该 TWRP 构建的 `/res/keys` 时才被接受，`META-INF/com/android/otacert` 不为 TWRP 增加信任。
-- 文件名刻意保持短：`UotanStudio.Pipeline.Delivery` 命名空间已提供 `Delivery` 语境。
+- `DeliveryToolService.ResolveUpdaterAsync` 复用工具缓存中的 `update-binary-arm64`；缓存缺失时同步 `delivery` 资源包，校验后原子发布并设置可执行权限。`UOTANSTUDIO_ASSETS_DIR` 指向含 `index.json` 的本地资源目录时使用本地源，否则从远程同步。默认缓存为 `PathRoots.Root` 下的 `delivery-tools`。
+- A/B `ota.zip` 包含 `payload.bin`、`payload_properties.txt` 与 OTA 元数据，不是 Fastboot 刷机包。安装要求设备支持 A/B OTA 并接受 Payload 签名。DAT 包使用原生 Edify 更新器；整包签名信任由目标恢复环境决定。
 
 ## 验证
 
-`UotanStudio.Tests/Projects` 验证独立生命周期、另存为边界、取消、历史格式读取和路径身份；`UotanStudio.Tests/Delivery` 验证交付计划校验、输出与脚本。与桌面兼容测试统一由 `UotanStudio.Tests` 运行；测试使用独立会话和纯数据工作区，不初始化 UI 框架。真实 UI 窗口验证属于宿主人工验证。
+`UotanStudio.Tests/Delivery` 包含交付门面、输出目录和接线测试。工程会话与持久化需单独检查保存、另存为、取消、失败回滚和路径身份。真实窗口、外部工具和设备安装需分别验证。

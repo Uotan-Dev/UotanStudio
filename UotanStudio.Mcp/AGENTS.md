@@ -4,11 +4,11 @@
 
 ## 边界
 
-- 本项目只引用 `UotanStudio.Firmware`、`UotanStudio.Comm`、`UotanStudio.Pipeline`、`UotanStudio.Net` 与 `ModelContextProtocol`；不得引用 UI 框架宿主 `UotanStudio` 或 `UotanStudio.Desktop`。依赖方向是宿主/Desktop 指向本项目。HTTP 下载一律经 `UotanStudio.Net` 的公共 API，不在本项目内自建下载管线。
+- 本项目直接引用 `UotanStudio.Firmware`、`UotanStudio.Comm`、`UotanStudio.Pipeline`、`UotanStudio.Net` 与 MCP 协议 SDK，不引用桌面宿主或 UI。HTTP 下载经 `UotanStudio.Net` 的公共 API。
 - 设备能力只经 `IDeviceManagerGateway`（契约在 `UotanStudio.Comm/Devices/Hosting/`）。本项目不自带设备实现：无桌面宿主时使用 Comm 的 `DeviceSessionGateway`，桌面伴随模式使用宿主 `DesktopDeviceManagerGateway`。两者都只经 Comm 的 `DeviceController` 持有设备，本项目不得自行打开 socket、串口或 USB 句柄。
 - `IBootProtocolGateway` 是公共契约，由真正持有裸设备访问的一侧实现：宿主适配层转发到活动 `DeviceMonitorService` 的 EDL/MTK 会话，Comm 的 `DeviceSessionGateway` 服务无头运行。新增 boot 协议能力时扩展该契约并在这两处实现，不要在本项目复制第二套会话代码。
 - 一次性 shell/属性读取不持有租约：先经 `DeviceController.SettledDevices`/`SettleByKeyAsync`（server 目标经 `SettleLease`）让 Comm 持有设备，再只经 `DeviceController.Commands.ExecuteAsync` 提交指令并取回结果。`RunAdbService` 的 `shell:` 服务因此由捕获结果物化；其它服务与多步事务走租约路径。
-- 启动分发在 `UotanStudio.Desktop/Program.cs`：`--mcp-headless` 走 stdio 并在启动时注册固件格式处理器，`--mcp` 走桌面伴随模式；`McpServerConfig.Parse` 读取 `--mcp-root`（缺省为进程当前目录）与 `--allow-flash`。
+- `McpLauncher` 识别 `--mcp-headless`（注册固件处理器后运行 stdio 服务）与 `--mcp`（桌面伴随模式）。`McpServerConfig.Parse` 读取 `--mcp-root`（默认进程当前目录）与 `--allow-flash`。`McpClientService` 负责客户端连接，`McpCliRunner` 提供命令行调用。
 
 ## 工具契约
 
@@ -20,7 +20,7 @@
 - 结果同时写文本信封、`StructuredContent` 与 `IsError`。负载必须是已在 `McpToolJsonContext` 注册的具体记录类型，经 `ToolJson.Data` 序列化；禁止反射序列化。
 - 大于 32 KiB 的 action 输出通过 `McpArtifactStore` 持久化到沙箱 `.uotanstudio-mcp/artifacts/`，返回 `ArtifactRef`（id/path/size/sha256/preview），不得泄露沙箱外绝对路径。
 - `inputSchema` 不得出现 `cancellationToken`、`progress`、`context`、`sessionId` 等由 SDK 绑定的 ambient 参数；它们只作为委托末参出现。
-- 客户端传入的所有路径必须经 `McpServerHost.Sandbox` 的 `Resolve(mustExist)` 或 `ResolveOutput`；不要直接对客户端字符串调用 `File.*`。沙箱在 Windows 上忽略大小写，根目录自身算包含，兄弟前缀必须拒绝。
+- 客户端路径经 `McpServerHost.Sandbox` 的 `Resolve(mustExist)` 或 `ResolveOutput` 解析。指定根时按规范化路径及分隔符检查边界，Windows 上忽略大小写；根自身允许，兄弟前缀拒绝。`RunCompanionAsync` 的 `sandboxRoot` 为 null 时取命令行配置；显式传入空白或初始化失败时使用 `PathSandbox.Unrestricted` 并关闭刷写，不能假定文件访问仍受根目录限制。
 
 ## 传输与宿主
 
@@ -36,8 +36,8 @@
 - 定向验证：
 
 ```text
-dotnet build UotanStudio.Mcp/UotanStudio.Mcp.csproj --nologo
+dotnet build UotanStudio.Mcp/UotanStudio.Mcp.csproj --nologo -c Debug
 dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build --filter-namespace UotanStudio.Tests.Architecture --minimum-expected-tests 1
 ```
 
-- 工具目录、沙箱、HTTP 暴露与检索都没有自动化门禁；这些区域改动须人工评审。NativeAOT 下 `tools/list` 数量未按当前源码重测，不能写成已验证。
+- 工具目录、路径边界、HTTP 暴露与检索须人工评审。NativeAOT 下的实际 `tools/list` 结果须通过发布产物验证。

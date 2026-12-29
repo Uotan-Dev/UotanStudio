@@ -1,8 +1,8 @@
 # UotanStudio.Assets/Assets
 
-随包二进制资源的索引与帧存放点。四个资源包的帧都在 `frames/<bundle>.zst`，两个完整清单分别是 `manifest.tsv`（文件行）与 `packs.tsv`（包行），全部随版本库保存并由 `UotanStudio.Assets.csproj` 直接内嵌；构建不需要资源仓库检出或构建期重打包。`delivery` 更新器只经 `AssetSyncService` 在线同步，本仓库也没有 `drivers/**` 资源。
+随包二进制资源的索引与帧存放点。四个资源包的帧都在 `frames/<bundle>.zst`，两个完整清单分别是 `manifest.tsv`（文件行）与 `packs.tsv`（包行），全部随版本库保存并由 `UotanStudio.Assets.csproj` 直接内嵌；构建不需要资源仓库检出或构建期重打包。`delivery` 更新器经 `AssetSyncService` 从本地资源目录或远程源同步，本仓库也没有 `drivers/**` 资源。
 
-每个资源包恰好一个 zstd 帧：帧内是存储式 ZIP，外层 zstd level 22 / windowLog 23。逻辑资源名分别是 `assets/<bundle>.zst`、`assets/manifest.tsv` 与 `assets/packs.tsv`。
+每个资源包恰好一个 zstd 帧：帧内是存储式 ZIP，外层 zstd 默认 level 22 / windowLog 25。逻辑资源名分别是 `assets/<bundle>.zst`、`assets/manifest.tsv` 与 `assets/packs.tsv`。
 
 ## bundle 内容与许可索引
 
@@ -17,15 +17,15 @@
 
 - 字体：帧 `frames/fonts/misans.zst` 与 `frames/fonts/jetbrains-mono.zst` 随版本库提交；更换字形前先备齐对应源文件，再重新压缩并刷新两份清单。
 - `firmware/magic`：MagicGen 把负载写成 `firmware/magic/CompiledMagicData.zst`，再解出负载并用 `AssetPack` 打成 `frames/firmware/magic.zst` 随版本库提交。
-- `mirroring`：设备端原生运行时文件；帧 `frames/mirroring.zst` 随版本库提交，运行期同步仍可从资源仓库获取覆盖层或 `delivery`，但那不参与内嵌。
-- 帧由 `AssetPack.CreateFrame` 以 zstd level 22 / windowLog 23 产出。`origin=generated` 的 `firmware/magic` 只重新打包、不重新生成负载。
+- `mirroring`：设备端原生运行时文件；帧 `frames/mirroring.zst` 随版本库提交，运行期同步可从资源仓库获取覆盖层或 `delivery`，但那不参与内嵌。
+- 帧由 `AssetPack.CreateFrame` 以 zstd level 22 / windowLog 25 产出。打包 `firmware/magic` 时使用生成器的输出，`origin` 标记为 `generated`。
 - 不要把 `%TEMP%` 下的物化副本、调试输出或临时产物放回本目录。
 
 ## 两个清单
 
 - `manifest.tsv` —— **文件行**，六列制表符分隔（`bundle`、`path`、解压长度、小写 SHA-256、编码 `zstd`、`origin`），覆盖四个包的全部条目。
 - `packs.tsv` —— **包行**，三列制表符分隔（`bundle`、`zipLength`、`frameSha256`），四个包各一行。`zipLength` 是帧解码后的字节长度（即帧内存储式 ZIP 的大小），`frameSha256` 是 `.zst` 帧文件自身的摘要。
-- 两份清单与四个帧必须同步更新；更新后在仓库外按 `AssetPack` 与 BCL 摘要逐条核对，再审查差异。
+- 两份清单与四个帧必须同步更新；更新后在仓库外按 `AssetPack` 与 `UotanStudio.Hash` 摘要逐条核对，再审查差异。
 - manifest 一行的长度与 SHA-256 必须与包内该条目的字节完全一致，packs 一行的 `zipLength` 与 `frameSha256` 必须与对应 `.zst` 帧一致；运行期由 `AssetStore` 分层校验，不一致直接失败。
 
-资源布局、命名规则与更新流程见上一级 `AGENTS.md`，公共 API 与缓存布局见 `../../README.md`。
+资源布局、命名规则与更新流程见上一级 `AGENTS.md`，公共 API 与缓存布局见 `../README.md`。

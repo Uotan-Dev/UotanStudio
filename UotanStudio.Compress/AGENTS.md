@@ -4,7 +4,7 @@
 
 ## 边界
 
-- 本库只引用 `UotanStudio.Hash` 与 `UotanStudio.Diagnostics`，不得引用 `UotanStudio.Firmware` 或任何上层项目；反向引用会形成程序集环。该方向由 `UotanStudio.Tests/Architecture/ProjectReferenceDirectionGuardTests.cs` 校验。
+- 本库只引用 `UotanStudio.Paths`、`UotanStudio.Hash` 与 `UotanStudio.Diagnostics`，不得引用 `UotanStudio.Firmware` 或任何上层项目；反向引用会形成程序集环。该方向由 `UotanStudio.Tests/Architecture/ProjectReferenceDirectionGuardTests.cs` 校验。
 - 根层只放工厂门面：`CompressionService` 与 `CompressionMethods`。不要在根层新增实现、容器或工具类；`Packs/`、`Methods/`、`Internal/` 这类目录不得直接出现在根层。
 - 每个源文件的命名空间必须由目录推导，`Properties/` 除外：
   - `Models/Definitions/` → `UotanStudio.Compress.Models.Definitions`
@@ -12,8 +12,8 @@
   - `Application/<Area>/` → `UotanStudio.Compress.Application.<Area>`
   - `Processor/<Format>/` → `UotanStudio.Compress.Processor.<Format>`（`Processor/` 根下的文件为 `UotanStudio.Compress.Processor`）
   - `Shared/<Area>/` → `UotanStudio.Compress.Shared.<Area>`
-  不要移动目录后留下旧命名空间。
-- 本库只拥有通用算法选择、压缩参数、流与文件编排、容器编解码；归档成员、文件系统簇、OTA、启动镜像、厂商容器语义留在 `UotanStudio.Firmware`，不要在这里复制。
+  目录与命名空间必须一致。
+- 本库只拥有通用算法选择、压缩参数、流与文件编排、容器编解码；归档成员、文件系统簇、OTA、启动镜像和厂商容器语义分别留在归档、文件系统和固件层，不要在这里复制。
 - 所有压缩实现只在 `UotanStudio.Compress` 内：其他生产工程不得直接 `new ZipArchive`/`new GZipStream`/`DeflateStream`/`ZLibStream`/`BrotliStream`/`BrotliDecoder` 或调用 `ZipFile.*`，必须经本库门面或本库公开的格式域原语（不设例外）。第三方编解码包是本库的实现细节，生产工程不得直连其类型；内置压缩后端仅用于 IMGDIFF2 应用端逐字节复现补丁记录的原始 DEFLATE 输出（经 `RawDeflateCodec.CreateExactEncodingStream` 暴露），归档浏览由归档读取后端承担。该边界由 `UotanStudio.Tests/Architecture/CompressionHashBoundaryGuardTests.cs` 全仓扫描守护。
 - ZIP 容器的构造与打开统一经 `UotanStudio.Archive.Zip.ZipContainer`；其他生产工程不得直接 `new ZipArchive` 或调用 `ZipFile.Open*`，条目路径规范化与可选上限由该门面提供。`Application/Packs/AssetPack` 的帧内存储式 ZIP 是本库内部唯一例外，直接使用 BCL `ZipArchive`；`UotanStudio.Archive/Zip/` 是 ZIP 容器唯一实现，边界由 `CompressionHashBoundaryGuardTests` 守护（豁免该目录与 Compress 内部资源包实现）。
 
@@ -40,7 +40,7 @@
 - 定向验证：
 
 ```text
-dotnet build UotanStudio.Compress/UotanStudio.Compress.csproj --nologo
+dotnet build UotanStudio.Compress/UotanStudio.Compress.csproj --nologo -c Debug
 dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build --filter-class UotanStudio.Tests.Architecture.CompressArchitectureGuardTests --minimum-expected-tests 1
 dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build --filter-class UotanStudio.Tests.Architecture.NamespaceOwnershipGuardTests --minimum-expected-tests 1
 dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build --filter-class UotanStudio.Tests.Architecture.ProjectReferenceDirectionGuardTests --minimum-expected-tests 1

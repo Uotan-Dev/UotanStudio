@@ -1,13 +1,10 @@
 # Comparison services
 
-`IComparisonService` handles directory, text, metadata and comparison operations.
-`ComparisonService`
-returns plain directory items, text lines, differences and `ComparisonMetadata`;
-it does not reference ViewModels, controls, localization or document state.
-Its constructor receives algorithm instances, format detection, the format catalog
-and a warning callback. `CreateDefault` binds the desktop registry and log sink.
-Public algorithm `Instance` properties expose stateless instances; the default
-comparison backend owns its own separate instances.
+`ComparisonService.CreateDefault` wires the binary, text and folder algorithms,
+firmware detection, the registered format catalog and warning logging. The
+`IComparisonService` contract accepts paths and cancellation tokens and returns
+directory entries, lines, differences or `ComparisonMetadata`. Document selection,
+editable buffers and presentation state belong to the caller.
 
 `MultiColumnBrowserViewModel` (the compare document) owns paths, selection, cancellation,
 editable byte buffers and lazy hex rows through its `CompareColumnViewModel` columns.
@@ -56,35 +53,30 @@ counterpart. `CompareStatusBrushes`, `ComparisonRowBuilder.ForTextSingleSide` an
 left/right tint brushes are the row-level pieces a single-side file comparison needs;
 browsing a folder uses the same tree rows without any status colour.
 
-Text comparisons are editable: `CompareRowViewModel` tracks whether either side
-"has" a row (`HasLeftLine` / `HasRightLine`, which is how an empty line differs from a
-missing one), exposes the line text as an observable property and recomputes the
-whole-row diff state on every change. The toolbar's copy buttons (shown only while
-comparing, centred in the toolbar) push the selected rows to the same rows on the
-other side — a missing target row appears, a missing source row deletes the target's
-row — and the column header's save button writes that side's lines back through
-`IComparisonService.SaveTextAsync`, which keeps the file's BOM-derived encoding, its
-line ending and its trailing-newline state while swapping a temporary file in
-atomically. Folder entries, text rows and the file explorer share the row context
-menu (`CompareRowMenuKind`); file operations reuse `ExplorerFileOperations` and the
-explorer dialogs, dropping paths onto a folder row copies into that folder, and the
-column splitters are disabled while comparing so the panes keep equal widths.
+## Text editing and file operations
 
-Line editing is structural as well: the text rows live in an `ObservableCollection`, so
-`SplitTextRow`, `JoinTextRowWithNext` / `JoinTextRowWithPrevious` and
-`DeleteSelectedTextRows` insert, merge and delete rows while the caret is restored to
-the edited row — a split leaves the new row on the edited side only, a merge appends
-the neighbouring line and drops a row that ends up empty on both sides, and every
-change recomputes that row's whole-row diff state. Rows can also be dragged out: the
-pointer press/move pair starts `DragDrop.DoDragDropAsync` with the row's full path as
-the payload (text format, validated as an existing path on drop), so dropping a row on
-another folder row copies it there.
+`CompareTextSlotModel` aligns both editors. A slot can contain an empty line or be
+absent on either side. `ApplyEditorLines` updates the slots; `CopySlots` transfers
+lines between sides. The document projects slots into rows for navigation, summaries
+and properties. Saving omits filler slots. Undo snapshots include both editors and
+their caret slots. The document trims the oldest snapshots above 100 entries or an
+estimated 24 MiB, retaining at least the newest entry.
 
-The toolbar's export-patch button appears only when a two-sided file comparison is ready. It first asks for a save
-path with the platform save picker, then passes that path to `MultiColumnBrowserViewModel.ExportPatchAsync`, which
-calls `DeltaEngine.GenerateDeltaAsync` with the left file as the source and the right file as the target. The result
-is a BSDIFF40 patch that reconstructs the right file when applied to the left one. Folder comparisons and single-side
-file comparisons cannot export; failures are shown in the view's error banner and logged separately.
+`IComparisonService.SaveTextAsync` stages output next to the destination. It detects
+encoding from the BOM (UTF-8 by default), checks the first 64 KiB for LF or CRLF,
+and checks the last byte for LF. These byte checks do not guarantee preservation of
+mixed line endings or multibyte newline sequences.
+
+Local folder actions support copying, moving, renaming and deleting entries and
+creating folders. Dragging a row carries its full path. Device and remote columns
+route browsing through `CompareColumnViewModel.Device` and `.Remote`. File and
+folder comparison validates local paths with `File.Exists` and `Directory.Exists`.
+
+`CanExportPatch` requires an idle, two-sided file comparison with both files on disk.
+The save picker supplies the output path to `MultiColumnBrowserViewModel.ExportPatchAsync`.
+`DeltaEngine.GenerateDeltaAsync` reads the left file as the source and the right file
+as the target. Save edits first: unsaved editor buffers are not included in the patch.
+Folder and single-side comparisons cannot export. Failures are displayed and logged.
 
 ## Behavior boundaries
 
@@ -106,8 +98,3 @@ file comparisons cannot export; failures are shown in the view's error banner an
 - Copy and delete use the safe relative-path resolver. Their
   document commands keep the current cancellation policy; changing a read request
   does not cancel an already requested file mutation.
-
-`UotanStudio.Tests/ViewModels/ComparePatchExportTests.cs` covers the patch-export entry
-point. The comparison backend (`ComparisonService`, `FolderCompareService`,
-`BinaryDiffService`, `TextDiffService`), difference navigation and the display bindings have
-no automated tests and require manual review.

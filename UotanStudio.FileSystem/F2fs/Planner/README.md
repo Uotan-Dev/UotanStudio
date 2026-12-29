@@ -24,23 +24,13 @@
 
 ## 入口
 
-```csharp
-// 格式化
-F2fsPlannerLayout Format(string path, F2fsPlannerConfiguration configuration);
-F2fsPlannerLayout Format(Stream stream, F2fsPlannerConfiguration configuration);
-F2fsPlannerLayout Format(Stream stream, F2fsPlannerConfiguration configuration, out F2fsPlannerBlockDevice device);
-F2fsPlannerLayout Format(F2fsPlannerBlockDevice device, F2fsPlannerConfiguration configuration);
-F2fsPlannerLayout F2fsPlannerGeometry.Prepare(F2fsPlannerConfiguration configuration);
-
-// 目录树装载（在已格式化的镜像上）
-F2fsSloadResult F2fsSloadPlanner.Run(F2fsPlannerBlockDevice device, F2fsSloadManifest manifest, F2fsSloadOptions? options = null);
-F2fsSloadResult F2fsSloadPlanner.Run(Stream stream, F2fsSloadManifest manifest, F2fsSloadOptions? options = null, long baseOffset = 0);
-F2fsSloadResult F2fsSloadPlanner.Run(string imagePath, F2fsSloadManifest manifest, F2fsSloadOptions? options = null);
-```
+- 公共构建入口是 `F2fsBuilder.Build` 和 `BuildAsync`；以下入口均为内部规划接口。
+- `F2fsPlannerGeometry.Prepare` 根据 `F2fsPlannerConfiguration` 计算布局。`F2fsMkfsPlanner.Format` 支持路径、流或 `F2fsPlannerBlockDevice`，流重载可通过 `out` 返回块设备。
+- `F2fsSloadPlanner.Run` 将 `F2fsSloadManifest` 装入已格式化的路径、流或块设备，接收可选的 `F2fsSloadOptions`。流重载可指定 `baseOffset`，默认值为 0。
 
 - `Format(Stream, ...)` 以进入时 Position 为镜像基址；镜像区域 `[base, base + ImageBytes)` 必须在格式化前为零，`base != 0` 且已有内容时会先清零镜像区；返回时流回到镜像基址。
 - `F2fsPlannerBlockDevice` 提供 `ReadBlock/WriteBlock/FillBlocks`（4096 字节块，支持 `baseOffset`）。
- - 目录树装载完成树构建后自动执行后处理校验/修复阶段。
+- 目录树装载完成树构建后自动执行后处理校验/修复阶段。
 
 ## 配置项（`F2fsPlannerConfiguration`）
 
@@ -49,7 +39,7 @@ F2fsSloadResult F2fsSloadPlanner.Run(string imagePath, F2fsSloadManifest manifes
 | `DeviceSizeBytes` | 必填 | 镜像/设备字节数，`total_sectors = size / 512` |
 | `WantedTotalSectors` | `null` | 可选显式扇区数，仅小于设备扇区数时生效 |
 | `WithAndroid` | `false` | Android 镜像行为：热扩展仅 `db`（`hot_ext_count=1`）、跳过未引用 dnode 清理、`version/init_version` 由配置注入 |
-| `AndroidDefaults` | `false` | Android 配置档默认值：features `0x499`、quota 位 `USR|GRP|PRJ`、禁用 NAT bits、root 0:0；与 `ReadOnly` 叠加时提前返回（只保留显式 features，不推导 quota 位、不追加 encrypt/verity/quota_ino） |
+| `AndroidDefaults` | `false` | 强制根属主为 0:0 并禁用 NAT bits。非只读时追加 `encrypt`、`quota`、`project_quota`、`extra_attr`、`verity`；只读时保留显式特性，跳过默认特性和配额位推导 |
 | `CasefoldDefaults` / `ProjectIdDefaults` | `false` | casefold 与 project-quota 的构建默认特性 |
 | `VolumeLabel` | `""` | 卷标，UTF-8 解码为 UTF-16LE 写入 `volume_name`（最多 512 字节） |
 | `Uuid` | `null` | `null` 生成随机 UUID；非空按规范 UUID 字节写入 |
@@ -68,22 +58,22 @@ F2fsSloadResult F2fsSloadPlanner.Run(string imagePath, F2fsSloadManifest manifes
 
 `encrypt`、`extra_attr`、`project_quota`、`inode_checksum`、`flexible_inline_xattr`、`quota`、`inode_crtime`、`lost_found`、`verity`、`sb_checksum`、`casefold`、`compression`、`ro`。
 
-联动与前置条件：`project_quota` 自动追加 `quota` 且 quota 位为 USR|GRP|PRJ；仅 `quota` 时 quota 位为 USR|GRP；`project_quota`、`inode_checksum`、`flexible_inline_xattr`、`inode_crtime`、`compression` 缺少 `extra_attr` 时抛出 `InvalidOperationException`；`ReadOnly` 提前返回（见上表）。
+未跳过配额推导时，显式 `quota` 启用用户和组配额位；`project_quota` 追加 quota inode 特性及项目配额位。两者都指定时启用全部三类。`project_quota`、`inode_checksum`、`flexible_inline_xattr`、`inode_crtime`、`compression` 需要 `extra_attr`，否则抛出 `InvalidOperationException`。
 
 ### 明确拒绝的选项
 
 - 多设备、设备别名、`zoned`/`blkzoned`、`atomic_write` 特性位：抛出 `FileSystemUnsupportedFeatureException`。
 - 非 4096 块大小、`segs_per_sec != 1`、`secs_per_zone != 1`、自定义 `blks_per_seg`。
- - 稀疏输出、write hint。
- - 未知的特性名称。
+- 稀疏输出、write hint。
+- 未知的特性名称。
 
 ## 布局与元数据要点
 
-- 几何固定：4096 块、512 扇区、512 块/段、1 段/section、1 section/zone；`zone_align_start_offset = 2 MiB`、`segment0_blkaddr = 512`；`major_ver=1`、`minor_ver=16`。
- - 超级块：默认扩展名列表 36 个媒体扩展；Android 镜像热扩展仅 `db`，标准配置档热扩展为 `db`、`vmdk`、`vdi`、`qcow2`；追加扩展名时去重。
+- 几何固定：4096 字节块、512 字节扇区、512 块/段、1 段/section、1 section/zone；普通布局起始对齐为 2 MiB，`segment0_blkaddr = 512`；超级块版本为 1.16。
+- 超级块：默认扩展名列表 36 个媒体扩展；Android 镜像热扩展仅 `db`，标准配置档热扩展为 `db`、`vmdk`、`vdi`、`qcow2`；追加扩展名时去重。
 - 分配顺序：root dentry（HOT_DATA 0）→ root inode（HOT_NODE 0）；每个 quota 类型先 HOT_NODE 再 HOT_DATA 两块；lost+found 先 HOT_NODE 再 HOT_DATA。
 - RO 布局：`zone_align_start_offset=8192`、`ssa_blkaddr=0`、`overprovision/reserved=0`、curseg HOT_DATA/WARM/COLD=0、HOT_NODE=`total_zones-1`、SIT journal entry0=RO_HOT_DATA/entry1=RO_HOT_NODE（`n_sits=2`）、checkpoint `overprovision_segment_count=6`、`user_block_count=(usable-6)*512`、`free=usable-2`、跳过 trim/discard。
-- checkpoint：flags 保留 TRIMMED/ORPHAN/DISABLED/LARGE_NAT_BITMAP，不保留 COMPACT_SUM，置 NAT_BITS；目录树装载在非 RO 下重写 pack1（flags 0x181）且 pack2 保持格式化布局，后处理修复会重写 pack2（含 `CP_NOCRC_RECOVERY_FLAG=0x200`）。
+- checkpoint：格式化写入两份 checkpoint；目录树装载与后处理阶段根据布局、NAT 位图和修复状态更新 checkpoint 及其校验和。
 - 扩展属性：支持 `security.*`、`user.*`、`trusted.*`、`lustre.*`、`encryption.*`、`system.posix_acl_access`、`system.posix_acl_default` 与 `f2fs.indexN.*`；内联区或外部 xattr 节点承载，超出容量抛出 `FileSystemUnsupportedFeatureException` 而不是丢弃数据。
 - 时间戳：精确到纳秒（`i_*_nsec` 字段）；`inode_crtime` 开启时写入创建时间与纳秒；固定构建时间会把秒/纳秒统一为构建时间且纳秒清零。
 - 硬链接：按宿主身份（设备号+inode/文件索引）或保留编辑计划的硬链接标识归并，共享 inode 并累加链接数。
@@ -92,12 +82,11 @@ F2fsSloadResult F2fsSloadPlanner.Run(string imagePath, F2fsSloadManifest manifes
 
 ## 目录树装载规划器
 
- - `F2fsSloadOptions`：`Compression`、`WithAndroid`、`MountPoint`（默认 `/`，系统镜像 `/system`）、`KernelVersion`、`FsConfig`、`FileContexts`（共享 file-contexts 查找引擎）、`RootSelinuxLabel`、`RootXattrs`、`SparseMode`（显式拒绝）、`QuotaRebuildTime/QuotaRebuildUid/QuotaRebuildGid`、`CancellationToken`。
-- 清单：`F2fsSloadManifest { RootChildren, FixedTime, FsConfig }`；`F2fsSloadEntry` 携带 `Name/Kind/Mode/Uid/Gid/Mtime/MtimeNanoseconds/Atime/Ctime/BirthTime/Content/SourcePath/SymlinkTarget/HardlinkKey/Capabilities/SelinuxLabel/Xattrs/Casefold/Children`。`FromDirectory(root, F2fsSloadMetadataOptions)` 按 UTF-8 字节序排序、跳过 `RepackMetadata.IsMetadataFile`/`ExcludedPaths`、校验名称、读取宿主时间/扩展属性/硬链接，默认 uid/gid=0。
+- `F2fsSloadOptions`：`Compression`、`WithAndroid`、`MountPoint`（默认 `/`，系统镜像 `/system`）、`KernelVersion`、`FsConfig`、`FileContexts`（共享 file-contexts 查找引擎）、`RootSelinuxLabel`、`RootXattrs`、`SparseMode`（显式拒绝）、`QuotaRebuildTime/QuotaRebuildUid/QuotaRebuildGid`、`CancellationToken`。
+- 清单：`F2fsSloadManifest { RootChildren, FixedTime, FsConfig }`；`F2fsSloadEntry` 携带 `Name/Kind/Mode/Uid/Gid/Mtime/MtimeNanoseconds/AtimeSeconds/CtimeSeconds/BirthTimeSeconds/Content/SourcePath/SymlinkTarget/HardlinkKey/Capabilities/SelinuxLabel/Xattrs/Casefold/Children`。`FromDirectory(root, F2fsSloadMetadataOptions)` 按 UTF-8 字节序排序、跳过 `RepackMetadata.IsMetadataFile`/`ExcludedPaths`、校验名称、读取宿主时间/扩展属性/硬链接，默认 uid/gid=0。
 - 压缩：`F2fsSloadCompressionOptions` 支持 `Lz4`（算法 id 1）、`Lzo`（id 0）、`Zstd`（id 2）；`LogClusterSize` 2..8（默认 2）、`MinBlocks` 1..cluster-1（默认 1）、`ReadOnly`（标记压缩块已释放：无填充块、无额外块计数）、`IncludeExtensions`/`ExcludeExtensions`（取路径最后一个点之后的文本，大小写敏感、互斥）；每个簇若压缩后不能至少节省 `MinBlocks` 块则回退为未压缩存储；内联文件不压缩。
 - Android `fs_config`：`F2fsSloadFsConfig.cs` 内置默认表按首次命中解析目录/文件属性并支持逻辑分区别名；提供 canned 表时未列路径明确报错；`capabilities=` 只解析保留，`security.capability` 仅在显式 XAttr 中写入。
 - SELinux：`FileContexts` 使用共享 `SelinuxFileContexts` 引擎（文本/编译表、正则、类型前缀、精确规则优先、后匹配覆盖、多路径后加载优先）；未列出路径在提供引擎时使运行失败；逐条目 `Xattrs["security.selinux"]` 或 `SelinuxLabel` 直接标签优先于引擎查找；根标签由 `RootXattrs["security.selinux"]`、`RootSelinuxLabel` 或引擎根查找决定。
-- SELinux 引擎语义（正则、类型前缀、多文件后匹配优先）由 `UotanStudio.Tests/Firmware/SelinuxFileContextsTests.cs` 覆盖；F2FS 构建侧没有 SELinux 字节固定期望的仓库内测试。
 - 后处理校验/修复：镜像含 quota inode 时统计 measured quota、对比 v2 quota 文件并按需重建（`QuotaRebuildTime/Uid/Gid` 控制确定性），随后重写 SIT、重复/修复 checkpoint。
 - 特殊文件（FIFO/设备/套接字）被跳过；`Kind=Special` 可显式表示。
 
@@ -130,7 +119,7 @@ F2fsSloadResult F2fsSloadPlanner.Run(string imagePath, F2fsSloadManifest manifes
 | `FileXattrs` | `null` | 按镜像相对路径（根为空串）的显式扩展属性覆盖表 |
 | `CancellationToken` | `default` | 贯穿扫描、格式化、装载与发布 |
 
-`F2fsBuilder` 的 `Build(path/stream)`、`BuildAsync` 与内部 `BuildWithProgress` 全部经 `F2fsPlannerImageBuilder` 执行；路径重载写入同目录临时文件并原子发布，流重载写临时暂存流后拷入并保留前缀。自动定容按清单估算 inode/数据/目录/dnode 块需求，并在容量不足时按 1.125× 向上对齐到 2 MiB 重试（最多 16 次）；进度按 `EnumeratePayloadSizes()` 在镜像构建完成后按常规文件累计上报。
+`F2fsBuilder.Build` 推荐写入路径或流，返回整幅镜像字节数组的重载标有 `Obsolete`；`BuildAsync` 与内部 `BuildWithProgress` 接受路径。构建均经 `F2fsPlannerImageBuilder` 执行。路径重载写入同目录临时文件并原子发布，流重载先暂存再拷入并保留前缀。自动容量按清单估算，容量不足时每次增加当前容量的 1/8（增量按 2 MiB 向上对齐，至少 2 MiB），最多重试 16 次；指定容量时不自动扩容。
 
 ### 源树扫描
 
@@ -140,11 +129,11 @@ F2fsSloadResult F2fsSloadPlanner.Run(string imagePath, F2fsSloadManifest manifes
 
 ### 格式处理器 `F2fsFormatHandler` 打包键
 
-`F2fsFormatHandler.CreatePackingOptions` 读取以下打包选项键（未设置时使用各配置项默认值）：
+`F2fsFormatHandler` 处理容器和容量选项，`CreatePackingOptions` 将构建选项映射到 `F2fsOptions`。`AndroidNativeProfile` 开启时强制 `ReadOnly`，且未显式指定挂载点时使用 `/system`。
 
 - 配置与身份：`F2fsProfile`、`F2fsFeatures`、`BlockSize`、`SegmentSize`、`VolumeName`、`Uuid`、`BuildTime`、`KernelVersion`、`ImageSizeBytes`/`AndroidImageSizeBytes`、`MountPoint`、`AndroidNativeProfile`、`ReadOnly`、`RootUid`、`RootGid`、`FakeSeed`、`Trimmed`、`OverprovisionPercent`、`LargeNatBitmap`、`F2fsEncoding`、`CasefoldDirectories`、`ColdExtensions`、`HotExtensions`。
 - 压缩：`EnableCompression`、`CompressionAlgorithm`、`CompressionLogClusterSize`、`CompressionMinBlocks`、`CompressionReadOnly`、`CompressionIncludeExtensions`、`CompressionExcludeExtensions`。
-- 属性：`FsConfigPath`、`FileContextsPath`；若目录带保留表（`metadata.json`），优先使用其中的 `FsConfig`/`FileContexts` 表并忽略路径键。
+- 属性：`FsConfigPath`、`FileContextsPath`。保留表存在时不传入 `FsConfigPath`；预加载的 `FileContexts` 非空时不打开 `FileContextsPath`。
 - 容器：`OutputSparseContainer` 先写临时原始镜像再原子转换为稀疏容器。
 
 ## 验证
@@ -152,18 +141,17 @@ F2fsSloadResult F2fsSloadPlanner.Run(string imagePath, F2fsSloadManifest manifes
 ```text
 dotnet build UotanStudio.FileSystem/UotanStudio.FileSystem.csproj --nologo -c Debug
 dotnet build UotanStudio.Tests/UotanStudio.Tests.csproj --nologo -c Debug
-dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build --filter "FullyQualifiedName~F2fs" --minimum-expected-tests 1
 ```
 
-测试位于 `UotanStudio.Tests/Firmware/F2fs*.cs`：规划器与构建字节一致性、时间戳/压缩/扩展属性/大小写折叠/选项与处理器键映射测试。
+分别检查读取回写、布局与时间戳、压缩往返、扩展属性、大小写折叠冲突及打包键映射。
 
 ## 边界
 
 - 非 4096 块大小、多设备、zoned、设备别名、sparse 输出与自定义段几何不支持并明确拒绝。
 - 读取侧 `F2fsParser`/`F2fsXattrs`/`F2fsCompression` 不自动读取宿主扩展属性；Windows 宿主没有扩展属性来源，需通过 `FileXattrs` 或保留编辑计划传入。
 - `fs_config` 的 `capabilities=` 仅解析保留，不自动生成 `security.capability` 属性；需要时用 `FileXattrs` 显式写入。
-- 超大容量路径（`cp_payload > 0`、`nat_bits_blocks > 1`）按公式实现并做结构测试，未做超大规模镜像实测。
+- 超大容量路径（`cp_payload > 0`、`nat_bits_blocks > 1`）需要单独验证镜像布局和读回行为。
 - 大小写折叠哈希使用 Unicode 12.1 NFD/完整大小写折叠规则；`strict` 标志写入超级块但不改变哈希回退策略。
-- 压缩负载字节依赖托管编解码器输出；LZ4 与固定哈希用例一致，LZO/Zstd 以解码往返与结构一致性验证；LZO-RLE 仅支持读取解码，构建时明确拒绝。
+- 压缩负载字节取决于编码参数。按解码往返与结构检查压缩结果；LZO-RLE 仅支持读取，不用于构建。
 - 保留重建按全局压缩选项重新压缩符合条件的文件，不逐文件重放源 inode 的压缩 flags 与压缩等级。
 - 本目录只实现镜像构建与规划，不涉及设备或原生挂载验证。

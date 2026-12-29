@@ -1,23 +1,17 @@
 # 验证状态与边界
 
-本文件记录当前可复现的验证结果与未验证边界。测试过滤器与环境门控见 `UotanStudio.Tests/AGENTS.md`。
+自动化门禁以当前工作区为准，命令与筛选方式见 [测试指令](UotanStudio.Tests/AGENTS.md)。下文的样本、内核、真机和性能数据是特定环境的独立测量，不属于自动化门禁，也不代表当前构建已在这些环境复测。
 
 ## 门禁基线
 
-Windows x64、Debug 配置下的当前基线：
+Windows x64，SDK 11.0.101。构建和测试使用 Debug，发布使用 Release。
 
 | 项 | 结果 |
 | --- | --- |
-| 全量 `slnx` 构建 | 0 警告 0 错误 |
-| 格式化校验 | `dotnet format UotanStudio.slnx whitespace/style --no-restore --verify-no-changes`：style 通过；whitespace 未通过，23 个未提交文件末尾多出换行（FINALNEWLINE），`UotanStudio.Comm/Protocols/Diag/DiagSession.Identity.cs` 与 `UotanStudio/Workflow/Registry/Catalog/NodeCatalogSeed.Firmware.cs` 另有 4 项 WHITESPACE |
-| 全量测试 `dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build --no-restore -c Debug --output Minimal --no-ansi --no-progress --no-banner --show-stdout None --show-stderr None` | 1742 通过 / 0 失败 / 0 跳过（总 1742） |
-| EXT4 文件系统测试（`Ext4Tests`、`Ext4PlannerParityTests`、`Ext4MaintenanceTests`） | 48/48 通过 |
-| EROFS 文件系统测试（`ErofsTests`、`ErofsMaintenanceCheckTests`） | 48/48 通过 |
-| F2FS 文件系统测试（`F2fsTests`、`F2fsMaintenanceCheckTests`） | 26/26 通过 |
-| 托管维护工具测试 | EXT4 15、EROFS 25、F2FS 18 通过（见“托管维护工具”） |
-| SELinux file_contexts 引擎 | 140 通过（见“SELinux file_contexts 引擎”） |
-| 本机客户机内核挂载/读写/一致性检查矩阵 | 18/18 通过（6 个 x86_64 内核 × 3 文件系统；见“本机客户机内核往返挂载矩阵”） |
-| NativeAOT win-x64 发布 | exit 0；39 条警告全部来自第三方：27 条 IL2026（Avalonia XAML 反射绑定与 Dock 停靠布局库）、7 条 IL2104 与 4 条 IL3053（`Avalonia.Controls.DataGrid`、`Dock.Avalonia`、`Semi.Avalonia.Dock`、`Ursa`、`Ursa.Themes.Semi`、`YamlDotNet`、`Common.Logging`、`LTRData.Extensions`）、1 条 SATORI002（Satori GC 实验性），另有 `Makaretu.Dns` 缺少 `Tmds.LibC` 的加载提示 |
+| 解决方案构建 | 0 警告，0 错误 |
+| 格式检查 | `whitespace` 和 `style` 均通过 |
+| 全量测试 | 2,508 通过，0 失败，0 跳过 |
+| NativeAOT win-x64 发布 | 成功；44 条警告（IL2026 × 30、IL2104 × 8、IL3053 × 5、SATORI002 × 1）。编译器另提示 Linux 网络辅助方法因程序集加载失败而始终抛出异常。未运行发布产物。 |
 
 ## EXT4 镜像与能力
 
@@ -27,7 +21,7 @@ Windows x64、Debug 配置下的当前基线：
 
 **读取与解压**：校验超级块、组描述符、位图、inode、目录块、extent 子树与外部 xattr 的校验和（含 `CSUM_SEED`）；日志超级块、描述符、撤销、提交与 tag 校验，日志重放失败向上抛出，不回退磁盘内容；`fast_commit`、checksum v1、未知日志/特性、压缩/加密/大小写折叠/校验保护/共享块等在读取前明确拒绝；支持 `orphan_file` 在无待恢复孤儿时读取、否则拒绝。公共解析器默认有限条目/路径/输出预算。解压在宿主能力内恢复真实符号链接、硬链接、设备/FIFO/socket、权限/属主/时间/xattr；不可用时回退占位并记录 `SymlinkFallbacks`/`HardlinkFallbacks`/`SpecialFileFallbacks`/`MetadataFallbacks` 到结果元数据。
 
-**字节基准**：`Ext4PlannerParityTests` 26/26 通过，9 组基准镜像整镜像 SHA-256 与固定值一致：
+**字节基准**：`Ext4PlannerParityTests` 对以下 9 组镜像校验整镜像 SHA-256：
 
 | 用例 | SHA-256 |
 | --- | --- |
@@ -47,7 +41,7 @@ Windows x64、Debug 配置下的当前基线：
 
 `UotanStudio.FileSystem/Erofs/Planner/` 是 EROFS 镜像的规划与写入实现，`ErofsBuilder` 的 `Build` 与 `BuildFromTar` 重载是公开入口。
 
-**构建特性**：LZ4、LZ4HC、MicroLZMA、DEFLATE、Zstandard 编解码与压缩配置；big pcluster、fragments/all-fragments、fragment 去重、metabox/metazone、ztailpacking、legacy-compress、48bit、chunk/多设备、第二压缩算法 HEAD2、packed inode 与压缩目录、xattr/长前缀、compress hints、hard-dereference、`InlineData` 开关、`dsunit`/`fsalignblks`、include 白名单、whiteout/opaque 保留或剥离；`BuildFromTar` 支持 tar/压缩 tar（gzip、Zstandard、XZ、bzip2、LZ4）流或文件源，含 ustar、PAX、长名称、xattr、硬链接、符号链接、设备、FIFO、目录与 `.wh.` whiteout；`BuildIncremental` 展开现有单设备镜像树与清单、叠加覆盖目录（含 `.wh.` whiteout 与 opaque）、完整重建后原子替换。`ErofsOptions` 提供 `HardDereference`、`InlineData`、`DataUnit`、`FileSystemAlignBlocks`、`FragmentDedupeMode`（Full/Off/Inode）、`IncludePaths`/`IncludeRegexes`、`StripOverlayMetadata`、`AufsWhiteouts`、`BlobDevicePaths`、`SecondaryAlgorithm` 等。EROFS 测试 48/48 通过（`ErofsTests` 23、`ErofsMaintenanceCheckTests` 25）。
+**构建特性**：LZ4、LZ4HC、MicroLZMA、DEFLATE、Zstandard 编解码与压缩配置；big pcluster、fragments/all-fragments、fragment 去重、metabox/metazone、ztailpacking、legacy-compress、48bit、chunk/多设备、第二压缩算法 HEAD2、packed inode 与压缩目录、xattr/长前缀、compress hints、hard-dereference、`InlineData` 开关、`dsunit`/`fsalignblks`、include 白名单、whiteout/opaque 保留或剥离；`BuildFromTar` 支持 tar/压缩 tar（gzip、Zstandard、XZ、bzip2、LZ4）流或文件源，含 ustar、PAX、长名称、xattr、硬链接、符号链接、设备、FIFO、目录与 `.wh.` whiteout；`BuildIncremental` 展开现有单设备镜像树与清单、叠加覆盖目录（含 `.wh.` whiteout 与 opaque）、完整重建后原子替换。`ErofsOptions` 提供 `HardDereference`、`InlineData`、`DataUnit`、`FileSystemAlignBlocks`、`FragmentDedupeMode`（Full/Off/Inode）、`IncludePaths`/`IncludeRegexes`、`StripOverlayMetadata`、`AufsWhiteouts`、`BlobDevicePaths`、`SecondaryAlgorithm` 等。覆盖见 `ErofsTests`、`ErofsMaintenanceCheckTests`。
 
 **读取与解压**：支持 LZ4/LZ4HC、MicroLZMA、DEFLATE、Zstandard、full/compact/extent 索引、big pcluster、fragments、ztailpacking、metabox、48bit、chunk/多设备、dedupe、压缩目录；公共构造器有限预算（默认条目 100000、路径 16 MiB、显式上限 1000000/64 MiB），`MaximumOutputBytes` 约束单负载与解包累计输出；缺外部设备流、未知算法/advise/布局等读取前明确失败。解压在宿主能力内恢复真实符号链接、硬链接、设备/FIFO/socket、权限/属主/时间/xattr，失败时回退并记录计数。
 
@@ -57,7 +51,7 @@ Windows x64、Debug 配置下的当前基线：
 
 `UotanStudio.FileSystem/F2fs/Planner/` 是 F2FS 镜像的规划与写入实现，`F2fsBuilder` 是公开入口；默认配置使用 Android 兼容的默认属性、校验、quota 与 SELinux 语义。
 
-**构建特性**：`F2fsProfile`（Android、AndroidNoDefaults、Standard）、`-O` 特性集合（encrypt/extra_attr/project_quota/inode_checksum/flexible_inline_xattr/quota/inode_crtime/lost_found/verity/sb_checksum/casefold/compression/ro）；`FakeSeed`、`RootUid/RootGid` 32 位、`Trimmed`、`OverprovisionPercent`、`LargeNatBitmap`、`Encoding`、`CasefoldDirectories`、`ColdExtensions/HotExtensions`；LZ4/LZO/Zstd 压缩、log cluster 2 至 8、最小节省块、include/exclude 扩展名、只读压缩；xattr/ACL 通用写入、SELinux 直接标签与 `file_contexts` 引擎、硬链接、纳秒时间、创建时间、宿主扩展属性读取。F2FS 测试 26/26 通过（`F2fsTests` 8、`F2fsMaintenanceCheckTests` 18）。
+**构建特性**：`F2fsProfile`（Android、AndroidNoDefaults、Standard）、`-O` 特性集合（encrypt/extra_attr/project_quota/inode_checksum/flexible_inline_xattr/quota/inode_crtime/lost_found/verity/sb_checksum/casefold/compression/ro）；`FakeSeed`、`RootUid/RootGid` 32 位、`Trimmed`、`OverprovisionPercent`、`LargeNatBitmap`、`Encoding`、`CasefoldDirectories`、`ColdExtensions/HotExtensions`；LZ4/LZO/Zstd 压缩、log cluster 2 至 8、最小节省块、include/exclude 扩展名、只读压缩；xattr/ACL 通用写入、SELinux 直接标签与 `file_contexts` 引擎、硬链接、纳秒时间、创建时间、宿主扩展属性读取。覆盖见 `F2fsTests`、`F2fsMaintenanceCheckTests`。
 
 **读取与解压**：checkpoint 选择与校验、NAT journal/版本位图、checkpoint 错误/禁用/调整容量标志处理；脏 checkpoint 在无 fsync 前滚数据、无畸形孤儿列表且孤儿不可达时接受，需要前滚时明确拒绝；孤儿 inode 不进入可见树。LZO/LZ4/Zstd/LZO-RLE 解码与算法 ID 识别、未知算法/特性/多设备/zoned/设备别名拒绝；允许 encrypt/verity/casefold 的元数据与列举，encrypt/verity 内容读取明确拒绝；公共预算与 `MaximumOutputBytes` 限制输出。解压在宿主能力内恢复真实符号链接、硬链接、设备/FIFO/socket、权限/属主/时间/xattr，失败时回退并记录 `SymlinkFallbacks`/`HardlinkFallbacks`（及共享元数据计数）。
 
@@ -65,25 +59,22 @@ Windows x64、Debug 配置下的当前基线：
 
 ## Android 应用包（APK / XAPK / APKS / AAB）
 
-`Formats/Apk` 统一实现 APK、XAPK/APKM（根级 `manifest.json` 或 `info.json` 与内层 APK，APKM v5 兼容 `app_name`/`release_version`）、APKS（bundletool 根级 `toc.pb` 与 `splits/`、`standalones/`、`instant/`、`universal.apk`，以及 SAI 根级 `meta.sai_v1/v2.json` + 根级 split APK）与 AAB（根级 `BundleConfig.pb`、aapt2 proto XML 清单与 `resources.pb`）的检测、元数据聚合、解包、重打包、签名、验签与托管安装准备；`Formats/Xapk`、`Formats/Apks`、`Formats/Aab` 提供处理器并注册。AAB→APK split 全托管、不调用 Java/bundletool/aapt2：`AabProtoXmlConverter` 将 proto 清单及 res XML 转为二进制 AXML（含属性 `resource_id` 资源映射与 typed value），`AabResourceTableConverter` 解析完整 `resources.pb`（Item/复杂值/Configuration）生成 64 字节配置的 ARSC 并计算 TypeSpec flags，按设备 SDK/语言/最近密度裁剪配置并收集引用文件；`AabApkConverter` 将每个 AAB 模块转为同签名 split APK（base + feature/资源模块，保留模块资源包 ID，无 dex 模块补 `hasCode=false`，过滤 ABI lib，未提供密钥时生成临时 RSA2048 密钥并清理）。`AndroidSplitSetResolver` 参考 Android SAF 安装器 SAI 的语义解析内层清单：校验包名/versionCode 一致、重复 base 与缺失 base，按 base/feature/config/unknown 分类；有设备画像时每个模块的 ABI 取 `SupportedAbis` 顺序最优者、语言取首选语言、密度取 DPI 差值最小者，保留 base、feature master、未知配置与 SDK 兼容 split；清单 `split` 缺失时按 `split_config.`/`config.` 文件名保守回退；不混 `instant/`；standalones 按设备 ABI 顺序；AAB 返回转换后的 split 集。宿主 `FlashServiceOperations.InstallOnlineAsync` 与终端 `adb install` 对 XAPK/APKS/AAB 查询设备 getprop 画像（失败回退 Unknown/null 不阻断），逐 APK push 后 `pm install-multiple -r`；APP 编辑器允许 AAB 安装。AAB 容器签名仅 JAR v1（`AndroidPackageSigner` 关闭 v2/v3，无 APK Signing Block），v1 验签支持 SHA-1/SHA-256/SHA-384/SHA-512 主段/段/条目摘要。
+`Formats/Apk` 统一实现 APK、XAPK/APKM（根级 `manifest.json` 或 `info.json` 与内层 APK，APKM v5 兼容 `app_name`/`release_version`）、APKS（根级 `toc.pb` 与 `splits/`、`standalones/`、`instant/`、`universal.apk`，以及 根级 `meta.sai_v1/v2.json` + 根级 split APK）与 AAB（根级 `BundleConfig.pb`、proto XML 清单与 `resources.pb`）的检测、元数据聚合、解包、重打包、签名、验签与托管安装准备；`Formats/Xapk`、`Formats/Apks`、`Formats/Aab` 提供处理器并注册。AAB→APK split 全托管、不调用外部打包工具：`AabProtoXmlConverter` 将 proto 清单及 res XML 转为二进制 AXML（含属性 `resource_id` 资源映射与 typed value），`AabResourceTableConverter` 解析完整 `resources.pb`（Item/复杂值/Configuration）生成 64 字节配置的 ARSC 并计算 TypeSpec flags，按设备 SDK/语言/最近密度裁剪配置并收集引用文件；`AabApkConverter` 将每个 AAB 模块转为同签名 split APK（base + feature/资源模块，保留模块资源包 ID，无 dex 模块补 `hasCode=false`，过滤 ABI lib，未提供密钥时生成临时 RSA2048 密钥并清理）。`AndroidSplitSetResolver` 解析内层清单：校验包名/versionCode 一致、重复 base 与缺失 base，按 base/feature/config/unknown 分类；有设备画像时每个模块的 ABI 取 `SupportedAbis` 顺序最优者、语言取首选语言、密度取 DPI 差值最小者，保留 base、feature master、未知配置与 SDK 兼容 split；清单 `split` 缺失时按 `split_config.`/`config.` 文件名保守回退；不混 `instant/`；standalones 按设备 ABI 顺序；AAB 返回转换后的 split 集。宿主 `FlashServiceOperations.InstallOnlineAsync` 与终端 `adb install` 对 XAPK/APKS/AAB 查询设备 getprop 画像（失败回退 Unknown/null 不阻断），逐 APK push 后 `pm install-multiple -r`；APP 编辑器允许 AAB 安装。AAB 容器签名仅 JAR v1（`AndroidPackageSigner` 关闭 v2/v3，无 APK Signing Block），v1 验签支持 SHA-1/SHA-256/SHA-384/SHA-512 主段/段/条目摘要。
 
-真实样本位于仓库外 `D:\Firmware\split-apk-samples`（来源与 SHA-256 见该目录 `README.md`）：APKPure 风格 `sample-filepeek.xapk`、APKMirror 风格 `tier1_multiabi.xapk`、由真实 AAB 经 bundletool 1.18.3 生成的未签名/已签名/universal `.apks`，以及真实已签名 AAB `install-time-permanent-modules.aab` 与 `watch-face-from-tool.aab`。参考 SAI 优化的独立验证工程共 **2154 项检查通过、0 失败**，样本 8 项哈希前后一致：
+仓库外样本的独立测量：
 
-- `sample-filepeek.xapk`：`io.filepeek.sample` 1.0(1)、SDK 24/34、`arm64-v8a`、2 个权限、v1、外层 4 条/内层 2 个 APK；安装集无 profile 2 个、SAI Profile（多 ABI、500dpi、en/zh、sdk34）2 个、无匹配 ABI 仅 base、x86_64/x86-only 仅 base。
-- `tier1_multiabi.xapk`：`com.example.blint.fixtures` 1.0(1)、SDK 24/35、5 个 ABI、v1/v2/v3、外层 7 条/内层 6 个 APK；config APK 清单 `split` 为空时经文件名回退，无 profile 6 个、arm64 2 个（base+arm64-v8a）、x86_64 2 个（base+x86_64）、x86 2 个（base+x86）、mips 仅 base。
-- bundletool APKS：`com.google.android.samples.dynamicfeatures.ondemand` 1.0(1)、SDK 24/28、181 个内层 APK（82 instant + 99 splits）；无 profile 选 99 个；SAI Profile（ABIs arm64-v8a/armeabi-v7a/armeabi、500dpi、en-us/en/zh-cn/zh、sdk34）选 7 个（base-master、base-en、base-xxhdpi、assets-master、assets-xxhdpi、java-master、java-xxhdpi），每个模块仅最优 ABI/语言/最近密度；zh 优先画像选 base-zh；已签名样本原样提取、显式 keyMaterial 不重签且各 split V2/V3 Valid；universal 为 1 个。watch-default oracle：SAI Profile 6 个（base-master/xxhdpi、runtime-master/arm64_v8a/xxhdpi/en），无 arm64 时选 runtime-armeabi_v7a、仅 armeabi 时选 runtime-armeabi、zh 优先选 runtime-zh、无语言/无 ABI 均 5、600dpi 选 xxxhdpi、无 profile 100 个。
-- `install-time-permanent-modules.aab`：label `On Demand Sample`、SDK 24/28/28、v1；样本自带签名陈旧（`BundleConfig.pb` 摘要不匹配），原始 `VerifyPackage` 为 V1=Invalid，重签后 V1=Valid、V2/V3=NotPresent。托管转换为 4 个 split（base/assets/initialInstall/java），base 大小无裁剪 3,502,991 B、profileA（arm64-v8a/480dpi/en/zh）2,770,978 B、profileB（arm64-v8a/160dpi/pl）2,704,495 B；base ARSC rows/files 无裁剪 4762/496、A 2297/291、B 2120/291；profileSai（500dpi）保留 xxhdpi、无 xxxhdpi 残留；`string/app_name` 默认值正确且 pl 仅在 profileB 保留；全部 split V1/V2/V3 Valid、同签名者。
-- `watch-face-from-tool.aab`：`com.watchfacestudio.testinstall`、label `TestInstall`、1.0.0(10000001)、min 30/compile 33（base 清单无 targetSdk）、5 个 ABI、12 个权限、v1 原始 Valid。托管转换为 base/runtime 2 个 split；runtime 大小无裁剪 17,622,702 B、profileA 9,336,265 B、profileB 8,930,150 B；runtime ARSC rows/files 无裁剪 18756/760、A 5211/602、B 4387/602；`res/raw/watchface.xml` 为 928 B 纯文本 raw XML，原样保留未被误转 AXML；profile 下 lib 仅保留 arm64-v8a、500dpi 保留 xxhdpi 且无 xxxhdpi 残留；全部 split V1/V2/V3 Valid、同签名者。
-- 合成 SAI `.apks`（16 个夹具）：根级 `meta.sai_v2.json`/`meta.sai_v1.json` + 根级 split APK + `icon.png` 被识别为 APKS，元数据 base 优先、v2 字段缺失逐项回退 v1、APKM v5 `app_name`/`release_version` 回退、Unpack/Pack 保留 meta/icon 且往返元数据一致；安装集选择 ProfileSAI 9、ProfileB2 8、无 ABI 8、无语言 7、SDK35/SDK0 10、空 ABIs 11、空语言 12、无 profile 16；真实 signed splits 合成的 SAI 导出包选 7 个且重打包后仍 7 个；重复 base、缺 base、包名不一致、versionCode 不一致、无清单、非法清单均按契约抛 `InvalidDataException`，仅 instant 的空候选返回空列表。
-- 两个 AAB 解包/重打包条目内容与元数据一致（564/875 条）；托管转换输出无临时密钥残留；源码静态检查未在生产路径出现 Process.Start/ProcessStartInfo 或 Java/bundletool/aapt2 外部调用。
+- 两种 XAPK 布局分别包含 2 个和 6 个 APK。按 ABI 选择时，匹配的设备获取基础包和对应配置包，无匹配时仅保留基础包。
+- 含拆分目录的 APKS 样本含 181 个 APK。排除 82 个即时应用条目后，无设备画像时选择 99 个，指定 ABI、语言、密度与 SDK 的样本画像选择 7 个。通用包选择 1 个。
+- 根级元数据布局的合成夹具覆盖版本字段回退、重复或缺失基础包、包名及版本冲突和无效清单。该布局未使用设备直接导出的包验证。
+- 两个 AAB 样本分别转换为 4 个和 2 个同签名拆分包。解包与重打包分别核对 564 和 875 个条目的内容及元数据。资源裁剪覆盖语言、密度与原生库选择。
 
-仓库内测试：`AabFormatTests` 14、`AndroidSplitSetResolverTests` 12、`AndroidPackageParserTests` 11、`XapkFormatTests` 10，全部通过。
+仓库内覆盖见 `AabFormatTests`、`AndroidSplitSetResolverTests`、`AndroidPackageParserTests` 和 `XapkFormatTests`。
 
-**当前边界**：AAB 安装转换为每模块一个 split APK（base + feature/资产模块），不复刻 bundletool 的 config split 粒度；资源裁剪按配置在模块 APK 内完成，不生成 config split。宿主/Comm/终端默认用临时 RSA2048 密钥为 AAB 转换出的 split 签名（调用方可传入 `ApkSignerKeyMaterial` 固定密钥），因此重复安装同一 AAB 且未提供固定密钥时可能因签名变化需要先卸载。未在真实 Android 设备上执行 `pm install-multiple`、启动、运行时资源解析/渲染验证，安装命令仅由 fake ADB/gateway 与离线 APK/ARSC/AXML 校验覆盖；XAPK OBB 扩展安装未实现，参考 SAI 的无匹配 ABI/语言与超大包提示尚未接入宿主 UI；AAB StyledString 降级为纯文本、Macro 忽略（真实样本未出现），自适应 XML 图标引用链未展开（观察：AAB 裁剪后 `ApkParser.Analyze` 可能优先解析自适应图标背景矢量层）；`watch-face-from-tool.aab` 的 base 清单未声明 targetSdk（bundletool 输出同样无），因此 TargetSdk=0；未做大型容器性能基准；APKS 安装集按设备画像过滤 split，不重写 split 内部资源。相对 SAI：保留 vNN SDK split 裁剪、ABI 清单含 riscv64、Locale 按 2-3 字母主语言匹配、空 split 属性按文件名回退，且不检测 APK 内重复 manifest 元素；SAI 自有 `.apks` 形态仅以合成夹具与真实 splits 重组验证，未取得设备端导出的真实文件。
+**当前边界**：AAB 每模块生成一个 APK，配置筛选在模块内执行。未提供固定签名密钥时会生成临时密钥，重复安装可能因签名不匹配而失败。APKS 选择安装集但不重写包内资源。未实现 XAPK 的 OBB 安装；样式字符串按纯文本处理，宏和自适应图标引用链未完整展开。未在真机验证安装、启动与资源呈现，未做大包性能测试。
 
 ## SELinux file_contexts 引擎
 
-`UotanStudio.FileSystem/Metadata/Selinux/` 提供纯托管 `file_contexts` 加载与查询：文本与二进制格式、精确与正则规则、类型前缀、大小写/锚点/字符类、`<<none>>` 排除、多路径后加载优先、`Validate`/`BaseOnly`/`Subset` 等选项；`SelinuxFileContextsTests` 140 项通过。
+`UotanStudio.FileSystem/Metadata/Selinux/` 提供纯托管 `file_contexts` 加载与查询：文本与二进制格式、精确与正则规则、类型前缀、大小写/锚点/字符类、`<<none>>` 排除、多路径后加载优先、`Validate`/`BaseOnly`/`Subset` 等选项；覆盖见 `SelinuxFileContextsTests`。
 
 - EXT4：`FileContextsPath` 支持最多 8 条逗号分隔路径，后加载路径优先；加载时严格校验非法正则（抛 `InvalidDataException`），但重复规则由后规则覆盖；`security.selinux` 值为 UTF-8 加结尾 NUL；标签查找失败致命。
 - F2FS：直接标签与 `file_contexts` 引擎（最多 8 条路径、后匹配优先、路径/mode 查询、失败致命）并存；逐条/根直接标签优先。
@@ -94,9 +85,9 @@ Windows x64、Debug 配置下的当前基线：
 
 所有维护操作纯托管实现，不启动外部进程：
 
-- `UotanStudio.FileSystem.Ext4.Ext4ImageMaintenance`：`CheckAsync`、`RepairAsync`、`DumpAsync`、`MinimizeAsync`、`ResizeAsync`；私有副本、验证后原子发布；`Ext4MaintenanceTests` 15 项通过。支持 raw 与 sparse 输入、校验和/组描述符/位图/链接计数/目录/xattr/孤儿检查与修复、最小化、组内/跨组扩容与精确缩容。边界：不重放日志、`orphan_file` 专用清理未实现、htree 内部 dx 结构仅部分校验、resize 不支持 `meta_bg`/`bigalloc`/保留 GDT 块/非 extent 含间接块 inode，缩容不跨组迁移 inode，`sparse_super2` 备份重排未实现。
-- `UotanStudio.FileSystem.Erofs.ErofsImageMaintenance`：`CheckAsync`、`DumpAsync`、`RepairAsync`、`ExtractAsync`、`VerifyExtractionAsync`；只读全盘检查、结构化 dump、三类安全修复（超级块校验和、目录 d_type、内联 xattr name_filter）、提取与校验；不提供 Resize/Minimize；`ErofsMaintenanceCheckTests` 25 项通过。边界：Extract 不展开压缩目录负载；长 extent 记录 16/32 字节组合无直接构建夹具；真实多设备 blob 无端到端夹具；单流/路径读取缺外部设备时仅结构检查。
-- `UotanStudio.FileSystem.F2fs.F2fsImageMaintenance`：`CheckAsync`、`RepairAsync`、`DumpAsync`、`ResizeAsync`、`MinimizeAsync`、`DefragmentAsync`；`F2fsMaintenanceCheckTests` 18 项通过。边界：单次维护段数上限 65536；quota 重建受已有数据块容量限制，容量不足报错而不另行分配新块。
+- `UotanStudio.FileSystem.Ext4.Ext4ImageMaintenance`：`CheckAsync`、`RepairAsync`、`DumpAsync`、`MinimizeAsync`、`ResizeAsync`；私有副本、验证后原子发布；覆盖见 `Ext4MaintenanceTests`。支持 raw 与 sparse 输入、校验和/组描述符/位图/链接计数/目录/xattr/孤儿检查与修复、最小化、组内/跨组扩容与精确缩容。边界：不重放日志、`orphan_file` 专用清理未实现、htree 内部 dx 结构仅部分校验、resize 不支持 `meta_bg`/`bigalloc`/保留 GDT 块/非 extent 含间接块 inode，缩容不跨组迁移 inode，`sparse_super2` 备份重排未实现。
+- `UotanStudio.FileSystem.Erofs.ErofsImageMaintenance`：`CheckAsync`、`DumpAsync`、`RepairAsync`、`ExtractAsync`、`VerifyExtractionAsync`；只读全盘检查、结构化 dump、三类安全修复（超级块校验和、目录 d_type、内联 xattr name_filter）、提取与校验；不提供 Resize/Minimize；覆盖见 `ErofsMaintenanceCheckTests`。边界：Extract 不展开压缩目录负载；长 extent 记录 16/32 字节组合无直接构建夹具；真实多设备 blob 无端到端夹具；单流/路径读取缺外部设备时仅结构检查。
+- `UotanStudio.FileSystem.F2fs.F2fsImageMaintenance`：`CheckAsync`、`RepairAsync`、`DumpAsync`、`ResizeAsync`、`MinimizeAsync`、`DefragmentAsync`；覆盖见 `F2fsMaintenanceCheckTests`。边界：单次维护段数上限 65536；quota 重建受已有数据块容量限制，容量不足报错而不另行分配新块。
 
 ## 本机客户机内核往返挂载矩阵
 
@@ -147,7 +138,7 @@ Windows x64、Debug 配置下的当前基线：
 - WorldCup 线路：VID `0x1B8E`、PID `0xC003`（WorldCup）/`0xC004`（ADNL），EP `0x81` IN / `0x02` OUT，请求 `0x01`–`0x60`，阶段 `0-7-0-16`（BootROM）/`2-4-0-0`（SPL）/`v2_burning`；`WR_LARGE_MEM` 按 ≤64 KiB 分片做 16 位反码和，媒体通道用 32 位小端字和。
 - ampack：头部固定 64 字节，条目 v1 128 / v2 576，CRC 覆盖 `[4, EOF)`、寄存器初值 `0xFFFFFFFF` 且无最终异或，VERIFY 记录 `sha1sum <40hex>` 48 字节且不参与对齐。
 
-**真实厂商固件（D:\Firmware\amlogic，清单见 D:\Firmware\MANIFEST.md）**
+**厂商固件样本（仓库外）**
 
 | 样本 | 大小（字节） | 条目 | CRC-32 |
 | --- | --- | --- | --- |
@@ -156,7 +147,7 @@ Windows x64、Debug 配置下的当前基线：
 | Khadas VIM4 / A311D2 / Android 11 v241211 | 2,162,561,312 | 33（A/B、含 super） | `0x2CC8B0FD` |
 
 - 三份镜像均被仓库处理器识别为 `AMLogic ampack` v2，整镜像 CRC 与全部 SHA-1 VERIFY 记录通过；VIM1/VIM3 选择性解包写出 `vbmeta`/`dtbo`/`_aml_dtb` 与重打包 `metadata.json`，VIM4 解出 `platform.conf`。
-- 仓库内测试：`UotanStudio.Tests/Protocols/AmlProtocolRegressionTests.cs` 22 项全部通过；Firmware 侧没有 Amlogic 专项测试类。
+- 协议测试见 `UotanStudio.Tests/Protocols/AmlProtocolRegressionTests.cs`。离线传输测试不证明设备刷写成功。
 
 ## 性能
 
@@ -164,17 +155,17 @@ GC 测量（Release，16 逻辑 CPU，合成分配负载）：
 
 | 模式 | churn / survival / loh | survival p99 / p999 | 累计暂停占比 | 稳态堆 |
 | --- | --- | --- | --- | --- |
-| Satori Interactive | 1.70–1.81 / 2.57–2.66 / 2.64–2.66 s | 54 µs / 424–441 µs | 3.65–4.00% | 124–126 MB |
-| Satori LowLatency | 与 Interactive 相差 ±3% 内 | 50–52 µs / 181–182 µs | 1.60–2.08% | 252–256 MB |
-| 默认工作站 GC | 分配吞吐与 Satori 持平 | 2.3 ms / 4.1 ms | 30.1–31.1% | 151–208 MB |
+| 实验性 GC Interactive | 1.70–1.81 / 2.57–2.66 / 2.64–2.66 s | 54 µs / 424–441 µs | 3.65–4.00% | 124–126 MB |
+| 实验性 GC LowLatency | 与 Interactive 相差 ±3% 内 | 50–52 µs / 181–182 µs | 1.60–2.08% | 252–256 MB |
+| 默认工作站 GC | 分配吞吐与 实验性 GC 持平 | 2.3 ms / 4.1 ms | 30.1–31.1% | 151–208 MB |
 
 以上为分配压测，不代表应用混合负载。
 
-当前 HotPath 基线：`ErofsCompressedExtract` 2649.4 µs/8.32 MB、`Ext4MetadataWalk` 244.8 µs/938 KB、`DeliveryShaChecksumLoop` 44572.9 µs/1.08 MB、`ByteEquivalenceScan` 8202.1 µs/64.5 KB。
+热点路径独立测量：`ErofsCompressedExtract` 2649.4 µs/8.32 MB、`Ext4MetadataWalk` 244.8 µs/938 KB、`DeliveryShaChecksumLoop` 44572.9 µs/1.08 MB、`ByteEquivalenceScan` 8202.1 µs/64.5 KB。
 
 EROFS 打包写数据并行化：1408 个 4 KB 文件加 1 MB 大文件的 zstd 构建 1668.8–1789.6 ms，同规模 lz4 1837.6 ms，六次构建镜像 SHA-256 一致。
 
-值枚举查询同作业对照（`UotanStudio.Benchmarks/Performance/ZLinqAdoptionBenchmarks.cs`）：块和 10.51 µs、分配 0；字段重复守卫 162.14 µs、分配 0.11 MB；接口重定位 441.46 µs、分配 0.480 MB。
+值枚举查询测量：块和 10.51 µs、分配 0；字段重复守卫 162.14 µs、分配 0.11 MB；接口重定位 441.46 µs、分配 0.480 MB。
 
 ### 冷启动
 
@@ -186,7 +177,7 @@ EROFS 打包写数据并行化：1408 个 4 KB 文件加 1 MB 大文件的 zstd 
 
 ## 已知不稳定项与门控
 
-- 测试集不含环境变量门控或 `Assert.Skip`；外部样本与原生工具验证在仓库外完成。
+- 测试集不含环境变量门控或 `Assert.Skip`。投屏资源测试会在资源缺失时提前返回，测试通过数不代表资源断言执行次数。外部样本与原生工具验证在仓库外完成。
 - SIMD 进程级强制回退由仓库外的驱动在独立 `dotnet test` 进程设置 `DOTNET_Enable*`，不在测试内做环境门控。
 - EROFS 用例断言 inode 形态、advise 位或镜像字节时必须固定 `BuildTime` 与源 mtime。EXT4 默认日志超级块 UUID 随机，默认参数下不保证逐字节相同。
 - 测试宿主输出目录必须留在仓库内；测试临时文件必须写入 `%TEMP%` 并在结束后删除。
@@ -206,7 +197,7 @@ EROFS 打包写数据并行化：1408 个 4 KB 文件加 1 MB 大文件的 zstd 
 - LoongArch `crcc.w.*.w` 指令族与 crc32c_le 寄存器约定不匹配（32 种假设均不符），LoongArch64 上 CRC32C 维持查表路径。
 - RiscV64 的 CRC32C Zbc clmul 折叠未实现，维持 slice-by-8。
 - Windows x64 的 AVX10 不可用，AVX10 路径与 `Vector512<T>` 的 JIT 降级未实测。
-- x86-64-v3 发布基线假定 AVX2；pre-V3 x86 主机按设计不支持，未在真实 pre-V3 机器上验证 AOT 产物。
+- x86-64-v3 发布基线假定 AVX2；pre-V3 x86 主机按设计不支持，未在低于此指令集基线的设备验证 AOT 产物。
 - NV12 转换由 `UotanStudio.Tests/Media/Nv12ConversionTests.cs` 按 SIMD 门控组合与标量参考逐一对照；进程级强制回退（`DOTNET_Enable*`）下的媒体路径未验证。
 - `CommTrace.Write` 的零分配只在类型层面成立，未做分配量基准。
 
@@ -214,18 +205,18 @@ EROFS 打包写数据并行化：1408 个 4 KB 文件加 1 MB 大文件的 zstd 
 
 - 全志协议：FEL/FES 握手、DRAM 轮询、组件槽位上传与整机烧录未验证；`Flash` tag、4 字节 flash 类型内联负载、稀疏分区写入、`(Normal, action)` 工具模式与 NAND/SPI NAND boot0 查询未验证。
 - 展锐协议：BSL 探测（CHECK_BAUD 单字节/CRC16 修正线/静默重试线）、FDL 上传 528 分块、原生表 0x4C 记录与 64 位长度布局、原生表容量单位、USB 直连批量路径与 512 字节端点 ZLP 特例、macOS 串口形态未验证。帧校验和按大端 16 位字求和、折叠两次取反、奇数尾字节按原值累加，该字序只由向量测试覆盖。
-- RKDL `WIPE`、子码返回值、坏块位图与 SDRAM 重枚举只有线格式证据；maskrom→usbplug 端到端与无 loader 烧录未复测。
+- RKDL `WIPE`、子码返回值、坏块位图与 SDRAM 重枚举只有线格式证据；maskrom→usbplug 端到端与无 loader 烧录未经实机验证。
 - SPINOR/SPINAND/SATA/PCIE/UFS/RVD 的存储切换只有 eMMC/SD 可对照；READ_STORAGE 多位置位语义未观测。
 - Windows 未覆盖 alt setting 切换与 Legacy/Rockusb 分支；Linux、macOS、HarmonyOS 后端只有编译与静态核对；macOS IOKit 与 HarmonyOS DDK 路径未验证。
 - HDC 文件收发、ADB 通道逐帧 trace 与调试模式未验证；HDC 缓存复用未在 HarmonyOS 上验证；运行中拔插设备只经代码路径验证。
 - Windows 串口 `COMn` 回退未验证；`adb-tcp:` 网络直连路径的 `Endpoint.Id` 匹配未验证。
 - Amlogic：IDENTIFY、AMLC 交接、媒体通道、分区写入、校验与重启只由协议向量与脚本化传输覆盖；ADNL（`0xC004`）只识别不驱动，`UPLOAD 0x33` 未实现；BootROM→v2 的两阶段重枚举、AMLS 尾部 16..511 字节、`disk_initial`/`save_setting`/`burn_complete` 的 TPL 与 BULK 通道选择、`meson1.dtb` 内存加载、m8 擦除变体与 `upgrade_step` 未验证；烧录前整镜像校验已接入但未演练。
-- 各协议的握手与刷写行为未验证。
+- 真机只读查询不能证明握手、写入、擦除及重启链路在其他设备上可用。
 
 **内嵌资源与字体源**
 
-- 字体源中只有一套内嵌字体的源 TTF，另一套正/斜体可变字形源文件不在当前工作副本中。
-- 每个资源包只产出一个 zstd 帧（存储式 ZIP + zstd level 22 / windowLog 23），单包 ZIP 上限 256 MiB、单包条目上限 4096；`Assets/manifest.tsv` 与 `Assets/packs.tsv` 分别含四个包的 24 条文件行与 4 条包行。
+- 内嵌字形按资源清单校验。源字体是否齐备与已打包帧能否读取是两个独立条件。
+- 每个资源包只产出一个 zstd 帧（存储式 ZIP + zstd 默认 level 22 / windowLog 25），单包 ZIP 上限 256 MiB、单包条目上限 4096；`Assets/manifest.tsv` 与 `Assets/packs.tsv` 分别含四个包的 24 条文件行与 4 条包行。
 
 **界面与平台**
 
@@ -235,8 +226,8 @@ EROFS 打包写数据并行化：1408 个 4 KB 文件加 1 MB 大文件的 zstd 
 - 长会话下的 64 Mi 字符日志预算、单文件磁盘占用与磁盘写满路径未压测。
 - MSIX 打包、macOS .app 打包与打包态安装冒烟未验证；`AppPaths.MigrateLegacyLocations` 没有单元测试覆盖。HAP 签名与 AGC 编排未经真实账号流量验证。
 - 除 win-x64 外的 RID 发布未在宿主全量上执行。
-- CI `dotnet test --solution` 路径与 Runner 机器未实测；Satori GC 的延迟与吞吐特性只在合成负载测量。
-- NativeAOT win-x64 发布成功（exit 0；27 条 IL2026 全部来自 Avalonia XAML 反射绑定与 Dock 停靠布局库）；发布产物启动冒烟未执行。
+- CI `dotnet test --solution` 路径与 Runner 机器未实测；实验性 GC 的延迟与吞吐特性只在合成负载测量。
+- 发布验证不包含启动冒烟测试。
 
 ## Windows Phone（Nokia Lumia）正常模式
 
@@ -247,7 +238,49 @@ EROFS 打包写数据并行化：1408 个 4 KB 文件加 1 MB 大文件的 zstd 
 - **相关协议**：`IpOverUsbTransfer`（9 字节传输头、CRC-32 经 `Crc32Ieee` 对 CRC 置零字段计算、命令头、长度 512 倍数时末尾 1 字节零填充）、`IpOverUsbHandshake`、`IpOverUsbSession`（握手、可靠序列 ACK/重传、SOCKS4 打开流、分片 DATA、DATA_DELIVERED、关闭）、`SirepProtocol`/`SirepClient`（Srp0 帧、Eci0/Gfi0/Pfl0/Gfl0/Spr0）、`CoreConProtocol`（28 字节消息头、命令 1 系统信息、22/25 安装/更新载荷、握手辅助）。`IpOverUsbSession.StartAsync` 先发握手请求并在等待期间按至多 1 s 的间隔重发（真机手机从不主动发送握手，请求后 1–40 ms 应答）；`IpOverUsbDeviceSession.ReadInfoAsync` 并发探测 Sirep 与 CoreCon，Sirep 应答窗口 2 s。真机只读验证（同一台 Lumia 925 的 MI_01，经 `DeviceController.QueryIpOverUsbInfoAsync`）：握手伙伴 GUID `00000011-c274-99cf-0000-000000000000`、连接缓冲 16000；单次 1.03–1.29 s，其中约 1 s 是手机对 6791 的 SOCKS4 拒绝（`0x5B`）延迟；Sirep `Eci0` 多数时候被接受，但手机服务一次只服务一个客户端，上一会话收尾期间或空闲后首次连接可能不应答（等满 2 s 窗口）或直接关闭流，此时只记录状态字符串；CoreCon 因手机未运行 ConMan 客户端而被拒绝，系统版本字段为空。
 - **宿主**：`DeviceProtocolKind.WindowsPhone`；`DeviceMonitorService` 分类、会话映射、`QueryWindowsPhoneInfoAsync` 转发；`DeviceViewModel.EnrichWindowsPhoneInfoAsync`（后台读取、8s 超时）；`DeviceInfo` 提供 `IsWindowsPhone`、`Wp*` 字段与 `ApplyWindowsPhoneInfo`；`DeviceWindow.axaml` 含与 ADB/HDC 同风格的 `InfoCard`（型号、产品代码、运营商、软件/硬件版本、IMEI、引导安全模式、SIM 锁、WLAN/蓝牙 MAC、公共 ID）；`Device.resx`/`Device.zh-CN.resx` 与 `LocaleKeySets` 同步 13 个 `Device_Wp*` 键；设备列表项与详情头部各有一个 `IsWindowsPhone` 的 `ModeChip` 徽章（文本 `Mode` 即 "Windows Phone"，与 ADB/HDC 徽章同一样式与位置）；`DeviceInfo.Mode` 的徽章文本对直连 ADB/HDC 显示平台名 Android/HarmonyOS，server 路由显示 ADB server/HDC server，其它协议显示原协议标签（MTK 协议标签为 MediaTek）；`EdlBadge` 文本为 Qualcomm（已校验协议时为 `Qualcomm · Sahara/Firehose/...`），MTK 在列表项与详情头部有独立 `MtkBadge`（MediaTek）徽章，MTK 信息卡标题为 MediaTek。
 - **枚举键与序列号**：`UsbDeviceIdentity.BuildPhysicalKey` 对 Windows 复合接口路径追加 `|MIxx` 段，共享 VID/PID、接口三元组与序列号的 MI_01/MI_02/MI_03 不被跨后端去重成一个物理键；`WinUSBDevice.GetSerialNumber` 在 `WinUsb_GetDescriptor` 以 64 字节缓冲截断字符串描述符时按 `bLength` 重新读取（真机 Lumia 序列号 `bLength=66`、32 字符），发现序列号与打开会话的序列号保持一致，按键重开不会因序列号相差 1 字符而报“设备已不在位”。
-- **真机只读验证**（Windows x64，Nokia Lumia 925 RM-910，`VID_0421 PID_0661`）：经 `DeviceController.QueryWindowsPhoneInfoAsync` 读取成功：`ManufacturerModelName=RM-910_apac_prc_200`、`ProductCode=059S6S1`、`OperatorName=UNI-CN`、`SoftwareVersion=3051.50009.1451.1005`、`HardwareVersion=0645`、`SerialNumber=355939052303559`、`SecurityMode=Restricted`、`SimLockActive=false`、`ProductionDone=true`、`BootPolicy=Unsecure`、4 个 WLAN MAC、`PublicId` 20 字节；`SubscriptionId=1` 返回 JSON-RPC error 并留空（单卡机）。全过程只读，未刷写、重启、安装或写设备。真机探针原始响应见仓库外 `reference/protocol/windows-mobile/DEVICE_PROBE_LUMIA925.md`。
-- **验证**：全量 slnx Debug 构建 0 警告 0 错误；定向测试 `WindowsPhoneIpOverUsbTests` 34/34、`WindowsPhoneCareSuiteTests` 7/7、`ClassifierBoundaryTests` 47/47、`CompositeDeviceTests` 15/15、`ProtocolIdTests` 10/10、`HdcConnectionRegressionTests` 3/3、`UotanStudio.Tests.Protocols` 346/346、`UotanStudio.Tests.Devices` 153/153、`UotanStudio.Tests.Architecture` 17/17；全量测试 1742/1742 通过（0 失败 0 跳过，约 43 秒）；构建、格式与发布基线见“门禁基线”。
+- **真机只读验证**：Windows x64 上的 Lumia 925（`0421:0661`）可经 `DeviceController.QueryWindowsPhoneInfoAsync` 读取型号、产品代码、运营商、软硬件版本及安全状态。
 - **未验证边界**：MI_02（接口 GUID `{31648e59-…}`）用途未识别；MI_01 的 IpOverUsb 已真机只读验证到握手与 Sirep/CoreCon 探测，CoreCon 系统信息因手机未运行 ConMan 客户端而未取得（CoreCon 启动编排、ReceiveFile 未实现）；UFP/UEFI 闪存、SimpleIO、DLOAD（Lumia 闪存/恢复模式）未实现；宿主卡片 XAML 渲染未人工目视验证；Linux/macOS 后端未验证；发布产物启动冒烟未执行。
 
+## 麒麟（HiSilicon Kirin）VCOM 通信
+
+`UotanStudio.Comm/Protocols/Hisi/` 实现海思麒麟 VCOM（USB COM 1.0）下载通道，只识别精确 `12D1:3609`：
+
+- **协议身份与路由**：`ProtocolId.Hisi("hisi")`、`DeviceSessionKind.Hisi`、`BootPortTable` 行 `12D1:3609` 归入 `hisi`（BootRom 阶段），`UsbProtocolClassifier` 与 `UsbInterfaceCatalog` 由同一张表派生；HDC/ADB/Fastboot/USB Update 不被认领。`HisiBringUpPolicy` 声明串口合法并实现 `ISerialLinePolicy`（115200 8N1、RTS/CTS 硬件流控、DTR 置位）；`DownloadSerialPortLease.TryOpen` 按协议策略设置这些选项，其他下载协议默认使用无流控设置。串口只打开驱动仲裁或调用方明确给出的端口。
+- **会话**：`HisiDeviceSessionFactory` 支持串口与原生 USB；原生 USB 要求实际打开的批量 IN/OUT 端点对上存在唯一接口，拒绝缺失、多义或与已知调试桥三元组冲突的接口。CDC 线路编码（`SET_LINE_CODING`，115200 8N1）与控制线状态（`SET_CONTROL_LINE_STATE`，DTR|RTS）延迟到首次通过校验且显式确认的传输前执行，并检查精确传输长度；扫描、连接、验证失败与取消都不发送 USB 控制请求。
+- **镜像传输**：`HisiSession.DownloadImageAsync` 仅接受 `HisiImageTarget.HiKey960Xloader`（地址 `0x20000`），不接受手机型号推断。调用方提供 ≤1 MiB 的精确流与独立可信 SHA-256；镜像长度或摘要不符、缺少 `confirmed` 时零写入；帧为 `FE 00 FF 01` 头（大端长度/地址）、`DA` 数据帧（≤0x400 字节）、`ED` 尾帧，CRC16-XMODEM 大端，逐帧要求单字节 `0xAA` 应答；写不全、无应答、异常应答、准备失败、取消或传输中失败都会使会话失效，必须归还租约后重连，避免在不确定链路上重放。
+- **设备管理器**：`DeviceMonitorService` 将 `hisi` 映射为 `DeviceProtocolKind.Hisi`，列表/详情徽章显示 `Kirin VCOM`；USB 与仅 COM 两种入口，COM 行按端口名唯一匹配并核对 PnP 实例 ID（`FastBootPort.DeviceInstanceId`），同型号、同 COM 名但实例不符、缺失或重名都拒绝；`RunHisiAsync` 只对所选端点借用稳定会话或建立临时精确租约，失败/取消后归还，绝不回退到另一台同型号设备。`BootPortWatcher` 增加可选移除通知，串口枚举失败不清空已知端口；移除时刷新并只释放仍属于旧条目的稳定会话（`ReleaseSettledDeviceAsync(ISettledDevice)` 条件释放），不会误拆同端口重插后的新会话。
+- **USB 过滤与预装签名**：USB 树只显示已识别协议的节点；`hisi` 徽章文本为 `Kirin VCOM`；手动接管描述为 `UotanStudio WinUSB (Kirin VCOM)`。预装选择器 `UsbInterfaceCatalog` 提供 `hisi` 项，硬件 ID 仅 `USB\VID_12D1&PID_3609`；Windows 自签索引构建的 INF 在 `NTx86`、`NTamd64`、`NTarm64` 均只绑定该硬件 ID；Linux udev 规则匹配 `12d1:3609` 这一行，不扩展为整个 `12d1` 厂商。预装链路使用 `UsbDriverConfigService`/提权助手与 `WinUsbSelfSignedDriverPackage`，驱动安装、签名和证书修改未经实机验证。
+- **诊断**：`comm.hisi.unconfirmed`、`comm.hisi.image_invalid`、`comm.hisi.write_failed`、`comm.hisi.timeout`、`comm.hisi.ack_invalid` 附在原有异常类型上（保留调用方 catch 形态），中英文资源与 `LocaleKeySets` 同步。
+- **未验证边界**：没有真实设备进入麒麟 VCOM 模式（本机仅做过 HarmonyOS 救援态 Fastboot 的只读探针，见救援态 Fastboot 一节）；VCOM 实际时序、厂商串口/CDC 驱动绑定、跨平台串口与 USB 行为、HiKey960 实板响应均未测试；驱动预装、`--usb-driver-install-signature` 提权助手与证书写入未执行；USB 树/设备卡片界面的实际渲染与交互未人工目视验证；解锁、软测试点、Xloader 修补、分区刷写与 USB Update 通道均未实现；只支持 `HiKey960Xloader` 目标，不代表任何手机型号。发布产物启动冒烟未执行。
+
+## 海思 SEBOOT、DFU 与 FWPKG
+
+- **SEBOOT/Ymodem（`Protocols/HisiSeboot`）**：`ProtocolId.HisiSeboot`（`hisi-seboot`）、`DeviceSessionKind.HisiSeboot`、`HisiSebootBringUpPolicy` 与 `HisiSebootDeviceSessionFactory` 已注册。帧支持 `0xDEADBEEF` 与旧 `0xF5E6D7C8` 起始符、小端长度/字段、type 与反码、CRC-16/XMODEM；Ymodem 覆盖 133 B 文件头/结束头、128/1024/2048/4096/8192 B 数据包、ACK/C/EOT。会话覆盖 ROM/LOADER 握手、flash 下载、全片擦除、内存读取/导出、eFuse 读取、hash 校验、flash 锁定、复位、切换 DFU；写入/擦除/锁定要求 `confirmed: true`，未确认零 I/O；写入/协议/超时/传输开始后的取消会使会话失效，回复与重试均有上限。握手只回显调用方配置的线路参数，不解析设备通告，也不自动重配波特率。
+- **USB DFU / DfuSe（`Protocols/Dfu`）**：`ProtocolId.Dfu`（`dfu`）、`DeviceSessionKind.Dfu`、`DfuBringUpPolicy`、`DfuDeviceSessionFactory` 已注册；`FE/01` 类接口可被识别（已知 bootrom、已知 fastboot 与调试桥接口优先）。支持标准 DFU 请求（GETSTATUS/CLRSTATUS/GETSTATE/ABORT/DETACH/DNLOAD/UPLOAD）、功能描述符解析、分块下载/上传、零长完成包与 manifestation 轮询；DfuSe 使用 dfu-util 实际线序（SET_ADDRESS `[0x21, addr]`、ERASE_PAGE `[0x41, addr]`、MASS_ERASE `[0x41]`、READ_UNPROTECT `[0x92]`）。固件写入与 DfuSe 写入需 `FLASH`，擦页/整片擦除需 `ERASE`，读保护解除需 `UNPROTECT`；未确认零 I/O。HID DFU 未实现。
+- **COM→DFU（`Protocols/HisiComDfu`）**：loader 经 SEBOOT 写入并发送 `0x1E` 切换，后续镜像作为 SEBOOT 帧经 DFU DNLOAD 写入；计划可在写 loader 前按声明的 DFU 传输大小预检块号空间，确认门与失败边界有测试。自动 USB 重枚举、HID DFU 与 DFU UPLOAD 读命令响应不在本层；读命令响应仍需调用方经 DFU 会话读取。
+- **FWPKG（`Formats/HisiFwpkg`）**：包头 `0xEFBEADDF`（32 B 条目名，按 GB18030 解码）与包头 `0xEFBEADD0..0xEFBEADDE`（260 B 版本名/条目名，按 UTF-8 解码）均可只读解析；CRC-16/XMODEM 覆盖 `imageNum` 至条目表末尾，`imageNum ≤ 0xFF`，并校验边界、上溢、路径穿越与大小上限。`HisiFwpkgFormatHandler` 已注册且扩展名声明 `fwpkg`，只读、不重打包、不支持 AES 解密；按路径读取时若未知魔数且同目录有 `produce.ciphertext` 旁文件，会明确报告疑似加密包（启发式，流重载无法检测）。
+- **宿主接入**：`UsbProtocolClassifier`、`ProtocolId`、`DeviceSessionKind`、`DeviceSessionLifecycleAdapter`、`DefaultDeviceSessionFactories` 与 `DeviceBringUpPolicyRegistry` 已接入；宿主 `DeviceProtocolKind.Dfu` 映射、`DeviceMonitorService.Dfu` 的 `RunDfuAsync`/`QueryDfuStatusAsync` 目前是 internal 助手且无生产调用方、无界面刷写动作。`hisi-seboot` 与 ComDfu 编排为库级能力，SEBOOT 串口芯片没有稳定 VID/PID/接口类，不自动发现。
+- **未验证边界**：未接触真实海思设备、串口、USB DFU/DfuSe 设备或真实厂商 FWPKG 样本；无真机烧写、枚举、驱动绑定与时序验证；HID DFU、自动 COM→DFU 重枚举、DFU UPLOAD 读命令响应、AES 解密、SEBOOT 波特率自动重配与 Ymodem 8K 包硬件支持均未实现或未验证；NativeAOT 产物未做启动冒烟。
+
+## 华为 HarmonyOS 救援态（RESCUE MODE）Fastboot
+
+设备 `12D1:1100`（`HarmonyOS Device`，`RESCUE MODE`）的 Windows 只读验证范围：
+
+- **接口**：单接口 `FF/FF/00`，批量端点 IN `0x81` / OUT `0x01`，最大包长 1024。设备响应 Fastboot 状态帧，不在 HDC 列表中。
+- **会话**：`DeviceControllerFactory.CreateDefault()` 将设备识别为 `fastboot`，`FastbootSession` 查询 `rescue_version` 返回 `rescue0.9`，查询 `product` 返回 `Command not allowed`。
+- **识别**：标准接口三元组优先。已知档案 `12D1:1100`、`12D1:1101` 可在三元组不匹配时参与分类，打开时要求非零批量端点对。未知设备不能仅凭 `FF/FF/00` 归为 Fastboot。
+- **离线测试**：`HarmonyFastbootTests` 覆盖档案分类、标准接口优先级和端点校验。
+- **未验证边界**：未验证 `12D1:1101`、其他 PID、完整救援命令集、写入、重启、跨平台设备后端或界面操作。
+
+## MTK 会话与存储读取
+
+- `MtkSession.ReadXFlashStorageAsync` 在首次请求前校验完整范围，按设备报告的 `ReadPacketLength` 分块，单块上限 1 MiB。文件回读和校验使用同一读取路径。可选完成状态的探测超时默认 500 ms，省略状态的判定限于当前会话。
+- `MtkConnectionCache` 管理会话复用和握手失败后的租约释放。自动提取 EMI 要求明确的 Boot ROM USB 分类；显式 EMI 优先。
+- `MtkDirectoryKeyStore` 从用户目录读取认证材料。显式认证文件仅覆盖 DAA 配置，SLA 私钥在首次访问时加载；无效密钥会报告错误。
+- 离线测试覆盖分块边界、越界拒绝、预载器参数、目录密钥及宿主配置。未验证真机认证交换、慢速设备完成时序、连接重建及完整读写流程。
+
+## Linux USB 热插拔与设备规则
+
+- `UdevHotplugMonitor` 将设备事件中的 `DEVNAME` 规范化为 `/dev/` 下的路径。增量提示无法处理时，枚举器执行完整枚举。`LinuxHotplugEventTests` 覆盖路径与回退逻辑。
+- `LinuxUdevRuleTests` 检查 `51-uotan.rules` 中的设备标识与通配规则。离线规则匹配不证明主机权限、驱动解绑或安装流程正确。
+- 独立的 Linux arm64 设备测量覆盖到达事件及 37 个分区的回读，文件长度和摘要符合该次清单。35 个文件与 Windows 样本逐字节相同，`nvcfg` 与 `md_udc` 内容不同，原因未经同会话重复读取确认。未验证整盘读取、写入、擦除或规则安装。

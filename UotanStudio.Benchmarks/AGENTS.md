@@ -4,19 +4,26 @@
 
 ## 边界
 
-- 本项目是独立的基准测试控制台程序，已在 `UotanStudio.slnx` 内，随解决方案构建、format 与测试门一起运行；基准运行仍需单独执行。
-- 它引用 `Firmware`、`Hash`、`Compress`、`Comm` 与宿主 `UotanStudio`，用于基准、启动测量与 headless UI 夹具；这些引用只服务测量，不得把测量专用类型或开关反向加到生产项目。
-- 无头 UI 测试包的 `PackageVersion` 必须留在 `Directory.Packages.props`；删掉后本项目的 `dotnet restore` 会以 `NU1010` 失败，而解决方案门仍然全绿。
+- 本项目是 `UotanStudio.slnx` 中的独立控制台程序，设置 `OutputType=Exe`、`IsPackable=false`。解决方案构建包含本项目，运行解决方案测试不会执行基准。
+- 项目直接引用 `Firmware`、`Hash`、`Compress`、`Comm` 与宿主 `UotanStudio`，用于固件、压缩、通信、启动测量与无头界面夹具。不得为测量向生产项目反向添加专用类型或开关。
+- 无头界面、基准框架和值枚举依赖的版本由 `Directory.Packages.props` 集中管理。
 - 基准不引用整镜像内存型构建 API；构建负载统一走文件路径或流式重载，镜像文件留在各自的临时根目录内。
 
 ## 运行方式
 
-- 普通基准：`dotnet run -c Release --project UotanStudio.Benchmarks -- --filter <BenchmarkName>`。
-- 运行时剖析：`--profile --workload <name> [--repeats N] [--files N] [--megabytes N] [--out <path>]`。当前工作负载包括 `erofs-zstd-pack`、`erofs-zstd-unpack`、`erofs-lz4-pack`、`erofs-lz4-unpack`、`erofs-lzma-pack`、`erofs-lzma-unpack` 与 `ext4-*`。
-- 真实镜像：`--image-run <facts|read|read-parallel|extract|pack|compare|all> --image <path> [--work <dir>] [--worker-counts 1,8] [--no-compress]`；`pack` 依赖先前的 `extract` 目录，`compare` 需要 `--rebuilt`。
-- 文件系统构建器：`--fs-build [--builders a,b] [--corpora mixed,many,large] [--worker-counts 1,2,4,8,16] [--repeats N] [--warmup N] [--out <dir>]`；按 `FirmwareParallelism.Workers` 扫描并发度，记录墙钟/CPU/分配/Gen2/镜像大小与 SHA-256，并向 `<out>/fs-build.csv` 追加行。`--single <builder> --corpora <name> --worker-counts N` 只跑一次构建，供 `dotnet-trace` 采样。默认包含 `erofs-lzma`；该配置在 44 MiB 混合语料上单次构建可达十分钟级，常规扫描请用 `--builders` 排除。
-- `--fs-build` 的语料在 `%TEMP%` 生成并固定时间戳：`mixed` 44 MiB/33 文件、`many` 2000×8 KiB、`large` 单个 64 MiB；结束或失败时删除，`artifacts/fs-build/` 只保留 CSV、`machine.txt`、报告与 trace。不同 worker 数必须产出相同 SHA-256，出现不一致要按失败处理。
-- 两种运行器都会输出镜像 SHA-256。涉及构建输出的改动要与改动前逐字节比较，不能只看耗时。
+`Program.cs` 按首个参数分派专用运行器，其他参数交给程序集基准入口。以下选项均放在 `dotnet run -c Release --project UotanStudio.Benchmarks --` 之后。
+
+- 普通基准：`--filter <BenchmarkName>`。`PayloadExtractBenchmarks` 和 `OperationProcessorBenchmarks` 需要将 `UOTAN_PERF_RAW` 指向含 `odm` 分区的原始 Payload；`OtaZipExtractBenchmarks` 使用 `UOTAN_PERF_ZIP` 指向 OTA ZIP。视频解码需要 `UOTAN_BENCH_H264` 指向至少含 30 个访问单元的 Annex-B H.264 码流，`UOTAN_BENCH_H264_SIZE` 指定编码尺寸，如 `1600x896`。
+- 运行时剖析：`--profile [--workload <name>] [--repeats N] [--files N] [--megabytes N] [--out <path>]`。默认 `erofs-zstd-pack`、3 次、384 个 4 KiB 文件和一个 4 MiB 大文件。EROFS 支持 `erofs-{zstd|lz4|lzma}-{pack|unpack}`，以 `ext4` 开头的名称均执行 Ext4 构建。控制台输出镜像 SHA-256，`--out` 指定 JSON 报告文件。
+- 真实 EROFS 镜像：`--image-run <facts|read|read-parallel|extract|pack|compare|all> --image <path> [--work <dir>] [--worker-counts 1,8] [--repeats N] [--level N] [--no-compress]`。各模式先输出镜像信息；`all` 依次读取、解包、重打包，不含 `read-parallel` 和 `compare`。`pack` 使用工作目录中最后一个指定线程数对应的 `extract-wN`，`compare` 需要 `--rebuilt <path>`。请使用独立临时工作目录，默认目录为 `%TEMP%/uotan-real-image`；最终解包树和重建镜像须手动清理。
+
+### 文件系统构建器
+
+- `--fs-build [--builders a,b] [--corpora mixed,many,large] [--worker-counts 1,2,4,8,16] [--repeats N] [--warmup N] [--out <dir>]` 扫描 EROFS、Ext4、F2FS 和 FAT 构建器。默认使用全部配置（含 `erofs-lzma`）、`mixed` 语料、1 次预热和 3 次测量。工作线程数限制在 1 到 `FirmwareParallelism.MaximumWorkers` 之间，去重后升序运行。
+- 语料在 `%TEMP%` 生成并固定时间戳：`mixed` 为 33 个常规文件共 44 MiB，不含链接；`many` 为 2000 个 8 KiB 文件；`large` 为单个 64 MiB 文件。
+- 常规扫描在 `--out`（默认 `artifacts/fs-build/`）写入 `machine.txt`，向 `fs-build.csv` 追加耗时、CPU、分配、Gen2 回收、镜像大小与 SHA-256。每组构建器和语料以首个线程数为参照比较长度与摘要。即使 `sha_stable` 为假，扫描正常结束也返回 0，验收时必须检查该列并将不一致视为失败。
+- `--single <builder>` 使用第一种语料和最小线程数，无预热，仅构建一次，适合单次采样。
+- `--emit-images <dir> [--emit-prefix <path>] [--passes N]` 优先于 `--single`，只接受一种语料，使用最大线程数，保留镜像、逐文件摘要清单和 `manifest.json`。默认构建一次；多次构建的镜像长度或摘要不一致时返回 1。`--emit-prefix` 仅指定清单内的路径前缀。
 
 ## 测量纪律
 
@@ -38,7 +45,7 @@ dotnet run -c Release --project UotanStudio.Benchmarks -- --profile --workload e
 
 ## EROFS 基准与语义门
 
-- `Firmware/ErofsBenchmarkCorpus.cs` 在 `%TEMP%` 生成确定性混合语料（文本/结构化/随机/单个大文件/符号链接/硬链接，约 44 MiB），基准结束或失败退出时删除。
+- `Firmware/ErofsBenchmarkCorpus.cs` 生成 44 MiB 确定性混合语料，含文本、结构化数据、随机数据和单个大文件。符号链接与硬链接按宿主能力创建，结果分别记录在 `SymlinkCreated` 和 `HardLinkCreated`。
 - `Firmware/ErofsFillPlannerBenchmarks.cs` 覆盖 LZ4 4K 全索引、LZ4HC 4K/64K 与 Zstd 构建；`Firmware/ErofsExtractionThroughputBenchmarks.cs` 覆盖 `ErofsParser.ExtractToDirectory`（1/8 worker）与 `ErofsFormatHandler.UnpackAsync`。
 - 运行：`dotnet run -c Release --project UotanStudio.Benchmarks -- --filter '*ErofsBuildFillBenchmarks*'`；提取与处理器类替换过滤器即可。
-- 44.51 MiB 实测基线只作性能参考；基准数字不能替代定向正确性测试与真实镜像验证。文件系统内核语义门位于仓库外，如需内核侧验收须在仓库外单独搭建并标注边界。
+- 性能数字不能替代定向正确性测试与真实镜像验证。文件系统内核语义验收须在仓库外单独搭建环境并标注边界。

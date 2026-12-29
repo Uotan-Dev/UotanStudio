@@ -4,9 +4,9 @@
 
 - Own cross-platform filesystem readers, writers, rebuilders, extraction, metadata, and NTFS access.
 - Use the UotanStudio.FileSystem.* namespaces for all filesystem types.
-- Reference Core, Compress, Diagnostics, and Hash only.
-- Use managed NuGet implementations where they meet the contract; they are MIT licensed.
-- Do not reference Firmware or FormatDetector. Use Core bridge contracts for sparse access.
+- Reference `UotanStudio.Paths`, `UotanStudio.Core`, `UotanStudio.Compress`, `UotanStudio.Diagnostics` and `UotanStudio.Hash` only. Resolve writable roots through `PathRoots`.
+- Use the managed FAT, exFAT and NTFS packages and the value-enumeration package behind the library interfaces.
+- Use `SparseContainerAccess` and the shared sparse bridge contracts. Do not reference the firmware project or `FormatDetector`.
 - Filesystem maintenance is implemented in managed code; do not call external executables, shells, or process-based tool boundaries.
 
 ## Safety
@@ -18,5 +18,5 @@
 
 ## Validation
 
-- Build with dotnet build UotanStudio.FileSystem/UotanStudio.FileSystem.csproj --nologo -c Debug.
-- Keep public members documented in English and Chinese.
+- Build with `dotnet build UotanStudio.FileSystem/UotanStudio.FileSystem.csproj --nologo -c Debug`.
+- `AllowUnsafeBlocks`, `GenerateDocumentationFile` and `TreatWarningsAsErrors` are enabled. Document public members in English and Chinese.

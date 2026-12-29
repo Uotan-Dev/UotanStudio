@@ -4,11 +4,11 @@
 
 ## 目录与职责
 
-一个类型独占一个目录时，目录名同时是命名空间最后一段与类型名（`Crc16CcittFalse/Crc16CcittFalse.cs` 声明 `namespace UotanStudio.Hash.Crc16CcittFalse`）；同族多类型集中在一个目录，命名空间为该目录名（`Sums/`、`Digests/`）。
+同族类型按目录与命名空间分组。例如 `Sums/` 提供加性校验和与字异或，`Digests/` 提供摘要和增量计算入口。`Crc32c/` 下的 `Crc32Combine` 合并标准 IEEE CRC-32 值，不合并 CRC-32C。
 
 | 类型 | 参数 | 用途 |
 | --- | --- | --- |
-| `Crc32Ieee` | 反射 0xEDB88320，init 0xFFFFFFFF，**做**最终异或 | ZIP 条目与目录、GPT 头与条目数组、sparse 块、XZ 块校验、LZOP、zucchini、RKDL GPT |
+| `Crc32Ieee` | 反射 0xEDB88320，init 0xFFFFFFFF，**做**最终异或 | ZIP 条目与目录、GPT 头与条目数组、sparse 块、XZ 块校验、LZOP、RKDL GPT |
 | `Crc32IeeeAccumulator` | 同上，跨块续算，不可播种 | 流式写出或回读校验字节的调用方 |
 | `Crc32Register` | 反射 0xEDB88320，寄存器 seed，**无**最终异或 | F2FS 超级块魔数种子、EROFS、AMLogic、PAC |
 | `Crc32c` | 反射 0x82F63B78，寄存器 seed，无最终异或 | EROFS、ext4 与 ext4 journal 的 crc32c |
@@ -20,35 +20,37 @@
 | `RockchipCrc32` | 高位优先 0x04C10DB7，带 seed | RKAF 资源镜像 |
 | `XzCrc64` | 反射 0xC96C5795D7870F42，全 1 初值，出值取反 | XZ 容器的 CRC-64 校验字段 |
 | `Adler32` | 模 65521，按 5552 字节分块归约 | zlib 风格载荷与 DTBO/DEX 尾部校验 |
-| `Xxh32` | 与 EROFS 格式一致的 XXH32 | EROFS xattr 名称过滤器 |
+| `Xxh32`、`Xxh32Accumulator` | XXH32 与增量续算 | EROFS xattr 名称过滤器等 |
+| `Fnv1a64` | FNV-1a 64 位混合 | 内存身份键 |
+| `Sums.WordXor16LittleEndian` | 小端 16 位字异或 | 数据块校验 |
 | `F2fsDentryHash`、`HalfMd4Hash` | 半 MD4 家族 | F2FS 目录项哈希与 ext4 HTree 目录哈希 |
 | `Sums.ByteSum8` / `ByteSum16` / `ByteSum32` | 逐字节累加，mod 2^8 / 2^16 / 2^32 | HDC 负载、MTK legacy 与 XFlash 帧、ADB 消息、CPIO `070702` 负载、TAR 头块 |
 | `Sums.WordSum32LittleEndian` | 小端双字求和后补尾部字节 | MTK preloader 命令校验 |
 | `Sums.SprdChecksum16` | 大端 16 位字求和、折叠取反；奇数尾字节按原值累加，收发两个方向同值 | UNISOC FDL 帧校验 |
 | `Digests.Md5` / `Sha1` / `Sha256` / `Sha384` / `Sha512` | 转发 `System.Security.Cryptography` | 一次性、目标缓冲区、小写十六进制、同步与异步整流、`CreateAccumulator()` 续算 |
 
-`Crc16CcittReversed` 不声称对应任何目录学名称：不同资料里 “X.25”“CCITT-Reversed” 之类叫法的初值与末异或并不一致，因此类型文档只固定参数串与实测校验值——ASCII `123456789` 得 `0x906E`，空输入得 `0x0000`。`Crc16CcittFalse` 同理：`123456789` 得 `0x29B1`，空输入得 `0xFFFF`，字节 `01..10` 得 `0x0FEF`。`Crc16Xmodem` 与 `Crc16CcittFalse` 只差初值：`123456789` 得 `0x31C3`，空输入得 `0x0000`。
+`Crc16CcittReversed` 的校验向量：ASCII `123456789` 得 `0x906E`，空输入得 `0x0000`。`Crc16CcittFalse` 同理：`123456789` 得 `0x29B1`，空输入得 `0xFFFF`，字节 `01..10` 得 `0x0FEF`。`Crc16Xmodem` 与 `Crc16CcittFalse` 只差初值：`123456789` 得 `0x31C3`，空输入得 `0x0000`。
 
 ## 硬件加速与软件回退
 
 `Simd/SimdIsa.cs`、`SimdCapabilities.cs` 与 `SimdOps.cs` 是全仓库字节块运算的统一入口。`SimdCapabilities.SupportedIsas` 报告处理器支持的指令族，`ActiveIsa` 与 `ActiveVectorWidthBytes` 报告实际选用的内核与块宽，`Describe()` 输出一行诊断信息；`SimdOps.ForceSoftwareFallback` 是线程级开关，`ProcessSoftwareFallback` 与 `ProcessIsaCeiling` 是进程级降级选择，可在诊断、设置页或测试中强制走标量或更窄内核路径。x86 基线为 x86-64-v3：AVX2 是最低 x86 内核，不满足 V3 的 x86 进程使用跨平台向量或标量内核。
 
-`SimdOps` 按 ARM SVE/SVE2（运行时决定向量宽度）、AVX-512F/BW 与 AVX10 512 位、显式 AVX2 256 位 intrinsic 内核、AdvSIMD 128 位、`System.Numerics.Vector<T>` 的顺序选择最宽内核；x86 内核从 x86-64-v3 的 AVX2 起，不满足 V3 的 x86 进程回退到跨平台 128 位或标量内核。尾部不足一个整块的字节以及完全没有向量指令集的处理器都交给同一个逐字节标量循环。AVX2 内核对每个 128 位半块移位后用 `vpmovzxbd` 扩宽两次；异或与字折叠使用 AVX2 intrinsic。`SimdIsa.Avx10` 只是指令族登记、分派顺序和 `Vector512<T>` 由 JIT 降级到 512 位寄存器的准入条件，仓库没有 AVX10 专属 intrinsic；本机实测 AVX10 不可用，实测可用的是 AVX-512F/BW/DQ/VBMI/VBMI2、PCLMULQDQ(V256/V512)、GFNI(V256/V512) 与 AvxVnni（见 `VERIFICATION.md`）。`SimdIsa` 的指令族只有同时被处理器报告且存在可运行内核时 `IsUsable` 才为真；`ProcessIsaCeiling` 只挡住本类字节块原语的分派，并且只选择已报告的族，未报告的目标会被跳过。`XorInPlace`、`XorConstantInPlace`、`SumBytes` 与 `XorFoldWords` 在任意内核、任意长度、任意开关状态下结果一致；`ByteSum8`、`ByteSum16`、`ByteSum32` 直接消费 `SumBytes`，`WordXor16LittleEndian` 在小端处理器上消费 `XorFoldWords`，`UotanStudio.Firmware` 的 OPS/OZIP 流密码与 AES-CFB 反馈 XOR 消费 `XorInPlace`。
+`SimdOps.DispatchOrder` 列出分派优先级，包括 LASX、LSX、RVV、SVE2、SVE、AVX10、AVX-512、AVX2、AdvSIMD、ARM 专用能力、跨平台向量与标量。`IsIsaUsable` 同时检查处理器支持和可运行内核。`CopyNonOverlapping` 用于不重叠的复制；`XorInPlace`、`XorConstantInPlace`、`SumBytes`、`XorFoldWords`、`AddInPlace` 和 `SubtractInPlace` 分别处理异或、求和、折叠及字节加减。
 
-`CpbCrc16`、`RockchipCrc32`、`Crc16Arc` 与 `Crc16CcittReversed` 在 16 KiB（CPB）或 8 KiB（其余）以上把输入拆成四条等长通道，在同一个循环里交错执行标量步进，再用 `CrcMatrix16/32` 的 GF(2) 零字节推进矩阵合并；结果与单流逐位一致。临时 Release 基准（8 MiB）显示 CPB 约 2.6–3.4×、CRC16 ARC/CCITT 约 1.4×、Rockchip CRC32 约 1.2×；小输入仍走单流。非 Castagnoli CRC 的并行化使用指令级并行与 GF(2) 合并，不使用 PCLMULQDQ 折叠。
-RISC-V 上若 `isa` 同时宣告 `zbc` 与 `zbb`，`RockchipCrc32` 至少 256 字节的区间改用 `Simd/Native/riscv64_zbc.S` 发射的 `rv_rk_crc32`：`clmul`/`clmulh` 折叠加 GF(2) Barrett 归约，激活自测通过才启用；否则回退四路/标量。SpacemiT X60 主机 16 MiB Release 实测约 2.6×（811 vs 313 MB/s）。
+`CpbCrc16` 的四路交错阈值为 16 KiB，`RockchipCrc32`、`Crc16Arc` 和 `Crc16CcittReversed` 为 8 KiB。四条通道经 `CrcMatrix16` 或 `CrcMatrix32` 合并。
+RISC-V 的 `zbc`、`zbb` 从 `/proc/cpuinfo` 识别，专用 CRC 内核自测通过后才启用。
 
-LoongArch64 与 RiscV64 的 JIT 没有向量后端，`System.Numerics.Vector<T>` 在这两个架构上不可用。`Simd/NativeVectorKernels.cs` 弥补这一缺口：`Simd/Native/loongarch64.S`、`riscv64.S` 与 `riscv64_zbc.S` 手写汇编（LASX/LSX 与 RVV 1.0）经真机与交叉 GNU as 汇编出的 `.text` 以字节数组内嵌，类型初始化时经 memfd 双别名映射发布到可执行页、以无混编函数指针调用（RISC-V 附加 `riscv_flush_icache` 系统调用，发射后读回校验）。`NativeCpuFeatures` 经 `getauxval(AT_HWCAP)` 检测（LoongArch 第 4/5 位报告 LSX/LASX，RISC-V 第 21 位报告向量扩展，`vsetvli` 探针实测块宽）；激活前每个内核先与本地标量参考实现做确定性自测，失败即保持指针为空、分派留在标量循环。LoongArch 路径要求缓冲区 16/32 字节自然对齐（托管端剥离对齐头），RISC-V 路径接受任意长度与元素对齐。发射内核现覆盖字节块 XOR、常量 XOR、字节累加、16 位字折叠、32 位字和、字节加减、Adler32 与 AVB FEC 的 GF(2^8) 乘法，尾部统一交给标量循环。
+`Simd/NativeVectorKernels.cs` 内嵌 LoongArch64 和 RISC-V 原生内核字节，汇编对应 `Simd/Native/`。`NativeCpuFeatures` 探测硬件能力，`ExecutableCodePage` 管理可执行页。激活前的自测失败时使用回退路径。
 
-ARM SVE intrinsic 在 BCL 中仍标记为实验性（SYSLIB5003），抑制只写在引用它的两个文件内，不做项目级 `NoWarn`。`Adler32`、`Crc32c` 与 `Crc32Register` 各自保留按算法特性定制的指令分派和查表回退，不经 `SimdOps` 转发；`Crc32c` 的 LoongArch `crcc.w.*.w` 指令族经实测与 crc32c_le 寄存器约定不匹配，维持 x86-64-v3 的 SSE4.2 `crc32`、ARM CRC 与查表分派。固件层 `AvbFecCodec` 按 AVX2/AVX512BW/AdvSIMD（以及可选 GFNI）独立分派，媒体层 `Nv12ToBgraConverter` 按 AVX2/SSSE3/SSE2/跨平台向量独立分派；二者属于格式域与呈现域，不收进 `SimdOps` 门面，但保留独立分派的同时经 `SimdOps.IsFamilyAllowed` 遵守 `ForceSoftwareFallback`、`ProcessSoftwareFallback` 与 `ProcessIsaCeiling`。`BinaryDeltaPatch` 与 `WordSum32LittleEndian` 在发射内核可用时经 `SimdOps` 的字节加减与 32 位字和入口走原生路径，其余平台仍用跨平台 `Vector<T>`，并随 `ProcessIsaCeiling` 与回退开关退回跨平台路径。逐内核等价性没有仓库内测试，测试全绿不等于某个内核在本机执行；进程级强制回退由仓库外脚本在独立进程设置 `DOTNET_Enable*` 开关完成，实测边界见 `VERIFICATION.md`。
+SVE 的 `SYSLIB5003` 只在 `SimdCapabilities.cs` 与 `SimdOps.cs` 局部抑制。`Adler32`、`Crc32c` 与 `Crc32Register` 还包含算法专用分派。测试通过不代表每种硬件内核均已执行。
 
 ## 标准式与寄存器式是两个类型
 
-`Crc32Ieee` 与 `Crc32Register` 只差一次按位取反：`Crc32Ieee.Compute(d) == Crc32Register.Compute(d, 0xFFFFFFFF)` 的取反结果。两者刻意不合并成一个类型的两个重载，因为写错一次末异或不会让往返测试变红——它只会静默改掉每个落盘的 CRC 字段。这条恒等式与分块续算等价性没有仓库内测试钉住。
+对同一输入 `d`，`Crc32Ieee.Compute(d) == ~Crc32Register.Compute(d, 0xFFFFFFFF)`。两种 API 用不同类型区分是否执行最终取反。
 
 ## 可见性边界
 
-本库所有类型都是 public，新增或调整公共成员必须写中英双语 XML 注释（`TreatWarningsAsErrors` 使 `CS1591` 直接失败）。公开 API 形态不受基线文件约束，不维护 `PublicAPI.*.txt`。`Properties/AssemblyInfo.cs` 的 `InternalsVisibleTo` 只开放给 `UotanStudio.Tests` 与 `UotanStudio.Benchmarks`；其他项目一律通过公共契约消费，不得以扩大 `InternalsVisibleTo` 的方式绕开文档要求。
+新增或调整公共成员必须写中英双语 XML 注释（`TreatWarningsAsErrors` 使 `CS1591` 直接失败）。公开 API 形态不受基线文件约束，不维护 `PublicAPI.*.txt`。`Properties/AssemblyInfo.cs` 的 `InternalsVisibleTo` 只开放给 `UotanStudio.Tests` 与 `UotanStudio.Benchmarks`；其他项目一律通过公共契约消费，不得以扩大 `InternalsVisibleTo` 的方式绕开文档要求。
 
 ## 转发边界
 
@@ -66,4 +68,4 @@ ARM SVE intrinsic 在 BCL 中仍标记为实验性（SYSLIB5003），抑制只�
 
 ## 校验向量
 
-已知答案向量没有独立的仓库内测试类；算法只经消费方格式（RKAF、RKDL、PAC、F2FS/EROFS/ext4 镜像等）的往返用例间接覆盖，CRC-16 与 Adler 的查表实现没有与逐位参考循环的交叉验证。
+`UotanStudio.Tests/Hash/SimdCopyTests.cs` 检查字节复制。校验算法还需结合已知答案向量、分块续算和格式读写用例验证，不能从复制测试推断其他内核的覆盖范围。

@@ -1,11 +1,11 @@
 # OpenHarmony 投屏设备端运行时
 
-本目录保存 UotanStudio 的 HDC 投屏在设备侧使用的二进制运行时：UI Test 控制代理与
+本目录说明 UotanStudio 的 HDC 投屏在设备侧使用的二进制运行时：UI Test 控制代理与
 `libscrcpy_server*.z.so`。它们由 `OhscrcpyServerManager` 在会话建立时按 UI Test 版本与
 CPU 架构选择，并通过托管 HDC 会话推送到 `/data/local/tmp`。
 
-`libscrcpy_server0.z.so` 作为回退候选一并保留，其余 `libscrcpy_server*.z.so` 按文件名中的版本降序尝试。
-`uitest_agent_x86_1.1.9.so`、`uitest_agent_x86_1.1.12.so` 供 `x86_64` 设备使用。
+采集库按设备视频端点筛选：Unix 端点只选文件名含 `_unix_` 的库，TCP 端点只选其余库。候选按版本、文件名降序排列。
+`x86_64` 设备固定选择 `uitest_agent_x86_1.1.12.so`，其他设备按 UI Test 版本选择代理。
 
 ## 打包与运行时布局
 
@@ -14,9 +14,9 @@ CPU 架构选择，并通过托管 HDC 会话推送到 `/data/local/tmp`。
 `delivery`，不参与内嵌帧。
 
 运行时由 `AssetStore.Materialize(AssetCatalog.Mirroring, cancellationToken)` 把 `mirroring` 包物化到
-`%TEMP%/UotanStudio/assets/mirroring/<bundle 摘要前 16 位>/`；每个条目的长度与 SHA-256 由 `AssetStore` 按
+`<PathRoots.TempRoot>/UotanStudio/assets/mirroring/<bundle 摘要前 16 位>/`；每个条目的长度与 SHA-256 由 `AssetStore` 按
 `manifest.tsv` 校验，帧层由 `packs.tsv` 的 `zipLength` 与 `frameSha256` 校验，写入经同目录临时文件加原子替换，
-同一 bundle 摘要的目录后续直接复用。采集库与 UI Test 代理的选择、推送仍按真实文件路径进行。
+复用缓存时检查长度，覆盖层条目另查 SHA-256。采集库与 UI Test 代理的选择、推送按真实文件路径进行。
 
 `mirroring` 在 `UotanStudio.Assets/Assets/manifest.tsv` 里的行是六列 `bundle`/`path`/长度/SHA-256/编码/来源，
 `path` 列就是下表中的纯文件名。

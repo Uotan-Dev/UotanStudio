@@ -11,7 +11,7 @@
 
 ## Dependency direction
 
-`UotanStudio.Core` references `UotanStudio.Diagnostics`, `UotanStudio.Hash`, and the managed `UotanStudio.Assets` magic-data source. It does not reference `UotanStudio.Firmware`.
+`UotanStudio.Core` references `UotanStudio.Paths`, `UotanStudio.Diagnostics`, `UotanStudio.Hash`, and the managed `UotanStudio.Assets` magic-data source. It does not reference `UotanStudio.Firmware`.
 
 ## Validation
 

@@ -4,14 +4,16 @@
 - User wants firmware format detection, metadata, partition/GPT, or container inspection.
 
 ## Inputs
-- `path`: sandbox-relative firmware/image path.
+- `path`: firmware or image path relative to the sandbox, or an absolute path inside it.
 
 ## Steps (via `execute_action`)
-1. `detect_format` `{ "filePath": path }`
-2. If recognized container/image: `read_metadata` `{ "filePath": path }`
-3. If partitioned image: `read_gpt` `{ "filePath": path }`
-4. If archive/container entries needed: `extract_container_entries` only when user asks to extract; otherwise report metadata.
-5. For large outputs, read `ArtifactRef` via `artifact_read`.
+Use `search_actions` to check each schema. Pass the action name in `action` and its inputs in `params`.
+
+1. `detect_format` with `{ "path": "image.img" }` (substitute the requested path).
+2. For a recognized container or image, call `read_metadata` with the same `path`.
+3. For a GPT disk image, use `read_gpt` with `path` and the logical `blockSize` (default 512 bytes).
+4. Only on an explicit extraction request, call `extract_container_entries` with `containerPath`, `entries` and `outputDirectory`. Set `fromPayloadOnly` for partitions inside a ZIP payload. This writes files.
+5. For an `ArtifactRef`, pass its ID as `artifactId` to `artifact_read`. Request `full: true` for text; large results may still return an artifact envelope.
 
 ## Output
 - Summary: detected format, key metadata, partitions/entries count, warnings.

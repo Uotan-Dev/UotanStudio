@@ -1,33 +1,14 @@
 # Extraction Directory Metadata
 
-Successful format-handler extraction creates `metadata.json` in the output root.
-Application firmware extraction services also write this file when they call
-parsers directly. Ordinary filesystem subdirectories do not represent independent
-images and do not receive separate metadata. Metadata is written only during
-extraction: an existing extraction directory without it gains one only by being
-extracted again from its source image.
+`RepackMetadata` records one image in `metadata.json`. The extraction wrapper publishes it after successful extraction. With `UnpackOptions.MetadataOnly`, a provider that supports metadata-only operation can publish it without extracting files. Unsupported handlers return failure. `WriteAsync` also supports explicit publication.
 
-When a project is open, the application services pass a metadata root and the
-metadata file plus the filesystem sidecars are stored under
-`{project root}/.uotan/metadata/<partition name>/`; the extraction directory
-itself contains no metadata files. Without a project (for example the CLI), the
-metadata file is written directly into the extraction directory. Reads use
-exactly one location: when `RepackMetadata.DefaultMetadataRoot` is set (project
-open) the consolidated location keyed by the extraction directory name or its
-detected partition name is used exclusively; otherwise the extraction directory
-itself is checked. There is no cross-fallback between the two layouts.
-`ProjectContextService` sets and clears the ambient default root on project
-open/close.
+## Storage and lookup
 
-One file carries everything. `fileSystemPreservation` merges the structured
-override tables (`partition`, `fsConfig`, `fileContexts`, `partitionInfo`,
-`rebuild`) with the verified capture record (`format`, `sourceLength`,
-`sourceHash`, `configurationHash`, `configurationJson`, `projection`,
-`imagePaths`, `parsedEntries`). No sibling manifest, override document or
-`.filesystem/` directory is produced, so the deepest path is
-`{project root}/.uotan/metadata/<partition name>/metadata.json`. Editing the
-payload changes the document digest, so a hand-edited file is rejected instead of
-silently steering a rebuild.
+- `RepackMetadataContext.LocalDirectory` uses the extraction directory.
+- `FromProjectRoot` accepts the metadata root, normally `{project root}/.uotan/metadata`. Writes use `<partition name>/metadata.json` beneath it. Reads try the extraction directory name and then its detected partition name without falling back to a local file.
+- `Unspecified` uses `RepackMetadata.DefaultMetadataRoot`, or local storage if no root is set. An explicit `metadataRoot` overrides the ambient write root, but not an explicit context. `Capture()` fixes the current choice for subsequent operations.
+
+`DetectPartitionName` strips the final extension and any remaining `.raw` suffix, using `unknown` for an empty name. The format provider supplies packing options, configuration and optional `fileSystemPreservation` data. The common reader checks the schema and required fields; format-specific validation belongs to the provider.
 
 Example for an EROFS image:
 
@@ -61,7 +42,7 @@ an assurance that every property can be restored. For example, Sparse filesystem
 extraction records `InnerFormat` and `FilesystemBlockSize` as well as outer Sparse
 metadata. Source paths are reduced to filenames so directories remain portable.
 
-`packingOptions` contains options currently consumed by directory packers:
+`packingOptions` contains format-specific values selected by the provider.
 
 EXT4, EROFS and F2FS also record the parsed original superblock in
 `configuration.superblock`, with numeric fields and a hexadecimal UUID.
@@ -84,51 +65,21 @@ format does not identify encoder level or distinguish LZ4 from LZ4HC, so
 layout and final image size can change. The tested feature boundaries and validation status
 are recorded in [VERIFICATION.md](../VERIFICATION.md).
 
-| Format | Options |
+| Format | Recorded packing options |
 | --- | --- |
-| EXT4 | `BlockSize`, `FsConfigPath`, `FileContextsPath` |
-| EROFS | `BlockSize`, `VolumeName`, `FsConfigPath`, `FileContextsPath` |
-| F2FS | `BlockSize`, `SegmentSize`, `VolumeName`, `FsConfigPath` |
-| CPIO | (consumes `<partition>_fs_config` for uid/gid/mode) |
+| EXT4 | `BlockSize` |
+| EROFS | `BlockSize`, `VolumeName` |
+| F2FS | `BlockSize`, `SegmentSize`, `VolumeName` |
+| FAT | `FatVariant`, `BytesPerSector`, `SectorsPerCluster`, `ReservedSectors`, `RootDirectoryEntries`, `VolumeName`, `TotalBytes` when geometry is available |
 
-Options use invariant-culture numeric strings. `configuration` embeds the original
-format configuration: DTBO uses `header`, ordered `entries`, `imageSize` and
-`hasOriginalImage`; Boot uses `magic` and `header`; vendor_boot uses `magic`,
-`vendorHeader` and `ramdiskTable` (including names, types, offsets and board IDs).
-There are no separate `header`, `header.json` or `dtbo.json` configuration outputs.
-Boot headers and DTBO tables use camelCase property names and numeric enum values.
-Sizes, offsets and hashes derived from components are recalculated by the packers.
-Boot packing reads the raw `ramdisk` / `vendor_ramdisk` components; decompressed
-CPIO copies and split vendor ramdisks are inspection outputs, not alternate inputs.
-CPIO currently rebuilds as newc;
-Payload builds unsigned full images; LP builds new default groups and geometry.
-These limitations are recorded in `packingNotes`. File ownership, extended
-attributes and every vendor-specific header field are not automatically restored
-by this directory-level metadata.
+The filesystem provider can export flat attribute files separately. Its structured inode metadata does not contain the original file contents. Rebuilding requires the extracted tree.
 
-Without an explicit `--format`, `firmware pack <directory>` reads the metadata to
-select the registered format. Unsupported directory packing, invalid metadata
-and unknown formats fail instead of falling back to EXT4. An explicit format
-overrides the metadata identity. The firmware workflow pack node, image panel and MCP automatic
-packing use the same format identity and registered backend. In the image panel,
-directories with metadata use that configuration; directories without metadata
-continue to use the project packing settings.
+CPIO records the archive dialect, compression container and entry headers. The repacker reads ownership and permissions from the structured preservation data in `metadata.json`. Encoding-specific framing can change.
 
-Double-clicking an extraction directory in the project explorer opens its
-`metadata.json` in the text editor. The path resolution uses the
-same single-location rule: the consolidated metadata file under
-`.uotan/metadata/<partition name>/` when a project is open, the local file
-otherwise. The file is opened even if it contains an unfinished JSON edit so it
-can be repaired. Directories without any discoverable metadata keep the default
-navigation behavior. The metadata file is shown in the project
-explorer like any other file.
+Boot and DTBO handlers supply format-specific configuration. Boot images with an AVB footer are not eligible for directory rebuilding. The Payload directory packer builds unsigned full images; the LP packer creates default groups and geometry. Check `canPackDirectory` and `packingNotes` before selecting a workflow.
 
-The generic metadata file is excluded from filesystem, CPIO, NTPI, NB0, OPS and
-Sparse directory inputs. Image-only packers select `*.img` inputs. Only
-files bearing this schema are excluded: an unrelated payload file with the same
-name is preserved, and extraction reports the reserved-name collision instead
-of replacing it with metadata.
+## Validation and publication
 
-Metadata uses source-generated JSON serialization, a 64 MiB read/write limit and
-atomic replacement. It is published only after successful extraction. The format
-handler's `--no-overwrite` policy also protects existing directory metadata.
+The source-generated JSON reader rejects symbolic links, files over 256 MiB, unknown schemas or versions, blank format names, negative source lengths and missing required collections. An absent metadata file returns `null`. Writes have the same size limit and use atomic replacement.
+
+The extraction wrapper checks the local `metadata.json` before extraction. It refuses a collision when overwriting is disabled or the existing file is not recognized as metadata. This local check is not a no-overwrite guarantee for a separate project metadata root.

@@ -9,9 +9,13 @@ The caller may supply the existing localized unrecognized-image message to `Open
 The implementation is grouped by responsibility:
 
 - `ImageBrowserSession.cs`: ownership, extraction serialization and disposal.
-- `ImageBrowserSession.Loading.cs`: detection, raw/sparse source opening and indexing.
-- `ImageBrowserSession.Extraction.cs`: selected-subtree extraction. EXT4 and F2FS
-  share entry writing; EROFS and archives use their format-specific policies.
+- `ImageBrowserSession.Loading.cs`: `Open` registers the firmware handlers, routes
+  supported archive paths through `ArchiveBrowser`, and probes filesystem images.
+  EXT4, EROFS and F2FS support raw and Android sparse input. FAT and exFAT use
+  their file-based loaders. Unknown formats fail with the supplied message.
+- `ImageBrowserSession.Extraction.cs`: `ExtractEntryCore` routes EXT4, F2FS, FAT
+  and exFAT through the shared entry writer. EROFS and archives use their own
+  extraction handlers.
 
 `FileManagerEditorViewModel` owns a single session and the UI state. It builds
 the display tree on the worker thread via `FileManagerTreeBuilder`; navigation,
@@ -37,12 +41,3 @@ The document releases a newly loaded session if tree construction or publication
 cancelled or fails. A superseded load cannot clear the newer load's busy state or
 publish its error. A directory-picker continuation checks that it still refers to
 the same session before starting extraction.
-
-## Verification boundary
-
-`ImageBrowserSession` has no in-repository test of its own. `ArchiveBrowserTests` cover
-archive bounds and explicit open modes, and the filesystem readers and write policies it
-calls are exercised by the filesystem test classes under `UotanStudio.Tests/Firmware`;
-nothing initializes a UI platform or validates rendered trees, selection bindings or
-interactive navigation. This extraction uses the format readers and write policies; it is
-not a filesystem conformance audit.

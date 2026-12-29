@@ -1,17 +1,9 @@
 # DTBO Repacking
 
-`DtFormatHandler` supports DTBO files and directories containing `metadata.json`.
-The CLI recognizes these directories automatically:
-
-```text
-firmware unpack dtbo.img -o dtbo_out
-firmware pack dtbo_out -o dtbo-new.img
-firmware pack dtbo.img -o dtbo-copy.img
-```
-
-The explicit format name remains `Device Tree (DTB/DTBO)`. A single DTB input
-still produces a single DTB; the output filename does not select a container.
-The `Firmware.Unpack` and `Firmware.Pack` workflow nodes use the same backend.
+`DtFormatHandler` registers as `Device Tree (DTB/DTBO)`. Its `PackAsync` method
+routes a directory with `metadata.json` to `DtboFormat.PackDirectory` and an
+existing DTBO image to `DtboFormat.Repack`. A single DTB produces a single DTB;
+the output filename does not select a container.
 
 ## Extracted Files
 
@@ -71,22 +63,22 @@ A directory can be created without a template. Minimal v0 unified metadata:
   "formatName": "Device Tree (DTB/DTBO)",
   "canPackDirectory": true,
   "configuration": {
-  "formatVersion": 1,
-  "hasOriginalImage": false,
-  "imageSize": 0,
-  "entries": [
-    {
-      "file": "board.dtb",
-      "metadata": {
-        "id": 123,
-        "rev": 1,
-        "custom0": 0,
-        "custom1": 0,
-        "custom2": 0,
-        "custom3": 0
+    "formatVersion": 1,
+    "hasOriginalImage": false,
+    "imageSize": 0,
+    "entries": [
+      {
+        "file": "board.dtb",
+        "metadata": {
+          "id": 123,
+          "rev": 1,
+          "custom0": 0,
+          "custom1": 0,
+          "custom2": 0,
+          "custom3": 0
+        }
       }
-    }
-  ]
+    ]
   }
 }
 ```
@@ -97,7 +89,7 @@ and `version: 1`. Set each entry's compression flags as described above.
 
 ## Library APIs and Limits
 
-- `ReadTable(Stream)`: reads bounded metadata only; leaves the stream open.
+- `ReadTable(Stream)`: reads bounded metadata from a readable, seekable stream and leaves it open.
 - `Unpack(path, directory, options, cancellationToken)`: stages all files before
   publishing them; respects overwrite and per-overlay output limits.
 - `PackDirectory(directory, path, cancellationToken)`: stages encoded blobs on
@@ -107,7 +99,7 @@ and `version: 1`. Set each entry's compression flags as described above.
 - `Pack(dtbs, entries, pageSize, version)`: small in-memory convenience API with
   metadata and compression support; combined input limit is 256 MiB.
 
-Tables are limited to 65,536 entries and manifests to 32 MiB. File-based paths
+Tables are limited to 65,536 entries and `metadata.json` to 256 MiB. File-based paths
 stream image data; no whole-image allocation is used. `Read(byte[])` defaults to
 a 256 MiB combined decoded output limit; direct `Repack` uses 256 MiB per overlay. gzip CRC/ISIZE and
 zlib Adler-32 trailers are checked explicitly, including premature EOF cases.

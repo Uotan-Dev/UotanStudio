@@ -2,8 +2,8 @@
 
 `UotanStudio.Comm` owns device discovery, transport and protocol sessions. It does
 not own UI policy, firmware formats, media presentation, mirroring or delivery plans.
-scrcpy and other presentation protocols live in `UotanStudio.Mirroring`; `UotanStudio.Media`
-stays free of Comm references.
+The project directly references the asset, firmware-format and checksum libraries.
+The mirroring layer consumes device sessions; media presentation is independent of transport.
 
 ## Device I/O ownership
 
@@ -29,11 +29,9 @@ spurious `DeviceEndpointBusyException`:
    `new DeviceLease(...)` construction and registration goes through
    `DeviceController.RegisterLease`, which keeps the release handshake identical across
    direct USB, serial and adopted server routes.
-3. **Session pool** — host-side consumers may share one multiplexing session over a
-   single exclusive lease (ADB streams, HDC channels, parked MTK/EDL connections).
-   Borrow a pooled session instead of opening a competing lease; the last borrower
-   releases the lease. Streaming work (logcat, scrcpy, syslog) never goes through the
-   command pool.
+3. **Settled session** — `SettledDeviceRegistry` retains the exclusive lease. A borrower
+   returns its claim without tearing down the device. Explicit release, device loss and
+   idle expiry release registry ownership. Streaming work bypasses the command queue.
 
 ### Waiting for a busy endpoint
 
@@ -41,8 +39,7 @@ spurious `DeviceEndpointBusyException`:
 `DeviceController.WaitForRelease(id, generation, timeout)` blocks without holding
 controller state and completes as soon as the reservation is actually returned; a
 release between the rejected open and the wait is detected through the generation, so
-no wake-up is lost. Hosts use this in `AcquireWithBusyRetry` instead of sleeping for a
-fixed polling interval; the delay remains a bounded fallback only.
+no wake-up is lost. A timeout bounds the wait.
 
 ### Command pool status
 
@@ -58,15 +55,15 @@ mirroring) bypasses the pool.
 
 ## Layers
 
-Dependencies point downward only. `Contracts`, `Routing` and `Knowledge` are
-zero-dependency leaves that every upper layer may reference.
+The public contracts describe devices and sessions. Routing selects the transport path;
+the knowledge tables classify observed devices and driver bindings.
 
 | Boundary | Code | Responsibility |
 | --- | --- | --- |
 | OS adapters | `Transports/Usb/Backend/` | Native enumeration, handles, endpoint I/O and hotplug. The root carries the platform-neutral session base (`UsbDevice`, descriptor parsing, speed inference) that every adapter derives from; subdirectories are **operating-system names only** (`Windows`, `Linux`, `MacOS`, `Android`, `Harmony`). Vendor behaviour never lives here: it belongs to `Protocols/<Vendor>/`. |
 | Bearers | `Transports/{Usb,Serial,Tcp,Udp}` | Bounded I/O, timeouts, cancellation and disposal; USB session extensions and `UsbStream` live beside the sessions they wrap. |
-| Protocols | `Protocols/{Adb,Hdc,Fastboot,Edl,Bootrom,Mtk,Sunxi,Unisoc,Amlogic,WindowsPhone,SpacemiT,Tegra,Diag,Common}` | Implementation only: framing, authentication, command and session state. Fastboot network transports and framing live under `Protocols/Fastboot/Transport`; flash-time image helpers under `Protocols/Fastboot/Images`; `Protocols/Common` holds the session contract and shared evidence types. A vendor/port knowledge table is **not** a protocol implementation and belongs to `Knowledge/`. Screen mirroring is not a protocol here: scrcpy lives in `UotanStudio.Mirroring`. |
-| Contracts | `Contracts/` | Host-facing façade interfaces (`IAdbDeviceSession`, `HdcSession` contracts, endpoints, session kinds) plus the immutable observed-USB value types they expose (`UsbDeviceInfo`, `UsbEndpointDetails`, `UsbApiKind`, `PhysicalDeviceIdentity`). No internal dependencies. |
+| Protocols | `Protocols/{Adb,Hdc,Fastboot,Edl,Bootrom,Mtk,Sunxi,Unisoc,Amlogic,Hisi,HisiSeboot,Dfu,HisiComDfu,WindowsPhone,SpacemiT,Tegra,Diag,Ftdi,Common}` | Implementation only: framing, authentication, command and session state. Fastboot network transports and framing live under `Protocols/Fastboot/Transport`; flash-time image helpers under `Protocols/Fastboot/Images`; `Protocols/Common` holds the session contract and shared evidence types. A vendor/port knowledge table is **not** a protocol implementation and belongs to `Knowledge/`. Screen mirroring is handled outside this layer. |
+| Contracts | `Contracts/` | Host-facing interfaces (`IAdbDeviceSession`, `IHdcDeviceSession`), endpoints, session kinds and USB descriptors (`UsbDeviceInfo`, `UsbEndpointDetails`, `UsbApiKind`). |
 | Routing | `Routing/` | TCP server liveness probes (`DebugBridgeRoute`), server endpoint facts (`DebugBridgeEndpoints`), the route epoch (`RouteEpoch`) and route-local identity correlation (`PhysicalObservationCorrelation`). Routed session opening stays in `Devices/Services/DebugBridgeSessionOpener`, which consumes this leaf. |
 | Knowledge | `Knowledge/` | Vendor, port and stage facts that upper layers read: the boot-port table (`BootPortTable`), its range rules (`RockchipBootromRule`, `NvidiaRcmRule`), the descriptor classifier (`UsbProtocolClassifier`) and the driver-binding observation (`DriverBindingObservation`). Data lives here once and consumers delegate to it. |
 | Inventory | `Devices/Discovery` | Separate USB and server discovery sources; exact endpoint identity and reported state. |
@@ -78,30 +75,32 @@ Discovery is one lifecycle with five stages, and none of them holds a vendor tab
 
 | Stage | Contract | Who owns the protocol knowledge |
 | --- | --- | --- |
-| Inventory | `IDeviceDiscoverySource` projects `DeviceEndpoint` values; read-only, no bytes on the wire. | Nobody: every source is protocol-agnostic. |
+| Inventory | `IDeviceDiscoverySource` projects `DeviceEndpoint` values. | USB enumeration and ADB/HDC server queries provide observations. |
 | Arrival | An OS hotplug path or a classified boot port becomes a `DeviceBringUpSignal` naming the protocol token, the address shape and the intent. | Nobody: the signal carries observed facts only. |
 | Route | `DownloadDriverArbiter` probes driver occupancy read-only and answers `Serial(port)`, `Usb` or `FailClosed`. | Nobody: occupancy is platform evidence, and each protocol's policy declares its own serial capability. |
 | Bring-up | `DeviceController.BringUpAsync` opens the resolved transport, runs the protocol handshake and registers one lease. | The registered `IDeviceBringUpPolicy` for the token: session kind, whether a serial transport is legal, and the wire preparation that must precede the handshake. |
 | Settled | The lease is held under the endpoint reservation until an explicit release event. | The policy again, through its session factory. |
 
-A protocol plugs in by shipping one `IDeviceBringUpPolicy` beside its wire code
- (`EdlBringUpPolicy`, `MtkBringUpPolicy`, `DiagBringUpPolicy`, `SunxiBringUpPolicy`, `UnisocBringUpPolicy`, `AmlogicBringUpPolicy`, `WindowsPhoneBringUpPolicy`, `IpOverUsbBringUpPolicy`); the registry composes them as an explicit array, so
-trimming and NativeAOT never depend on discovery through reflection. A protocol that must write bytes the instant its
-serial pipe opens (UNISOC's single effective CHECK_BAUD inside a two-second window) implements the internal
-`ISerialArrivalPolicy` instead of teaching the controller about those bytes.
+`DefaultDeviceSessionFactories.All` registers 16 session factories. `DeviceBringUpPolicyRegistry.Default`
+selects 11 policies through explicit factory-type cases without reflection:
+`EdlBringUpPolicy`, `MtkBringUpPolicy`, `DiagBringUpPolicy`, `SunxiBringUpPolicy`, `UnisocBringUpPolicy`,
+`AmlogicBringUpPolicy`, `HisiBringUpPolicy`, `HisiSebootBringUpPolicy`, `DfuBringUpPolicy`,
+`WindowsPhoneBringUpPolicy` and `IpOverUsbBringUpPolicy`. ADB, HDC, Fastboot, Bootrom and Tegra have
+factories but no policy in this registry. `ISerialLinePolicy` selects serial line settings;
+`ISerialArrivalPolicy` handles immediate wire preparation when a serial port opens.
 
 On Qualcomm 05C6:90DB, only MI_00 (DIAG) and MI_05 (ADB) are communication endpoints. DIAG uses the
 exact bound serial port when present, otherwise its own native USB interface. Other functions are topology only.
 
 Vendor specifics live in each protocol's policy: the UNISOC CHECK_BAUD header and its arrival budgets are in
-`UnisocBringUpPolicy`, and the MTK boot handshake completion is in `MtkBringUpPolicy`. Every arrival path calls
-`BringUpAsync`; the public surface carries no vendor-named entry point.
+`UnisocBringUpPolicy`, and the MTK boot handshake completion is in `MtkBringUpPolicy`.
+`BringUpAsync` is the common entry point for policy-driven arrivals.
 
 ### Custody: settled devices, commands and streams
 
-Bring-up does not hand the lease back. `DeviceController.SettleAsync` (or `SettleByKeyAsync` for an already known key)
-puts the handshaken session under Comm's custody: `SettledDevices` lists what Comm holds, `SettleLease` adopts a lease
-Comm already created, and `ReleaseSettledDeviceAsync` is the only explicit way out. A settled device keeps its endpoint
+`DeviceController.BringUpAsync` can return a lease. `SettleLease` adopts an existing lease;
+`SettleAsync` and `SettleByKeyAsync` settle a device directly. `SettledDevices` lists held devices,
+and `ReleaseSettledDeviceAsync` releases a settled device. A settled device keeps its endpoint
 reservation, so it is never re-opened behind the caller's back. `DeviceLease.DisposeAsync` on a settled lease means
 "return my claim", not "tear the device down"; only the registry's own release path calls the internal
 `DisposeOwnedAsync`. The idle sweep releases a device that sits unclaimed past ten minutes, and a removal or mode
@@ -120,14 +119,12 @@ through `IDeviceLoan`; `DeviceController.Streams` is the only long-lived excepti
 `DeviceStreamCapability` so two streams never race on one session. ADB declares four stream kinds with eight concurrent
 channels; HDC declares two (`Shell`, `Logcat`) with the same limit of eight.
 
-
-USB discovery, session opening and hot-plug registration go through registered providers
-(`Transports/Usb/Providers/`); hosts pick a backend with `UsbApiKind` (`UsbCommunicationLayer.RegisterProvider`
-for custom ones):
+USB discovery, session opening and hotplug registration use the providers in
+`Transports/Usb/Providers/`. The built-in provider resolves `UsbApiKind.Auto` to `Native`:
 
 | Provider | `UsbApiKind` | Backends | Platform gate | Notes |
 | --- | --- | --- | --- | --- |
-| `NativeUsbApiProvider` | `Native` | winusb, linux-usbfs, macos-iokit (classic + IOUSBHost), android-usbhost, harmony-usbmanager | Windows/Linux/macOS; Android when the host published a context; HarmonyOS in whichever form the process runs as | Default on Windows/Linux/macOS (`Auto`). |
+| `NativeUsbApiProvider` | `Native` | winusb, linux-usbfs, macos-iokit (classic + IOUSBHost), android-usbhost, harmony-usbmanager | Windows/Linux/macOS; Android when the host published a context; HarmonyOS through USB Manager | Default on Windows/Linux/macOS (`Auto`). |
 
 ### USB host forms: desktop and mobile
 
@@ -181,7 +178,7 @@ and a published context. A host process publishes what only it can supply, once,
 | Seam | What the host supplies | Effect when absent |
 | --- | --- | --- |
 | `AndroidUsbHost.PublishContext(IntPtr)` | The `android.content.Context` as a global JNI reference, which the adapter resolves `UsbManager` from. | The adapter reports itself unsupported and every enumeration returns nothing. |
-| `AndroidUsbHost.RegisterPermissionRequester(...)` | The activity-owned prompt that turns `UsbManager.requestPermission` into an answer. | Devices stay enumerated but never open: no standing permission can never become a transfer. |
+| `AndroidUsbHost.RegisterPermissionRequester(...)` | The activity-owned prompt that turns `UsbManager.requestPermission` into an answer. | Opening requires an existing permission grant. |
 | `AndroidUsbHost.RegisterHotplugSink(...)` | The host's `BroadcastReceiver` for `USB_DEVICE_ATTACHED`/`USB_DEVICE_DETACHED`. | Monitoring falls back to polling, like the other backends without native events. |
 
 The adapter classifies devices through `UsbProtocolClassifier` and `BootPortTable`, so Android needs no
@@ -216,6 +213,24 @@ must not silently become a direct USB target.
   `DirectMiB` encodes the PAC partitions as 76-byte records in `REPARTITION`; `VendorExtTable` stages the
   validated grouped table first. Neither format is tried as a fallback. Call `RepartitionAsync(plan, options,
   cancellationToken)` rather than the unconfirmed byte-array overload.
+- Fastboot `fetch` uses the remaining bytes for a default length, treats zero as an empty range and checks
+  each requested length against `DATA`. A file destination is replaced only on success. `WipeUserData` is
+  erase-only; `WipeAndFormatUserData` requires trusted, caller-supplied empty ext4/F2FS images that fit a
+  single download. It checks geometry before erasing, but does not generate or certify empty filesystems.
+- SpacemiT K1 OEM reads use 32-bit byte offsets. A whole read over 4 GiB is refused before staging; use an
+  explicit prefix of at most 4 GiB. Staged lengths must match the subsequent Fastboot upload.
+- ADB pull publishes a completed sibling file. File pushes default to source mtime; stream pushes default to
+  current time. Explicit zero on the nullable timestamp API means the Unix epoch. Shell v2 EOF without EXIT
+  returns 255; legacy shell has no exit frame. HDC server shell output is raw, even lines starting `[Fail]`.
+  Connect keys are case-sensitive. Set `IHdcSyncClient.SendMode` to supply Unix ownership and permissions
+  explicitly for `file send -m`; the default does not change ownership.
+- Rockchip GPT enumeration preserves slot numbers across unused entries. Supported arrays have 1–128 slots
+  of 128, 256 or 512 bytes. Invalid geometry is rejected; CRC verdicts are reported separately.
+- Unisoc `READ_MIDST` carries the running byte offset after the length (32 or 64 bits). Sum commands use
+  `CHK_FIXZERO`; set `UnisocSessionOptions.UseLegacyCommandSum` for loaders expecting the reply convention.
+  Selected image sources are checked before repartitioning or erasing.
+- Tegra NV3P receives into an 8192-byte session buffer. It verifies data packet lengths and checksums before
+  acknowledging. FT232H uses mode bits 0–3 and VCP bit 4; FT2232H suspend on DBUS7 is byte 1, bit 7.
 
 ## Host signing identity
 
@@ -296,8 +311,8 @@ Deliberately not implemented:
 
 ## Automatic server routing
 
-Server liveness is probed over plain TCP only — the library never starts, stops
-or shells out to `adb`/`hdc` executables. The controller fixes a route mode
+Server liveness is probed over plain TCP. Probing does not start or stop a server,
+and the library does not launch `adb` or `hdc`. The controller fixes a route mode
 (`Auto`, `ServerOnly`, `DirectOnly`, `StartupFrozen`) from
 `DeviceCommunicationConfiguration.RouteMode` before its first probe, then probes
 the default adb and HDC endpoints once and applies both conclusive outcomes as
@@ -377,8 +392,33 @@ DA-version independent). Device-initiated XML file operations are
 not served: the session faults on such requests and stays fail-closed.
 SLA/DAA key material is injected through `IMtkBootResourceProvider`
 (`MtkFileBootResourceProvider` or `MtkDirectoryKeyStore` over a user-supplied
-directory); `MtkDirectoryKeyStore` also implements the narrower
-`IMtkDaaResourceProvider` view. Nothing is bundled.
+directory) and `IMtkBromSlaProvider`. `MtkDirectoryKeyStore` implements
+`IMtkDaaResourceProvider`, `IMtkBootResourceProvider` and `IMtkBromSlaProvider`,
+supplying both the DAA resources (`daa_cert_<hwcode>.bin`, `daa_auth_<hwcode>.bin`) and
+Boot ROM SLA RSA private keys (`sla_<hwcode>.pem` or `sla_<hwcode>_<subcode>.pem`) from
+the same user directory. Every matching SLA PEM is a candidate, ordered by hardware
+code, subcode-qualified files before unqualified files, then subcode and file name; an
+unreadable or invalid matching PEM fails with `InvalidDataException` rather than being
+skipped. The desktop host injects the same directory store as the Boot ROM SLA provider
+and, unless an explicit authentication file overrides the DAA resources, as the DAA boot
+resource provider. Nothing is bundled.
+
+Readback and startup recovery stay within the same bounded protocol. XFlash reads split a range into requests bounded
+by the agent-reported read packet length (at most 1 MiB and block-aligned), and a session that observes the optional
+final completion status omitted stops waiting for it on later reads until reconnect. `MtkOpenOptions.RelaxedHandshake`
+(or `MtkSession.RequestRelaxedBootHandshake` before the first `InitializeAsync`) selects the relaxed preloader
+wake-up sequence, and `MtkSession.AdoptCommandModeAsync` adopts an already-running command-mode session without
+the boot handshake; the host connection cache uses both automatically for a Boot ROM USB endpoint whose standard
+handshake does not synchronize. A Boot ROM XFlash startup without explicit EMI reads the preloader image from
+`0x200000` with read-only READ32 exchanges after the loader entry identity check and the optional preloader
+watchdog-disable step, validates the MMM header and image length, and extracts EMI before any download agent is
+uploaded; a missing or unsupported preloader fails that startup, while Legacy recovery is best-effort because Legacy
+agents request DRAM setup only on demand and a Legacy-incompatible EMI version is ignored. Authentication bypass sequences and payloads
+are not part of this library.
+
+XML storage accepts UFS `lua0_size` through `lua2_size` or the corresponding `lu` names, optionally with
+a fourth entry. Mixed naming is rejected. XML NAND exposes page-aligned main data (`NAND-WHOLE`) for
+reading only; spare-area access, programming and erasing are not enabled.
 
 ## Sunxi notes
 
@@ -406,7 +446,11 @@ boot variant the package carries (preboot, TOC, normal/package boot1 and NAND/SD
 `SunxiFlasher` selects the boot variant from the service security and storage answers, applies the selected erase
 mode, switches flash access around the partition writes, writes partitions under the flash tag, verifies table,
 partition and boot writes, and requests the completion tool mode. The page exposes the package picker, erase mode,
-partition scope and post-flash action behind a typed confirmation. No real device has been exercised.
+partition scope and post-flash action behind a typed confirmation. Device behavior requires separate hardware verification.
+
+KeepData and Partition do not download the MBR. Partition requires an exact selection; KeepData can still
+update boot components. A valid failure status or an exhausted confirmation budget for erase or MBR
+terminates the run before subsequent writes.
 
 ## Amlogic notes
 
@@ -423,7 +467,7 @@ checksum, sequence) and then streams `0x1000` bulk blocks, checksumming each `<=
 `RUN_IN_ADDR` `0x05` ORs `KEEP_POWER_ON` into the jump address. `TPL_CMD` `0x30` sends a 64-byte text command
 whose `wValue`/`wIndex` live in the last four bytes of a 68-byte buffer, `TPL_STAT` `0x31` answers `success` or
 `failed:…`, and `BULK_CMD` `0x34` reads its reply from bulk IN while polling `Continue:34`. `DOWNLOAD` `0x32`
-carries the 32-byte `CmdData_WriteMedia` packet: retry counter, chunk length, media sequence `16 * chunkIndex` at
+carries the 32-byte `CmdData_WriteMedia` packet: retry counter, chunk length, media sequence (`16 * chunkIndex` by default, `chunkIndex` with `AmlogicMediaSequencePolicy.Step1`) at
 offset 8, the 32-bit word-sum checksum at offset 12, algorithm `0x00EF` and acknowledgement length `0x0200`,
 followed by the chunk and a `Continue:32`/`OK!!` poll. The AMLC handshake (`0x50`/`0x60`) streams the DDR+U-Boot
 FIP through an `AMLC` CBW (18-byte header or 512-byte full packet), 64 KiB `0x60` chunks and a 512-byte
@@ -455,13 +499,89 @@ U-Boot record that reuses the DDR range), and otherwise the distinct DDR and U-B
 stage first; either way the blobs are told apart by their content (`@AML` inside the DDR blob, `AMLC` at the start
 of the U-Boot blob), never by a file name.
 
-No real Amlogic device has been exercised. The implementation is covered by scripted-transport tests; hardware
-behaviour, timing and the SPL one-shot large-memory limit remain unverified here.
+Hardware timing and the SPL one-shot large-memory limit require device validation.
 
-## Windows Phone (Nokia Care Suite) notes
+## Kirin VCOM (HiSilicon USB COM 1.0)
+
+`hisi` identifies the exact `12D1:3609` download port, not a processor model. HDC, ADB, Fastboot and
+USB Update are separate protocols. The device manager and USB filter show Kirin VCOM; the Windows
+pre-install selector stages a signed WinUSB package only for that hardware ID. Native USB and the
+vendor COM driver are alternative bindings, not concurrent connections. No driver is installed by scanning.
+
+`HisiBringUpPolicy` and `HisiDeviceSessionFactory` create `DeviceSessionKind.Hisi` without a download probe.
+Use a discovered snapshot endpoint for driver arbitration, or an explicitly selected serial port with
+`BringUpAsync`. Serial uses 115200 8N1, RTS/CTS and DTR. Native USB requires one observed bulk IN/OUT
+interface pair; the session defers CDC line setup until the first validated, confirmed transfer.
+
+`HisiSession.DownloadImageAsync` accepts only the caller-verified HiKey960 secure USB xloader target.
+Supply an exact 1-byte to 1-MiB stream and an independently trusted SHA-256 digest. The digest does not
+establish board compatibility or replace device signature verification. No image is bundled. A failed
+wire transfer invalidates the session; release it and reconnect rather than replaying an uncertain write.
+An ACK confirms transport only. Phone-specific loaders, automatic boot, unlocking, partition flashing
+and USB Update are not supported by this session. Hardware interoperability remains unverified.
+
+## HiSilicon SEBOOT / Ymodem
+
+`hisi-seboot` is a serial/TCP download family. `HisiSebootSession` runs over an already opened `ICommTransport`
+(a serial port or raw TCP stream), or an explicitly leased USB bulk session, borrows that transport and never closes it. Frames use the little-endian channel
+layout: start marker `0xDEADBEEF` (`0xF5E6D7C8` on legacy chips), 16-bit frame length, frame type followed by its one's
+complement, payload and trailing CRC-16/XMODEM. The session covers ROM/loader handshakes, flash download (`0xD2`),
+eFuse reads (`0xA5`), hash checks (`0xB5`), uploads (`0xB4`), lock (`0x96`), reset (`0x87`) and switch-to-DFU (`0x1E`).
+`HisiSebootFrames` also builds OTP/eFuse (`0xC3`), factory (`0x78`), version (`0x69`) and NV (`0x4B`) download frames;
+`HisiDfuSession` exposes those image writes over DFU, while the SEBOOT session itself exposes only the flash path.
+Ymodem carries the 133-byte file/end header and
+128/1024/2048/4096/8192-byte data packets with CRC-16/XMODEM; `0x06`/`0x43`/`0x04` acknowledge and end a transfer.
+`HisiSebootImage` fixes the file name, address, erase size, length and flash layout; every flash, erase or lock call
+requires `confirmed: true` and performs no transport I/O without it. Any transport, protocol, timeout or cancellation
+failure after the attempt reaches the transport faults the session; cancellation before that point leaves it usable.
+Dispose and reopen a faulted session before further commands. `ResetAsync` and `SwitchToDfuAsync` also
+invalidate it. Read/eFuse/hash operations are read-only and need no confirmation. The handshake carries the configured
+line settings from `HisiSebootOptions` and echoes them in its result; it does not parse device-advertised settings or
+reconfigure the transport. `hisi-seboot` has no automatic host discovery because these serial devices
+publish no stable VID/PID or interface class. Hardware interoperability requires separate verification.
+
+## USB DFU / DfuSe
+
+`dfu` is the USB DFU 1.0/1.1 class protocol on any interface with class `0xFE`, subclass `0x01` (protocol `0x01` runtime
+or `0x02` DFU mode). `UsbProtocolClassifier` claims that interface; `DfuDeviceSession` wraps the leased USB session and
+sends class control requests through the internal `IUsbDeviceSession` (`0x21` down, `0xA1` up, `wIndex` interface). It
+supports GETSTATUS polling, CLRSTATUS, GETSTATE, ABORT, DETACH, DNLOAD, UPLOAD, firmware download/upload, a
+zero-length completion packet followed by manifestation polling, and the DfuSe commands (SET_ADDRESS `0x21`, ERASE_PAGE `0x41`, MASS_ERASE `[0x41]`,
+READ_UNPROTECT `[0x92]`). The 7/9-byte functional descriptor is parsed when present
+for `wTransferSize` and `bcdDFUVersion` (DfuSe `0x011A`); an explicit `DfuSessionOptions.TransferSize` overrides the
+descriptor, and a zero descriptor size falls back to 4096 bytes.
+Firmware and DfuSe writes require the exact confirmation phrase `FLASH`; page erase and mass erase require `ERASE`;
+read-unprotect requires `UNPROTECT`. An unconfirmed call performs no device I/O, and DfuSe page erase is covered by
+the write confirmation through the orchestrating write. HID DFU is not supported.
+
+## HiSilicon COM+DFU
+
+`Protocols/HisiComDfu` composes the two layers for the COM→DFU flow. `HisiComDfuOrchestrator` writes the loader
+through `HisiSebootSession`, sends the switch frame, then (after the caller-supplied connector returns a newly opened
+`DfuDeviceSession`) writes the remaining images as SEBOOT frames carried in DFU DNLOAD transfers. `HisiDfuSession` and
+`HisiDfuTransfer` pad each command frame to the negotiated transfer size, send payload blocks and wait for DNLOAD
+idle/manifest; read responses arriving over DFU UPLOAD are not fetched by this layer. Every write and erase requires
+explicit confirmation. The orchestrator never re-enumerates USB itself: the caller waits for the DFU endpoint and opens
+the session. This layer does not implement automatic re-enumeration, HID DFU or read-command responses.
+
+## HarmonyOS fastboot (Huawei rescue mode)
+
+Huawei HarmonyOS devices in fastboot or rescue mode may enumerate as `12D1:1100` or `12D1:1101` with a
+vendor-specific interface (`bInterfaceClass` 0xFF, not the standard fastboot `FF/42/03`) and a Microsoft OS
+WinUSB descriptor. `FastbootDeviceProfiles` lists both exact pairs; when no standard interface triple matches,
+`UsbProtocolClassifier` reports `fastboot` and `FastbootDeviceSessionFactory` accepts the session when the
+opened interface exposes a nonzero bulk endpoint pair, reusing the existing `FastbootSession` framing.
+Non-standard interfaces for unlisted VID/PID pairs are still rejected, and standard triples keep priority
+(for example `12D1:1101` with `FF/50/01` remains `hdc`, and any `FF/42/03` interface remains `fastboot`).
+
+Rescue-mode firmware may reject individual commands. A device `FAIL` is a command refusal,
+not a transport failure. Discovery probes devices missing a serial number and does not issue
+write, erase, reboot or mode-changing commands. Vendor recovery flows are outside this library.
+
+## Windows Phone (NewCombi)
 
 A Lumia in normal mode exposes a composite device whose WPD/MTP function is MI_00, IpOverUsb is MI_01 and
-the Nokia Care Suite JSON-RPC (NewCombi) function is MI_03, or MI_04 on older combinations. Only the NewCombi
+the NewCombi JSON-RPC function is MI_03, or MI_04 on older combinations. Only the NewCombi
 function classifies as `windowsphone`, and only the MI_01 function of the verified pairs (0x0421:0x0661,
 0x0421:0x06FC and 0x045E:0x0A00) classifies as `ipoverusb`; MI_02 never classifies as either. The known VID/PID
 pairs and their interface numbers live once in `Knowledge/Ports/WindowsPhoneNormalModeTable.cs` (NewCombi at MI_03
@@ -470,9 +590,7 @@ for 0x0421:0x0661, 0x0421:0x06FC and 0x045E:0x0A00 and at MI_04 for 0x0421:0x066
 verified IpOverUsb observation). Windows enumerates each WinUSB function as its own device entry, and the
 metadata-only path hardcodes `Interfaces[0].InterfaceNumber` to 0, so the classifier reads the MI number from
 `DevicePath`/`DeviceInstanceId` (and only falls back to the observed interface list when the path carries no MI
-number) before consulting that table. The Lumia 925 MI_01 evidence is the Windows Device Recovery Tool interface
-GUID `{26fedc4e-6ac3-4241-9e4d-e3d4b2c5c534}` and bulk OUT 0x05 / IN 0x84, the vendor interface 1 of the reference
-IpOverUsb client.
+number) before consulting that table.
 
 `Protocols/WindowsPhone` builds every request as one ASCII JSON-RPC 2.0 object with `Utf8JsonWriter`
 (`jsonrpc`, `id`, `method`, then `params` with optional `SubscriptionId` before `MessageVersion: 0`), sends it
@@ -488,18 +606,15 @@ transport failures and cancellation propagate. The read-only methods are `ReadOp
 `DeviceSessionKind.WindowsPhone`, `ProtocolId.WindowsPhone` (`windowsphone`), the session factory and
 `WindowsPhoneBringUpPolicy` (USB only, no serial transport) are registered in the default sets.
 `DeviceController.QueryWindowsPhoneInfoAsync` borrows or brings up the settled endpoint for the read and returns
-it afterwards through the operation loan. A read-only probe on a Lumia 925 (0x0421:0x0661, MI_03 at bulk OUT
-0x09 / IN 0x88) returned every listed field; `SubscriptionId: 1` answers a JSON-RPC error on a single-SIM device,
-which leaves `SecondarySerialNumber` empty.
+it afterwards through the operation loan. When `SubscriptionId: 1` fails, `SecondarySerialNumber` stays empty.
 
 ### IpOverUsb, Sirep and CoreCon notes
 
 `Protocols/WindowsPhone` also implements the IpOverUsb tunnel on MI_01 (`ProtocolId.IpOverUsb`, token
 `ipoverusb`): 9-byte transfer and command headers, zlib CRC-32 over the declared transfer length, reliable
 sequences 1 through 255 acknowledged by `CMD_ACK`, host-opened stream ids with bit 31 set, the 36-byte partner
-handshake and SOCKS4 CONNECT on each tunnel stream. The phone pads a received transfer beyond its declared length
-(the Lumia 925 handshake capture is 55 bulk bytes declaring length 54 with a trailing zero byte, CRC valid over the
-first 54 bytes), so `IpOverUsbTransfer.UnpackReceivedTransfer` takes the declared length, checks the CRC and wraps
+handshake and SOCKS4 CONNECT on each tunnel stream. `IpOverUsbTransfer.UnpackReceivedTransfer` ignores padding
+after the declared length, verifies the CRC and decodes
 commands from those bytes only, accepting a declared length that is a multiple of 512 with or without the pad;
 the strict `UnpackTransfer` stays the host-send framing. `IpOverUsbSession` stores the phone's handshake partner
 GUID (`PartnerGuid`) and negotiated `ConnectionBufferSize` separately from the GUID the host advertises in its reply.
@@ -507,16 +622,18 @@ GUID (`PartnerGuid`) and negotiated `ConnectionBufferSize` separately from the G
 `IpOverUsbDeviceSession.ReadInfoAsync` reports the phone's partner GUID and negotiated connection buffer size, then
 probes Sirep on port 29817 (`Eci0` connect through `SirepClient`) and CoreCon on port 6791 (transport byte echo plus
 u32 zero, `0x01`/`0x01` client handshake, command 1 system information parsed through `CoreConProtocol`). Each
-optional probe has its own 4-second wait and a fresh tunnel stream: a refused, timed-out or malformed probe leaves
+optional probe uses a fresh tunnel stream. CoreCon has a 4-second budget; Sirep allows 4 seconds to open
+the tunnel and then up to 2 seconds for the Eci0 reply. A refused, timed-out or malformed probe leaves
 only its own fields at their defaults and records an English diagnostic in `SirepStatus`/`CoreConStatus`, while
 caller cancellation propagates and no probe launches a process or writes a file on the phone. `DeviceSessionKind.IpOverUsb`,
 its factory and `IpOverUsbBringUpPolicy` (USB only, no serial transport) are registered in the default sets, and
 `DeviceController.QueryIpOverUsbInfoAsync` borrows or brings up the settled endpoint for the read like the Windows
 Phone query.
 
-Read-only hardware probe note: on a Lumia 925 (0x0421:0x0661, MI_01 at bulk OUT 0x05 / IN 0x84) the phone sends
-its handshake repeatedly; whether Sirep or CoreCon answers without first launching the client is recorded in the
-session verification notes.
+`IpOverUsbDeviceSession.ReceiveFileAsync` uses an already running CoreCon service. The default limit is
+64 MiB; a zero limit permits only an empty file. Only the supported shared, app install, isolated storage
+and AppData roots are accepted. An incomplete or rejected transfer does not replace the destination.
+
 
 ## GPT observation options
 
@@ -539,6 +656,11 @@ the GPT repair path deliberately keep reading the header's own value, because a 
 describe eight storage units.
 
 ## Manifest wipe requests
+
+A rawprogram `<program filename="">` is a placeholder, not an erase. Use `<erase>` for an explicit erase.
+`FlashBundleOptions.EraseEmptyPrograms` opts into the vendor convention for nonempty ranges only; it is
+off by default. A missing `start_sector` is not sector zero. Only `filename="DISK"` patches are sent to
+the device; file patches are skipped, not applied to local files.
 
 `Protocols/Edl/FlashBundle/WipeManifestParser.cs` accepts a `<wipe>` element in a rawprogram document and
 `FirehoseXmlBuilder.BuildWipe` sends it as a `<program>` of zeros over the requested range. A `<wipe>` element
@@ -585,17 +707,12 @@ descriptor whose provenance hash contradicts its own `Sha256Hex`, so a row canno
 another. Selection decisions carry the registered SHA-256, never a filename or model-name guess.
 
 `LicenseTag` is descriptive: no production code reads it, so nothing here automatically keeps an
-unknown-license resource out of a package, and the licensing obligation for anything a user supplies stays with
-the user.
+unknown-license resource out of a package. Callers must ensure supplied resources are licensed for use.
 
-`Protocols/Edl/Programmer/EdlProgrammerFolderScanner.cs` turns a user-selected loader folder into catalog
-rows, and the host drives it: `UotanStudio/Services/Flash/EdlProgrammerDirectoryService.cs` scans the
-folder, builds an `EdlProgrammerCatalog` and asks `EdlRuleProgrammerSelector` for a verdict against the Sahara
-identity discovery already recorded. It is `internal` and reachable only through `InternalsVisibleTo`, so the
-naming parse and the hashing stay the single producer; the host neither re-parses a file name nor recomputes a
-hash. Only `EdlProgrammerMatchDecision.Matched` returns a descriptor, and `EdlSession.InitializeAsync` still
-re-measures the image hash before a single programmer byte reaches the transport, so a verdict alone never
-authorizes an upload.
+The host calls the public `EdlProgrammerFolderScanner.Scan` to parse filenames and hash the selected files.
+`EdlProgrammerDirectoryService` constructs an `EdlProgrammerCatalog` and uses `EdlRuleProgrammerSelector`
+to match the observed Sahara identity. Only `EdlProgrammerMatchDecision.Matched` returns a descriptor.
+`EdlSession.InitializeAsync` checks the image hash before upload.
 
 ### Multi-image programmer manifests
 
@@ -614,24 +731,20 @@ through the same dictionary path keyed by the `Firehose` identifier, so one imag
 After `DONE`, silence is not completion. An explicit `PENDING` can complete the exchange only for the
 opted-in single Firehose image; a multi-image exchange requires the next `HELLO` or a final `COMPLETE`.
 
-## Implemented but deliberately not surfaced in the host
-
-A protocol method with no production caller is not automatically a gap. The following MTK entry points are
-implemented and covered by tests, but the host deliberately exposes no control for them:
+## Protocol entry points and limits
 
 - `MtkSession.GetBootLoaderVersionAsync` and `GetBromVersionAsync` — these require the preloader command stage and
   fault the session on a refused exchange. The non-fatal `QueryBootIdentityOwnedAsync` path already collects the
   same two bytes during initialization, so no separate control surfaces them.
+- `HisiSebootSession`, `HisiComDfuOrchestrator` and `HisiDfuSession` require caller-selected transports.
+  The caller must handle COM→DFU re-enumeration and open the DFU endpoint.
 
-Vendor exploit operations (VIP table operations, OnePlus/Xiaomi/Nothing auth bypass, MediaTek DA crash,
-preloader public write and XML security resource upload) are absent from this library, including as unsurfaced
-methods. The bounded memory and security primitives the host does use are present: download-agent reads through
+Dangerous operations require explicit authorization. Available device operations include reads through
 `FirehoseProtocol.PeekAsync`, target-memory reads and writes through `StreamingProtocol.MemPeekAsync`,
 `MemPokeAsync` and `MemWriteAsync`, crash dumps through `Edl/Crash/CrashDumpCollector`, partition patches through
 `FirehoseProtocol.PatchAsync`, and `seccfg` inspection and rewriting through `MtkSecCfg`.
 
-Exposing any of them requires device evidence for the specific operation plus a dedicated dangerous-operation
-confirmation, not just a button.
+Exposing a dangerous operation requires device-specific evidence and dedicated confirmation.
 
 ## Validation
 
@@ -643,9 +756,8 @@ dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build --fi
 dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build --filter-namespace UotanStudio.Tests.Devices --minimum-expected-tests 1
 ```
 
-The suite contains no environment-variable gating and no skipped cases: real vendor samples, native tools and
-hardware verification run outside the repository and are not part of the solution gate. Do not stop a server,
-claim its USB interface, deploy scrcpy, flash, install or reboot a connected device as part of routine
-validation.
+Keep vendor samples, native tools and hardware verification outside the solution checks. Routine
+validation must not stop servers, claim USB interfaces, deploy the mirroring server, flash,
+install software or reboot a connected device.
 
 Windows-only builds do not prove Linux/macOS backend behavior or NativeAOT runtime behavior.

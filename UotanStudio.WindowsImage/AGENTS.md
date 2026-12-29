@@ -2,22 +2,22 @@
 
 ## Boundary
 
-- Own managed ISO9660/UDF, WIM/ESD (compressed and solid resources), WIM repacking, CBS, offline registry and BCD editing, driver injection, and offline boot contracts; XPRESS/LZX/LZMS codec implementations live in `UotanStudio.Compress` (`Processor/Xpress`, `Processor/Lzx`, `Processor/Lzms`) and are consumed only through those types.
-- Reference Core, FileSystem, Compress, Diagnostics, and Hash only; MIT-licensed managed container and registry packages are the container and registry dependencies.
+- Own ISO9660/UDF, WIM/ESD resource access, WIM repacking, CBS, offline registry and BCD editing, driver injection, and offline boot contracts. Consume XPRESS, LZX and LZMS codecs from the shared compression library.
+- Reference only `UotanStudio.Core`, `UotanStudio.FileSystem`, `UotanStudio.Compress`, `UotanStudio.Diagnostics` and `UotanStudio.Hash`. Managed packages provide ISO9660, UDF, WIM, shared disk abstractions and registry access.
 - Do not invoke external binaries, native libraries, P/Invoke, or platform servicing and trust APIs.
 - Keep third-party types behind UotanStudio-owned adapters.
-- The LZMS implementation and its license files live in `UotanStudio.Compress/Processor/Lzms/`; keep them there. Do not copy LGPL code; keep LZMS coding independent and managed.
-- Keep CBS catalogue parsing and digest verification inside the managed SHA-256 boundary; signature and trust verification fails loudly instead of claiming support.
+- Keep LZMS implementation and license materials with the shared codec. Do not copy LGPL code.
+- Limit managed CBS catalogue digest verification to SHA-256 and reject signature and trust verification explicitly.
 
 ## Safety
 
 - Use bounded streams, 64-bit offsets, output limits, cancellation, and atomic writes.
 - Validate UDF descriptors, WIM headers, resource tables, CBS manifests and catalogs, and XML with DTD disabled.
 - Treat compressed and solid WIM chunks, LZMS buffers, INF packages and registry hives as untrusted input: enforce framing, dimension, path-containment and value-size limits.
-- Report unsupported ESD solid repacking, compressed WIM output, split containers, CBS signature verification and ESP flag writes explicitly.
+- Repack only same-version, non-split WIM inputs without solid resources and write uncompressed output. Reject unsupported combinations, CBS signature verification and ESP flag writes explicitly.
 
 ## Validation
 
-- Build with dotnet build UotanStudio.WindowsImage/UotanStudio.WindowsImage.csproj --nologo -c Debug.
-- Validate against D:\Firmware\Win11_25H2_Chinese_Simplified_x64_v2.iso.
-- Keep public members documented in English and Chinese.
+- Build with `dotnet build UotanStudio.WindowsImage/UotanStudio.WindowsImage.csproj --nologo -c Debug`.
+- For real-image validation, use a local Windows installation ISO and report the sample, operations and limits separately from fixture checks.
+- `GenerateDocumentationFile` and `TreatWarningsAsErrors` are enabled. Document public members in English and Chinese.

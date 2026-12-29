@@ -4,16 +4,18 @@
 
 ## Supported formats
 
-This project implements EXT4, EROFS, F2FS, FAT, exFAT, ROMFS, and SquashFS. The seven Firmware format handlers are part of this project. Firmware registers those handlers during format composition.
+The seven format handlers cover EXT4, EROFS, F2FS, FAT, exFAT, ROMFS and SquashFS. `Ext4Builder`, `ErofsBuilder`, `F2fsBuilder` and `FatBuilder` build images. The exFAT, ROMFS and SquashFS handlers provide reading and extraction, not image building.
 
-The project provides `UotanStudio.FileSystem.Ntfs.NtfsVolume`. It wraps the MIT-licensed managed NTFS implementation over a seekable stream. It does not require a platform NTFS driver. It can operate on image files and unmounted raw devices when the caller has permission.
+`NtfsVolume.Open` requires a readable, seekable stream. `CanWrite` reports write support. The managed adapter does not require a platform NTFS driver; the caller opens the backing image or device stream.
+
+`Ext4ImageMaintenance` and `F2fsImageMaintenance` provide checks, dumps, repair, resizing and minimization. F2FS also supports defragmentation. `ErofsImageMaintenance` checks and dumps images, verifies extraction and repairs selected metadata on a private copy. It does not resize or minimize images.
 
 ## Boundary
 
 - Use the `UotanStudio.FileSystem.*` namespaces.
-- Reference `UotanStudio.Core`, `UotanStudio.Compress`, `UotanStudio.Diagnostics`, and `UotanStudio.Hash` only.
-- Use Core sparse bridge contracts. Do not reference Firmware or `FormatDetector`.
-- Filesystem maintenance (checking, repair, dump and resizing) is implemented in managed code; no external executables or process boundaries are used.
+- Direct project references: `UotanStudio.Paths`, `UotanStudio.Core`, `UotanStudio.Compress`, `UotanStudio.Diagnostics` and `UotanStudio.Hash`. Package references provide managed FAT, exFAT and NTFS support and value enumeration.
+- Resolve sparse access through `SparseContainerAccess` and the shared bridge contracts without referencing the firmware project.
+- Maintenance runs in managed code without external executables.
 
 ## Validation
 

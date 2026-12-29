@@ -13,7 +13,7 @@
 
 | 目录 | 职责 |
 | --- | --- |
-| `Images/` | 扩展名解析、raw/gzip/xz/bzip2/ZIP 探测与流式解码 |
+| `Images/` | 扩展名解析、裸镜像与单文件 ZIP 探测、增量压缩流解码 |
 | `Drives/` | `FlashDrive` 模型、驱动兼容性策略、平台扫描器 |
 | `Writing/` | `IDiskTarget` 契约、扫描报告文本格式、文件目标与平台裸设备写入器 |
 | 根目录 | `ImageFlasher` 编排、进度/结果/异常与安全开关 |
@@ -28,11 +28,11 @@
 
 ## 平台覆盖
 
-| 平台 | 扫描 | 写入 | 已执行验证 |
-| --- | --- | --- | --- |
-| Windows | `FindFirstVolume` + `IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS`、`IOCTL_DISK_GET_LENGTH_INFO`、`IOCTL_STORAGE_QUERY_PROPERTY` | `FSCTL_LOCK_VOLUME`、`FSCTL_DISMOUNT_VOLUME`、原始句柄 `FileStream` | 构建与文件目标测试；未在真实磁盘执行 |
-| Linux | `/sys/block` + `/proc/mounts` + `/proc/self/mountinfo` | `umount2`（必要时 `MNT_DETACH`）后打开 `/dev/*` | 仅构建；未在 Linux 主机执行 |
-| macOS | `diskutil list -plist` + `diskutil info -plist` | `diskutil unmountDisk` 后打开 `/dev/rdisk*` | 仅构建；未在 macOS 主机执行 |
+| 平台 | 扫描 | 写入 |
+| --- | --- | --- |
+| Windows | `FindFirstVolume` + `IOCTL_VOLUME_GET_VOLUME_DISK_EXTENTS`、`IOCTL_DISK_GET_LENGTH_INFO`、`IOCTL_STORAGE_QUERY_PROPERTY` | `FSCTL_LOCK_VOLUME`、`FSCTL_DISMOUNT_VOLUME`、原始句柄 `FileStream` |
+| Linux | `/sys/block` + `/proc/mounts` + `/proc/self/mountinfo` | `umount2`（必要时 `MNT_DETACH`）后打开 `/dev/*` |
+| macOS | `diskutil list -plist` + `diskutil info -plist` | `diskutil unmountDisk` 后打开 `/dev/rdisk*` |
 
 真实磁盘写入需要管理员/root 权限；未执行的原生挂载与真实介质验证不得写成已通过。
 
@@ -41,12 +41,12 @@
 - Windows 只自动锁定 `<盘符>:\` 形式的挂载点；目录挂载点会直接拒绝并要求手动卸载。
 - Linux 在无法把 `/` 映射回物理盘时（例如 LVM/overlay 根）把所有非可移动盘标记为系统盘，优先保证不误擦启动盘。
 - 压缩流的解压后大小未知，容量检查按磁盘上的文件大小估算；写阶段的百分比可能为空，校验阶段仍提供百分比与剩余时间。
-- ZIP 镜像必须恰好包含一个文件条目，多条目归档直接拒绝。
+- ZIP 恰好包含一个非目录条目。按扩展名识别的压缩格式还须支持 `CreateDecompressionStream`；LZMA、传统 LZ4 帧和 LZOP 不能由该入口读取。
 - 不支持 `.dmg` 与 `.etch` 容器。
 
 ## 验证命令
 
 ```powershell
-dotnet build "UotanStudio.DD\UotanStudio.DD.csproj"
+dotnet build "UotanStudio.DD\UotanStudio.DD.csproj" -c Debug
 dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --no-build --filter-namespace UotanStudio.Tests.DD --minimum-expected-tests 1
 ```

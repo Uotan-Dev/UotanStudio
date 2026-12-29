@@ -13,11 +13,11 @@ license: MIT
 
 本 skill 定义随程序集分发二进制负载的流程：负载 → 包内条目 → 帧 → 两个清单 → `AssetCatalog`/`AssetStore`。资源统一由 `UotanStudio.Assets` 管理，四个帧与两个清单全部随版本库保存，构建期不联网、不重打包。
 
-**一个资源包 = 一个 zstd 帧**：帧解出的内容是存储式 ZIP（条目一律不压缩，保留逐条目 CRC 与中央目录），整个 ZIP 再包进一个 zstd 帧（level 22、windowLog 23）。编解码在 `UotanStudio.Compress.Application.Packs.AssetPack`。构建期资源打包工具位于仓库外，仓库内不放置该工具，CI 也不检出资源仓库。
+**一个资源包 = 一个 zstd 帧**：帧解出的内容是存储式 ZIP（条目一律不压缩，保留逐条目 CRC 与中央目录），整个 ZIP 再包进一个 zstd 帧（默认 level 22、windowLog 25）。编解码在 `UotanStudio.Compress.Application.Packs.AssetPack`。构建期资源打包工具位于仓库外，仓库内不放置该工具，CI 也不检出资源仓库。
 
 ## 何时使用
 
-- 需要随包分发非源码负载：字体、OpenHarmony 采集库、生成式规则表。
+- 需要随包分发非源码负载：字体、HDC 投屏采集库、生成式规则表。
 - 已有资源包换了负载或来源，需要同步刷新帧与两个清单。
 - 消费方报 `KeyNotFoundException`、`InvalidOperationException`、清单校验失败，怀疑键、帧名或清单行不同步。
 
@@ -45,7 +45,7 @@ Test-Path UotanStudio.Assets/Assets/manifest.tsv
 
 ## 更新帧
 
-在仓库外用 `AssetPack.CreateFrame` 生成帧、用 BCL 计算摘要，校验后把帧与两份清单一起写回 `UotanStudio.Assets/Assets/`，不要在仓库内放置构建期工具：
+在仓库外用 `AssetPack.CreateFrame` 生成帧、用 `UotanStudio.Hash` 计算摘要，校验后把帧与两份清单一起写回 `UotanStudio.Assets/Assets/`，不要在仓库内放置构建期工具：
 
 1. 字体：备齐对应字形的源文件后重打 `fonts/misans.zst` 与 `fonts/jetbrains-mono.zst`，同步两份清单中对应行。
 2. `firmware/magic`：`UotanStudio.Firmware.MagicGen` 写出 `Assets/firmware/magic/CompiledMagicData.zst`；解出负载、用 `AssetPack` 重打 `frames/firmware/magic.zst`，刷新两份清单里 `firmware/magic` 的行。
@@ -53,7 +53,7 @@ Test-Path UotanStudio.Assets/Assets/manifest.tsv
 4. 新 bundle 还要补 `AssetNames.Bundles`、对应条目名常量、`AssetCatalog` 属性与 csproj 的一条 `EmbeddedResource`，`LogicalName` 写完整字面量 `assets/<bundle>.zst`，因为 bundle 键带 `/` 时元数据拼不出来。
 5. `delivery` 不随包分发，只走 `AssetSyncService` 在线同步，不进这两个清单。
 
-包内条目名当前都是扁平文件名、不含 `/`；`AssetPack` 接受相对 `/` 分段名，但分段会稀释整包一个 zstd 会话的跨文件冗余。
+包内条目名当前都是扁平文件名、不含 `/`；`AssetPack` 接受相对 `/` 分段名，但 `AssetManifest` 仅接受纯文件名。
 
 ## 清单契约
 
@@ -66,7 +66,7 @@ Test-Path UotanStudio.Assets/Assets/manifest.tsv
 ## 验证
 
 ```powershell
-dotnet build UotanStudio.Assets/UotanStudio.Assets.csproj --nologo
+dotnet build UotanStudio.Assets/UotanStudio.Assets.csproj -c Debug --nologo
 dotnet test --project UotanStudio.Tests/UotanStudio.Tests.csproj --filter-namespace UotanStudio.Tests.Assets --minimum-expected-tests 1
 dotnet build UotanStudio.slnx --no-restore --nologo -c Debug
 ```
@@ -77,6 +77,6 @@ dotnet build UotanStudio.slnx --no-restore --nologo -c Debug
 
 - 消费方 `KeyNotFoundException`：清单里没有该 `(bundle, path)`，或 `path` 用了目录分隔符。包内条目名必须是纯文件名。
 - 运行时找不到资源：csproj 漏了该帧的 `EmbeddedResource`，或 `LogicalName` 没有写成 `assets/<bundle>.zst` 的完整字面量。
-- `InvalidOperationException`（bundle 未随包）：csproj 没有内嵌该包，或清单里没有该 bundle 的行。
-- 清单差异出现整批重排：`origin` 或 `path` 变了；排序是序数的，按字节比较重排，不要手改回去。
-- 构建不使用 `EmbeddedAssetsRoot`、`SkipBundledAssetsValidation` 或 `obj/embedded-assets` 缓存；这些属性与缓存不属于当前构建契约。
+- `InvalidOperationException`（无法物化或抽取）：内嵌清单与覆盖层均无该包的条目。
+- 清单行顺序异常时，检查生成器是否按 `bundle`、`path` 做序数排序；`origin` 不参与排序。
+- 删除资源包时同步移除帧、两个清单中的对应行、项目资源项、目录属性与键，并核对消费方。
