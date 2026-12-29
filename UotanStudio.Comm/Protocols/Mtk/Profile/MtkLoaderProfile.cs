@@ -124,6 +124,10 @@ public sealed class MtkLoaderProfile
             throw new ArgumentOutOfRangeException(nameof(match));
         }
 
+        var daHardwareCode = MtkBromDaHardwareMap.ResolveDaHardwareCode(device.HardwareCode);
+        var queriedHardwareText = daHardwareCode == device.HardwareCode
+            ? $"0x{device.HardwareCode:X4}"
+            : $"0x{daHardwareCode:X4} (mapped from BROM 0x{device.HardwareCode:X4})";
         var reasons = new List<string>();
         var matched = new List<MtkDaDescriptor>();
         var structuralDefects = 0;
@@ -144,10 +148,10 @@ public sealed class MtkLoaderProfile
             }
 
             var subCodeMatches = entry.HardwareSubCode == 0 || entry.HardwareSubCode == device.HardwareSubCode;
-            if (entry.HardwareCode != device.HardwareCode || !subCodeMatches)
+            if (entry.HardwareCode != daHardwareCode || !subCodeMatches)
             {
                 reasons.Add($"Entry {entry.EntryIndex} declares hardware 0x{entry.HardwareCode:X4}/0x{entry.HardwareSubCode:X4}, "
-                    + $"not the queried 0x{device.HardwareCode:X4}/0x{device.HardwareSubCode:X4}.");
+                    + $"not the queried {queriedHardwareText}/0x{device.HardwareSubCode:X4}.");
                 continue;
             }
 

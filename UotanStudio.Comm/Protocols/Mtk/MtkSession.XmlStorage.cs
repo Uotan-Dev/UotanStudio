@@ -19,14 +19,14 @@ public sealed partial class MtkSession
     public MtkXmlStorageInfo? XmlStorage { get; private set; }
 
     /// <summary>
-    /// Queries bounded eMMC/UFS geometry after DA2 hardware initialization.
-    /// <para>在 DA2 硬件初始化之后查询有界的 eMMC/UFS 几何信息。</para>
+    /// Queries bounded eMMC, UFS or read-only NAND geometry after DA2 hardware initialization.
+    /// <para>在 DA2 硬件初始化之后查询有界的 eMMC、UFS 或只读 NAND 几何信息。</para>
     /// </summary>
     /// <remarks>Accepts only the selected in-memory destination, never a target-supplied host path.
-    /// No storage data is read or written. NAND, absent storage and unknown schemas are rejected.
+    /// No storage data is read or written. Absent storage and unknown schemas are rejected.
     /// Geometry is published only after the complete END/START exchange, without granting authorization.
     /// <para>仅接受选定的内存内目标地址，绝不使用目标提供的主机路径。不读取或写入任何存储数据。
-    /// NAND、缺失存储和未知 schema 均会被拒绝。几何信息只在完整的 END/START 交换结束后发布，且不会授予授权。</para></remarks>
+    /// 缺失存储和未知 schema 均会被拒绝。几何信息只在完整的 END/START 交换结束后发布，且不会授予授权。</para></remarks>
     /// <param name="timeoutMs">
     /// Cooperative whole-operation deadline, from one millisecond through 24 hours.
     /// <para>整个操作的协作式截止时间，从 1 毫秒到 24 小时。</para>
@@ -61,10 +61,7 @@ public sealed partial class MtkSession
                 var storage = await QueryXmlStorageOwnedAsync(channel, token).ConfigureAwait(false);
                 token.ThrowIfCancellationRequested();
                 ThrowIfDisposed();
-                XmlStorage = storage;
-                _state = MtkSessionState.XmlStorageGeometryKnown;
-                PublishStorageCapability(MtkStorageDiscoverySource.Xml,
-                    (generation, evidence) => MtkStorageCapabilitySnapshot.FromXml(storage, generation, evidence));
+                PublishXmlStorage(storage);
                 return storage;
             }
             catch (OperationCanceledException error) when (deadline.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
@@ -82,6 +79,14 @@ public sealed partial class MtkSession
         {
             _operation.Release();
         }
+    }
+
+    private void PublishXmlStorage(MtkXmlStorageInfo storage)
+    {
+        PublishStorageCapability(MtkStorageDiscoverySource.Xml,
+            (generation, evidence) => MtkStorageCapabilitySnapshot.FromXml(storage, generation, evidence));
+        XmlStorage = storage;
+        _state = MtkSessionState.XmlStorageGeometryKnown;
     }
 
     private async Task<MtkXmlStorageInfo> QueryXmlStorageOwnedAsync(MtkXmlChannel channel, CancellationToken token)

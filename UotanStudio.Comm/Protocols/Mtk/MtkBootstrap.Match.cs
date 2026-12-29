@@ -1,4 +1,6 @@
+using UotanStudio.Comm.Protocols.Mtk.Discovery;
 using UotanStudio.Comm.Protocols.Mtk.Profile;
+using UotanStudio.Comm.Protocols.Mtk.Sla;
 using UotanStudio.Comm.Transports.Abstractions;
 using UotanStudio.Comm.Transports.Serial;
 using UotanStudio.Firmware.Formats.Mtk;
@@ -35,10 +37,10 @@ public sealed record MtkAutoStartup
     /// <para>完全一致或最低版本匹配；默认完全一致。</para></value>
     public MtkDaIdentityMatch IdentityMatch { get; init; } = MtkDaIdentityMatch.Exact;
 
-    /// <summary>Gets the optional explicitly extracted EMI parameters for the XFlash Boot ROM path.
-    /// <para>获取 XFlash Boot ROM 路径可选的、显式提取的 EMI 参数。</para></summary>
-    /// <value>The EMI source, or <see langword="null"/> when no explicit DRAM resource is supplied.
-    /// <para>EMI 来源；未提供显式 DRAM 资源时为 <see langword="null"/>。</para></value>
+    /// <summary>Gets the optional explicitly extracted EMI parameters for the XFlash Boot ROM path or a Legacy agent requesting DRAM parameters.
+    /// <para>获取 XFlash Boot ROM 路径或请求 DRAM 参数的 Legacy 代理可选的、显式提取的 EMI 参数。</para></summary>
+    /// <value>The explicit EMI source, or <see langword="null"/> to let a matched Boot ROM XFlash startup recover EMI from the preloader image before any download agent byte is uploaded; a Legacy startup also attempts that recovery best-effort, and an XML startup never reads the preloader.
+    /// <para>显式 EMI 来源；为 <see langword="null"/> 时，已匹配的 Boot ROM XFlash 启动会在上传任何下载代理字节之前从预载器镜像恢复 EMI；Legacy 启动也会尽力而为地尝试该恢复，XML 启动绝不读取预载器。</para></value>
     public MtkEmiParameters? EmiParameters { get; init; }
 
     /// <summary>Gets the optional XML protocol startup settings.
@@ -94,6 +96,12 @@ public sealed record MtkAutoStartup
     /// <value>The caller-selected resource kinds; empty when no boot resources are used.
     /// <para>调用方选定的资源种类；不使用 boot 资源时为空。</para></value>
     public IReadOnlyList<MtkBootResourceKind> BootResourceOrder { get; init; } = [];
+
+    /// <summary>Gets the optional candidate keys for Boot ROM SLA when a DA upload request reports <c>0x1D0D</c>.
+    /// <para>获取 DA 上传请求返回 <c>0x1D0D</c> 时用于 Boot ROM SLA 的可选候选密钥。</para></summary>
+    /// <value>The key provider, or <see langword="null"/> when no Boot ROM SLA is configured.
+    /// <para>密钥提供程序；未配置 Boot ROM SLA 时为 <see langword="null"/>。</para></value>
+    public IMtkBromSlaProvider? BromSlaProvider { get; init; }
 }
 
 /// <summary>
@@ -118,6 +126,8 @@ public static partial class MtkBootstrap
     /// <para><paramref name="transport"/> 或 <paramref name="startup"/> 为 null。</para></exception>
     /// <exception cref="InvalidOperationException">The container does not resolve to exactly one entry for the reported identity; no DA byte was uploaded.
     /// <para>容器未针对上报的身份解析为唯一条目；未上传任何 DA 字节。</para></exception>
+    /// <exception cref="InvalidDataException">A USB Boot ROM XFlash target has no recoverable MMM preloader header, image length or EMI payload while no explicit EMI was supplied; no download agent byte was uploaded.
+    /// <para>未提供显式 EMI 时，USB Boot ROM XFlash 目标没有可恢复的 MMM 预载器头部、镜像长度或 EMI 负载；未上传任何下载代理字节。</para></exception>
     public static Task<MtkSession> MatchAsync(ICommTransport transport, MtkDaProtocol protocol,
         MtkAutoStartup startup, CancellationToken cancellationToken = default)
     {
@@ -155,6 +165,7 @@ public static partial class MtkBootstrap
     private static async Task<MtkSession> MatchCoreAsync(MtkDaProtocol protocol, MtkAutoStartup startup,
         CancellationToken cancellationToken, Func<Task<ICommTransport>> openTransport, bool ownsTransport)
     {
+        ValidateStandardProtocol(protocol);
         ValidateStartup(startup);
         var transport = await openTransport().ConfigureAwait(false)
             ?? throw new InvalidOperationException("The transport connector returned no transport.");
@@ -165,6 +176,7 @@ public static partial class MtkBootstrap
             if (transport is UsbDeviceTransport usb)
             {
                 session.NoteUsbDescriptor(usb.Session.DeviceInfo);
+                session.NoteModeDiscovery(MtkModeClassifier.Classify(usb.Session.DeviceInfo));
             }
 
             var device = await session.InitializeAsync(cancellationToken).ConfigureAwait(false);
@@ -211,16 +223,27 @@ public static partial class MtkBootstrap
     /// <para>身份或存储策略不是已定义的值。</para></exception>
     /// <exception cref="InvalidOperationException">The container does not resolve to exactly one entry for the reported identity; no DA byte was uploaded.
     /// <para>容器未针对上报的身份解析为唯一条目；未上传任何 DA 字节。</para></exception>
+    /// <exception cref="InvalidDataException">A Boot ROM XFlash target has no recoverable MMM preloader header, image length or EMI payload while no explicit EMI was supplied; no download agent byte was uploaded.
+    /// <para>未提供显式 EMI 时，Boot ROM XFlash 目标没有可恢复的 MMM 预载器头部、镜像长度或 EMI 负载；未上传任何下载代理字节。</para></exception>
     public static async Task<MtkSession> MatchAsync(MtkSession session, MtkDaProtocol protocol,
         MtkAutoStartup startup, CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(startup);
+        ValidateStandardProtocol(protocol);
         ValidateStartup(startup);
-        var device = await session.InitializeAsync(cancellationToken).ConfigureAwait(false);
-        var options = BuildMatchedOptions(startup, device, protocol);
-        return await InitializeCoreAsync(null, protocol, options, null, cancellationToken,
-            startedSession: session, startedDevice: device).ConfigureAwait(false);
+        try
+        {
+            var device = await session.InitializeAsync(cancellationToken).ConfigureAwait(false);
+            var options = BuildMatchedOptions(startup, device, protocol);
+            return await InitializeCoreAsync(null, protocol, options, null, cancellationToken,
+                startedSession: session, startedDevice: device).ConfigureAwait(false);
+        }
+        catch
+        {
+            session.Dispose();
+            throw;
+        }
     }
 
     private static void ValidateStartup(MtkAutoStartup startup)
@@ -263,7 +286,8 @@ public static partial class MtkBootstrap
             DisablePreloaderWatchdog = startup.DisablePreloaderWatchdog,
             SlaTimeoutMs = startup.SlaTimeoutMs,
             BootResourceProvider = startup.BootResourceProvider,
-            BootResourceOrder = startup.BootResourceOrder
+            BootResourceOrder = startup.BootResourceOrder,
+            BromSlaProvider = startup.BromSlaProvider
         };
     }
 }

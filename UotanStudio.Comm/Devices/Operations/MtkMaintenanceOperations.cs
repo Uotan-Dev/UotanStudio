@@ -156,18 +156,6 @@ public sealed record MtkBulkReadResult(MtkDaProtocol Family, string Verb,
 public sealed record MtkFullDumpRecord(MtkDaProtocol Family, string RegionName, long ByteLength,
     string Sha256Hex, int ChunkBytes, bool CapacityUsedAsReported);
 
-/// <summary>
-/// A closed GPT observation handed to the write-back: exactly one of the XFlash, Legacy eMMC or XML
-/// region snapshots the session produced.
-/// <para>交给写回的封闭分区表观测：会话产出的 XFlash、Legacy eMMC 或 XML 区域快照之一。</para>
-/// </summary>
-/// <remarks>
-/// The cases are positional: the first is the XFlash snapshot, the second the Legacy snapshot and the
-/// third the XML snapshot. The caller always knows the family it read, so every consumer switches over
-/// the held case directly.
-/// <para>分支按位置排列：第一个是 XFlash 快照，第二个是 Legacy 快照，第三个是 XML 快照。
-/// 调用方总是知道自己读取的家族，因此消费方直接对所持分支做模式匹配。</para>
-/// </remarks>
 internal union MtkGptWriteSnapshot(MtkGptSnapshot, MtkLegacyGptSnapshot, MtkXmlGptSnapshot);
 
 /// <summary>
@@ -865,8 +853,6 @@ public static class MtkMaintenanceOperations
     private const string RawSectorVerb = "rs";
     private const string NorRegionName = "NOR-DEVICE";
 
-    /// <summary>Characters rejected in a file name, including the directory separators.
-    /// <para>文件名中拒绝的字符，含目录分隔符。</para></summary>
     private static readonly SearchValues<char> InvalidFileNameChars = SearchValues.Create(Path.GetInvalidFileNameChars());
 
     /// <summary>Reads every ordinary region the running agent reported, from address zero to its reported
@@ -1405,18 +1391,6 @@ public static class MtkMaintenanceOperations
         }
     }
 
-    /// <summary>One sized, chunked and byte-addressed region read scoped to a single agent family.
-    /// <para>已定容量、已分块且可按字节寻址的单一代理家族区域读取。</para></summary>
-    /// <param name="Name">The canonical region token used for naming and progress.
-    /// <para>用于命名与进度显示的规范区域标记。</para></param>
-    /// <param name="CapacityBytes">The capacity the agent reported for that region.
-    /// <para>代理为该区域上报的容量。</para></param>
-    /// <param name="SectorBytes">The family's own sector or page size behind the raw-sector conversion.
-    /// <para>原始扇区换算所依据的家族扇区或页大小。</para></param>
-    /// <param name="ChunkBytes">The chunk bound used for every chunk except a shorter tail.
-    /// <para>除较短尾块外每块使用的上限。</para></param>
-    /// <param name="Read">The family's range read into the supplied destination stream.
-    /// <para>该家族写入传入目标流的范围读取。</para></param>
     private sealed record MtkBulkReadRegion(string Name, long CapacityBytes, int SectorBytes, int ChunkBytes,
         Func<MtkSession, long, int, Stream, CancellationToken, Task> Read);
 
@@ -1627,18 +1601,6 @@ public static class MtkMaintenanceOperations
         ? NorRegionName
         : UserDataRegionName(kind);
 
-    /// <summary>One sized and addressed user-area read target.
-    /// <para>一个已定容量且已寻址的用户区读取目标。</para></summary>
-    /// <param name="RegionName">The canonical user-region or whole-device token.
-    /// <para>规范的用户区或整片设备标记。</para></param>
-    /// <param name="ReportedCapacityBytes">The capacity the agent reported for that region.
-    /// <para>代理为该区域上报的容量。</para></param>
-    /// <param name="RequestedBytes">The addressable byte count actually read.
-    /// <para>实际读取的可寻址字节数。</para></param>
-    /// <param name="ChunkBytes">The chunk bound used for every chunk except a shorter tail.
-    /// <para>除较短尾块外每块使用的上限。</para></param>
-    /// <param name="Read">The family's own range read into the supplied stream.
-    /// <para>该家族自身写入传入流的范围读取。</para></param>
     private sealed record MtkDumpTarget(string RegionName, long ReportedCapacityBytes, long RequestedBytes,
         int ChunkBytes, Func<MtkSession, long, int, Stream, CancellationToken, Task> Read)
     {
@@ -2074,28 +2036,11 @@ public static class MtkMaintenanceOperations
             "Only eMMC and UFS have an XML agent user-data region.")
     };
 
-    /// <summary>
-    /// The bytes one family delivered plus the device's own counters.
-    /// <para>某家族交付的字节以及设备自身的计数。</para>
-    /// </summary>
-    /// <param name="Bytes">The delivered raw bytes. <para>交付的原始字节。</para></param>
-    /// <param name="DeliveredFrames">The frames the device accepted; zero for a byte-range read.
-    /// <para>设备接受的帧数；按字节读取时为零。</para></param>
-    /// <param name="RequestedFrames">The requested frame count; zero for a byte-range read.
-    /// <para>请求的帧数；按字节读取时为零。</para></param>
-    /// <param name="Target">The interface carrying RPMB, when the family reports one.
-    /// <para>承载 RPMB 的接口，可为 <see langword="null"/>。</para></param>
-    /// <param name="ReportedCapacityBytes">The reported RPMB capacity. <para>设备上报的 RPMB 容量。</para></param>
-    /// <param name="IsComplete">Whether the requested range was fully delivered. <para>请求范围是否完整交付。</para></param>
     private sealed record RpmbCapture(byte[] Bytes, int DeliveredFrames, int RequestedFrames,
         MtkRpmbTarget? Target, long? ReportedCapacityBytes, bool IsComplete);
 
-    /// <summary>Erase deadline handed to every plan execution this file prepares, in milliseconds.
-    /// <para>本文件准备的每次计划执行所用的擦除截止时间（毫秒）。</para></summary>
     private const int FlashEraseTimeoutMs = 120000;
 
-    /// <summary>Upper bound on one multi-row readback, checked before any device byte.
-    /// <para>一次多行回读的行数上限，在任何设备字节之前校验。</para></summary>
     private const int MaximumPartitionReadRows = 256;
 
     /// <summary>
@@ -2654,6 +2599,10 @@ public static class MtkMaintenanceOperations
                     var snapshot = await session.ReadXFlashGptAsync(XFlashUserPartition(storage.Kind), ct)
                         .ConfigureAwait(false);
                     var partitionId = snapshot.PartitionId;
+                    var area = MtkFlashAreaMap.FromXFlash(snapshot.Storage);
+                    var region = area.Regions.FirstOrDefault(candidate => candidate.PhysicalIdentifier == partitionId)
+                        ?? throw new InvalidOperationException(
+                            $"The XFlash area map has no ordinary region for the GPT partition id {partitionId}.");
                     var targets = new List<MtkPartitionReadTarget>(selected.Count);
                     foreach (var row in selected)
                     {
@@ -2668,9 +2617,16 @@ public static class MtkMaintenanceOperations
                                 "nothing to read.");
                         }
 
+                        if (offset < 0 || offset > region.CapacityBytes || length > region.CapacityBytes - offset)
+                        {
+                            throw new InvalidDataException(
+                                $"The XFlash partition '{row.PartitionName}' range {offset}+{length} leaves its physical region.");
+                        }
+
+                        var absoluteOffset = checked(region.AbsoluteOffset + offset);
                         targets.Add(new MtkPartitionReadTarget(row.PartitionName, row.DestinationPath, length,
-                            (value, stream, rowProgress, token) => value.ReadXFlashStorageAsync(partitionId, offset,
-                                length, stream, rowProgress, token)));
+                            (value, stream, rowProgress, token) => value.ReadXFlashAreaAsync(area, absoluteOffset, length,
+                                stream, rowProgress, token)));
                     }
 
                     return new MtkPartitionReadTable(snapshot.Table.MetadataSha256, targets);
@@ -2780,35 +2736,11 @@ public static class MtkMaintenanceOperations
         _ => "unknown"
     };
 
-    /// <summary>One resolved readback row: its name, destination, byte count and the family's range read.
-    /// <para>一条已解析的回读行：名称、目标、字节数以及该家族的范围读取。</para></summary>
-    /// <param name="PartitionName">The exact partition name used in progress and results.
-    /// <para>进度与结果中使用的精确分区名。</para></param>
-    /// <param name="DestinationPath">The full path the row is published as.
-    /// <para>该行发布到的完整路径。</para></param>
-    /// <param name="Length">The positive byte count read from the table.
-    /// <para>从分区表读取到的正数字节数。</para></param>
-    /// <param name="Read">The family's range read into the supplied stream.
-    /// <para>该家族写入传入流的范围读取。</para></param>
     private sealed record MtkPartitionReadTarget(string PartitionName, string DestinationPath, long Length,
         Func<MtkSession, Stream, IProgress<long>, CancellationToken, Task> Read);
 
-    /// <summary>One table observation plus the rows it resolved.
-    /// <para>一次分区表观测及其解析出的行。</para></summary>
-    /// <param name="MetadataSha256">The metadata digest of the observed table.
-    /// <para>所观测分区表的元数据摘要。</para></param>
-    /// <param name="Targets">The resolved rows in request order.
-    /// <para>按请求顺序排列的已解析行。</para></param>
     private sealed record MtkPartitionReadTable(string MetadataSha256, IReadOnlyList<MtkPartitionReadTarget> Targets);
 
-    /// <summary>Maps one row's cumulative bytes onto the batch-wide overall percentage.
-    /// <para>把某一行的累计字节映射为整批的总体百分比。</para></summary>
-    /// <param name="progress">The caller's progress sink, or <see langword="null"/>.
-    /// <para>调用方的进度接收器，可为 <see langword="null"/>。</para></param>
-    /// <param name="family">The family named in the message. <para>消息中使用的家族。</para></param>
-    /// <param name="target">The row being read. <para>正在读取的行。</para></param>
-    /// <param name="completedBytes">Bytes published by the preceding rows. <para>前面各行已发布的字节数。</para></param>
-    /// <param name="totalBytes">Bytes this batch will publish in total. <para>本批将要发布的总字节数。</para></param>
     private sealed class PartitionRowProgress(IProgress<MtkMaintenanceProgress>? progress, MtkDaProtocol family,
         MtkPartitionReadTarget target, long completedBytes, long totalBytes) : IProgress<long>
     {

@@ -67,7 +67,7 @@ public sealed partial class MtkSession
         async ValueTask ReadBlocksAsync(long offset, Memory<byte> destination, CancellationToken token)
         {
             using var output = new FixedBufferWriteStream(destination);
-            await ReadXFlashStorageOwnedAsync(partitionId, offset, destination.Length, output, null, token).ConfigureAwait(false);
+            await ReadXFlashStorageChunkedOwnedAsync(partitionId, offset, destination.Length, output, null, token).ConfigureAwait(false);
             if (output.Written != destination.Length)
             {
                 throw new InvalidDataException("The GPT block read was incomplete.");

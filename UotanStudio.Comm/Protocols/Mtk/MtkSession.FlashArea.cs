@@ -53,35 +53,65 @@ public sealed partial class MtkSession
         await _operation.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            RequireAreaMapSource(area, MtkStorageDiscoverySource.XFlash);
-            RequireState(MtkSessionState.XFlashStorageReady);
-            if (area.Geometry is not { Value: MtkXFlashStorageInfo geometry } || !ReferenceEquals(geometry, XFlashStorage))
-            {
-                throw new InvalidOperationException(
-                    "The XFlash area map was built from a different storage observation.");
-            }
-
-            RequireAreaGeometry(area);
-            cancellationToken.ThrowIfCancellationRequested();
-            var delivered = 0L;
-            foreach (var segment in segments)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                var partitionId = RequireAreaIdentifier(segment, area.Source);
-                for (var consumed = 0L; consumed < segment.Length;)
-                {
-                    var chunk = Math.Min(area.ChunkBytes, segment.Length - consumed);
-                    await ReadXFlashStorageOwnedAsync(partitionId, checked(segment.RegionOffset + consumed), chunk,
-                        destination, null, cancellationToken).ConfigureAwait(false);
-                    consumed = checked(consumed + chunk);
-                    delivered = checked(delivered + chunk);
-                    progress?.Report(delivered);
-                }
-            }
+            await ReadXFlashAreaSegmentsOwnedAsync(area, segments, destination, progress, cancellationToken)
+                .ConfigureAwait(false);
         }
         finally
         {
             _operation.Release();
+        }
+    }
+
+    /// <summary>Reads planned XFlash area segments into the destination while the caller already holds the operation gate.
+    /// <para>在调用方已持有操作门时，把已规划的 XFlash 区域段读取到目标流。</para></summary>
+    private async Task ReadXFlashAreaSegmentsOwnedAsync(MtkFlashAreaMap area, IReadOnlyList<MtkFlashAreaSegment> segments,
+        Stream destination, IProgress<long>? progress, CancellationToken cancellationToken)
+    {
+        RequireAreaMapSource(area, MtkStorageDiscoverySource.XFlash);
+        RequireState(MtkSessionState.XFlashStorageReady);
+        if (area.Geometry is not { Value: MtkXFlashStorageInfo geometry } || !ReferenceEquals(geometry, XFlashStorage))
+        {
+            throw new InvalidOperationException(
+                "The XFlash area map was built from a different storage observation.");
+        }
+
+        RequireAreaGeometry(area);
+        cancellationToken.ThrowIfCancellationRequested();
+        var delivered = 0L;
+        foreach (var segment in segments)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var partitionId = RequireAreaIdentifier(segment, area.Source);
+            for (var consumed = 0L; consumed < segment.Length;)
+            {
+                var chunk = Math.Min(area.ChunkBytes, segment.Length - consumed);
+                await ReadXFlashStorageOwnedAsync(partitionId, checked(segment.RegionOffset + consumed), chunk,
+                    destination, null, cancellationToken).ConfigureAwait(false);
+                consumed = checked(consumed + chunk);
+                delivered = checked(delivered + chunk);
+                progress?.Report(delivered);
+            }
+        }
+    }
+
+    /// <summary>Reads a physical-partition range in chunks no larger than the reported read packet length while the caller already holds the operation gate. The whole range is validated before the first request, and each chunk uses the bounded single-request read exchange.
+    /// <para>在调用方已持有操作门时，按不超过上报读取包长度的分块读取物理分区范围。在首个请求之前校验整个范围，每个分块使用有界的单请求读取交换。</para></summary>
+    private async Task ReadXFlashStorageChunkedOwnedAsync(uint partitionId, long offset, long length, Stream destination,
+        IProgress<long>? progress, CancellationToken cancellationToken)
+    {
+        var storage = XFlashStorage ?? throw new InvalidOperationException("Storage has not been discovered.");
+        RequireState(MtkSessionState.XFlashStorageReady);
+        storage.ValidateRange(partitionId, offset, length);
+        var chunkBytes = MtkFlashAreaMap.BoundChunk(storage.ReadPacketLength, storage.BlockSize);
+        var delivered = 0L;
+        while (delivered < length)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var chunk = (int)Math.Min(chunkBytes, length - delivered);
+            await ReadXFlashStorageOwnedAsync(partitionId, checked(offset + delivered), chunk, destination, null,
+                cancellationToken).ConfigureAwait(false);
+            delivered = checked(delivered + chunk);
+            progress?.Report(delivered);
         }
     }
 

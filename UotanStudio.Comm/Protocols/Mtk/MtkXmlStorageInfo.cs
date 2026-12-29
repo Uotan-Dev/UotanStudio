@@ -1,6 +1,8 @@
 using System.Globalization;
 using System.Xml;
 using System.Xml.Linq;
+using UotanStudio.Comm.Protocols.Common.Evidence;
+using UotanStudio.Comm.Protocols.Mtk.Storage;
 
 namespace UotanStudio.Comm.Protocols.Mtk;
 
@@ -13,7 +15,10 @@ public enum MtkXmlStorageKind
     Emmc,
     /// <summary>Universal Flash Storage with XML LUA identifiers, not XFlash partition numbers.
     /// <para>使用 XML LUA 标识而非 XFlash 分区号的通用闪存（UFS）存储。</para></summary>
-    Ufs
+    Ufs,
+    /// <summary>Read-only NAND main data exposed by the XML agent.
+    /// <para>XML 代理提供的只读 NAND 主数据区。</para></summary>
+    Nand
 }
 
 /// <summary>A device-reported XML physical region, not a logical GPT partition.
@@ -40,9 +45,9 @@ public sealed class MtkXmlStorageRegion
     /// <summary>Gets whether this profile reserves the region for a separate authenticated protocol.
     /// <para>获取此配置是否将该区域保留给单独的已认证协议。</para></summary>
     /// <value>
-    /// <see langword="true"/> for the RPMB region under eMMC and the last LUA region under UFS; ordinary
+    /// <see langword="true"/> for the RPMB region under eMMC and LUA3 when reported under UFS; ordinary
     /// range validation rejects these regions.
-    /// <para>eMMC 下的 RPMB 区域与 UFS 下的最后一个 LUA 区域为 <see langword="true"/>；常规范围校验会拒绝这些区域。</para></value>
+    /// <para>eMMC 的 RPMB 与 UFS 上报的 LUA3 为 <see langword="true"/>；常规范围校验会拒绝这些区域。</para></value>
     public bool RequiresAuthenticatedAccess { get; }
 }
 
@@ -53,28 +58,38 @@ public sealed class MtkXmlStorageInfo
     internal const int MaximumDocumentLength = 64 * 1024;
 
     private MtkXmlStorageInfo(MtkXmlStorageKind kind, int blockSize, MtkXmlStorageRegion[] regions,
-        string? reportedIdHex, string? cidHex)
+        string? reportedIdHex, string? cidHex, MtkNandCapability? nand = null)
     {
         Kind = kind;
         BlockSize = blockSize;
         Regions = Array.AsReadOnly(regions);
         ReportedIdHex = reportedIdHex;
         CidHex = cidHex;
+        Nand = nand;
     }
 
     /// <summary>Gets the reported block-storage family.
     /// <para>获取上报的块存储家族。</para></summary>
-    /// <value>
-    /// <see cref="MtkXmlStorageKind.Emmc"/> or <see cref="MtkXmlStorageKind.Ufs"/> as parsed from the
-    /// <c>storage</c> field.
-    /// <para>由 <c>storage</c> 字段解析得到的 <see cref="MtkXmlStorageKind.Emmc"/> 或
-    /// <see cref="MtkXmlStorageKind.Ufs"/>。</para></value>
+    /// <value>The storage family from the XML storage field.
+    /// <para>由 XML storage 字段解析得到的存储家族。</para></value>
     public MtkXmlStorageKind Kind { get; }
     /// <summary>Gets the reported logical block size in bytes.
     /// <para>获取上报的逻辑块大小（字节）。</para></summary>
     /// <value>A power-of-two block size between 512 and 65536 inclusive, used for alignment checks.
     /// <para>介于 512 与 65536（含）之间的 2 的幂块大小，用于对齐检查。</para></value>
     public int BlockSize { get; }
+
+    /// <summary>Gets NAND geometry, or null for other families. Reads align to the page size, not the erase block.
+    /// <para>获取 NAND 几何信息；其他家族为 null。读取按页大小而非擦除块大小对齐。</para></summary>
+    public MtkNandCapability? Nand { get; }
+
+    internal MtkXFlashStorageKind StorageKind => Kind switch
+    {
+        MtkXmlStorageKind.Emmc => MtkXFlashStorageKind.Emmc,
+        MtkXmlStorageKind.Ufs => MtkXFlashStorageKind.Ufs,
+        MtkXmlStorageKind.Nand => MtkXFlashStorageKind.Nand,
+        _ => throw new InvalidOperationException("Unknown XML storage family.")
+    };
     /// <summary>Gets physical regions, including reported zero-capacity and authenticated regions.
     /// <para>获取物理区域，包括上报容量为 0 的区域和需认证的区域。</para></summary>
     /// <value>A read-only list of the family's regions in fixed report order.
@@ -94,23 +109,29 @@ public sealed class MtkXmlStorageInfo
     /// 两者都没有时为 <see langword="null"/>。</para></value>
     public string? CidHex { get; }
 
-    /// <summary>Gets the canonical region token that carries the file-system partition table for this family.
-    /// <para>获取该家族中承载文件系统分区表的规范区域标记。</para></summary>
-    /// <value>
-    /// <c>EMMC-USER</c> for eMMC and <c>UFS-LUA2</c> for UFS, mirroring the tokens the flashing tool sends for
-    /// the "user" partition of each family. The region is present in <see cref="Regions"/> only when the device
-    /// reported it, so callers still select a region through range validation.
-    /// <para>eMMC 为 <c>EMMC-USER</c>，UFS 为 <c>UFS-LUA2</c>，与该工具为各家族 “user” 分区发送的标记一致。
-    /// 仅当设备上报该区域时它才出现在 <see cref="Regions"/> 中，因此调用方仍需通过范围校验选择区域。</para>
-    /// </value>
+    /// <summary>Gets the canonical user region token, including the read-only NAND main area.
+    /// <para>获取规范用户区域标记，包括只读 NAND 主数据区。</para></summary>
     public string UserDataRegionName => GetUserDataRegionName(Kind);
 
     /// <summary>Gets the canonical user-data region token for a block-storage family.
     /// <para>获取块存储家族对应的规范用户数据区域标记。</para></summary>
     /// <param name="kind">The storage family. <para>存储家族。</para></param>
-    /// <returns><c>EMMC-USER</c> or <c>UFS-LUA2</c>. <para><c>EMMC-USER</c> 或 <c>UFS-LUA2</c>。</para></returns>
-    public static string GetUserDataRegionName(MtkXmlStorageKind kind) =>
-        kind == MtkXmlStorageKind.Emmc ? "EMMC-USER" : "UFS-LUA2";
+    /// <returns>EMMC-USER, UFS-LUA2 or NAND-WHOLE.<para>EMMC-USER、UFS-LUA2 或 NAND-WHOLE。</para></returns>
+    public static string GetUserDataRegionName(MtkXmlStorageKind kind) => kind switch
+    {
+        MtkXmlStorageKind.Emmc => "EMMC-USER",
+        MtkXmlStorageKind.Ufs => "UFS-LUA2",
+        MtkXmlStorageKind.Nand => "NAND-WHOLE",
+        _ => throw new ArgumentOutOfRangeException(nameof(kind))
+    };
+
+    internal void RequireWritable()
+    {
+        if (Kind == MtkXmlStorageKind.Nand)
+        {
+            throw new NotSupportedException("XML NAND storage is read-only.");
+        }
+    }
 
     /// <summary>Validates ordinary block access without clamping, rounding or permitting authenticated regions.
     /// <para>校验常规块访问，不进行截断或取整，也不允许访问需认证的区域。</para></summary>
@@ -182,13 +203,15 @@ public sealed class MtkXmlStorageInfo
         {
             throw new MtkProtocolException("The XML hardware-info reports no storage device.");
         }
-        var kind = RequiredScalar(fields, "storage") switch
+        var family = RequiredScalar(fields, "storage");
+        var kind = family switch
         {
             "EMMC" => MtkXmlStorageKind.Emmc,
             "UFS" => MtkXmlStorageKind.Ufs,
+            "NAND" => MtkXmlStorageKind.Nand,
             _ => throw new MtkProtocolException("The XML storage family is absent or unsupported.")
         };
-        var section = kind == MtkXmlStorageKind.Emmc ? "emmc" : "ufs";
+        var section = family.ToLowerInvariant();
         if (!fields.TryGetValue(section, out var geometry))
         {
             throw new MtkProtocolException("The XML physical geometry is missing.");
@@ -206,17 +229,21 @@ public sealed class MtkXmlStorageInfo
             throw new InvalidDataException("XML geometry fields must be scalar.");
         }
         var blockSize = ReadHex(values, "block_size");
+        if (kind == MtkXmlStorageKind.Nand)
+        {
+            return ParseNand(values, blockSize);
+        }
         if (blockSize is < 512 or > 65536 || (blockSize & (blockSize - 1)) != 0)
         {
             throw new MtkProtocolException("Invalid XML storage block size.");
         }
         string[] sizeFields = kind == MtkXmlStorageKind.Emmc
             ? ["boot1_size", "boot2_size", "rpmb_size", "user_size", "gp1_size", "gp2_size", "gp3_size", "gp4_size"]
-            : ["lua0_size", "lua1_size", "lua2_size", "lua3_size"];
+            : UfsSizeFields(values);
         string[] names = kind == MtkXmlStorageKind.Emmc
             ? ["EMMC-BOOT1", "EMMC-BOOT2", "EMMC-RPMB", "EMMC-USER", "EMMC-GP1", "EMMC-GP2", "EMMC-GP3", "EMMC-GP4"]
             : ["UFS-LUA0", "UFS-LUA1", "UFS-LUA2", "UFS-LUA3"];
-        var regions = new MtkXmlStorageRegion[names.Length];
+        var regions = new MtkXmlStorageRegion[sizeFields.Length];
         for (var index = 0; index < regions.Length; index++)
         {
             var size = ReadHex(values, sizeFields[index]);
@@ -234,6 +261,46 @@ public sealed class MtkXmlStorageInfo
         var id = OptionalIdentity(values, "id");
         var familyId = OptionalIdentity(values, section + "_cid");
         return new MtkXmlStorageInfo(kind, (int)blockSize, regions, id, familyId ?? id);
+    }
+
+    private static string[] UfsSizeFields(Dictionary<string, XElement> values)
+    {
+        string[] lua = ["lua0_size", "lua1_size", "lua2_size", "lua3_size"];
+        string[] lu = ["lu0_size", "lu1_size", "lu2_size", "lu3_size"];
+        var usesLua = lua.Any(values.ContainsKey);
+        if (usesLua && lu.Any(values.ContainsKey))
+        {
+            throw new MtkProtocolException("Mixed XML UFS size field conventions.");
+        }
+        var fields = usesLua ? lua : lu;
+        return values.ContainsKey(fields[3]) ? fields : fields[..3];
+    }
+
+    private static MtkXmlStorageInfo ParseNand(Dictionary<string, XElement> values, ulong eraseBlock)
+    {
+        var page = ReadHex(values, "page_size");
+        var spare = ReadHex(values, "spare_size");
+        var total = ReadHex(values, "total_size");
+        if (page is < 512 or > 65536 || (page & (page - 1)) != 0 || spare > page
+            || eraseBlock < page || eraseBlock > 16 * 1024 * 1024 || eraseBlock % page != 0
+            || total == 0 || total > long.MaxValue || total % eraseBlock != 0)
+        {
+            throw new MtkProtocolException("Invalid XML NAND geometry.");
+        }
+        var nand = new MtkNandCapability
+        {
+            PageSizeBytes = (int)page,
+            EraseBlockSizeBytes = (int)eraseBlock,
+            SpareSizeBytes = (int)spare,
+            TotalCapacityBytes = (long)total,
+            BadBlockTableSupport = FeatureSupport.Unknown,
+            SpareAccess = FeatureSupport.Unsupported,
+            EccHandling = FeatureSupport.Unknown
+        };
+        var id = OptionalIdentity(values, "id");
+        return new MtkXmlStorageInfo(MtkXmlStorageKind.Nand, (int)page,
+            [new MtkXmlStorageRegion(GetUserDataRegionName(MtkXmlStorageKind.Nand), (long)total, false)],
+            id, OptionalIdentity(values, "nand_cid") ?? id, nand);
     }
 
     private static Dictionary<string, XElement> ReadFields(XElement parent)

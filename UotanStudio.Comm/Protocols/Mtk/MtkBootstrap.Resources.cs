@@ -2,23 +2,24 @@ namespace UotanStudio.Comm.Protocols.Mtk;
 
 public static partial class MtkBootstrap
 {
-    private static MtkBootResourceKind[] CaptureBootResourceOrder(MtkBootstrapOptions options)
+    private static MtkBootResourceKind[] CaptureBootResourceOrder(IReadOnlyList<MtkBootResourceKind> requested,
+        IMtkBootResourceProvider? provider)
     {
-        ArgumentNullException.ThrowIfNull(options.BootResourceOrder);
-        if (options.BootResourceOrder.Count > 2)
+        ArgumentNullException.ThrowIfNull(requested);
+        if (requested.Count > 2)
         {
-            throw new ArgumentException("At most one certificate and one authentication resource may be selected.", nameof(options));
+            throw new ArgumentException("At most one certificate and one authentication resource may be selected.", nameof(requested));
         }
-        var order = new MtkBootResourceKind[options.BootResourceOrder.Count];
+        var order = new MtkBootResourceKind[requested.Count];
         for (var i = 0; i < order.Length; i++)
         {
-            order[i] = options.BootResourceOrder[i];
+            order[i] = requested[i];
         }
-        if ((order.Length > 0 && options.BootResourceProvider is null)
+        if ((order.Length > 0 && provider is null)
             || order.Distinct().Count() != order.Length
             || order.Any(kind => kind is not (MtkBootResourceKind.RootCertificate or MtkBootResourceKind.Authentication)))
         {
-            throw new ArgumentException("Boot resources require a provider and distinct, explicitly supported kinds.", nameof(options));
+            throw new ArgumentException("Boot resources require a provider and distinct, explicitly supported kinds.", nameof(requested));
         }
         return order;
     }

@@ -6,6 +6,7 @@ using UotanStudio.Comm.Devices.Discovery;
 using UotanStudio.Comm.Protocols.Common;
 using UotanStudio.Comm.Protocols.Common.Evidence;
 using UotanStudio.Comm.Protocols.Mtk.Discovery;
+using UotanStudio.Comm.Protocols.Mtk.Sla;
 using UotanStudio.Comm.Protocols.Mtk.Upload;
 using UotanStudio.Comm.Transports.Abstractions;
 using UotanStudio.Comm.Transports.Serial;
@@ -25,17 +26,6 @@ public sealed partial class MtkSession : IProtocolSession
 {
     private const int MaximumAgentLength = 64 * 1024 * 1024;
 
-    /// <summary>
-    /// The chunk size used while the Boot ROM receives the first download agent through <c>0xD7</c>.
-    /// <para>Boot ROM 通过 <c>0xD7</c> 接收首个下载代理时使用的分块大小。</para>
-    /// </summary>
-    /// <remarks>
-    /// The Boot ROM path takes no endpoint-size negotiation, so it keeps the conservative 1024-byte
-    /// fallback. The legacy DA2 upload negotiates its own packet length through
-    /// <see cref="MtkLegacyOptions.AgentPacketLength"/> and is not governed by this constant.
-    /// <para>Boot ROM 路径不做端点大小协商，因此沿用保守的 1024 字节回退值。Legacy DA2 上传通过
-    /// <see cref="MtkLegacyOptions.AgentPacketLength"/> 协商自己的包长，不受本常量约束。</para>
-    /// </remarks>
     private const int BootAgentDownloadChunkLength = 1024;
     internal const int MaximumBootReadLength = 1024 * 1024;
     private const int MaximumXmlSourcePackets = 65536;
@@ -59,6 +49,7 @@ public sealed partial class MtkSession : IProtocolSession
     private ushort? _usbVendorId;
     private ushort? _usbProductId;
     private bool _relaxedHandshakeHint;
+    private bool _xflashCompletionStatusAbsent;
     private IMtkTransportReopener? _reopener;
     private volatile bool _disposed;
 
@@ -298,6 +289,11 @@ public sealed partial class MtkSession : IProtocolSession
                 throw new InvalidOperationException($"No unambiguous command interface could be selected: {selection.Reason}");
             }
 
+            if (options is { RelaxedHandshake: true })
+            {
+                session._relaxedHandshakeHint = true;
+            }
+
             await session.InitializeAsync(cancellationToken).ConfigureAwait(false);
             return session;
         }
@@ -306,6 +302,37 @@ public sealed partial class MtkSession : IProtocolSession
             session.Dispose();
             throw;
         }
+    }
+
+    /// <summary>
+    /// Requests the relaxed preloader wake-up handshake for the next boot handshake of a session that has not
+    /// completed any handshake yet.
+    /// <para>请求尚未完成任何握手的会话在下一次 boot 握手中使用宽松的 preloader 唤醒握手。</para>
+    /// </summary>
+    /// <remarks>
+    /// The hint applies to the next <see cref="InitializeAsync"/> call; it does not alter a session that has
+    /// already left <see cref="MtkSessionState.Created"/> and issues no device I/O.
+    /// <para>该提示作用于下一次 <see cref="InitializeAsync"/> 调用；不会改变已离开
+    /// <see cref="MtkSessionState.Created"/> 的会话，也不进行任何设备 I/O。</para>
+    /// </remarks>
+    /// <exception cref="InvalidOperationException">
+    /// The session is not in the <see cref="MtkSessionState.Created"/> stage.
+    /// <para>会话不处于 <see cref="MtkSessionState.Created"/> 阶段。</para>
+    /// </exception>
+    /// <exception cref="ObjectDisposedException">
+    /// The session is disposed.
+    /// <para>会话已被释放。</para>
+    /// </exception>
+    public void RequestRelaxedBootHandshake()
+    {
+        ThrowIfDisposed();
+        if (_state != MtkSessionState.Created)
+        {
+            throw new InvalidOperationException(
+                $"The relaxed boot handshake can only be requested in state {MtkSessionState.Created}; current state is {_state}.");
+        }
+
+        _relaxedHandshakeHint = true;
     }
 
     /// <summary>
@@ -333,6 +360,74 @@ public sealed partial class MtkSession : IProtocolSession
         }
     }
 
+    /// <summary>
+    /// Adopts a target that is already in command mode by querying its identity without running the boot
+    /// handshake. The session must be in the <see cref="MtkSessionState.Created"/> stage.
+    /// <para>通过查询身份接管制已处于命令模式的目标，不执行 boot 握手。会话必须处于
+    /// <see cref="MtkSessionState.Created"/> 阶段。</para>
+    /// </summary>
+    /// <param name="cancellationToken">
+    /// The operation cancellation token.
+    /// <para>操作取消令牌。</para>
+    /// </param>
+    /// <returns>
+    /// The queried identity; the session advances to <see cref="MtkSessionState.Bootloader"/> on success.
+    /// <para>查询到的设备身份；成功时会话推进到 <see cref="MtkSessionState.Bootloader"/> 阶段。</para>
+    /// </returns>
+    /// <exception cref="InvalidOperationException">
+    /// The session is not in the <see cref="MtkSessionState.Created"/> stage or its transport is disconnected.
+    /// <para>会话不处于 <see cref="MtkSessionState.Created"/> 阶段或其传输已断开。</para>
+    /// </exception>
+    /// <exception cref="MtkProtocolException">
+    /// A command echo, the target configuration status or another identity exchange was refused or truncated; the
+    /// session advances to <see cref="MtkSessionState.Faulted"/>.
+    /// <para>命令回显、目标配置状态或其他身份交互被拒绝或被截断；会话进入
+    /// <see cref="MtkSessionState.Faulted"/> 阶段。</para>
+    /// </exception>
+    /// <exception cref="OperationCanceledException">
+    /// The caller cancelled before or during the exchange; cancellation observed during the exchange advances the
+    /// session to <see cref="MtkSessionState.Faulted"/>.
+    /// <para>调用方在交互开始前或进行中取消；交互进行中观察到的取消会使会话进入
+    /// <see cref="MtkSessionState.Faulted"/> 阶段。</para>
+    /// </exception>
+    /// <exception cref="ObjectDisposedException">
+    /// The session is disposed.
+    /// <para>会话已被释放。</para>
+    /// </exception>
+    /// <remarks>
+    /// Only the identity command sequence runs: <c>0xFD</c>, <c>0xFC</c> and <c>0xD8</c>, followed by the
+    /// documented boot identity queries. No boot handshake byte, watchdog action, memory write, download agent
+    /// upload or authentication bypass is performed. A failure during the exchange captures the failure as the last
+    /// upload result and leaves the session faulted, so the caller must reopen the device before reusing the session.
+    /// <para>只执行身份命令序列：<c>0xFD</c>、<c>0xFC</c> 与 <c>0xD8</c>，随后是已记载的 boot 身份查询。
+    /// 不发送任何 boot 握手字节，也不执行看门狗操作、内存写入、下载代理上传或认证绕过。交互期间的失败会把失败
+    /// 记录为最近一次上传结果并让会话进入故障状态，调用方必须重新打开设备后才能重用会话。</para>
+    /// </remarks>
+    public async Task<MtkDeviceInfo> AdoptCommandModeAsync(CancellationToken cancellationToken = default)
+    {
+        await _operation.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            ThrowIfDisposed();
+            RequireState(MtkSessionState.Created);
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                return await BootstrapIdentityOwnedAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception error)
+            {
+                CaptureUploadFailure(error);
+                _state = MtkSessionState.Faulted;
+                throw;
+            }
+        }
+        finally
+        {
+            _operation.Release();
+        }
+    }
+
     /// <summary>Runs the boot handshake and identity queries while the caller already holds the operation gate.
     /// <para>在调用方已持有操作闸门的情况下执行引导握手与身份查询。</para>
     /// </summary>
@@ -352,30 +447,7 @@ public sealed partial class MtkSession : IProtocolSession
         try
         {
             await RunBootHandshakeOwnedAsync(cancellationToken).ConfigureAwait(false);
-
-            NoteUploadStage(MtkDaUploadStage.ChipInfoRequested);
-            await EchoAsync([0xFD], cancellationToken).ConfigureAwait(false);
-            var hardware = await ReadAsync(4, _timeoutMs, cancellationToken).ConfigureAwait(false);
-            await EchoAsync([0xFC], cancellationToken).ConfigureAwait(false);
-            var versions = await ReadAsync(8, _timeoutMs, cancellationToken).ConfigureAwait(false);
-            await EchoAsync([0xD8], cancellationToken).ConfigureAwait(false);
-            var configuration = await ReadAsync(6, _timeoutMs, cancellationToken).ConfigureAwait(false);
-            CheckStatus(BinaryPrimitives.ReadUInt16BigEndian(configuration.AsSpan(4)), "target configuration query");
-            var identity = await QueryBootIdentityOwnedAsync(cancellationToken).ConfigureAwait(false);
-
-            ThrowIfDisposed();
-            DeviceInfo = new MtkDeviceInfo(
-                BinaryPrimitives.ReadUInt16BigEndian(hardware),
-                BinaryPrimitives.ReadUInt16BigEndian(versions),
-                BinaryPrimitives.ReadUInt16BigEndian(versions.AsSpan(2)),
-                BinaryPrimitives.ReadUInt16BigEndian(versions.AsSpan(4)),
-                BinaryPrimitives.ReadUInt32BigEndian(configuration),
-                identity.BootLoaderVersion,
-                identity.BromVersion,
-                identity.Meid,
-                identity.Socid);
-            _state = MtkSessionState.Bootloader;
-            return DeviceInfo;
+            return await BootstrapIdentityOwnedAsync(cancellationToken).ConfigureAwait(false);
         }
         catch (Exception error)
         {
@@ -383,6 +455,42 @@ public sealed partial class MtkSession : IProtocolSession
             _state = MtkSessionState.Faulted;
             throw;
         }
+    }
+
+    /// <summary>Queries the hardware code, hardware/software versions, target configuration and boot identity,
+    /// then publishes the identity and advances to <see cref="MtkSessionState.Bootloader"/> while the caller
+    /// already holds the operation gate.
+    /// <para>在调用方已持有操作闸门的情况下查询硬件代码、软硬件版本、目标配置与 boot 身份，然后发布身份并推进到
+    /// <see cref="MtkSessionState.Bootloader"/>。</para>
+    /// </summary>
+    /// <param name="cancellationToken">The operation cancellation token. <para>操作取消令牌。</para></param>
+    /// <returns>The published identity. <para>已发布的身份信息。</para></returns>
+    private async Task<MtkDeviceInfo> BootstrapIdentityOwnedAsync(CancellationToken cancellationToken)
+    {
+        NoteUploadStage(MtkDaUploadStage.ChipInfoRequested);
+        await EchoAsync([0xFD], cancellationToken).ConfigureAwait(false);
+        var hardware = await ReadAsync(4, _timeoutMs, cancellationToken).ConfigureAwait(false);
+        await EchoAsync([0xFC], cancellationToken).ConfigureAwait(false);
+        var versions = await ReadAsync(8, _timeoutMs, cancellationToken).ConfigureAwait(false);
+        await EchoAsync([0xD8], cancellationToken).ConfigureAwait(false);
+        var configuration = await ReadAsync(6, _timeoutMs, cancellationToken).ConfigureAwait(false);
+        CheckStatus(BinaryPrimitives.ReadUInt16BigEndian(configuration.AsSpan(4)), "target configuration query");
+        var identity = await QueryBootIdentityOwnedAsync(cancellationToken).ConfigureAwait(false);
+
+        ThrowIfDisposed();
+        var info = new MtkDeviceInfo(
+            BinaryPrimitives.ReadUInt16BigEndian(hardware),
+            BinaryPrimitives.ReadUInt16BigEndian(versions),
+            BinaryPrimitives.ReadUInt16BigEndian(versions.AsSpan(2)),
+            BinaryPrimitives.ReadUInt16BigEndian(versions.AsSpan(4)),
+            BinaryPrimitives.ReadUInt32BigEndian(configuration),
+            identity.BootLoaderVersion,
+            identity.BromVersion,
+            identity.Meid,
+            identity.Socid);
+        DeviceInfo = info;
+        _state = MtkSessionState.Bootloader;
+        return info;
     }
 
     /// <summary>Supplies the seam used to reopen the device after a fault.
@@ -452,8 +560,10 @@ public sealed partial class MtkSession : IProtocolSession
 
                 _uploadStage = MtkDaUploadStage.NotStarted;
                 _uploadCompletionPending = false;
+                _xflashCompletionStatusAbsent = false;
                 _agentAddress = 0;
                 DeviceInfo = null;
+                LegacyIoTStorage = null;
                 LastUploadResult = null;
                 _state = MtkSessionState.Created;
 
@@ -510,24 +620,12 @@ public sealed partial class MtkSession : IProtocolSession
         }
 
         throw new MtkProtocolException(
-            $"The boot handshake did not synchronize after {BootHandshakeAttempts} attempts.");
+            $"The boot handshake did not synchronize after {BootHandshakeAttempts} attempts.",
+            failureKind: MtkProtocolFailureKind.BootHandshakeNotSynchronized);
     }
 
-    /// <summary>The preloader's plain-text wake-up banner, sent before it will accept the complemented handshake.
-    /// <para>preloader 在接受反码握手之前发出的纯文本唤醒横幅。</para></summary>
-    /// <remarks>
-    /// A preloader that has just enumerated prints <c>READY</c> (sometimes fragmented, sometimes twice) and only
-    /// then answers the handshake. Treating those banner bytes as handshake echoes would desynchronize the
-    /// exchange, so they are consumed as noise up to a bounded count. The bound keeps a chatty or hostile port
-    /// from spinning the handshake forever.
-    /// <para>刚枚举完成的 preloader 会先打印 <c>READY</c>（有时分片、有时重复），之后才应答握手。把这些横幅字节当作
-    /// 握手回显会让交换失步，因此把它们当作噪声消费，并有界计数。该上界防止话多的或恶意的端口让握手
-    /// 无限空转。</para>
-    /// </remarks>
     private static readonly byte[] PreloaderReadyBanner = [0x52, 0x45, 0x41, 0x44, 0x59];
 
-    /// <summary>The most consecutive banner/noise bytes tolerated before the handshake is declared failed.
-    /// <para>握手被判定失败前容忍的连续横幅/噪声字节上限。</para></summary>
     private const int MaximumHandshakePrefixBytes = 64;
 
     /// <summary>Reads one handshake byte, consuming a bounded run of <c>READY</c> banner noise first.
@@ -588,12 +686,6 @@ public sealed partial class MtkSession : IProtocolSession
         }
     }
 
-    /// <summary>Gets whether the complemented handshake may use the preloader wake-up sequence first.
-    /// <para>获取反码握手是否可以先使用 preloader 唤醒序列。</para></summary>
-    /// <value><see langword="true"/> when a descriptor-less serial session requested the relaxed sequence or a
-    /// recorded USB descriptor names a non-Boot-ROM product id; strict otherwise.
-    /// <para>无描述符串口会话请求宽松序列、或已记录 USB 描述符指向非 Boot ROM 产品 ID 时为
-    /// <see langword="true"/>；其余为严格路径。</para></value>
     private bool UsesRelaxedBootHandshake =>
         _relaxedHandshakeHint || (_usbProductId is { } productId && !IsBootRomUsbProduct(productId));
 
@@ -645,6 +737,8 @@ public sealed partial class MtkSession : IProtocolSession
     /// <para>镜像中包含的签名后缀长度。</para></param>
     /// <param name="progress">Optional cumulative uploaded-byte progress.
     /// <para>可选的累计已上传字节进度。</para></param>
+    /// <param name="bromSlaProvider">Optional candidate keys for the Boot ROM SLA exchange triggered by status <c>0x1D0D</c>.
+    /// <para>可选候选密钥，用于状态 <c>0x1D0D</c> 触发的 Boot ROM SLA 交换。</para></param>
     /// <param name="confirmWrite">Must be <see langword="true"/>; this call changes device memory.
     /// <para>必须为 <see langword="true"/>；本次调用会改变设备内存。</para></param>
     /// <param name="cancellationToken">The operation cancellation token.<para>操作取消令牌。</para></param>
@@ -653,12 +747,15 @@ public sealed partial class MtkSession : IProtocolSession
     /// <exception cref="UnauthorizedAccessException">The caller did not confirm the memory write, so no byte was sent.
     /// <para>调用方未确认该内存写入，因此没有发出任何字节。</para></exception>
     public Task UploadDownloadAgentAsync(Stream image, uint loadAddress, int length, bool confirmWrite,
-        int signatureLength = 0, IProgress<long>? progress = null, CancellationToken cancellationToken = default)
+        int signatureLength = 0, IProgress<long>? progress = null, IMtkBromSlaProvider? bromSlaProvider = null,
+        CancellationToken cancellationToken = default)
     {
         RequireDaMemoryWriteConfirmation(confirmWrite, "download agent");
-        return UploadDownloadAgentCoreAsync(image, loadAddress, length, signatureLength, progress, cancellationToken);
+        return UploadDownloadAgentCoreAsync(image, loadAddress, length, signatureLength, progress,
+            bromSlaProvider, cancellationToken);
     }
 
+    /// <summary>Uploads the selected download agent. <para>上传选定的下载代理。</para></summary>
     /// <remarks>
     /// An odd image is padded with a single trailing zero, but only when no signature suffix has to stay
     /// at a fixed offset from the end; shifting a signature would invalidate it on the target.
@@ -670,7 +767,23 @@ public sealed partial class MtkSession : IProtocolSession
     /// 则两者都不需要。</para>
     /// </remarks>
     private async Task UploadDownloadAgentCoreAsync(Stream image, uint loadAddress, int length, int signatureLength,
-        IProgress<long>? progress, CancellationToken cancellationToken)
+        IProgress<long>? progress, IMtkBromSlaProvider? bromSlaProvider, CancellationToken cancellationToken)
+    {
+        var declaredLength = ValidateAgentUpload(image, loadAddress, length, signatureLength);
+        await _operation.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try
+        {
+            RequireState(MtkSessionState.Bootloader);
+            await UploadDownloadAgentOwnedAsync(image, loadAddress, length, signatureLength, progress,
+                bromSlaProvider, cancellationToken, declaredLength).ConfigureAwait(false);
+        }
+        finally
+        {
+            _operation.Release();
+        }
+    }
+
+    private static int ValidateAgentUpload(Stream image, uint loadAddress, int length, int signatureLength)
     {
         ArgumentNullException.ThrowIfNull(image);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(length);
@@ -691,105 +804,122 @@ public sealed partial class MtkSession : IProtocolSession
         {
             throw new ArgumentException("The agent source is unreadable or shorter than its declared length.", nameof(image));
         }
+        return declaredLength;
+    }
 
-        await _operation.WaitAsync(cancellationToken).ConfigureAwait(false);
+    private async Task UploadDownloadAgentOwnedAsync(Stream image, uint loadAddress, int length, int signatureLength,
+        IProgress<long>? progress, IMtkBromSlaProvider? bromSlaProvider, CancellationToken cancellationToken,
+        int? validatedLength = null)
+    {
+        var declaredLength = validatedLength ?? ValidateAgentUpload(image, loadAddress, length, signatureLength);
+        cancellationToken.ThrowIfCancellationRequested();
+        NoteUploadStage(MtkDaUploadStage.AgentRequest);
         try
         {
-            RequireState(MtkSessionState.Bootloader);
-            cancellationToken.ThrowIfCancellationRequested();
-            NoteUploadStage(MtkDaUploadStage.AgentRequest);
+            await EchoAsync([0xD7], cancellationToken).ConfigureAwait(false);
+            await EchoUInt32Async(loadAddress, cancellationToken).ConfigureAwait(false);
+            await EchoUInt32Async((uint)declaredLength, cancellationToken).ConfigureAwait(false);
+            await EchoUInt32Async((uint)signatureLength, cancellationToken).ConfigureAwait(false);
+            var requestStatus = BinaryPrimitives.ReadUInt16BigEndian(
+                await ReadAsync(2, _timeoutMs, cancellationToken).ConfigureAwait(false));
+            if (requestStatus == DownloadAgentRequiresBromSlaStatus)
+            {
+                if (bromSlaProvider is null)
+                {
+                    throw new MtkProtocolException(
+                        "The target requires Boot ROM SLA authentication before accepting a download agent; " +
+                        "no SLA key provider was configured.", requestStatus);
+                }
+
+                if (!await AuthenticateBromSlaCoreAsync(bromSlaProvider, cancellationToken).ConfigureAwait(false))
+                {
+                    throw new MtkProtocolException(
+                        "The target rejected every supplied Boot ROM SLA key for the DA upload request.",
+                        requestStatus);
+                }
+
+                requestStatus = 0;
+            }
+
+            CheckStatus(requestStatus, "DA upload request");
+
+            NoteUploadStage(MtkDaUploadStage.DataTransferring);
+            var buffer = ArrayPool<byte>.Shared.Rent(BootAgentDownloadChunkLength);
+            ushort checksum = 0;
             try
             {
-                await EchoAsync([0xD7], cancellationToken).ConfigureAwait(false);
-                await EchoUInt32Async(loadAddress, cancellationToken).ConfigureAwait(false);
-                await EchoUInt32Async((uint)declaredLength, cancellationToken).ConfigureAwait(false);
-                await EchoUInt32Async((uint)signatureLength, cancellationToken).ConfigureAwait(false);
-                var requestStatus = BinaryPrimitives.ReadUInt16BigEndian(
-                    await ReadAsync(2, _timeoutMs, cancellationToken).ConfigureAwait(false));
-                CheckStatus(requestStatus, "DA upload request");
-
-                NoteUploadStage(MtkDaUploadStage.DataTransferring);
-                var buffer = ArrayPool<byte>.Shared.Rent(BootAgentDownloadChunkLength);
-                ushort checksum = 0;
-                try
+                var uploaded = 0;
+                while (uploaded < declaredLength)
                 {
-                    var uploaded = 0;
-                    while (uploaded < declaredLength)
+                    var count = Math.Min(BootAgentDownloadChunkLength, declaredLength - uploaded);
+                    var fromStream = Math.Min(count, length - uploaded);
+                    if (fromStream > 0)
                     {
-                        var count = Math.Min(BootAgentDownloadChunkLength, declaredLength - uploaded);
-                        var fromStream = Math.Min(count, length - uploaded);
-                        if (fromStream > 0)
-                        {
-                            await image.ReadExactlyAsync(buffer.AsMemory(0, fromStream), cancellationToken)
-                                .ConfigureAwait(false);
-                        }
-
-                        if (count > fromStream)
-                        {
-                            Array.Clear(buffer, fromStream, count - fromStream);
-                        }
-
-                        checksum = WordXor16LittleEndian.Compute(buffer.AsSpan(0, count), checksum);
-
-                        await WriteAsync(buffer, count, _timeoutMs, cancellationToken).ConfigureAwait(false);
-                        uploaded += count;
-                        progress?.Report(uploaded);
-                    }
-                }
-                finally
-                {
-                    ArrayPool<byte>.Shared.Return(buffer);
-                }
-
-                if (DeviceInfo is not { HardwareCode: 0x2531 })
-                {
-                    if (Transport is not ICommTransportZeroLengthWrite zeroLengthWrite)
-                    {
-                        throw new NotSupportedException(
-                            "The active transport cannot emit the zero-length packet the download agent needs to " +
-                            "report the upload completion word.");
+                        await image.ReadExactlyAsync(buffer.AsMemory(0, fromStream), cancellationToken)
+                            .ConfigureAwait(false);
                     }
 
-                    await zeroLengthWrite.WriteZeroLengthPacketAsync(_timeoutMs, cancellationToken)
-                        .ConfigureAwait(false);
-                    await Task.Delay(UploadSettleDelayMs, cancellationToken).ConfigureAwait(false);
-                }
+                    if (count > fromStream)
+                    {
+                        Array.Clear(buffer, fromStream, count - fromStream);
+                    }
 
-                _uploadCompletionPending = true;
-                var completion = await ReadAsync(4, _timeoutMs, cancellationToken).ConfigureAwait(false);
-                _uploadCompletionPending = false;
-                CheckStatus(BinaryPrimitives.ReadUInt16BigEndian(completion.AsSpan(2)), "DA upload completion");
-                var reportedChecksum = BinaryPrimitives.ReadUInt16BigEndian(completion);
-                if (reportedChecksum == 0)
-                {
-                    RecordSecurityEvidence("da-upload-checksum", CommandOutcomeKind.Completed,
-                        "warning: the device reported a zero agent checksum; continuing as the reference does.");
-                }
-                else if (reportedChecksum != checksum)
-                {
-                    RecordSecurityEvidence("da-upload-checksum", CommandOutcomeKind.Rejected,
-                        $"the device reported agent checksum 0x{reportedChecksum:X4} instead of the computed " +
-                        $"0x{checksum:X4}; the upload is not trusted and the agent is not started.");
-                    throw new MtkProtocolException(
-                        $"The download agent checksum mismatch (reported 0x{reportedChecksum:X4}, computed " +
-                        $"0x{checksum:X4}) means the uploaded image is incomplete or misaligned.");
-                }
+                    checksum = WordXor16LittleEndian.Compute(buffer.AsSpan(0, count), checksum);
 
-                NoteUploadStage(MtkDaUploadStage.ChecksumConfirmed);
-                ThrowIfDisposed();
-                _agentAddress = loadAddress;
-                _state = MtkSessionState.AgentUploaded;
+                    await WriteAsync(buffer, count, _timeoutMs, cancellationToken).ConfigureAwait(false);
+                    uploaded += count;
+                    progress?.Report(uploaded);
+                }
             }
-            catch (Exception error)
+            finally
             {
-                CaptureUploadFailure(error);
-                _state = MtkSessionState.Faulted;
-                throw;
+                ArrayPool<byte>.Shared.Return(buffer);
             }
+
+            if (DeviceInfo is not { HardwareCode: 0x2531 })
+            {
+                if (Transport is not ICommTransportZeroLengthWrite zeroLengthWrite)
+                {
+                    throw new NotSupportedException(
+                        "The active transport cannot emit the zero-length packet the download agent needs to " +
+                        "report the upload completion word.");
+                }
+
+                await zeroLengthWrite.WriteZeroLengthPacketAsync(_timeoutMs, cancellationToken)
+                    .ConfigureAwait(false);
+                await Task.Delay(UploadSettleDelayMs, cancellationToken).ConfigureAwait(false);
+            }
+
+            _uploadCompletionPending = true;
+            var completion = await ReadAsync(4, _timeoutMs, cancellationToken).ConfigureAwait(false);
+            _uploadCompletionPending = false;
+            CheckStatus(BinaryPrimitives.ReadUInt16BigEndian(completion.AsSpan(2)), "DA upload completion");
+            var reportedChecksum = BinaryPrimitives.ReadUInt16BigEndian(completion);
+            if (reportedChecksum == 0)
+            {
+                RecordSecurityEvidence("da-upload-checksum", CommandOutcomeKind.Completed,
+                    "warning: the device reported a zero agent checksum; continuing as the reference does.");
+            }
+            else if (reportedChecksum != checksum)
+            {
+                RecordSecurityEvidence("da-upload-checksum", CommandOutcomeKind.Rejected,
+                    $"the device reported agent checksum 0x{reportedChecksum:X4} instead of the computed " +
+                    $"0x{checksum:X4}; the upload is not trusted and the agent is not started.");
+                throw new MtkProtocolException(
+                    $"The download agent checksum mismatch (reported 0x{reportedChecksum:X4}, computed " +
+                    $"0x{checksum:X4}) means the uploaded image is incomplete or misaligned.");
+            }
+
+            NoteUploadStage(MtkDaUploadStage.ChecksumConfirmed);
+            ThrowIfDisposed();
+            _agentAddress = loadAddress;
+            _state = MtkSessionState.AgentUploaded;
         }
-        finally
+        catch (Exception error)
         {
-            _operation.Release();
+            CaptureUploadFailure(error);
+            _state = MtkSessionState.Faulted;
+            throw;
         }
     }
 
@@ -829,52 +959,57 @@ public sealed partial class MtkSession : IProtocolSession
         await _operation.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            RequireState(MtkSessionState.AgentUploaded);
-            cancellationToken.ThrowIfCancellationRequested();
-            NoteUploadStage(MtkDaUploadStage.AgentStarted);
-            try
-            {
-                await EchoAsync([0xD5], cancellationToken).ConfigureAwait(false);
-                if (echoJumpAddress)
-                {
-                    await EchoUInt32Async(_agentAddress, cancellationToken).ConfigureAwait(false);
-                }
-                else
-                {
-                    var address = new byte[sizeof(uint)];
-                    BinaryPrimitives.WriteUInt32BigEndian(address, _agentAddress);
-                    await WriteAsync(address, _timeoutMs, cancellationToken).ConfigureAwait(false);
-                    var readBack = await ReadAsync(sizeof(uint), _timeoutMs, cancellationToken).ConfigureAwait(false);
-                    var reported = BinaryPrimitives.ReadUInt32BigEndian(readBack);
-                    if (reported != _agentAddress)
-                    {
-                        throw new MtkProtocolException(
-                            $"The target read back jump address 0x{reported:X8} instead of 0x{_agentAddress:X8}.");
-                    }
-                }
-
-                var status = await ReadAsync(2, _timeoutMs, cancellationToken).ConfigureAwait(false);
-                if (BinaryPrimitives.ReadUInt16BigEndian(status) != 0)
-                {
-                    throw new MtkProtocolException("The target rejected execution of the uploaded agent.",
-                        BinaryPrimitives.ReadUInt16BigEndian(status));
-                }
-
-                await Task.Delay(JumpSettleDelayMs, cancellationToken).ConfigureAwait(false);
-
-                ThrowIfDisposed();
-                _state = MtkSessionState.AgentStarted;
-            }
-            catch (Exception error)
-            {
-                CaptureUploadFailure(error);
-                _state = MtkSessionState.Faulted;
-                throw;
-            }
+            await StartDownloadAgentOwnedAsync(echoJumpAddress, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
             _operation.Release();
+        }
+    }
+
+    private async Task StartDownloadAgentOwnedAsync(bool echoJumpAddress, CancellationToken cancellationToken)
+    {
+        RequireState(MtkSessionState.AgentUploaded);
+        cancellationToken.ThrowIfCancellationRequested();
+        NoteUploadStage(MtkDaUploadStage.AgentStarted);
+        try
+        {
+            await EchoAsync([0xD5], cancellationToken).ConfigureAwait(false);
+            if (echoJumpAddress)
+            {
+                await EchoUInt32Async(_agentAddress, cancellationToken).ConfigureAwait(false);
+            }
+            else
+            {
+                var address = new byte[sizeof(uint)];
+                BinaryPrimitives.WriteUInt32BigEndian(address, _agentAddress);
+                await WriteAsync(address, _timeoutMs, cancellationToken).ConfigureAwait(false);
+                var readBack = await ReadAsync(sizeof(uint), _timeoutMs, cancellationToken).ConfigureAwait(false);
+                var reported = BinaryPrimitives.ReadUInt32BigEndian(readBack);
+                if (reported != _agentAddress)
+                {
+                    throw new MtkProtocolException(
+                        $"The target read back jump address 0x{reported:X8} instead of 0x{_agentAddress:X8}.");
+                }
+            }
+
+            var status = await ReadAsync(2, _timeoutMs, cancellationToken).ConfigureAwait(false);
+            if (BinaryPrimitives.ReadUInt16BigEndian(status) != 0)
+            {
+                throw new MtkProtocolException("The target rejected execution of the uploaded agent.",
+                    BinaryPrimitives.ReadUInt16BigEndian(status));
+            }
+
+            await Task.Delay(JumpSettleDelayMs, cancellationToken).ConfigureAwait(false);
+
+            ThrowIfDisposed();
+            _state = MtkSessionState.AgentStarted;
+        }
+        catch (Exception error)
+        {
+            CaptureUploadFailure(error);
+            _state = MtkSessionState.Faulted;
+            throw;
         }
     }
 
@@ -912,11 +1047,6 @@ public sealed partial class MtkSession : IProtocolSession
     private Task WriteAsync(byte[] bytes, int timeoutMs, CancellationToken cancellationToken)
         => WriteAsync(bytes, bytes.Length, timeoutMs, cancellationToken);
 
-    /// <summary>
-    /// The single-byte <c>0x5A</c> acknowledgement the Legacy protocol expects between packets; a shared constant
-    /// so per-packet loops stop allocating a fresh one-byte array for every exchange.
-    /// <para>Legacy 协议在包间期望的单字节 <c>0x5A</c> 确认；共享常量使逐包循环不再为每次交换分配新的一字节数组。</para>
-    /// </summary>
     private static readonly byte[] Acknowledge = [0x5A];
 
     /// <summary>Writes one buffer slice with the shared incomplete-write guard.
@@ -1214,6 +1344,7 @@ public sealed partial class MtkSession : IProtocolSession
         }
 
         _disposed = true;
+        LegacyIoTStorage = null;
         Transport.Dispose();
     }
 }

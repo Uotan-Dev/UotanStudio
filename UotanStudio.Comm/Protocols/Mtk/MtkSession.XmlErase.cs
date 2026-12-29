@@ -33,6 +33,8 @@ public sealed partial class MtkSession
     /// <para>调用方取消了等待或交换。</para></exception>
     /// <exception cref="ObjectDisposedException">The session is disposed.
     /// <para>会话已被释放。</para></exception>
+    /// <exception cref="NotSupportedException">XML NAND is read-only.
+    /// <para>XML NAND 仅支持读取。</para></exception>
     public async Task EraseXmlStorageAsync(string regionName, long offset, long length,
         int timeoutMs = 120000, CancellationToken cancellationToken = default)
     {
@@ -55,6 +57,7 @@ public sealed partial class MtkSession
         RequireState(MtkSessionState.XmlStorageGeometryKnown);
         cancellationToken.ThrowIfCancellationRequested();
         var storage = XmlStorage ?? throw new InvalidOperationException("XML storage has not been discovered.");
+        storage.RequireWritable();
         storage.ValidateRange(regionName, offset, length);
         RequireXmlOrdinaryRegionSnapshot(regionName);
         var channel = _xml ?? throw new InvalidOperationException("The XML DA channel was not attached.");

@@ -1,16 +1,5 @@
 namespace UotanStudio.Comm.Protocols.Mtk;
 
-/// <summary>
-/// Identifies the download-agent protocol family that owns an <see cref="MtkSessionState"/>.
-/// <para>标识拥有某个 <see cref="MtkSessionState"/> 的下载代理协议族。</para>
-/// </summary>
-/// <remarks>
-/// The classification is metadata for diagnostics and state-machine attribution: it deliberately does not
-/// change <c>MtkSession.RequireState</c>, which still enforces one exact expected state. A state outside the
-/// three families is reported as <see cref="Common"/> so the classifier never silently assigns a family.
-/// <para>分类仅用于诊断与状态机归属，刻意不改变 <c>MtkSession.RequireState</c> 对单一精确状态的校验。
-/// 不属于三族的状态统一归入 <see cref="Common"/>，避免分类器悄悄给出错误归属。</para>
-/// </remarks>
 internal enum MtkDaProtocolFamily
 {
     /// <summary>A boot stage or terminal state not owned by a DA family.
@@ -30,17 +19,6 @@ internal enum MtkDaProtocolFamily
     Xml
 }
 
-/// <summary>
-/// Internal classification helpers that attribute MTK session states to a DA protocol family.
-/// <para>内部状态分类辅助器，将 MTK 会话状态归属到某个下载代理协议族。</para>
-/// </summary>
-/// <remarks>
-/// Every enum member has an explicit family so an out-of-range value cannot be misattributed, and a new
-/// state added without a family decision is reported as <see cref="MtkDaProtocolFamily.Common"/> rather
-/// than silently joining a family.
-/// <para>每个枚举成员都有显式归属，越界值不会被错误归类；新增但尚未决定归属的状态会报告为
-/// <see cref="MtkDaProtocolFamily.Common"/>，而不是悄悄并入某个族。</para>
-/// </remarks>
 internal static class MtkDaProtocolFamilyExtensions
 {
     /// <summary>
@@ -54,6 +32,7 @@ internal static class MtkDaProtocolFamilyExtensions
     {
         MtkSessionState.LegacyStageOneReady or MtkSessionState.LegacyRuntimeReady
             or MtkSessionState.LegacyStorageReady or MtkSessionState.LegacyShutdownAcknowledged
+            or MtkSessionState.LegacyIoTStorageReady
             => MtkDaProtocolFamily.Legacy,
 
         MtkSessionState.XFlashStageOneReady or MtkSessionState.XFlashStageTwoStarted

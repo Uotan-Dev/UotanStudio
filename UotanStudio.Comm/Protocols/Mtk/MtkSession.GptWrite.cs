@@ -75,7 +75,7 @@ public sealed partial class MtkSession
             var (programmed, compared) = await ProgramGptExtentsAsync(extents, progress, cancellationToken,
                 (extent, source, reporter, token) => WriteXFlashStorageOwnedAsync(
                     extent.PhysicalIdentifier!.Value, extent.Offset, extent.Length, source, reporter, token),
-                (extent, output, token) => ReadXFlashStorageOwnedAsync(
+                (extent, output, token) => ReadXFlashStorageChunkedOwnedAsync(
                     extent.PhysicalIdentifier!.Value, extent.Offset, extent.Length, output, null, token))
                 .ConfigureAwait(false);
             var current = await ReadXFlashGptOwnedAsync(snapshot.PartitionId, cancellationToken)
@@ -199,6 +199,7 @@ public sealed partial class MtkSession
                     "The XML GPT snapshot belongs to a different storage geometry.");
             }
 
+            snapshot.Storage.RequireWritable();
             await RevalidateXmlGptOwnedAsync(snapshot, GptWriteTimeoutMs, cancellationToken).ConfigureAwait(false);
             var extents = MtkGptWritePlanner.Plan(snapshot);
             var storage = XmlStorage!;

@@ -76,16 +76,17 @@ public sealed partial class MtkSession
         using var deadline = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         deadline.CancelAfter(timeoutMs);
         var token = deadline.Token;
+        var destinationName = storage.Kind == MtkXmlStorageKind.Nand ? regionName : "ROM_0";
         var command = new XElement("da", new XElement("version", "1.0"), new XElement("command", "CMD:READ-FLASH"),
             new XElement("arg", new XElement("partition", regionName), new XElement("offset", $"0x{offset:x}"),
-                new XElement("length", $"0x{length:x}"), new XElement("target_file", "ROM_0")));
+                new XElement("length", $"0x{length:x}"), new XElement("target_file", destinationName)));
         try
         {
             await SendXmlControlCommandOwnedAsync(channel, XmlHostCapabilities(download: false, upload: true), token).ConfigureAwait(false);
             await channel.SendCommandAsync(command, token).ConfigureAwait(false);
             await RequireXmlOkAsync(channel, token).ConfigureAwait(false);
             var request = await ReceiveXmlCommandOwnedAsync(channel, token).ConfigureAwait(false);
-            var packetLength = ValidateXmlUploadRequest(request, "ROM_0", MtkXmlChannel.MaximumBinaryPayload);
+            var packetLength = ValidateXmlUploadRequest(request, destinationName, MtkXmlChannel.MaximumBinaryPayload);
             RequireBoundedXmlPacketCount(length, packetLength);
             await channel.AcknowledgeAsync(token).ConfigureAwait(false);
             RequireXmlReadLength(await channel.ReceiveTextAsync(token).ConfigureAwait(false), length);

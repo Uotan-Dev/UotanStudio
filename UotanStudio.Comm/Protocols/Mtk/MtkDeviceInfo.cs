@@ -54,6 +54,22 @@ public sealed record MtkDeviceInfo(
     /// <value><see langword="true"/> when bit 4 of the target configuration is set.
     /// <para>当目标配置的第 4 位被置位时为 <see langword="true"/>。</para></value>
     public bool RootCertificateRequired => (TargetConfiguration & 0x10) != 0;
+
+    /// <summary>Gets the reported EPP parameter flag.
+    /// <para>获取设备上报的EPP 参数标记。</para></summary>
+    public bool EppParameterPresent => (TargetConfiguration & 0x08) != 0;
+
+    /// <summary>Gets the reported memory read authentication requirement.
+    /// <para>获取设备上报的内存读取认证要求。</para></summary>
+    public bool MemoryReadAuthenticationRequired => (TargetConfiguration & 0x20) != 0;
+
+    /// <summary>Gets the reported memory write authentication requirement.
+    /// <para>获取设备上报的内存写入认证要求。</para></summary>
+    public bool MemoryWriteAuthenticationRequired => (TargetConfiguration & 0x40) != 0;
+
+    /// <summary>Gets the reported command C8 block flag.
+    /// <para>获取设备上报的命令 C8 禁用标记。</para></summary>
+    public bool CommandC8Blocked => (TargetConfiguration & 0x80) != 0;
 }
 
 /// <summary>Boot protocol stages, distinct from download-agent storage readiness.
@@ -125,7 +141,10 @@ public enum MtkSessionState
     LegacyStorageReady,
     /// <summary>The Legacy agent acknowledged shutdown; actual boot or power state is unverified.
     /// <para>Legacy 代理已确认关闭；实际启动或电源状态未经验证。</para></summary>
-    LegacyShutdownAcknowledged
+    LegacyShutdownAcknowledged,
+    /// <summary>The IoT agent reported a validated NOR inventory.
+    /// <para>物联网代理已报告经校验的 NOR 存储信息。</para></summary>
+    LegacyIoTStorageReady
 }
 
 /// <summary>The boot stage reported by the XFlash download agent.

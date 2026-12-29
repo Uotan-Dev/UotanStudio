@@ -7,10 +7,10 @@ namespace UotanStudio.Comm.Protocols.Mtk;
 
 public sealed partial class MtkSession
 {
-    /// <summary>Reads an aligned physical storage range to a caller-owned stream. The destination may contain partial data on failure; callers publishing files must use temporary files. NOR ranges smaller than the status-frame width are read through a bounded aligned window.
-    /// <para>将对齐的物理存储范围读取到调用方拥有的流中。失败时目标流可能包含部分 数据；发布文件的调用方必须使用临时文件。小于状态帧宽度的 NOR 范围通过有界对齐窗口读取。</para></summary>
-    /// <remarks><see cref="XFlashStorageTransferTimeoutMs"/> bounds the entire cooperative exchange. At most 64 consecutive success-status frames may arrive without data.
-    /// <para><see cref="XFlashStorageTransferTimeoutMs"/> 限制整次协作式交换的时间。 未收到数据时最多接受连续 64 个成功状态帧。</para></remarks>
+    /// <summary>Reads an aligned physical storage range to a caller-owned stream in requests no larger than the reported read packet length. The destination may contain partial data on failure; callers publishing files must use temporary files. NOR ranges smaller than the status-frame width are read through a bounded aligned window.
+    /// <para>按不超过上报读取包长度的请求，将对齐的物理存储范围读取到调用方拥有的流中。失败时目标流可能包含部分 数据；发布文件的调用方必须使用临时文件。小于状态帧宽度的 NOR 范围通过有界对齐窗口读取。</para></summary>
+    /// <remarks>Requests are split at the agent-reported read packet length, capped at 1 MiB and aligned to the storage block size; each request completes its own exchange and optional final read-completion status under <see cref="XFlashCompletionStatusProbeTimeoutMs"/>. <see cref="XFlashStorageTransferTimeoutMs"/> bounds each request's exchange. At most 64 consecutive success-status frames may arrive without data in one request.
+    /// <para>请求按代理上报的读取包长度切分，上限为 1 MiB 并按存储块大小对齐；每个请求在 <see cref="XFlashCompletionStatusProbeTimeoutMs"/> 下完成自己的交换及可选的最终读取完成状态校验。<see cref="XFlashStorageTransferTimeoutMs"/> 限制每个请求的交换时间。一次请求在未收到数据时最多接受连续 64 个成功状态帧。</para></remarks>
     /// <param name="partitionId">The discovered XFlash physical partition identifier, not a GPT index.
     /// <para>已发现的 XFlash 物理分区标识符，不是 GPT 索引。</para></param>
     /// <param name="offset">The block-aligned byte offset within the physical partition.
@@ -20,18 +20,22 @@ public sealed partial class MtkSession
     /// <param name="progress">Optional cumulative bytes stored and acknowledged.
     /// <para>可选的累计已写入并已确认字节数。</para></param>
     /// <param name="cancellationToken">The operation cancellation token.<para>操作取消令牌。</para></param>
-    /// <returns>A task that completes after the final read-completion status is acknowledged.
-    /// <para>在最终的读取完成状态被确认后返回的异步任务。</para></returns>
+    /// <returns>A task that completes after the requested bytes are stored and any final read-completion status has been validated according to <see cref="XFlashCompletionStatusProbeTimeoutMs"/>.
+    /// <para>在请求字节已写入且按 <see cref="XFlashCompletionStatusProbeTimeoutMs"/> 校验最终读取完成状态（如有）后返回的异步任务。</para></returns>
     /// <exception cref="ArgumentNullException"><paramref name="destination"/> is null.
     /// <para><paramref name="destination"/> 为 null。</para></exception>
     /// <exception cref="ArgumentException"><paramref name="destination"/> is not writable.
     /// <para><paramref name="destination"/> 不可写。</para></exception>
     /// <exception cref="InvalidOperationException">Storage is not ready or has not been discovered.
     /// <para>存储未就绪或尚未发现。</para></exception>
+    /// <exception cref="ArgumentOutOfRangeException">The partition is not reported, or the range is not positive block-aligned bytes inside the reported region.
+    /// <para>未上报该分区，或范围不是上报区域内的正数并按块对齐的字节区间。</para></exception>
+    /// <exception cref="NotSupportedException">The range targets an authenticated region or a device whose storage requires dedicated page access.
+    /// <para>该范围指向需认证的区域，或目标存储需要专用的页访问。</para></exception>
     /// <exception cref="MtkProtocolException">A frame violates the range, channel limit or protocol; the session faults.
     /// <para>某帧违反范围、通道上限或协议约定；会话进入故障状态。</para></exception>
-    /// <exception cref="TimeoutException">A frame or the whole cooperative exchange exceeded its deadline.
-    /// <para>某帧或整次协作式交换超出截止时间。</para></exception>
+    /// <exception cref="TimeoutException">A frame or one request's exchange exceeded its deadline.
+    /// <para>某帧或单个请求的交换超出截止时间。</para></exception>
     /// <exception cref="OperationCanceledException">The caller cancelled at any cooperative point.
     /// <para>调用方在任一协作点取消。</para></exception>
     /// <exception cref="ObjectDisposedException">The session is disposed.
@@ -47,7 +51,7 @@ public sealed partial class MtkSession
         await _operation.WaitAsync(cancellationToken).ConfigureAwait(false);
         try
         {
-            await ReadXFlashStorageOwnedAsync(partitionId, offset, length, destination, progress, cancellationToken).ConfigureAwait(false);
+            await ReadXFlashStorageChunkedOwnedAsync(partitionId, offset, length, destination, progress, cancellationToken).ConfigureAwait(false);
         }
         finally
         {
@@ -124,7 +128,38 @@ public sealed partial class MtkSession
                 idleFrames = 0;
                 progress?.Report(transferred);
             }
-            await ReadXFlashStatusAsync(channel, "storage read completion", cancellationToken).ConfigureAwait(false);
+            var completionProbeTimeoutMs = XFlashCompletionStatusProbeTimeoutMs;
+            if (completionProbeTimeoutMs > 0 && !_xflashCompletionStatusAbsent)
+            {
+                var completion = await channel.TryReceiveAsync(completionProbeTimeoutMs, cancellationToken).ConfigureAwait(false);
+                if (completion is { } completionFrame)
+                {
+                    var completionLength = completionFrame.Payload.Length;
+                    if (completionFrame.DataType != 1 || completionLength == 0
+                        || (completionLength != 2 && completionLength % 4 != 0))
+                    {
+                        throw new MtkProtocolException("Invalid XFlash status frame during storage read completion.");
+                    }
+
+                    var completionStatus = completionLength == 2
+                        ? BinaryPrimitives.ReadUInt16LittleEndian(completionFrame.Payload)
+                        : BinaryPrimitives.ReadUInt32LittleEndian(completionFrame.Payload);
+                    if (completionLength == 4 && completionStatus == 0xFEEEEEEF)
+                    {
+                        completionStatus = 0;
+                    }
+
+                    if (completionStatus != 0)
+                    {
+                        throw new MtkProtocolException($"XFlash rejected storage read completion (0x{completionStatus:X8}).", completionStatus);
+                    }
+                }
+                else
+                {
+                    _xflashCompletionStatusAbsent = true;
+                }
+            }
+
             cancellationToken.ThrowIfCancellationRequested();
             ThrowIfDisposed();
         }

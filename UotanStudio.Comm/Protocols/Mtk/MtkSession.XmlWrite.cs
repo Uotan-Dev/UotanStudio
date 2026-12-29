@@ -27,6 +27,8 @@ public sealed partial class MtkSession
     /// <para>尚未发现存储几何信息，或 XML DA 通道未附加。</para></exception>
     /// <exception cref="TimeoutException">The cooperative write deadline expired; storage may already have changed.
     /// <para>协作式写入截止时间已到期；存储可能已经被改写。</para></exception>
+    /// <exception cref="NotSupportedException">XML NAND is read-only.
+    /// <para>XML NAND 仅支持读取。</para></exception>
     public async Task WriteXmlStorageAsync(string regionName, long offset, long length, Stream source,
         int timeoutMs = 120000, IProgress<long>? progress = null, CancellationToken cancellationToken = default)
     {
@@ -50,6 +52,7 @@ public sealed partial class MtkSession
         RequireState(MtkSessionState.XmlStorageGeometryKnown);
         cancellationToken.ThrowIfCancellationRequested();
         var storage = XmlStorage ?? throw new InvalidOperationException("XML storage has not been discovered.");
+        storage.RequireWritable();
         storage.ValidateRange(regionName, offset, length);
         RequireXmlOrdinaryRegionSnapshot(regionName);
         ValidateXmlStorageSource(source, length);

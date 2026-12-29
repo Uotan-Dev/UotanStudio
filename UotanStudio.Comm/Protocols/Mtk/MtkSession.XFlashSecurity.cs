@@ -234,7 +234,7 @@ public sealed partial class MtkSession
         var snapshot = await ReadXFlashGptOwnedAsync(partitionId, cancellationToken).ConfigureAwait(false);
         var entry = ResolveSecCfgPartition(snapshot.Table);
         using var buffer = new MemoryStream();
-        await ReadXFlashStorageOwnedAsync(partitionId, entry.ByteOffset, entry.ByteLength, buffer, null,
+        await ReadXFlashStorageChunkedOwnedAsync(partitionId, entry.ByteOffset, entry.ByteLength, buffer, null,
             cancellationToken).ConfigureAwait(false);
         var image = buffer.ToArray();
         if (image.Length != entry.ByteLength)

@@ -18,13 +18,7 @@ public static partial class MtkBootstrap
         await session.RequireXmlStageTwoSlaInactiveAsync(xml.SlaEnvelopeName, options.SlaTimeoutMs,
             cancellationToken).ConfigureAwait(false);
         var storage = await session.DiscoverXmlStorageAsync(xml.OperationTimeoutMs, cancellationToken).ConfigureAwait(false);
-        var expected = options.StorageKind switch
-        {
-            MtkXFlashStorageKind.Emmc => MtkXmlStorageKind.Emmc,
-            MtkXFlashStorageKind.Ufs => MtkXmlStorageKind.Ufs,
-            _ => throw new ArgumentOutOfRangeException(nameof(options))
-        };
-        if (storage.Kind != expected)
+        if (storage.StorageKind != options.StorageKind)
         {
             throw new InvalidOperationException("The XML agent reported a different storage family than explicitly selected.");
         }

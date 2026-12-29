@@ -96,8 +96,7 @@ public sealed partial class MtkSession
                 deadline.Token.ThrowIfCancellationRequested();
                 ThrowIfDisposed();
                 _xml = channel;
-                XmlStorage = storage;
-                _state = MtkSessionState.XmlStorageGeometryKnown;
+                PublishXmlStorage(storage);
                 return storage;
             }
             catch (OperationCanceledException error) when (deadline.IsCancellationRequested && !cancellationToken.IsCancellationRequested)

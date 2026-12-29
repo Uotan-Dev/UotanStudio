@@ -1,4 +1,5 @@
 using UotanStudio.Comm.Protocols.Mtk.Profile;
+using UotanStudio.Comm.Protocols.Mtk.Sla;
 using UotanStudio.Firmware.Formats.Mtk;
 
 namespace UotanStudio.Comm.Protocols.Mtk;
@@ -15,7 +16,10 @@ public enum MtkDaProtocol
     Xml,
     /// <summary>The non-IoT Legacy DA byte protocol.
     /// <para>非 IoT Legacy DA 字节协议。</para></summary>
-    Legacy
+    Legacy,
+    /// <summary>The IoT Legacy boot chain and NOR protocol.
+    /// <para>物联网设备的 Legacy 引导链和 NOR 协议。</para></summary>
+    LegacyIoT
 }
 
 /// <summary>
@@ -120,16 +124,18 @@ public record MtkBootstrapOptions
     /// <para>获取选定的存储家族；不会推断任何回退家族。</para>
     /// </summary>
     /// <value>
-    /// The storage family the agent must report during discovery.
-    /// <para>发现阶段代理必须上报的存储家族。</para>
+    /// The storage family the agent must report during discovery. XML NAND is read-only.
+    /// <para>发现阶段代理必须上报的存储家族。XML NAND 仅支持读取。</para>
     /// </value>
     public required MtkXFlashStorageKind StorageKind { get; init; }
     /// <summary>
-    /// Gets optional explicitly extracted EMI, required for the XFlash Boot ROM path
-    /// or a Legacy agent requesting DRAM parameters.
-    /// XML uses its host file store instead and rejects this setting.
-    /// <para>获取可选的、显式提取的 EMI 参数；XFlash Boot ROM 路径或请求 DRAM 参数的 Legacy 代理必须提供。
-    /// XML 改用其主机文件存储，并拒绝此设置。</para>
+    /// Gets optional explicitly extracted EMI, used by the XFlash Boot ROM path or a Legacy agent requesting DRAM
+    /// parameters. XML uses its host file store instead and rejects this setting. When null, a Boot ROM XFlash startup
+    /// recovers EMI from the preloader before any download agent byte is uploaded, and a Legacy startup attempts that
+    /// recovery best-effort; serial sessions and non-Boot-Rom endpoints do not.
+    /// <para>获取可选的、显式提取的 EMI 参数，用于 XFlash Boot ROM 路径或请求 DRAM 参数的 Legacy 代理。
+    /// XML 改用其主机文件存储，并拒绝此设置。为 null 时，Boot ROM XFlash 启动会在上传任何下载代理字节之前从预载器
+    /// 恢复 EMI，Legacy 启动尽力而为地尝试该恢复；串口会话与非 Boot ROM 端点不会。</para>
     /// </summary>
     /// <value>
     /// The selected EMI parameter source, or <see langword="null"/> when no explicit DRAM resource is supplied.
@@ -206,6 +212,12 @@ public record MtkBootstrapOptions
     /// <para>SLA 握手整个交换过程的正数时间预算。</para>
     /// </value>
     public int SlaTimeoutMs { get; init; } = 60000;
+
+    /// <summary>Gets the optional candidate keys for Boot ROM SLA when a DA upload request reports <c>0x1D0D</c>.
+    /// <para>获取 DA 上传请求返回 <c>0x1D0D</c> 时用于 Boot ROM SLA 的可选候选密钥。</para></summary>
+    /// <value>The key provider, or <see langword="null"/> when no Boot ROM SLA is configured.
+    /// <para>密钥提供程序；未配置 Boot ROM SLA 时为 <see langword="null"/>。</para></value>
+    public IMtkBromSlaProvider? BromSlaProvider { get; init; }
 
     /// <summary>Builds startup options from an evaluated loader profile selection, carrying the entry and region indices decided by hardware identity. The selection must be a single match; companion resources are added by the caller with collection expressions.
     /// <para>由已评估的 loader 配置文件选择构建启动选项，携带按硬件身份确定的入口与区域索引。选择必须唯一匹配；伴随资源由调用方以集合表达式添加。</para></summary>

@@ -53,7 +53,7 @@ public sealed partial class MtkSession
             await StorageFilePublisher.PublishAsync(destinationPath, partition.ByteLength, async output =>
             {
                 await RevalidateXFlashGptOwnedAsync(snapshot, cancellationToken).ConfigureAwait(false);
-                await ReadXFlashStorageOwnedAsync(snapshot.PartitionId, partition.ByteOffset, partition.ByteLength,
+                await ReadXFlashPartitionDataOwnedAsync(snapshot.PartitionId, partition.ByteOffset, partition.ByteLength,
                     output, progress, cancellationToken).ConfigureAwait(false);
             }, cancellationToken).ConfigureAwait(false);
         }
@@ -61,5 +61,27 @@ public sealed partial class MtkSession
         {
             _operation.Release();
         }
+    }
+
+    /// <summary>Reads one GPT region range in region-walk chunks while the caller holds the operation gate.
+    /// The walk uses the reported read packet length as its chunk bound, so agents that cap a single read request keep working.
+    /// <para>在调用方持有操作门时，按区域遍历分块读取一个 GPT 区域范围。分块上限使用上报的读取包长度，使限制单次读取请求大小的代理也能正常工作。</para></summary>
+    internal Task ReadXFlashPartitionDataOwnedAsync(uint partitionId, long offset, long length, Stream destination,
+        IProgress<long>? progress, CancellationToken cancellationToken)
+    {
+        var storage = XFlashStorage ?? throw new InvalidOperationException("Storage has not been discovered.");
+        var region = storage.Regions.FirstOrDefault(candidate => candidate.PartitionId == partitionId
+            && !candidate.RequiresAuthenticatedAccess && candidate.CapacityBytes > 0)
+            ?? throw new InvalidOperationException(
+                $"The XFlash physical partition {partitionId} is not an ordinary addressable region.");
+        ArgumentOutOfRangeException.ThrowIfNegative(offset);
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(length);
+        if (offset > region.CapacityBytes || length > region.CapacityBytes - offset)
+        {
+            throw new ArgumentOutOfRangeException(nameof(length),
+                $"The XFlash partition range {offset}+{length} leaves the {region.CapacityBytes}-byte region.");
+        }
+
+        return ReadXFlashStorageChunkedOwnedAsync(partitionId, offset, length, destination, progress, cancellationToken);
     }
 }

@@ -4,14 +4,6 @@ using UotanStudio.Comm.Transports.Abstractions;
 
 namespace UotanStudio.Comm.Protocols.Mtk;
 
-/// <summary>
-/// Bounded XFlash framing for an exclusively owned transport. The enclosing DA session
-/// must serialize complete command exchanges, not just individual frames. Stream payloads are
-/// chunked at a fixed width and staged through a pooled buffer that is returned once every
-/// awaited write has completed, so no frame byte outlives the call.
-/// <para>独占传输上的有界 XFlash 帧编解码：外层 DA 会话必须串行化完整的命令交互，而不只是单帧。流载荷按固定
-/// 宽度分块，并经由池化缓冲区暂存，在所有等待中的写入完成后归还，因此没有帧字节存活到调用之后。</para>
-/// </summary>
 internal sealed class MtkXFlashChannel
 {
     private const uint Magic = 0xFEEEEEEF;
@@ -148,6 +140,123 @@ internal sealed class MtkXFlashChannel
             IsFaulted = true;
             throw;
         }
+    }
+
+    internal async Task<(uint DataType, byte[] Payload)?> TryReceiveAsync(int timeoutMs, CancellationToken cancellationToken)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(timeoutMs);
+        RequireReady(cancellationToken);
+        var started = Environment.TickCount64;
+        var header = new byte[12];
+        int first;
+        try
+        {
+            first = await _transport.ReadAsync(header, 0, header.Length, timeoutMs, cancellationToken).ConfigureAwait(false);
+        }
+        catch (TimeoutException error)
+        {
+            if (!_transport.IsConnected)
+            {
+                IsFaulted = true;
+                throw new InvalidOperationException("XFlash framing requires a synchronized connected transport.", error);
+            }
+
+            return null;
+        }
+        if (first <= 0)
+        {
+            if (!_transport.IsConnected)
+            {
+                IsFaulted = true;
+                throw new InvalidOperationException("XFlash framing requires a synchronized connected transport.");
+            }
+
+            return null;
+        }
+
+        if (first > header.Length)
+        {
+            IsFaulted = true;
+            throw new MtkProtocolException("Truncated XFlash frame.");
+        }
+
+        var headerOffset = first;
+        while (headerOffset < header.Length)
+        {
+            var remaining = timeoutMs - (int)(Environment.TickCount64 - started);
+            if (remaining <= 0)
+            {
+                IsFaulted = true;
+                throw new MtkProtocolException("Truncated XFlash frame.");
+            }
+
+            int count;
+            try
+            {
+                count = await _transport.ReadAsync(header, headerOffset, header.Length - headerOffset,
+                    remaining, cancellationToken).ConfigureAwait(false);
+            }
+            catch (TimeoutException)
+            {
+                IsFaulted = true;
+                throw new MtkProtocolException("Truncated XFlash frame.");
+            }
+
+            if (count <= 0 || count > header.Length - headerOffset)
+            {
+                IsFaulted = true;
+                throw new MtkProtocolException("Truncated XFlash frame.");
+            }
+
+            headerOffset += count;
+        }
+
+        if (BinaryPrimitives.ReadUInt32LittleEndian(header) != Magic)
+        {
+            IsFaulted = true;
+            throw new MtkProtocolException("Invalid XFlash frame magic.");
+        }
+
+        var length = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(8));
+        if (length > _maximumPayload)
+        {
+            IsFaulted = true;
+            throw new MtkProtocolException("XFlash payload exceeds the configured receive limit.");
+        }
+
+        var payload = new byte[(int)length];
+        var position = 0;
+        while (position < payload.Length)
+        {
+            var remaining = timeoutMs - (int)(Environment.TickCount64 - started);
+            if (remaining <= 0)
+            {
+                IsFaulted = true;
+                throw new MtkProtocolException("Truncated XFlash frame.");
+            }
+
+            int count;
+            try
+            {
+                count = await _transport.ReadAsync(payload, position, payload.Length - position,
+                    remaining, cancellationToken).ConfigureAwait(false);
+            }
+            catch (TimeoutException)
+            {
+                IsFaulted = true;
+                throw new MtkProtocolException("Truncated XFlash frame.");
+            }
+
+            if (count <= 0 || count > payload.Length - position)
+            {
+                IsFaulted = true;
+                throw new MtkProtocolException("Truncated XFlash frame.");
+            }
+
+            position += count;
+        }
+
+        return (BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(4)), payload);
     }
 
     private async Task ReadExactlyAsync(byte[] buffer, long started, CancellationToken cancellationToken,

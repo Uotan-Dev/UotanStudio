@@ -156,6 +156,7 @@ public static class MtkGptWritePlanner
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         var storage = snapshot.Storage;
+        storage.RequireWritable();
         var region = storage.Regions.FirstOrDefault(candidate => candidate.Name == snapshot.RegionName)
             ?? throw new InvalidOperationException(
                 "The XML GPT snapshot no longer describes a reported physical region.");

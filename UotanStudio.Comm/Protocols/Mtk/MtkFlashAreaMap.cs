@@ -15,18 +15,6 @@ namespace UotanStudio.Comm.Protocols.Mtk;
 public sealed record MtkFlashAreaRegion(string RegionName, uint? PhysicalIdentifier, long AbsoluteOffset,
     long CapacityBytes);
 
-/// <summary>
-/// The storage geometry one discovery path reported; exactly one of the three cases is held, so the
-/// identity checks against a session's own geometry object pattern-match this union instead of
-/// comparing three independent nullable members.
-/// <para>单一发现路径上报的存储几何信息；恰持有三个分支之一，与会话自身几何对象的身份校验
-/// 通过对本联合的模式匹配完成，而不是比较三个独立可空成员。</para>
-/// </summary>
-/// <remarks>
-/// The cases are positional: the first is the XFlash geometry, the second the Legacy eMMC inventory,
-/// the third the XML region document.
-/// <para>分支按位置排列：第一个是 XFlash 几何信息，第二个是 Legacy eMMC 清单，第三个是 XML 区域文档。</para>
-/// </remarks>
 internal union MtkFlashAreaGeometry(MtkXFlashStorageInfo, MtkLegacyStorageInfo, MtkXmlStorageInfo);
 
 /// <summary>One contiguous slice of a requested range that lies wholly inside a single region.
@@ -112,8 +100,6 @@ public sealed class MtkFlashAreaMap
     /// <para>消费会话会与之比对已上报几何信息的不可变快照。</para></value>
     public MtkStorageCapabilitySnapshot Capability { get; }
 
-    /// <summary>Gets the geometry object the owning discovery path reported, held as one closed union case.
-    /// <para>获取产生本地址空间的发现路径上报的几何对象，以闭合联合分支持有。</para></summary>
     internal MtkFlashAreaGeometry Geometry { get; }
 
     /// <summary>Builds a walk space from a discovered XFlash geometry.
@@ -184,8 +170,7 @@ public sealed class MtkFlashAreaMap
     public static MtkFlashAreaMap FromXml(MtkXmlStorageInfo storage)
     {
         ArgumentNullException.ThrowIfNull(storage);
-        return Build(MtkStorageDiscoverySource.Xml,
-            storage.Kind == MtkXmlStorageKind.Emmc ? MtkXFlashStorageKind.Emmc : MtkXFlashStorageKind.Ufs,
+        return Build(MtkStorageDiscoverySource.Xml, storage.StorageKind,
             storage.BlockSize, BoundChunk(MaximumWalkChunkBytes, storage.BlockSize),
             MtkStorageCapabilitySnapshot.FromXml(storage), requireIdentifier: false, storage);
     }
@@ -316,7 +301,7 @@ public sealed class MtkFlashAreaMap
             geometry);
     }
 
-    private static int BoundChunk(int reportedPacketBytes, int alignmentBytes)
+    internal static int BoundChunk(int reportedPacketBytes, int alignmentBytes)
     {
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(reportedPacketBytes);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(alignmentBytes);

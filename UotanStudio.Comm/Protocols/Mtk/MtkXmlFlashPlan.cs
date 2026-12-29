@@ -80,6 +80,7 @@ public sealed class MtkXmlFlashPlan : IDisposable
 
     private MtkXmlFlashPlan(MtkXmlStorageInfo storage, MtkXmlGptSnapshot? snapshot)
     {
+        storage.RequireWritable();
         Storage = storage;
         GptSnapshot = snapshot;
     }

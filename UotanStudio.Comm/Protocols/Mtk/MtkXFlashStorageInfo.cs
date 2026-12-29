@@ -153,8 +153,8 @@ public sealed class MtkXFlashStorageInfo
     /// <para>获取代理有界写入包长度（以字节为单位）。</para>
     /// </summary>
     /// <value>
-    /// At most 1 MiB, block-aligned for eMMC/UFS/NOR; NAND reports a byte limit and its selected records must fit.
-    /// <para>不超过 1 MiB；eMMC/UFS/NOR 按块对齐，NAND 上报字节上限且选定记录必须能装入包中。</para>
+    /// Clamped to the supported 1 MiB bound and block-aligned for eMMC/UFS/NOR; a larger agent-reported maximum up to 16 MiB is carried as 1 MiB. NAND reports a byte limit and its selected records must fit.
+    /// <para>受支持的 1 MiB 上限约束并按块对齐（eMMC/UFS/NOR）；agent 上报的更大上限（不超过 16 MiB）按 1 MiB 使用。NAND 上报字节上限且选定记录必须能装入包中。</para>
     /// </value>
     public int WritePacketLength { get; }
     /// <summary>
@@ -162,8 +162,8 @@ public sealed class MtkXFlashStorageInfo
     /// <para>获取存储负载单次读取的字节上限。一个逻辑帧可能需要多次读取。</para>
     /// </summary>
     /// <value>
-    /// At most 1 MiB, block-aligned for eMMC/UFS/NOR; NAND reports a byte limit greater than four status bytes.
-    /// <para>不超过 1 MiB；eMMC/UFS/NOR 按块对齐，NAND 上报大于四字节状态长度的字节上限。</para>
+    /// Clamped to the supported 1 MiB bound and block-aligned for eMMC/UFS/NOR; a larger agent-reported maximum up to 16 MiB is carried as 1 MiB. NAND reports a byte limit greater than four status bytes.
+    /// <para>受支持的 1 MiB 上限约束并按块对齐（eMMC/UFS/NOR）；agent 上报的更大上限（不超过 16 MiB）按 1 MiB 使用。NAND 上报大于四字节状态长度的字节上限。</para>
     /// </value>
     public int ReadPacketLength { get; }
 
@@ -223,6 +223,7 @@ public sealed class MtkXFlashStorageInfo
         return BinaryPrimitives.ReadUInt32LittleEndian(geometry) == 0;
     }
 
+    /// <summary>Parses the storage geometry reported by the agent. <para>解析代理报告的存储几何信息。</para></summary>
     /// <remarks>
     /// eMMC reports eight sections starting at offset 8; UFS reports lu0/lu1/lu2 at the same
     /// offsets and has no fourth load unit, so index 3 stays empty rather than borrowing a size.
@@ -262,13 +263,20 @@ public sealed class MtkXFlashStorageInfo
         {
             throw new MtkProtocolException("The packet-length reply must contain two 32-bit fields.");
         }
-        var writeLength = BinaryPrimitives.ReadUInt32LittleEndian(packetLengths);
-        var readLength = BinaryPrimitives.ReadUInt32LittleEndian(packetLengths[4..]);
         var packetAlignment = kind == MtkXFlashStorageKind.Nand ? 1u : Math.Max(blockSize, 8u);
-        if (writeLength < packetAlignment || readLength < packetAlignment
-            || readLength < 5
-            || writeLength > 1024 * 1024 || readLength > 1024 * 1024
-            || writeLength % packetAlignment != 0 || readLength % packetAlignment != 0)
+        const uint MaximumPacketLength = 1024 * 1024;
+        const uint MaximumReportedPacketLength = 16 * 1024 * 1024;
+        var reportedWriteLength = BinaryPrimitives.ReadUInt32LittleEndian(packetLengths);
+        var reportedReadLength = BinaryPrimitives.ReadUInt32LittleEndian(packetLengths[4..]);
+        if (reportedWriteLength == 0 || reportedReadLength == 0
+            || reportedWriteLength > MaximumReportedPacketLength || reportedReadLength > MaximumReportedPacketLength
+            || reportedWriteLength % packetAlignment != 0 || reportedReadLength % packetAlignment != 0)
+        {
+            throw new MtkProtocolException("The storage packet sizes are unsupported, unaligned or unbounded.");
+        }
+        var writeLength = Math.Min(reportedWriteLength, MaximumPacketLength);
+        var readLength = Math.Min(reportedReadLength, MaximumPacketLength);
+        if (writeLength < packetAlignment || readLength < packetAlignment || readLength < 5)
         {
             throw new MtkProtocolException("The storage packet sizes are unsupported, unaligned or unbounded.");
         }

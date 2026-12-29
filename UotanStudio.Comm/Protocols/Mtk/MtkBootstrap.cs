@@ -1,3 +1,4 @@
+using UotanStudio.Comm.Protocols.Mtk.Profile;
 using UotanStudio.Comm.Protocols.Mtk.Upload;
 using UotanStudio.Comm.Transports.Abstractions;
 using UotanStudio.Comm.Transports.Serial;
@@ -65,7 +66,7 @@ public static partial class MtkBootstrap
         {
             cancellationToken.ThrowIfCancellationRequested();
             ValidateProtocolOptions(protocol, options);
-            var resourceOrder = CaptureBootResourceOrder(options);
+            var resourceOrder = CaptureBootResourceOrder(options.BootResourceOrder, options.BootResourceProvider);
             MtkSession.ValidateSlaTimeout(options.SlaTimeoutMs);
             if (!Enum.IsDefined(options.IdentityMatch) || !Enum.IsDefined(options.StorageKind))
             {
@@ -138,6 +139,13 @@ public static partial class MtkBootstrap
                     .ConfigureAwait(false);
             }
 
+            var bootRomEmi = await ResolveBootRomEmiAsync(session, protocol, options.EmiParameters, cancellationToken)
+                .ConfigureAwait(false);
+            if (!ReferenceEquals(bootRomEmi, options.EmiParameters))
+            {
+                options = options with { EmiParameters = bootRomEmi };
+            }
+
             if (protocol == MtkDaProtocol.Legacy)
             {
                 await session.QueryLegacyBootVersionsAsync(cancellationToken).ConfigureAwait(false);
@@ -146,7 +154,8 @@ public static partial class MtkBootstrap
                 ResolveBootResourceOrder(resourceOrder, options.BootResourceProvider, device),
                 cancellationToken).ConfigureAwait(false);
             await session.UploadDownloadAgentAsync(stageOne, first.LoadAddress, checked((int)stageOne.Length),
-                confirmWrite: true, checked((int)first.SignatureLength), cancellationToken: cancellationToken)
+                confirmWrite: true, checked((int)first.SignatureLength),
+                bromSlaProvider: options.BromSlaProvider, cancellationToken: cancellationToken)
                 .ConfigureAwait(false);
             await session.StartDownloadAgentAsync(confirmExecute: true, cancellationToken).ConfigureAwait(false);
             if (protocol == MtkDaProtocol.Legacy)
@@ -204,12 +213,17 @@ public static partial class MtkBootstrap
         }
     }
 
-    private static void ValidateProtocolOptions(MtkDaProtocol protocol, MtkBootstrapOptions options)
+    private static void ValidateStandardProtocol(MtkDaProtocol protocol)
     {
-        if (!Enum.IsDefined(protocol))
+        if (protocol is not (MtkDaProtocol.Legacy or MtkDaProtocol.XFlash or MtkDaProtocol.Xml))
         {
             throw new ArgumentOutOfRangeException(nameof(protocol));
         }
+    }
+
+    private static void ValidateProtocolOptions(MtkDaProtocol protocol, MtkBootstrapOptions options)
+    {
+        ValidateStandardProtocol(protocol);
         if (protocol == MtkDaProtocol.Legacy)
         {
             if (options.Legacy is null || options.Xml is not null
@@ -235,9 +249,9 @@ public static partial class MtkBootstrap
             return;
         }
         if (options.Xml is null || options.EmiParameters is not null
-            || options.StorageKind is not (MtkXFlashStorageKind.Emmc or MtkXFlashStorageKind.Ufs))
+            || options.StorageKind is not (MtkXFlashStorageKind.Emmc or MtkXFlashStorageKind.Ufs or MtkXFlashStorageKind.Nand))
         {
-            throw new ArgumentException("XML startup requires XML settings and eMMC/UFS selection; DRAM resources use its host file store, not XFlash EMI.", nameof(options));
+            throw new ArgumentException("XML startup requires XML settings and eMMC, UFS or read-only NAND selection; DRAM resources use its host file store, not XFlash EMI.", nameof(options));
         }
         options.Xml.Validate();
     }
@@ -259,13 +273,19 @@ public static partial class MtkBootstrap
         }
     }
 
-    private static void ValidateIdentity(MtkDaEntry entry, MtkDeviceInfo device, MtkDaIdentityMatch policy)
+    private static bool MatchesIdentity(MtkDaEntry entry, MtkDeviceInfo device, MtkDaIdentityMatch policy)
     {
         var revisionsMatch = policy == MtkDaIdentityMatch.Exact
             ? entry.HardwareVersion == device.HardwareVersion && entry.SoftwareVersion == device.SoftwareVersion
             : entry.HardwareVersion <= device.HardwareVersion && entry.SoftwareVersion <= device.SoftwareVersion;
         var subCodeMatches = entry.HardwareSubCode == 0 || entry.HardwareSubCode == device.HardwareSubCode;
-        if (entry.HardwareCode != device.HardwareCode || !subCodeMatches || !revisionsMatch)
+        var daHardwareCode = MtkBromDaHardwareMap.ResolveDaHardwareCode(device.HardwareCode);
+        return entry.HardwareCode == daHardwareCode && subCodeMatches && revisionsMatch;
+    }
+
+    private static void ValidateIdentity(MtkDaEntry entry, MtkDeviceInfo device, MtkDaIdentityMatch policy)
+    {
+        if (!MatchesIdentity(entry, device, policy))
         {
             throw new InvalidOperationException("The selected loader entry does not match the queried hardware identity and revision policy.");
         }

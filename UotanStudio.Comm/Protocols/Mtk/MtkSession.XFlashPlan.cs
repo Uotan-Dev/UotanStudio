@@ -97,7 +97,7 @@ public sealed partial class MtkSession
                             var verificationProgress = new PlanByteProgress(progress, index, operations.Count, operation, MtkFlashPhase.Verifying);
                             verificationProgress.Report(0);
                             using var comparison = new StorageComparisonStream(source);
-                            await ReadXFlashStorageOwnedAsync(operation.PartitionId, operation.Offset, operation.Length,
+                            await ReadXFlashStorageChunkedOwnedAsync(operation.PartitionId, operation.Offset, operation.Length,
                                 comparison, verificationProgress, cancellationToken).ConfigureAwait(false);
                             if (comparison.FirstMismatchOffset is { } mismatch)
                             {

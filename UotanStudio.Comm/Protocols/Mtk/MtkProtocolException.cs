@@ -2,6 +2,21 @@ using UotanStudio.Comm.Protocols.Mtk.Security;
 
 namespace UotanStudio.Comm.Protocols.Mtk;
 
+/// <summary>
+/// Identifies a recognised protocol failure so callers can branch on the cause without reading message text.
+/// <para>标识已识别的协议失败种类，使调用方无需读取消息文本即可按原因分支。</para>
+/// </summary>
+public enum MtkProtocolFailureKind
+{
+    /// <summary>The failure has no more specific classification.
+    /// <para>失败没有更具体的分类。</para></summary>
+    Unspecified,
+
+    /// <summary>The boot handshake did not synchronize after every bounded attempt.
+    /// <para>boot 握手在有界次数的尝试后仍未同步。</para></summary>
+    BootHandshakeNotSynchronized
+}
+
 /// <summary>Reports an MTK protocol failure without hiding the target's original status code.
 /// <para>上报 MTK 协议失败，同时不掩盖目标的原始状态码。</para></summary>
 /// <remarks>
@@ -15,7 +30,10 @@ namespace UotanStudio.Comm.Protocols.Mtk;
 /// <param name="status">The optional target status, in host byte order. <para>可选的目标状态，主机字节序。</para></param>
 /// <param name="inner">The exception that caused this failure, when a lower layer already reported one.
 /// <para>导致本次失败的底层异常；底层已上报异常时填写。</para></param>
-public sealed class MtkProtocolException(string message, uint? status = null, Exception? inner = null)
+/// <param name="failureKind">The recognised failure classification; <see cref="MtkProtocolFailureKind.Unspecified"/> when none applies.
+/// <para>已识别的失败分类；不适用时为 <see cref="MtkProtocolFailureKind.Unspecified"/>。</para></param>
+public sealed class MtkProtocolException(string message, uint? status = null, Exception? inner = null,
+    MtkProtocolFailureKind failureKind = MtkProtocolFailureKind.Unspecified)
     : IOException(message, inner)
 {
     /// <summary>Gets the original target status, when the failure was a target rejection.
@@ -29,6 +47,11 @@ public sealed class MtkProtocolException(string message, uint? status = null, Ex
     /// <value>A localization-neutral name such as <c>SECCFG invalid</c>, or <see langword="null"/>.
     /// <para>与本地化无关的名称（如 <c>SECCFG invalid</c>），或 <see langword="null"/>。</para></value>
     public string? StatusDescription => Status is { } value ? MtkSecStatusCode.TryDescribe(value) : null;
+
+    /// <summary>Gets the recognised failure classification, or <see cref="MtkProtocolFailureKind.Unspecified"/> when none applies.
+    /// <para>获取已识别的失败分类；不适用时为 <see cref="MtkProtocolFailureKind.Unspecified"/>。</para></summary>
+    /// <value>The stable classification that callers may branch on. <para>调用方可据以分支的稳定分类。</para></value>
+    public MtkProtocolFailureKind FailureKind { get; } = failureKind;
 
     /// <summary>
     /// Builds a rejection message that names the status when the catalog has an entry for it.

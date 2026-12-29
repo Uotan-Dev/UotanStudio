@@ -40,4 +40,16 @@ public sealed record MtkOpenOptions
     /// <para>要求的子类；为 <see langword="null"/> 时接受任意子类。</para>
     /// </value>
     public byte? CommandInterfaceSubClass { get; init; }
+
+    /// <summary>
+    /// Gets whether the session starts its boot handshake with the relaxed preloader wake-up instead of the strict
+    /// Boot ROM sequence.
+    /// <para>获取会话是否以宽松的 preloader 唤醒开始 boot 握手，而不是严格 Boot ROM 序列。</para>
+    /// </summary>
+    /// <value>
+    /// <see langword="true"/> to send the bare wake-up byte before the complemented handshake; defaults to
+    /// <see langword="false"/>.
+    /// <para>为 <see langword="true"/> 时在反码握手之前发送裸唤醒字节；默认为 <see langword="false"/>。</para>
+    /// </value>
+    public bool RelaxedHandshake { get; init; }
 }

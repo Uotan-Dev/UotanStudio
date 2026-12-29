@@ -36,15 +36,6 @@ public sealed partial class MtkSession
     private const uint XFlashGetUsbSpeed = 0x04000B;
     private const uint XFlashOptionalDownloadAct = 0x080005;
 
-    /// <summary>The download-agent status that reports an unsupported device-control code.
-    /// <para>下载代理上报"设备控制码不受支持"的状态。</para></summary>
-    /// <remarks>
-    /// This status means "the query does not apply here" and the caller continues, while every other failure
-    /// aborts. Keeping the value named stops the SLA probe from turning an agent without that control into a
-    /// dead session.
-    /// <para>该状态表示"该查询在此不适用"并继续，其余失败一律中止。为该取值命名，
-    /// 可避免 SLA 探测把不支持该控制的代理变成失效会话。</para>
-    /// </remarks>
     private const uint XFlashUnsupportedControlCode = 0xC0010004;
     private MtkXFlashChannel? _xflash;
     private MtkXFlashConnectionAgent? _xflashConnectionAgent;
@@ -322,26 +313,34 @@ public sealed partial class MtkSession
     private async Task ReadXFlashStatusAsync(MtkXFlashChannel channel, string operation, CancellationToken cancellationToken,
         bool allowSync = false)
     {
-        var status = await ReadXFlashValueAsync(channel, operation, cancellationToken).ConfigureAwait(false);
-        if (status != 0 && status != 0xFEEEEEEF && !(allowSync && status == XFlashSync))
+        var status = await ReadXFlashValueAsync(channel, operation, cancellationToken, acceptStatusMagic: true,
+            allowSync: allowSync).ConfigureAwait(false);
+        if (status != 0)
         {
             throw new MtkProtocolException($"XFlash rejected {operation} (0x{status:X8}).", status);
         }
     }
 
-    private async Task<uint> ReadXFlashValueAsync(MtkXFlashChannel channel, string operation, CancellationToken cancellationToken)
+    private async Task<uint> ReadXFlashValueAsync(MtkXFlashChannel channel, string operation, CancellationToken cancellationToken,
+        bool acceptStatusMagic = false, bool allowSync = false)
     {
         ThrowIfDisposed();
         var frame = await channel.ReceiveAsync(cancellationToken).ConfigureAwait(false);
-        if (frame.DataType != 1 || frame.Payload.Length < 2 || frame.Payload.Length == 3)
+        var length = frame.Payload.Length;
+        if (frame.DataType != 1 || length == 0 || (length != 2 && length % 4 != 0))
         {
             throw new MtkProtocolException($"Invalid XFlash status frame during {operation}.");
         }
-        if (frame.Payload.Length == 2)
+        if (length == 2)
         {
             return BinaryPrimitives.ReadUInt16LittleEndian(frame.Payload);
         }
 
-        return BinaryPrimitives.ReadUInt32LittleEndian(frame.Payload);
+        var value = BinaryPrimitives.ReadUInt32LittleEndian(frame.Payload);
+        if (length == 4 && ((acceptStatusMagic && value == 0xFEEEEEEF) || (allowSync && value == XFlashSync)))
+        {
+            return 0;
+        }
+        return value;
     }
 }

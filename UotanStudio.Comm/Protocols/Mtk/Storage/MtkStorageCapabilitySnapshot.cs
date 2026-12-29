@@ -205,7 +205,8 @@ public sealed record MtkStorageCapabilitySnapshot : CapabilitySnapshot
             StorageGeneration = storageGeneration,
             CapturedAtUtc = capturedAtUtc ?? DateTimeOffset.UtcNow,
             Evidence = ResolveEvidence(evidence, MtkStorageDiscoverySource.Xml, storageGeneration),
-            Kind = storage.Kind == MtkXmlStorageKind.Emmc ? MtkXFlashStorageKind.Emmc : MtkXFlashStorageKind.Ufs,
+            Kind = storage.StorageKind,
+            Nand = storage.Nand,
             BlockSizeBytes = storage.BlockSize,
             Regions = regions,
             RpmbAccess = RegionsHaveRpmb(regions),
@@ -501,14 +502,16 @@ public sealed record MtkStorageCapabilitySnapshot : CapabilitySnapshot
         for (var index = 0; index < regions.Length; index++)
         {
             var region = storage.Regions[index];
+            var read = OrdinarySupport(region.RequiresAuthenticatedAccess, region.CapacityBytes);
+            var modify = storage.Kind == MtkXmlStorageKind.Nand ? FeatureSupport.Unsupported : read;
             regions[index] = new MtkStorageRegionCapability
             {
                 Kind = XmlRegionKind(region),
                 CanonicalName = region.Name,
                 CapacityBytes = region.CapacityBytes,
-                ReadSupport = OrdinarySupport(region.RequiresAuthenticatedAccess, region.CapacityBytes),
-                WriteSupport = OrdinarySupport(region.RequiresAuthenticatedAccess, region.CapacityBytes),
-                EraseSupport = OrdinarySupport(region.RequiresAuthenticatedAccess, region.CapacityBytes),
+                ReadSupport = read,
+                WriteSupport = modify,
+                EraseSupport = modify,
                 AuthenticatedOnly = region.RequiresAuthenticatedAccess,
                 AlignmentBytes = storage.BlockSize
             };
@@ -523,6 +526,7 @@ public sealed record MtkStorageCapabilitySnapshot : CapabilitySnapshot
             "EMMC-BOOT1" => MtkStorageRegionKind.EmmcBoot1,
             "EMMC-BOOT2" => MtkStorageRegionKind.EmmcBoot2,
             "EMMC-GP1" or "EMMC-GP2" or "EMMC-GP3" or "EMMC-GP4" => MtkStorageRegionKind.EmmcGeneralPurpose,
+            "NAND-WHOLE" => MtkStorageRegionKind.NandMainArea,
             "UFS-LUA0" or "UFS-LUA1" or "UFS-LUA2" => MtkStorageRegionKind.UfsLogicalUnit,
             _ => MtkStorageRegionKind.Unknown
         };

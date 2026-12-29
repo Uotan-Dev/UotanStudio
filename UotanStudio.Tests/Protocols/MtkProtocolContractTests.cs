@@ -6,8 +6,8 @@ using Xunit;
 namespace UotanStudio.Tests.Protocols;
 
 /// <summary>
-/// Pins the pure-logic contracts changed while closing the audit findings: verification match
-/// semantics, erase budget derivation, status naming, and UFS geometry offsets.
+/// Tests verification matching, erase budgets, status names and UFS geometry offsets.
+/// <para>验证校验结果匹配、擦除预算计算、状态名称和 UFS 几何参数偏移。</para>
 /// </summary>
 public sealed class MtkProtocolContractTests
 {
@@ -74,6 +74,21 @@ public sealed class MtkProtocolContractTests
         Assert.Equal(0x0030_0000, storage.Regions[2].CapacityBytes);
         Assert.Equal(0, storage.Regions[3].CapacityBytes);
         Assert.Equal("0102030405060708090A0B0C0D0E0F10", storage.CidHex);
+    }
+
+    [Fact]
+    public void Parse_LargeReportedPacketSizes_ClampsToTheSupportedMaximum()
+    {
+        var geometry = BuildUfsGeometry(lu0: 0x0010_0000, lu1: 0, lu2: 0,
+            cid: [0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08, 0x09, 0x0A, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10]);
+        var packets = new byte[8];
+        BinaryPrimitives.WriteUInt32LittleEndian(packets, 2 * 1024 * 1024);
+        BinaryPrimitives.WriteUInt32LittleEndian(packets.AsSpan(4), 64 * 1024);
+
+        var storage = MtkXFlashStorageInfo.Parse(MtkXFlashStorageKind.Ufs, geometry, packets);
+
+        Assert.Equal(1024 * 1024, storage.WritePacketLength);
+        Assert.Equal(64 * 1024, storage.ReadPacketLength);
     }
 
     private static byte[] BuildUfsGeometry(long lu0, long lu1, long lu2, byte[] cid)
