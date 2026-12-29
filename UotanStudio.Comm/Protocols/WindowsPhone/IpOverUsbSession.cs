@@ -5,10 +5,6 @@ using UotanStudio.Comm.Transports.Usb.Abstractions;
 
 namespace UotanStudio.Comm.Protocols.WindowsPhone;
 
-/// <summary>
-/// Thrown when the phone rejects an IpOverUsb operation, such as a SOCKS4 CONNECT refusal.
-/// <para>当手机拒绝某项 IpOverUsb 操作（例如 SOCKS4 CONNECT 被拒）时抛出。</para>
-/// </summary>
 internal sealed class IpOverUsbException : IOException
 {
     /// <summary>
@@ -21,25 +17,6 @@ internal sealed class IpOverUsbException : IOException
     }
 }
 
-/// <summary>
-/// Windows Phone IpOverUsb tunnel over one opened USB device session. It owns the reliable sequence numbers,
-/// the pending-ACK slot, the opened-stream table and the background bulk-IN reader; the caller keeps ownership of
-/// the USB session and this session never disposes it.
-/// <para>运行在一个已打开 USB 设备会话之上的 Windows Phone IpOverUsb 隧道。它持有可靠序号、待确认 ACK 槽、
-/// 已打开流表与后台批量 IN 读取循环；调用方保留 USB 会话的所有权，本会话绝不释放它。</para>
-/// </summary>
-/// <remarks>
-/// <para>Reliable transfers are serialized one at a time: a sequence from 1 to 255 (wrapping through 255) is
-/// assigned, the transfer is written and the session waits for a <c>CMD_ACK</c> whose low tag byte matches; a
-/// timeout retransmits the same sequence up to five attempts. The reader acknowledges every reliable transfer it
-/// receives, answers the first phone handshake with its own, feeds stream data to the matching stream and sends
-/// <c>CMD_DATA_DELIVERED</c> for each data command through the same reliable path. Streams buffer inbound bytes
-/// until the consumer reads them; a faulted reader fails pending handshakes, ACK waits and stream reads.</para>
-/// <para>可靠传输逐条串行：分配 1 到 255（以 255 回绕）的序号，写出传输并等待低字节匹配的 <c>CMD_ACK</c>；
-/// 超时后以同一序号重传，最多五次。读取循环确认它收到的每条可靠传输，用自身握手应答首次手机握手，把流数据
-/// 送入对应流，并通过同一可靠路径为每条数据命令发送 <c>CMD_DATA_DELIVERED</c>。流在消费者读取前缓存入站字节；
-/// 读取循环故障会使挂起的握手、ACK 等待与流读取失败。</para>
-/// </remarks>
 internal sealed class IpOverUsbSession : IAsyncDisposable
 {
     /// <summary>Default timeout for a handshake wait window, one reliable send and one SOCKS4 reply. <para>握手等待窗口、一次可靠发送与一次 SOCKS4 应答的默认超时。</para></summary>
@@ -200,7 +177,10 @@ internal sealed class IpOverUsbSession : IAsyncDisposable
     /// <exception cref="TimeoutException">The SOCKS4 reply did not arrive within the command timeout. <para>SOCKS4 应答未在命令超时内到达。</para></exception>
     /// <exception cref="IOException">The transport faulted or the stream ended before the reply completed. <para>传输故障或流在应答完成前结束。</para></exception>
     /// <exception cref="ObjectDisposedException">The session was disposed. <para>会话已释放。</para></exception>
-    public async Task<Stream> OpenStreamAsync(ushort port, IPAddress? host = null, CancellationToken cancellationToken = default)
+    public Task<Stream> OpenStreamAsync(ushort port, IPAddress? host = null, CancellationToken cancellationToken = default)
+        => OpenStreamCoreAsync(port, host, boundedReceive: false, cancellationToken);
+
+    internal async Task<Stream> OpenStreamCoreAsync(ushort port, IPAddress? host, bool boundedReceive, CancellationToken cancellationToken)
     {
         ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
         var target = host ?? IPAddress.Loopback;
@@ -224,7 +204,7 @@ internal sealed class IpOverUsbSession : IAsyncDisposable
                 }
 
                 streamId = IpOverUsbConstants.FlipStreamId(_nextStreamId);
-                stream = new IpOverUsbStream(this, streamId);
+                stream = new IpOverUsbStream(this, streamId, boundedReceive);
                 _streams.Add(streamId, stream);
             }
         }
@@ -410,13 +390,14 @@ internal sealed class IpOverUsbSession : IAsyncDisposable
         }
     }
 
+    internal Task ConfirmDeliveryAsync(uint streamId, CancellationToken cancellationToken)
+        => SendReliableAsync([new IpOverUsbCommand(IpOverUsbConstants.CmdDataDelivered, streamId, [])], cancellationToken);
+
     private async Task SendDataDeliveredAsync(uint streamId)
     {
         try
         {
-            await SendReliableAsync(
-                [new IpOverUsbCommand(IpOverUsbConstants.CmdDataDelivered, streamId, [])],
-                CancellationToken.None).ConfigureAwait(false);
+            await ConfirmDeliveryAsync(streamId, CancellationToken.None).ConfigureAwait(false);
         }
         catch (Exception)
         {
@@ -676,8 +657,10 @@ internal sealed class IpOverUsbSession : IAsyncDisposable
             return;
         }
 
-        stream.Feed(command.Payload);
-        _ = SendDataDeliveredAsync(streamId);
+        if (stream.Feed(command.Payload))
+        {
+            _ = SendDataDeliveredAsync(streamId);
+        }
     }
 
     private void HandleStreamClosed(uint streamId)
@@ -744,20 +727,11 @@ internal sealed class IpOverUsbSession : IAsyncDisposable
     }
 }
 
-/// <summary>
-/// One tunnelled TCP stream of <see cref="IpOverUsbSession"/>. Inbound data buffered by the reader is returned by
-/// <see cref="ReadAsync(Memory{byte}, CancellationToken)"/> until the phone closes the stream; writes are chunked
-/// reliable <c>CMD_DATA</c> commands. Disposing asynchronously sends <c>CMD_CLOSE</c>; synchronous disposal only
-/// starts that close in the background. Streams are not seekable and only support asynchronous reads and writes.
-/// <para><see cref="IpOverUsbSession"/> 的一条隧道 TCP 流。读取循环缓存的入站数据由
-/// <see cref="ReadAsync(Memory{byte}, CancellationToken)"/> 返回，直到手机关闭该流；写入按连接缓冲区大小分片的
-/// 可靠 <c>CMD_DATA</c> 命令发送。异步释放会发送 <c>CMD_CLOSE</c>；同步释放只在后台启动该关闭。流不可定位，
-/// 只支持异步读写。</para>
-/// </summary>
 internal sealed class IpOverUsbStream : Stream
 {
     private readonly IpOverUsbSession _session;
     private readonly uint _streamId;
+    private readonly bool _boundedReceive;
     private readonly Lock _gate = new();
     private readonly Queue<byte[]> _chunks = new();
     private TaskCompletionSource _signal = new(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -770,10 +744,12 @@ internal sealed class IpOverUsbStream : Stream
     /// <summary>Initializes a stream bound to one host-side stream id. <para>初始化绑定到一个主机侧流 ID 的流。</para></summary>
     /// <param name="session">The owning session. <para>所属会话。</para></param>
     /// <param name="streamId">The host-side stream id with bit 31 set. <para>bit 31 置位的主机侧流 ID。</para></param>
-    internal IpOverUsbStream(IpOverUsbSession session, uint streamId)
+    /// <param name="boundedReceive">Defer delivery until consumption. <para>等待读取后再确认接收。</para></param>
+    internal IpOverUsbStream(IpOverUsbSession session, uint streamId, bool boundedReceive = false)
     {
         _session = session;
         _streamId = streamId;
+        _boundedReceive = boundedReceive;
     }
 
     /// <inheritdoc/>
@@ -829,26 +805,40 @@ internal sealed class IpOverUsbStream : Stream
 
         while (true)
         {
-            Task wait;
+            Task? wait = null;
+            var consumed = 0;
+            var copied = 0;
             lock (_gate)
             {
                 ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposeState) != 0, this);
                 if (_bufferedBytes > 0)
                 {
-                    return CopyFromBuffer(buffer.Span);
+                    var before = _chunks.Count;
+                    copied = CopyFromBuffer(buffer.Span);
+                    consumed = before - _chunks.Count;
                 }
-
-                if (_eof)
-                {
-                    return 0;
-                }
-
-                if (_fault is not null)
+                else if (_fault is not null)
                 {
                     throw new IOException("The IpOverUsb session faulted while this stream was being read.", _fault);
                 }
+                else if (_eof)
+                {
+                    return 0;
+                }
+                else
+                {
+                    wait = _signal.Task;
+                }
+            }
 
-                wait = _signal.Task;
+            if (wait is null)
+            {
+                for (var i = 0; _boundedReceive && i < consumed; i++)
+                {
+                    await _session.ConfirmDeliveryAsync(_streamId, cancellationToken).ConfigureAwait(false);
+                }
+
+                return copied;
             }
 
             await wait.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -947,11 +937,12 @@ internal sealed class IpOverUsbStream : Stream
 
     /// <summary>Appends inbound data received by the session reader and wakes readers. <para>追加会话读取循环收到的入站数据并唤醒读取方。</para></summary>
     /// <param name="data">Received data; an empty array is ignored. <para>收到的数据；空数组被忽略。</para></param>
-    internal void Feed(byte[] data)
+    /// <returns>True for immediate delivery confirmation. <para>应立即确认接收时为真。</para></returns>
+    internal bool Feed(byte[] data)
     {
         if (data.Length == 0)
         {
-            return;
+            return true;
         }
 
         TaskCompletionSource signal;
@@ -959,15 +950,28 @@ internal sealed class IpOverUsbStream : Stream
         {
             if (_eof || _fault is not null || Volatile.Read(ref _disposeState) != 0)
             {
-                return;
+                return false;
             }
 
-            _chunks.Enqueue(data);
-            _bufferedBytes += data.Length;
+            if (_boundedReceive && (_chunks.Count >= IpOverUsbConstants.ConnectionBuffers
+                || data.Length > IpOverUsbConstants.MaxConnectionBufferSize))
+            {
+                _fault = new InvalidDataException("The phone exceeded the IpOverUsb receive window.");
+                _chunks.Clear();
+                _bufferedBytes = 0;
+                _chunkOffset = 0;
+            }
+            else
+            {
+                _chunks.Enqueue(data);
+                _bufferedBytes += data.Length;
+            }
+
             signal = SignalLocked();
         }
 
         signal.TrySetResult();
+        return !_boundedReceive;
     }
 
     /// <summary>Marks the stream closed by the phone after buffered data is drained and wakes readers. <para>标记流已被手机关闭（缓存数据读完后生效）并唤醒读取方。</para></summary>

@@ -90,7 +90,6 @@ public sealed class HdcShellClient : Contracts.IHdcShellClient
         if (_server is not null)
         {
             var output = _server.ExecuteOnDevice(_connectKey!, "shell " + _command, timeoutMs);
-            HdcServerClient.ThrowOnFailure(Encoding.UTF8.GetString(output));
             return new ShellResult(output, [], -1);
         }
         using var stream = _connection!.OpenChannel(HdcCommand.UnityExecute, Encoding.UTF8.GetBytes(_command));

@@ -9,11 +9,8 @@ using Xunit;
 namespace UotanStudio.Tests.Protocols;
 
 /// <summary>
-/// Classification, receive framing and session checks for the Windows Phone IpOverUsb function. The 55-byte handshake
-/// vector is a real Lumia 925 (0x0421:0x0661, MI_01) capture whose CRC is valid over the declared 54 bytes; session
-/// tests emulate the phone over an in-memory USB session and never open a transport or contact a device.
-/// <para>Windows Phone IpOverUsb 功能的分类、接收成帧与会话校验。55 字节握手向量来自真实 Lumia 925（0x0421:0x0661，MI_01）
-/// 捕获，其 CRC 对声明的 54 字节有效；会话测试在内存 USB 会话上模拟手机，不打开传输也不接触设备。</para>
+/// Tests Windows Phone IpOverUsb classification, receive framing and in-memory USB sessions. The 55-byte handshake vector covers 54 declared bytes with its CRC.
+/// <para>通过内存 USB 会话验证 Windows Phone IpOverUsb 功能分类、接收成帧和会话处理。55 字节握手向量的 CRC 覆盖声明的 54 字节。</para>
 /// </summary>
 public sealed class WindowsPhoneIpOverUsbTests
 {
@@ -460,6 +457,263 @@ public sealed class WindowsPhoneIpOverUsbTests
             factory.CreateAsync(endpoint, new OwnedDeviceTransport<IUsbDeviceSession>(fake), CancellationToken.None));
 
         Assert.Equal(0, fake.WriteCount);
+    }
+
+    private const string SharedFile = @"%FOLDERID_SharedData%\a";
+
+    [Fact]
+    public async Task ReceiveFileAsync_FragmentedPacketsAtLimit_ValidatesRequestsAndCommitsOnlyPayload()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var first = new byte[2048];
+        first[0] = 0x55;
+        first[^1] = 0x99;
+        using var phone = new FilePhone(2050, [FilePacket(2, 2048, first), FilePacket(2, 2, [0x12, 0x34]), FilePacket(3)]);
+        await using var session = await IpOverUsbDeviceSession.OpenAsync(phone.Usb, ct);
+
+        var count = await session.ReceiveFileAsync(SharedFile, phone.Destination, 2050, ct);
+
+        Assert.Equal(2050L, count);
+        byte[] expected = [.. first, 0x12, 0x34];
+        Assert.Equal(expected, await File.ReadAllBytesAsync(phone.Destination, ct));
+        Assert.Single(Directory.GetFiles(phone.DirectoryPath));
+        Assert.Collection(phone.Requests,
+            start => Assert.Equal(Convert.FromHexString(
+                "FF56534404000000000000000000000000000000000000003C000000000000000000000030000000" +
+                "250046004F004C00440045005200490044005F00530068006100720065006400440061007400610025005C0061000000"), start),
+            read => Assert.Equal(Convert.FromHexString(
+                "FF56534404000000000000000000000000000000000000000C000000010000000000000000000000"), read));
+    }
+
+    [Theory]
+    [InlineData(@"%FOLDERID_APPID_ISOROOT%\{01234567-89ab-cdef-0123-456789abcdef}\%LOCL%\文件.log")]
+    [InlineData(@"%FOLDERID_APPID_INSTALL%\{01234567-89ab-cdef-0123-456789abcdef}\a")]
+    [InlineData(@"\Data\Users\DefaultAppAccount\APPDATA\a")]
+    public async Task ReceiveFileAsync_AllowedEmptyFileWithZeroLimit_CommitsEmptyFile(string path)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var phone = new FilePhone(0, [FilePacket(3)]);
+        await using var session = await IpOverUsbDeviceSession.OpenAsync(phone.Usb, ct);
+
+        Assert.Equal(0L, await session.ReceiveFileAsync(path, phone.Destination, 0, ct));
+        Assert.Equal(0L, new FileInfo(phone.Destination).Length);
+        Assert.Equal(path + "\0", System.Text.Encoding.Unicode.GetString(phone.Requests[0].AsSpan(40)));
+    }
+
+    [Theory]
+    [InlineData(@"%FOLDERID_SharedData%Other\a")]
+    [InlineData(@"%FOLDERID_SharedData%\..\a")]
+    [InlineData(@"%FOLDERID_SharedData%\a/../b")]
+    [InlineData(@"%FOLDERID_SharedData%\a:b")]
+    [InlineData(@"%FOLDERID_APPID_INSTALL%\not-a-guid\a")]
+    [InlineData(@"%FOLDERID_APPID_ISOROOT%\{01234567-89ab-cdef-0123-456789abcdef}\%UNKNOWN%\a")]
+    [InlineData(@"\Data\Users\DefaultAppAccount\APPDATA\\a")]
+    [InlineData(SharedFile + "\0b")]
+    public async Task ReceiveFileAsync_DisallowedPath_DoesNotOpenStream(string path)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var phone = new FilePhone(0, []);
+        await using var session = await IpOverUsbDeviceSession.OpenAsync(phone.Usb, ct);
+
+        await Assert.ThrowsAsync<ArgumentException>(() => session.ReceiveFileAsync(path, phone.Destination, 0, ct));
+
+        Assert.DoesNotContain(phone.Usb.Frames.SelectMany(frame => frame.Commands), command => command.Command == IpOverUsbConstants.CmdData);
+        await phone.AssertUnchangedAsync(ct);
+    }
+
+    [Theory]
+    [InlineData(2, 0)]
+    [InlineData(2, 2049)]
+    [InlineData(2, 2)]
+    [InlineData(3, 0)]
+    [InlineData(4, 0)]
+    [InlineData(99, 0)]
+    public async Task ReceiveFileAsync_InvalidStateOrLengthAfterData_PreservesDestination(int state, int length)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var phone = new FilePhone(2, [FilePacket(2, 1, [7]), FilePacket(state, length)]);
+        await using var session = await IpOverUsbDeviceSession.OpenAsync(phone.Usb, ct);
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => session.ReceiveFileAsync(SharedFile, phone.Destination, 2, ct));
+
+        await phone.AssertUnchangedAsync(ct);
+    }
+
+    [Fact]
+    public async Task ReceiveFileAsync_SizeExceedsLimit_StopsBeforeReadRequest()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var phone = new FilePhone(uint.MaxValue, []);
+        await using var session = await IpOverUsbDeviceSession.OpenAsync(phone.Usb, ct);
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => session.ReceiveFileAsync(SharedFile, phone.Destination, 1024, ct));
+
+        Assert.Single(phone.Requests);
+        await phone.AssertUnchangedAsync(ct);
+    }
+
+    [Fact]
+    public async Task ReceiveFileAsync_DeviceFailure_PropagatesHResultWithoutCommit()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var error = FilePacket(4);
+        BinaryPrimitives.WriteUInt32LittleEndian(error.AsSpan(16), 0x80070005);
+        using var phone = new FilePhone(1, [error]);
+        await using var session = await IpOverUsbDeviceSession.OpenAsync(phone.Usb, ct);
+
+        var failure = await Assert.ThrowsAsync<CoreConException>(() => session.ReceiveFileAsync(SharedFile, phone.Destination, 1, ct));
+
+        Assert.Equal(unchecked((int)0x80070005), failure.HResult);
+        await phone.AssertUnchangedAsync(ct);
+    }
+
+    [Fact]
+    public async Task ReceiveFileAsync_TruncatedEndPacket_DiscardsTemporaryFile()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var phone = new FilePhone(1, [FilePacket(2, 1, [7]), FilePacket(3)[..^1]]);
+        await using var session = await IpOverUsbDeviceSession.OpenAsync(phone.Usb, ct);
+
+        await Assert.ThrowsAsync<EndOfStreamException>(() => session.ReceiveFileAsync(SharedFile, phone.Destination, 1, ct));
+
+        await phone.AssertUnchangedAsync(ct);
+    }
+
+    [Fact]
+    public async Task ReceiveFileAsync_CancelDuringRead_PreservesDestinationAndClosesStream()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        using var phone = new FilePhone(1, [], stop.Cancel);
+        await using var session = await IpOverUsbDeviceSession.OpenAsync(phone.Usb, ct);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => session.ReceiveFileAsync(SharedFile, phone.Destination, 1, stop.Token));
+
+        Assert.Equal(2, phone.Requests.Count);
+        Assert.Contains(phone.Usb.Frames.SelectMany(frame => frame.Commands), command => command.Command == IpOverUsbConstants.CmdCloseStream);
+        await phone.AssertUnchangedAsync(ct);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(4)]
+    [InlineData(24)]
+    public async Task ReceiveFileAsync_InvalidEndHeader_DoesNotCommit(int offset)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var packet = FilePacket(3);
+        packet[offset] ^= 1;
+        using var phone = new FilePhone(0, [packet]);
+        await using var session = await IpOverUsbDeviceSession.OpenAsync(phone.Usb, ct);
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => session.ReceiveFileAsync(SharedFile, phone.Destination, 0, ct));
+
+        await phone.AssertUnchangedAsync(ct);
+    }
+
+    [Fact]
+    public async Task ReadAsync_SeventeenthUndrainedBuffer_FaultsBoundedStreamWithoutGrantingCredits()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        using var fake = new PhoneUsbFake();
+        await using var tunnel = new IpOverUsbSession(fake);
+        await using var stream = new IpOverUsbStream(tunnel, 1, boundedReceive: true);
+        for (var i = 0; i < 17; i++)
+        {
+            Assert.False(stream.Feed([1]));
+        }
+
+        var failure = await Assert.ThrowsAsync<IOException>(() => stream.ReadAsync(new byte[1], ct).AsTask());
+
+        Assert.IsType<InvalidDataException>(failure.InnerException);
+        Assert.Empty(fake.Frames);
+    }
+
+    private static byte[] FilePacket(int state, int length = 0, byte[]? data = null)
+    {
+        var packet = new byte[0x838];
+        Convert.FromHexString("FF56534404000000000000000000000000000000000000001C080000").CopyTo(packet, 0);
+        BinaryPrimitives.WriteInt32LittleEndian(packet.AsSpan(28), state);
+        BinaryPrimitives.WriteInt32LittleEndian(packet.AsSpan(52), length);
+        data?.CopyTo(packet, 56);
+        return packet;
+    }
+
+    private sealed class FilePhone : IDisposable
+    {
+        private readonly PhoneResponder _responder = new();
+        private readonly uint _size;
+        private readonly byte[][] _packets;
+        private readonly Action? _onRead;
+
+        public FilePhone(uint size, byte[][] packets, Action? onRead = null)
+        {
+            _size = size;
+            _packets = packets;
+            _onRead = onRead;
+            Usb = new PhoneUsbFake(Handle);
+            Usb.Enqueue(RealHandshakeCapture);
+            File.WriteAllBytes(Destination, new byte[] { 0xAC });
+        }
+
+        public PhoneUsbFake Usb { get; }
+        public List<byte[]> Requests { get; } = [];
+        public string DirectoryPath { get; } = Directory.CreateTempSubdirectory().FullName;
+        public string Destination => Path.Combine(DirectoryPath, "saved.bin");
+
+        public async Task AssertUnchangedAsync(CancellationToken cancellationToken)
+        {
+            Assert.Single(Directory.GetFiles(DirectoryPath));
+            Assert.Equal(new byte[] { 0xAC }, await File.ReadAllBytesAsync(Destination, cancellationToken));
+        }
+
+        private bool Handle(IpOverUsbTransferFrame frame, PhoneUsbFake device)
+        {
+            foreach (var command in frame.Commands)
+            {
+                if (command.Command != IpOverUsbConstants.CmdData || command.Payload.Length < 40)
+                {
+                    continue;
+                }
+
+                Requests.Add(command.Payload);
+                var id = command.Tag ^ IpOverUsbConstants.StreamIdFlipMask;
+                if (Requests.Count == 1)
+                {
+                    var reply = new byte[56];
+                    Convert.FromHexString("FF565344040000000000000000000000000000000000000038000000").CopyTo(reply, 0);
+                    BinaryPrimitives.WriteUInt32LittleEndian(reply.AsSpan(36), _size);
+                    device.Enqueue(IpOverUsbTransfer.PackTransfer(0, [new IpOverUsbCommand(IpOverUsbConstants.CmdData, id, reply)]));
+                    return true;
+                }
+
+                if (_onRead is not null)
+                {
+                    _onRead();
+                    return true;
+                }
+
+                foreach (var packet in _packets)
+                {
+                    device.Enqueue(IpOverUsbTransfer.PackTransfer(0,
+                    [
+                        new IpOverUsbCommand(IpOverUsbConstants.CmdData, id, packet[..13]),
+                        new IpOverUsbCommand(IpOverUsbConstants.CmdData, id, packet[13..]),
+                    ]));
+                }
+
+                device.Enqueue(IpOverUsbTransfer.PackTransfer(0, [new IpOverUsbCommand(IpOverUsbConstants.CmdWriterShutdown, id, [])]));
+                return true;
+            }
+
+            return _responder.Handle(frame, device);
+        }
+
+        public void Dispose()
+        {
+            Usb.Dispose();
+            Directory.Delete(DirectoryPath, recursive: true);
+        }
     }
 
     private static bool HoldSirepUntilCoreConFinished(IpOverUsbTransferFrame frame, PhoneUsbFake device,

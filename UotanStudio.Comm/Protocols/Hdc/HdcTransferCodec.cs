@@ -5,17 +5,40 @@ using UotanStudio.Compress.Processor.Lz4;
 
 namespace UotanStudio.Comm.Protocols.Hdc;
 
-/// <summary>File and app metadata codecs of the HDC transfer protocol.</summary>
 internal static class HdcTransferCodec
 {
+    internal static byte[] EncodeMode(HdcFileMode mode, string directoryName = "")
+    {
+        ArgumentNullException.ThrowIfNull(mode);
+        if (((int)mode.Permissions & ~0xFFF) != 0)
+        {
+            throw new ArgumentOutOfRangeException(nameof(mode), "Only Unix permission and special bits are allowed.");
+        }
+
+        if (mode.Context is null || mode.Context.Contains('\0') ||
+            Encoding.UTF8.GetByteCount(mode.Context) + (long)Encoding.UTF8.GetByteCount(directoryName) > HdcConstants.MaxPayloadSizeStable - 32)
+        {
+            throw new ArgumentException("Invalid HDC file mode metadata.", nameof(mode));
+        }
+
+        using var output = new MemoryStream();
+        var type = directoryName.Length == 0 ? 0x8000u : 0x4000u;
+        HdcDaemonCodec.Number(output, 1, type | (uint)mode.Permissions);
+        HdcDaemonCodec.Number(output, 2, mode.UserId);
+        HdcDaemonCodec.Number(output, 3, mode.GroupId);
+        HdcDaemonCodec.Bytes(output, 4, Encoding.UTF8.GetBytes(mode.Context));
+        HdcDaemonCodec.Bytes(output, 5, Encoding.UTF8.GetBytes(directoryName));
+        return output.ToArray();
+    }
+
     /// <summary>Encodes a transfer configuration without reflection. <para>不借助反射编码传输配置。</para></summary>
     public static byte[] EncodeConfig(TransferConfig config)
     {
         ArgumentOutOfRangeException.ThrowIfNegative(config.FileSize);
         using var output = new MemoryStream();
         HdcDaemonCodec.Number(output, 1, (ulong)config.FileSize);
-        HdcDaemonCodec.Number(output, 2, checked((ulong)config.Atime));
-        HdcDaemonCodec.Number(output, 3, checked((ulong)config.Mtime));
+        HdcDaemonCodec.Number(output, 2, unchecked((ulong)config.Atime));
+        HdcDaemonCodec.Number(output, 3, unchecked((ulong)config.Mtime));
         void Text(uint tag, string value) => HdcDaemonCodec.Bytes(output, tag, Encoding.UTF8.GetBytes(value));
         Text(4, config.Options); Text(5, config.Path); Text(6, config.OptionalName);
         HdcDaemonCodec.Number(output, 7, config.UpdateIfNew ? 1u : 0);
@@ -35,8 +58,8 @@ internal static class HdcTransferCodec
         return new TransferConfig
         {
             FileSize = Number(1),
-            Atime = Number(2),
-            Mtime = Number(3),
+            Atime = unchecked((long)HdcDaemonCodec.GetNumber(fields, 2)),
+            Mtime = unchecked((long)HdcDaemonCodec.GetNumber(fields, 3)),
             Options = Text(4),
             Path = Text(5),
             OptionalName = Text(6),

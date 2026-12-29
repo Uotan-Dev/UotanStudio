@@ -1,6 +1,8 @@
 using System.Buffers.Binary;
 using System.Text;
+using UotanStudio.Comm.Devices.Services;
 using UotanStudio.Comm.Protocols.Adb;
+using UotanStudio.Comm.Protocols.Hdc;
 using UotanStudio.Tests.TestInfrastructure;
 using Xunit;
 
@@ -8,6 +10,20 @@ namespace UotanStudio.Tests.Protocols;
 
 public sealed class BridgeProtocolRegressionTests
 {
+    [Theory]
+    [InlineData("Offline")]
+    [InlineData("Unauthorized")]
+    [InlineData("Connected")]
+    public void HdcTargetListOwns_MixedCaseKey_RequiresExactServerIdentity(string state)
+    {
+        var targets = HdcTargetInfo.Parse($"AbC123 USB {state} Phone\n");
+
+        Assert.True(DebugBridgeSessionOpener.HdcTargetListOwns(targets, "AbC123"));
+        Assert.False(DebugBridgeSessionOpener.HdcTargetListOwns(targets, "abc123"));
+        Assert.True(DebugBridgeSessionOpener.HdcTargetListOwns(targets, null));
+        Assert.False(DebugBridgeSessionOpener.HdcTargetListOwns([], null));
+    }
+
     [Fact(Timeout = 15000)]
     public async Task DirectRead_SlowConsumer_HoldsOnlyItsOwnCreditUntilDequeue()
     {

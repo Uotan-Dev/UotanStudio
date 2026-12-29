@@ -223,7 +223,7 @@ public sealed partial class FastbootSession
         }
 
         _pendingDownloadBytes = 0;
-        if (!IsDownloadTerminal(terminal))
+        if (!IsTransferTerminal(terminal))
         {
             ResetTransportAfterAbandon();
             if (terminal.State == FastbootResponseState.Data)
@@ -235,7 +235,7 @@ public sealed partial class FastbootSession
         return MergeAccumulatedInfo(terminal, initial);
     }
 
-    private static bool IsDownloadTerminal(FastbootResponse response) =>
+    private static bool IsTransferTerminal(FastbootResponse response) =>
         response.ReceivedTerminalFrame && response.State is FastbootResponseState.Success or FastbootResponseState.Fail;
 
     private static FastbootResponse DownloadProtocolFailure(FastbootResponse response, string message)
@@ -250,8 +250,8 @@ public sealed partial class FastbootSession
 
     /// <summary>
     /// Carries the INFO lines delivered before a DATA frame onto the response that completes the same
-    /// command, matching the AOSP driver whose info sink spans the data phase.
-    /// <para>把 DATA 帧之前送达的 INFO 行并入完成同一条命令的响应，与 AOSP 驱动贯穿数据阶段的 info 收集一致。</para>
+    /// command.
+    /// <para>把 DATA 帧之前送达的 INFO 行并入完成同一条命令的响应。</para>
     /// </summary>
     private static FastbootResponse MergeAccumulatedInfo(FastbootResponse terminal, FastbootResponse dataPhase)
     {
@@ -291,7 +291,7 @@ public sealed partial class FastbootSession
         try
         {
             if (Transport.IsConnected && (remaining == 0 || ZeroFill(remaining))
-                && IsDownloadTerminal(ReceiveResponse(Math.Min(_timeoutMs, AbortDrainTimeoutMs))))
+                && IsTransferTerminal(ReceiveResponse(Math.Min(_timeoutMs, AbortDrainTimeoutMs))))
             {
                 return;
             }
@@ -466,18 +466,71 @@ public sealed partial class FastbootSession
     /// <exception cref="ObjectDisposedException">The session has been disposed.
     /// <para>会话已释放。</para></exception>
     public FastbootResponse UploadData(string command, Stream output, IProgress<long>? progress = null, CancellationToken cancellationToken = default)
+        => UploadCore(command, output, null, progress, cancellationToken);
+
+    internal FastbootResponse UploadExact(string command, Stream output, long expectedSize, IProgress<long>? progress, CancellationToken cancellationToken)
+    {
+        if (expectedSize is < 0 or > uint.MaxValue)
+        {
+            throw new ArgumentOutOfRangeException(nameof(expectedSize));
+        }
+
+        return UploadCore(command, output, expectedSize, progress, cancellationToken);
+    }
+
+    private FastbootResponse UploadCore(string command, Stream output, long? expectedSize, IProgress<long>? progress, CancellationToken cancellationToken)
     {
         using var exchange = EnterExchange();
         ThrowIfDisposed();
+        ArgumentNullException.ThrowIfNull(output);
         cancellationToken.ThrowIfCancellationRequested();
-        var response = ExecuteCommand(command, cancellationToken);
+        FastbootResponse response;
+        try
+        {
+            response = ExecuteCommand(command, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            ResetTransportAfterAbandon();
+            throw;
+        }
+
         if (response.State != FastbootResponseState.Data)
         {
-            throw new FastbootException(response.State, $"Unexpected response for upload: expected DATA, got {response.State}");
+            if (!response.ReceivedTerminalFrame)
+            {
+                ResetTransportAfterAbandon();
+            }
+
+            var state = response.IsSuccess ? FastbootResponseState.Fail : response.State;
+            throw new FastbootException(state, $"Unexpected response for upload: expected DATA, got {response.State}: {response.Info}");
+        }
+
+        if (expectedSize is long expected && response.DataSize != expected)
+        {
+            ResetTransportAfterAbandon();
+            throw new FastbootException(FastbootResponseState.Fail,
+                $"Upload size mismatch: requested {expected}, device announced {response.DataSize}.");
         }
 
         ReadDataPayload(response.DataSize, output, progress, cancellationToken);
-        return MergeAccumulatedInfo(ReceiveResponse(cancellationToken: cancellationToken), response);
+        FastbootResponse terminal;
+        try
+        {
+            terminal = ReceiveResponse(cancellationToken: cancellationToken);
+        }
+        catch
+        {
+            ResetTransportAfterAbandon();
+            throw;
+        }
+
+        if (!IsTransferTerminal(terminal))
+        {
+            ResetTransportAfterAbandon();
+        }
+
+        return MergeAccumulatedInfo(terminal, response);
     }
 
     /// <summary>
@@ -521,6 +574,11 @@ public sealed partial class FastbootSession
                     read += ReadTransport(chunkBuffer, read, toRead - read, _timeoutMs, cancellationToken);
                 }
 
+                if (read > toRead)
+                {
+                    throw new IOException($"Upload read exceeded request: {read}/{toRead}.");
+                }
+
                 if (read <= 0)
                 {
                     throw new EndOfStreamException($"Device EOF at {bytesRead}/{size}");
@@ -536,17 +594,17 @@ public sealed partial class FastbootSession
             AbortUpload(size - bytesRead, chunkBuffer);
             throw;
         }
+        catch
+        {
+            ResetTransportAfterAbandon();
+            throw;
+        }
         finally
         {
             ArrayPool<byte>.Shared.Return(chunkBuffer);
         }
     }
 
-    /// <summary>
-    /// Upper bound for draining the payload a bootloader still sends after an abandoned upload. A stalled target must
-    /// not hold the caller indefinitely, so exceeding the budget resets the transport instead.
-    /// <para>弃单上传后排空 bootloader 仍在发送的负载的上限。卡住的目标不能无限拖住调用方，超预算即重置传输。</para>
-    /// </summary>
     private const int AbortUploadDrainBudgetMs = 60_000;
 
     /// <summary>
@@ -711,8 +769,8 @@ public sealed partial class FastbootSession
     /// <param name="output">The stream to write the fetched data to.<para>写入获取数据的流。</para></param>
     /// <param name="offset">Byte offset within the partition to start fetching.
     /// <para>分区内开始获取的字节偏移。</para></param>
-    /// <param name="size">Number of bytes to fetch, or -1 for the entire partition. A size segment is appended only when the resolved size is positive; a -1 request whose partition size the device does not report therefore sends the offset alone instead of a <c>:0</c> size.
-    /// <para>要获取的字节数，-1 表示整个分区。仅当解析出的尺寸大于 0 时才追加 size 段；因此设备未报告分区大小的 -1 请求只发送 offset，而不会发送 <c>:0</c> 尺寸。</para></param>
+    /// <param name="size">Number of bytes to fetch. Zero is a no-op; -1 reads from the offset to the end, omitting the size on the wire if the partition size is unavailable.
+    /// <para>要获取的字节数。零不执行读取；-1 表示从偏移读到末尾，无法获取分区大小时在线协议中省略长度。</para></param>
     /// <param name="progress">Receives the cumulative fetched byte count.
     /// <para>接收累计已获取字节数。</para></param>
     /// <param name="cancellationToken">A cancellation token.<para>取消令牌。</para></param>
@@ -720,10 +778,10 @@ public sealed partial class FastbootSession
     /// <para>完整区间写入成功时返回成功响应；分块模式下提前返回第一个非成功分块的响应。</para></returns>
     /// <exception cref="ArgumentException"><paramref name="partition"/> is null or empty.
     /// <para><paramref name="partition"/> 为空。</para></exception>
-    /// <exception cref="ArgumentOutOfRangeException"><paramref name="offset"/> is negative.
-    /// <para><paramref name="offset"/> 为负数。</para></exception>
-    /// <exception cref="FastbootException">A chunked <c>fetch:</c> command did not answer with a DATA response.
-    /// <para>分块 <c>fetch:</c> 命令未返回 DATA 响应。</para></exception>
+    /// <exception cref="ArgumentOutOfRangeException">The offset is negative or beyond the known end, the size is below -1, or the range overflows.
+    /// <para>偏移为负或超过已知分区末尾、长度小于 -1 或区间溢出。</para></exception>
+    /// <exception cref="FastbootException">A fetch command did not answer with DATA of the requested length.
+    /// <para>获取命令未返回指定长度的 DATA 响应。</para></exception>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was cancelled.
     /// <para><paramref name="cancellationToken"/> 被取消。</para></exception>
     /// <exception cref="ObjectDisposedException">The session has been disposed.
@@ -737,63 +795,113 @@ public sealed partial class FastbootSession
             throw new ArgumentException("Partition name must not be empty.", nameof(partition));
         }
 
-        if (offset < 0)
+        ArgumentNullException.ThrowIfNull(output);
+        ArgumentOutOfRangeException.ThrowIfNegative(offset);
+        if (size < -1 || size > long.MaxValue - offset)
         {
-            throw new ArgumentOutOfRangeException(nameof(offset));
+            throw new ArgumentOutOfRangeException(nameof(size));
         }
 
-        var targetPartition = ResolvePartitionWithSlot(partition);
-
-        if (size == -1)
+        cancellationToken.ThrowIfCancellationRequested();
+        if (size == 0)
         {
-            size = GetPartitionSizeLong(targetPartition);
-        }
-
-        var maxFetchSize = GetMaxFetchSize();
-        if (size > 0 && maxFetchSize > 0 && size > maxFetchSize)
-        {
-            long fetched = 0;
-            while (fetched < size)
-            {
-                cancellationToken.ThrowIfCancellationRequested();
-                var chunk = Math.Min(maxFetchSize, size - fetched);
-                var res = UploadData($"{FastbootConstants.CommandFetch}{targetPartition}:0x{offset + fetched:x8}:0x{chunk:x8}", output,
-                    cancellationToken: cancellationToken);
-                if (res.State != FastbootResponseState.Success)
-                {
-                    return res;
-                }
-
-                fetched += chunk;
-                progress?.Report(fetched);
-            }
             return new FastbootResponse { State = FastbootResponseState.Success };
         }
 
-        var finalCommand = $"{FastbootConstants.CommandFetch}{targetPartition}:0x{offset:x8}";
-        if (size > 0)
+        var targetPartition = ResolvePartitionWithSlot(partition);
+        if (size == -1 && TryParseDeviceSize(GetVariable(FastbootConstants.VarPartitionSizePrefix + targetPartition), out var capacity))
         {
-            finalCommand += $":0x{size:x8}";
+            ArgumentOutOfRangeException.ThrowIfGreaterThan(offset, capacity);
+            size = capacity - offset;
+            if (size == 0)
+            {
+                return new FastbootResponse { State = FastbootResponseState.Success };
+            }
         }
 
-        return UploadData(finalCommand, output, progress, cancellationToken);
+        var maxFetchSize = GetMaxFetchSize();
+        var prefix = FastbootConstants.CommandFetch + targetPartition;
+        if (size == -1)
+        {
+            return UploadData($"{prefix}:0x{offset:x8}", output, progress, cancellationToken);
+        }
+
+        var limit = maxFetchSize > 0 ? Math.Min(maxFetchSize, uint.MaxValue) : uint.MaxValue;
+        if (size <= limit)
+        {
+            return UploadExact($"{prefix}:0x{offset:x8}:0x{size:x8}", output, size, progress, cancellationToken);
+        }
+
+        long fetched = 0;
+        while (fetched < size)
+        {
+            var chunk = Math.Min(limit, size - fetched);
+            var result = UploadExact($"{prefix}:0x{offset + fetched:x8}:0x{chunk:x8}", output, chunk, null, cancellationToken);
+            if (!result.IsSuccess)
+            {
+                return result;
+            }
+
+            fetched += chunk;
+            progress?.Report(fetched);
+        }
+
+        return new FastbootResponse { State = FastbootResponseState.Success };
     }
 
     /// <summary>
-    /// Fetches a partition image (optionally a portion of it) from the device and saves it
-    /// to a file.
-    /// <para>从设备获取分区镜像（可选其中一部分）并保存到文件。</para>
+    /// Fetches a partition image, replacing the destination only after success.
+    /// <para>获取分区镜像，仅在成功后替换目标文件。</para>
     /// </summary>
     /// <param name="partition">The partition to fetch. <para>要获取的分区。</para></param>
     /// <param name="outputPath">Path to save the fetched image. <para>保存获取镜像的路径。</para></param>
     /// <param name="offset">Byte offset within the partition to start fetching. <para>分区内开始获取的字节偏移。</para></param>
-    /// <param name="size">Number of bytes to fetch, or -1 for the entire partition. <para>要获取的字节数，-1 表示整个分区。</para></param>
+    /// <param name="size">Number of bytes to fetch, zero for an empty file or -1 for the remainder. <para>要获取的字节数，零表示空文件，-1 表示剩余部分。</para></param>
     /// <returns>The response from <see cref="FetchToStream"/>. <para>来自 <see cref="FetchToStream"/> 的响应。</para></returns>
     /// <exception cref="IOException">The destination path cannot be created or written. <para>目标路径无法创建或写入。</para></exception>
     public FastbootResponse Fetch(string partition, string outputPath, long offset = 0, long size = -1)
+        => Fetch(partition, outputPath, offset, size, CancellationToken.None);
+
+    /// <summary>Fetches a range into a temporary file beside the destination and replaces it only after success.
+    /// <para>将指定范围写入目标同目录的临时文件，仅在成功后替换目标。</para></summary>
+    /// <param name="partition">Partition name. <para>分区名称。</para></param>
+    /// <param name="outputPath">Destination file. <para>目标文件。</para></param>
+    /// <param name="offset">Start offset in bytes. <para>起始字节偏移。</para></param>
+    /// <param name="size">Bytes to fetch, zero for an empty file or -1 for the remainder. <para>获取字节数，零表示空文件，-1 表示剩余部分。</para></param>
+    /// <param name="cancellationToken">Cancels before publication. <para>在发布前取消。</para></param>
+    /// <returns>The fetch result. <para>获取结果。</para></returns>
+    public FastbootResponse Fetch(string partition, string outputPath, long offset, long size, CancellationToken cancellationToken)
     {
-        using var fs = File.Create(outputPath);
-        return FetchToStream(partition, fs, offset, size);
+        cancellationToken.ThrowIfCancellationRequested();
+        var target = Path.GetFullPath(outputPath);
+        var directory = Path.GetDirectoryName(target) ?? throw new IOException("A file destination is required.");
+        var temporary = Path.Combine(directory, Path.GetRandomFileName());
+        var file = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        var published = false;
+        try
+        {
+            FastbootResponse result;
+            using (file)
+            {
+                result = FetchToStream(partition, file, offset, size, cancellationToken: cancellationToken);
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            if (result.IsSuccess)
+            {
+                File.Move(temporary, target, overwrite: true);
+                published = true;
+            }
+
+            return result;
+        }
+        finally
+        {
+            if (!published)
+            {
+                File.Delete(temporary);
+            }
+        }
     }
 
 }

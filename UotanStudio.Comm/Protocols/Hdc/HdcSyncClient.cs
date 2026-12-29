@@ -21,16 +21,16 @@ public sealed class TransferConfig
     public long FileSize { get; set; }
 
     /// <summary>
-    /// Last access time, counted in microseconds since the Unix epoch when timestamps are held.
-    /// <para>保留时间戳时，最后访问时间以自 Unix 纪元起的微秒计数。</para>
+    /// Last access time in signed Unix nanoseconds.
+    /// <para>最后访问时间，以自 Unix 纪元起的有符号纳秒数表示。</para>
     /// </summary>
     /// <value>The access-time stamp sent to the daemon; 0 when the transfer does not hold timestamps.
     /// <para>发送给守护进程访问时间戳；传输不保留时间戳时为 0。</para></value>
     public long Atime { get; set; }
 
     /// <summary>
-    /// Last modification time, counted in microseconds since the Unix epoch when timestamps are held.
-    /// <para>保留时间戳时，最后修改时间以自 Unix 纪元起的微秒计数。</para>
+    /// Last modification time in signed Unix nanoseconds.
+    /// <para>最后修改时间，以自 Unix 纪元起的有符号纳秒数表示。</para>
     /// </summary>
     /// <value>The modification-time stamp sent to the daemon; 0 when the transfer does not hold timestamps.
     /// <para>发送给守护进程修改时间戳；传输不保留时间戳时为 0。</para></value>
@@ -141,6 +141,9 @@ public sealed class HdcSyncClient(HdcConnection connection) : IDisposable, Contr
     /// <para>为 <see langword="true"/> 时，出站数据块在 64 字节前缀后进行 LZ4 压缩，接收也请求压缩数据；压缩未能缩小的数据块保持原始字节。</para></value>
     public bool Compress { get; set; }
 
+    /// <inheritdoc/>
+    public Func<FileSystemInfo?, HdcFileMode>? SendMode { get; set; }
+
     /// <summary>
     /// Sends one regular file. Device operations are cancellable between bounded packets.
     /// <para>发送单个常规文件。设备侧操作可在有界数据包之间取消。</para>
@@ -205,9 +208,11 @@ public sealed class HdcSyncClient(HdcConnection connection) : IDisposable, Contr
         ValidatePath(remotePath);
         ArgumentOutOfRangeException.ThrowIfNegative(maximumBytes);
         ArgumentOutOfRangeException.ThrowIfLessThan(maximumFiles, 1);
-        var (root, files) = HdcTransferEngine.CollectDirectoryFiles(localPath, maximumBytes, maximumFiles, cancellationToken);
+        var mode = SendMode;
+        List<DirectoryInfo>? directories = mode is null ? null : [];
+        var (root, files) = HdcTransferEngine.CollectDirectoryFiles(localPath, maximumBytes, maximumFiles, cancellationToken, directories);
         using var channel = connection.OpenChannel(HdcCommand.WakeupSlaveTask, []);
-        HdcTransferEngine.SendDirectory(channel, root, files, remotePath, holdTimestamp, Compress, Progress, cancellationToken);
+        HdcTransferEngine.SendDirectory(channel, root, files, remotePath, holdTimestamp, Compress, Progress, cancellationToken, mode, directories);
     }
 
     /// <summary>Sends the declared number of bytes without buffering the whole file.
@@ -241,9 +246,10 @@ public sealed class HdcSyncClient(HdcConnection connection) : IDisposable, Contr
         cancellationToken.ThrowIfCancellationRequested();
         ArgumentOutOfRangeException.ThrowIfNegative(fileSize);
         ValidatePath(remotePath);
-        var config = HdcTransferEngine.CreateSendConfig(source, remotePath, fileSize, holdTimestamp, Compress);
-        using var channel = connection.OpenChannel(HdcCommand.FileCheck, SerializeTransferConfig(config));
-        HdcTransferEngine.SendStreamBody(channel, source, fileSize, Compress, Progress, cancellationToken);
+        var mode = HdcTransferEngine.PrepareMode(source, SendMode);
+        cancellationToken.ThrowIfCancellationRequested();
+        using var channel = connection.OpenChannel(HdcCommand.WakeupSlaveTask, []);
+        HdcTransferEngine.SendStream(channel, source, remotePath, fileSize, holdTimestamp, Compress, Progress, cancellationToken, mode);
     }
 
     /// <summary>Receives to a unique sibling staging file, publishing only after full protocol completion.
@@ -382,7 +388,7 @@ public sealed class HdcSyncClient(HdcConnection connection) : IDisposable, Contr
     /// <param name="config">Configuration to encode; fields become tagged protobuf numbers and UTF-8 strings.<para>待编码的配置；各字段编码为带标签的 protobuf 数值与 UTF-8 字符串。</para></param>
     /// <returns>The encoded configuration blob sent alongside file commands.<para>随文件命令一起发送的编码配置数据。</para></returns>
     /// <exception cref="ArgumentOutOfRangeException"><paramref name="config"/> has a negative <see cref="TransferConfig.FileSize"/>. <para><paramref name="config"/> 的 <see cref="TransferConfig.FileSize"/> 为负。</para></exception>
-    /// <exception cref="OverflowException">A timestamp or compression value does not fit the unsigned wire range. <para>时间戳或压缩值超出无符号线格式范围。</para></exception>
+    /// <exception cref="OverflowException">The compression value is negative. <para>压缩值为负。</para></exception>
     public static byte[] SerializeTransferConfig(TransferConfig config) => HdcTransferCodec.EncodeConfig(config);
 
     /// <summary>

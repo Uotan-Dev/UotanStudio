@@ -1,9 +1,5 @@
 namespace UotanStudio.Comm.Protocols.Fastboot;
 
-/// <summary>
-/// Specifies how USB fastboot devices are matched during factory probing.
-/// <para>指定工厂探测时 USB fastboot 设备的匹配方式。</para>
-/// </summary>
 internal enum FastbootMatchMode
 {
     /// <summary>
@@ -27,19 +23,6 @@ internal enum FastbootMatchMode
     InterfaceOrKnownVidPid = 1
 }
 
-/// <summary>
-/// Describes a known fastboot-capable device identified by an exact vendor/product id pair,
-/// used as a discovery fallback for devices with non-standard interface descriptors.
-/// Matching is always on the full VID+PID pair, never on a whole vendor id, so unrelated
-/// devices sharing a vendor (EDL, Rockchip loaders, etc.) are never claimed.
-/// <para>描述一个已知支持 fastboot 协议、以精确厂商/产品 ID 对标识的设备，
-/// 用于兜底发现接口描述符非标准的设备。始终按完整 VID+PID 对匹配，绝不按整个厂商 ID
-/// 匹配，因此不会误认同厂商下的无关设备（EDL、Rockchip loader 等）。</para>
-/// </summary>
-/// <remarks>
-/// Initializes a new fastboot device profile.
-/// <para>初始化一个新的 fastboot 设备档案。</para>
-/// </remarks>
 internal sealed class FastbootDeviceProfile(ushort vendorId, ushort productId, string name)
 {
     /// <summary>
@@ -68,12 +51,6 @@ internal sealed class FastbootDeviceProfile(ushort vendorId, ushort productId, s
         => VendorId == vendorId && ProductId == productId;
 }
 
-/// <summary>
-/// Built-in known fastboot device profiles used by
-/// <see cref="FastbootMatchMode.InterfaceOrKnownVidPid"/> as a discovery fallback.
-/// <para>供 <see cref="FastbootMatchMode.InterfaceOrKnownVidPid"/> 用作发现兜底的
-/// 内置已知 fastboot 设备档案。</para>
-/// </summary>
 internal static class FastbootDeviceProfiles
 {
     /// <summary>
@@ -87,6 +64,39 @@ internal static class FastbootDeviceProfiles
     [
         new FastbootDeviceProfile(0x1949, 0x0006, "Amazon Kindle Fire (stock bootloader)"),
         new FastbootDeviceProfile(0x18D1, 0x0100, "Amazon Kindle Fire (FFF bootloader)"),
-        new FastbootDeviceProfile(0x361C, 0x1001, "SpacemiT K1/K3 fastboot (BootROM FDL / U-Boot gadget)")
+        new FastbootDeviceProfile(0x361C, 0x1001, "SpacemiT K1/K3 fastboot (BootROM FDL / U-Boot gadget)"),
+        new FastbootDeviceProfile(0x12D1, 0x1100, "Huawei HarmonyOS fastboot (rescue mode)"),
+        new FastbootDeviceProfile(0x12D1, 0x1101, "Huawei HarmonyOS fastboot")
     ];
+
+    /// <summary>Searches the default profiles for one exact vendor/product pair.
+    /// <para>在默认档案中按精确厂商/产品 ID 对查找。</para></summary>
+    /// <param name="vendorId">USB vendor id.<para>USB 厂商 ID。</para></param>
+    /// <param name="productId">USB product id, or <see langword="null"/> when unavailable.<para>USB 产品 ID；不可用时为 <see langword="null"/>。</para></param>
+    /// <returns>The matching profile, or <see langword="null"/> when none matches.<para>匹配的档案；无匹配时为 <see langword="null"/>。</para></returns>
+    internal static FastbootDeviceProfile? Find(ushort vendorId, ushort? productId)
+    {
+        if (productId is not ushort pid)
+        {
+            return null;
+        }
+
+        foreach (var profile in Default)
+        {
+            if (profile.Matches(vendorId, pid))
+            {
+                return profile;
+            }
+        }
+
+        return null;
+    }
+
+    /// <summary>Reports whether one exact vendor/product pair is a known non-standard fastboot device.
+    /// <para>报告某个精确厂商/产品 ID 对是否为已知的非标准 Fastboot 设备。</para></summary>
+    /// <param name="vendorId">USB vendor id.<para>USB 厂商 ID。</para></param>
+    /// <param name="productId">USB product id, or <see langword="null"/> when unavailable.<para>USB 产品 ID；不可用时为 <see langword="null"/>。</para></param>
+    /// <returns><see langword="true"/> when a profile matches the pair.<para>档案匹配该组合时为 <see langword="true"/>。</para></returns>
+    internal static bool IsKnown(ushort vendorId, ushort? productId)
+        => Find(vendorId, productId) is not null;
 }

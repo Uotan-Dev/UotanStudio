@@ -98,36 +98,18 @@ public readonly struct SyncEntry64(uint mode, ulong dev, ulong inode, uint nlink
     public SyncEntry ToEntry() => new(Mode, unchecked((uint)Size), unchecked((uint)Mtime), Name);
 }
 
-/// <summary>
-/// Client for the ADB sync service ("sync:"), negotiating the v2 wire format (stat_v2, ls_v2 and
-/// sendrecv_v2 with optional brotli/lz4/zstd data streams) against the peer feature list and
-/// falling back to the v1 wire format per operation when the device does not announce the feature.
-/// <para>ADB sync 服务客户端，按对端特性列表协商 v2 线上格式（stat_v2、ls_v2、sendrecv_v2 及可选
-/// brotli/lz4/zstd 数据流），设备未通告对应特性时逐操作回退 v1 线上格式。</para>
-/// </summary>
-/// <param name="connection">The ADB connection.<para>ADB 连接。</para></param>
-/// <param name="maxChunk">Requested outbound chunk size in file bytes.<para>请求的出站数据块大小（文件字节数）。</para></param>
 internal sealed partial class AdbSyncClient(AdbConnection connection, uint maxChunk = AdbSyncClient.DefaultMaxChunk) : IAdbSyncClient
 {
     private const int V1HeaderSize = 8;
     private const int MaxSyncRequestPathLength = 1024;
 
-    /// <summary>Byte width of a sync response id, the leading <c>DATA</c>/<c>DONE</c>/<c>FAIL</c> marker.
-    /// <para>sync 响应标识的字节宽度，即开头的 <c>DATA</c>/<c>DONE</c>/<c>FAIL</c> 标记。</para></summary>
     private const int IdSize = 4;
     private const uint DefaultMaxChunk = 64 * 1024;
 
-    /// <summary>Longest directory entry name reported in a DENT record.
-    /// <para>DENT 记录中报告的最长目录条目名。</para></summary>
     private const uint MaxDentNameLength = 255;
 
-    /// <summary>Bytes of the fixed sync_dent_v1 body that follows a LIST DONE id.
-    /// <para>LIST 的 DONE 标识之后固定 sync_dent_v1 主体的字节数。</para></summary>
     private const int DentBodySize = 16;
 
-    /// <summary>Inbound acceptance ceiling for DATA, DENT name and fail-message lengths; a peer reporting more
-    /// is rejected as a protocol violation regardless of the outbound chunk size.
-    /// <para>DATA、DENT 名称与失败消息长度的入站接受上限；上报更大值的对端一律按协议违规拒绝，与出站块大小无关。</para></summary>
     internal const uint InboundMaxChunkBytes = 64 * 1024;
 
     private readonly AdbConnection _connection = connection ?? throw new ArgumentNullException(nameof(connection));
@@ -311,8 +293,8 @@ internal sealed partial class AdbSyncClient(AdbConnection connection, uint maxCh
     /// <para>以只读方式打开的已存在本地文件。</para></param>
     /// <param name="remotePath">Destination path on the device.<para>设备上的目标路径。</para></param>
     /// <param name="mode">Unix mode, encoded as decimal text for v1 or a binary field for v2.<para>Unix 模式，v1 使用十进制文本，v2 使用二进制字段。</para></param>
-    /// <param name="mtime">Device-side modification timestamp in seconds.
-    /// <para>设备侧修改时间（秒）。</para></param>
+    /// <param name="mtime">Unix seconds; null preserves the source file time and zero means the Unix epoch.
+    /// <para>Unix 秒；为空时保留源文件修改时间，零表示 Unix 纪元。</para></param>
     /// <param name="cancellationToken">Cancels the push between packets.
     /// <para>在数据包之间取消推送。</para></param>
     /// <param name="compression">Sync v2 data-stream codec; <see cref="AdbSyncCompression.Auto"/> picks the
@@ -329,14 +311,18 @@ internal sealed partial class AdbSyncClient(AdbConnection connection, uint maxCh
     /// <para>设备拒绝传输或返回了非预期标识。</para></exception>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was signalled.
     /// <para><paramref name="cancellationToken"/> 已触发。</para></exception>
-    public async ValueTask PushAsync(string localPath, string remotePath, uint mode = 0x81A4, uint mtime = 0,
+    /// <exception cref="OverflowException">The source timestamp does not fit unsigned 32-bit Unix seconds.
+    /// <para>源文件时间戳超出无符号 32 位 Unix 秒的范围。</para></exception>
+    public async ValueTask PushAsync(string localPath, string remotePath, uint mode = 0x81A4, uint? mtime = null,
         CancellationToken cancellationToken = default, AdbSyncCompression compression = AdbSyncCompression.Auto,
         bool dryRun = false)
     {
         ArgumentNullException.ThrowIfNull(localPath);
         ValidateRequestPath(remotePath, Capabilities.SendRecvV2 ? string.Empty : LegacyModeSuffix(mode));
 
+        cancellationToken.ThrowIfCancellationRequested();
         await using var fs = File.OpenRead(localPath);
+        mtime ??= checked((uint)new DateTimeOffset(File.GetLastWriteTimeUtc(fs.SafeFileHandle)).ToUnixTimeSeconds());
         await PushStreamAsync(fs, remotePath, mode, mtime, cancellationToken, compression, dryRun).ConfigureAwait(false);
     }
 
@@ -345,8 +331,8 @@ internal sealed partial class AdbSyncClient(AdbConnection connection, uint maxCh
     /// <para>按本客户端的块大小读至流末尾；所有权仍归流的原持有者。</para></param>
     /// <param name="remotePath">Destination path on the device.<para>设备上的目标路径。</para></param>
     /// <param name="mode">Unix mode, encoded as decimal text for v1 or a binary field for v2.<para>Unix 模式，v1 使用十进制文本，v2 使用二进制字段。</para></param>
-    /// <param name="mtime">Device-side modification timestamp in seconds; <c>0</c> means the current UTC time.
-    /// <para>设备侧修改时间（秒）；<c>0</c> 表示传输时的当前 UTC 时间。</para></param>
+    /// <param name="mtime">Unix seconds; null uses the current time and zero means the Unix epoch.
+    /// <para>Unix 秒；为空时取当前时间，零表示 Unix 纪元。</para></param>
     /// <param name="cancellationToken">Cancels the push between packets.
     /// <para>在数据包之间取消推送。</para></param>
     /// <param name="compression">Sync v2 data-stream codec; <see cref="AdbSyncCompression.Auto"/> picks the
@@ -361,7 +347,7 @@ internal sealed partial class AdbSyncClient(AdbConnection connection, uint maxCh
     /// <para>设备拒绝传输或返回了非预期标识。</para></exception>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was signalled.
     /// <para><paramref name="cancellationToken"/> 已触发。</para></exception>
-    public async ValueTask PushStreamAsync(Stream source, string remotePath, uint mode = 0x81A4, uint mtime = 0,
+    public async ValueTask PushStreamAsync(Stream source, string remotePath, uint mode = 0x81A4, uint? mtime = null,
         CancellationToken cancellationToken = default, AdbSyncCompression compression = AdbSyncCompression.Auto,
         bool dryRun = false)
     {
@@ -370,10 +356,7 @@ internal sealed partial class AdbSyncClient(AdbConnection connection, uint maxCh
 
         cancellationToken.ThrowIfCancellationRequested();
 
-        if (mtime == 0)
-        {
-            mtime = (uint)DateTimeOffset.UtcNow.ToUnixTimeSeconds();
-        }
+        var timestamp = mtime ?? checked((uint)DateTimeOffset.UtcNow.ToUnixTimeSeconds());
 
         if (dryRun && !Capabilities.SendRecvV2)
         {
@@ -382,7 +365,7 @@ internal sealed partial class AdbSyncClient(AdbConnection connection, uint maxCh
 
         if (Capabilities.SendRecvV2)
         {
-            await PushStreamV2Async(source, remotePath, mode, mtime, Capabilities.ResolveCompression(compression),
+            await PushStreamV2Async(source, remotePath, mode, timestamp, Capabilities.ResolveCompression(compression),
                 dryRun, cancellationToken).ConfigureAwait(false);
             return;
         }
@@ -393,7 +376,7 @@ internal sealed partial class AdbSyncClient(AdbConnection connection, uint maxCh
         long totalBytes = 0;
         var chunks = 0;
         CommTrace.State("adb-sync",
-            $"push start remote='{remotePath}' mode=0{Convert.ToString(mode, 8)} mtime={mtime}.");
+            $"push start remote='{remotePath}' mode=0{Convert.ToString(mode, 8)} mtime={timestamp}.");
         try
         {
             await stream.WriteAsync(BuildV1Packet(SyncIds.Send, sendTarget), cancellationToken)
@@ -422,7 +405,7 @@ internal sealed partial class AdbSyncClient(AdbConnection connection, uint maxCh
             stream.ResetResponseSignal();
             var donePacket = new byte[V1HeaderSize];
             Encoding.ASCII.GetBytes(SyncIds.Done, donePacket.AsSpan(0, 4));
-            BinaryPrimitives.WriteUInt32LittleEndian(donePacket.AsSpan(4), mtime);
+            BinaryPrimitives.WriteUInt32LittleEndian(donePacket.AsSpan(4), timestamp);
             await stream.WriteAsync(donePacket, cancellationToken).ConfigureAwait(false);
 
             await ExpectResponseAsync(stream, "push", cancellationToken).ConfigureAwait(false);
@@ -439,8 +422,8 @@ internal sealed partial class AdbSyncClient(AdbConnection connection, uint maxCh
 
     /// <summary>Pulls a remote file into a local file.<para>异步将设备上的远端文件拉取到本地文件。</para></summary>
     /// <param name="remotePath">Device-side source file.<para>设备侧源文件。</para></param>
-    /// <param name="localPath">Local destination; created or truncated.
-    /// <para>本地目标；不存在则创建，存在则截断。</para></param>
+    /// <param name="localPath">Local destination; created or replaced only after the transfer succeeds.
+    /// <para>本地目标；仅在传输成功后创建或替换。</para></param>
     /// <param name="cancellationToken">Cancels the pull between packets.
     /// <para>在数据包之间取消拉取。</para></param>
     /// <param name="compression">Sync v2 data-stream codec; <see cref="AdbSyncCompression.Auto"/> picks the
@@ -459,8 +442,34 @@ internal sealed partial class AdbSyncClient(AdbConnection connection, uint maxCh
         ArgumentNullException.ThrowIfNull(localPath);
 
         ValidateRequestPath(remotePath);
-        await using var fs = File.Create(localPath);
-        await PullStreamAsync(remotePath, fs, cancellationToken, compression).ConfigureAwait(false);
+        cancellationToken.ThrowIfCancellationRequested();
+        var target = Path.GetFullPath(localPath);
+        var directory = Path.GetDirectoryName(target) ?? throw new IOException("A file destination is required.");
+        var temporary = Path.Combine(directory, Path.GetRandomFileName());
+        var fs = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 4096, FileOptions.Asynchronous);
+        try
+        {
+            await using (fs.ConfigureAwait(false))
+            {
+                await PullStreamAsync(remotePath, fs, cancellationToken, compression).ConfigureAwait(false);
+            }
+
+            cancellationToken.ThrowIfCancellationRequested();
+            File.Move(temporary, target, overwrite: true);
+        }
+        catch
+        {
+            try
+            {
+                File.Delete(temporary);
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                CommTrace.Error("adb-sync", $"Failed to remove temporary pull file: {ex.Message}");
+            }
+
+            throw;
+        }
     }
 
     /// <summary>Pulls a remote file into a stream.<para>异步将远端文件拉取到流中。</para></summary>

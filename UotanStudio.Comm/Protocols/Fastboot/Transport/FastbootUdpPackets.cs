@@ -13,7 +13,7 @@ internal sealed class FastbootUdpPackets(IPEndPoint endpoint, int maxAttempts, i
     private const int CancellationPollMs = 50;
     private const int MaxErrorPayloadBytes = 4096;
 
-    private int _sequence;
+    private ushort _sequence;
     private int _maxDataLength;
     private byte[] _sendBuffer = new byte[HeaderSize];
     private readonly int _perAttemptTimeoutMs = perAttemptTimeoutMs;
@@ -36,7 +36,8 @@ internal sealed class FastbootUdpPackets(IPEndPoint endpoint, int maxAttempts, i
 
     internal void Handshake(UdpClient client)
     {
-        var response = Exchange(client, PacketId.DeviceQuery, PacketFlag.None, 0, [], 0, 0, ConnectAttempts, false, null, 0, 0, out _, out _);
+        _sequence = 0;
+        var response = Exchange(client, PacketId.DeviceQuery, PacketFlag.None, [], 0, 0, ConnectAttempts, false, null, 0, 0, out _);
         if (response.Length < 2)
         {
             throw new IOException("Invalid query response from fastboot target.");
@@ -46,7 +47,7 @@ internal sealed class FastbootUdpPackets(IPEndPoint endpoint, int maxAttempts, i
         var init = new byte[4];
         BinaryPrimitives.WriteUInt16BigEndian(init.AsSpan(0, 2), 1);
         BinaryPrimitives.WriteUInt16BigEndian(init.AsSpan(2, 2), HostMaxPacketSize);
-        response = Exchange(client, PacketId.Initialization, PacketFlag.None, (ushort)_sequence, init, 0, 4, maxAttempts, false, null, 0, 0, out var nextSequence, out _);
+        response = Exchange(client, PacketId.Initialization, PacketFlag.None, init, 0, 4, maxAttempts, false, null, 0, 0, out _);
         if (response.Length < 4)
         {
             throw new IOException("Invalid initialization response from fastboot target.");
@@ -65,14 +66,12 @@ internal sealed class FastbootUdpPackets(IPEndPoint endpoint, int maxAttempts, i
         }
 
         _maxDataLength = Math.Min(HostMaxPacketSize, size) - HeaderSize;
-        _sequence = nextSequence;
     }
 
     internal int Read(UdpClient client, byte[] output, int offset, int length, int timeoutBudgetMs = 0, CancellationToken cancellationToken = default)
     {
-        Exchange(client, PacketId.Fastboot, PacketFlag.None, (ushort)_sequence, [], 0, 0, maxAttempts, false,
-            output, offset, length, out var next, out var written, timeoutBudgetMs, cancellationToken);
-        _sequence = next;
+        Exchange(client, PacketId.Fastboot, PacketFlag.None, [], 0, 0, maxAttempts, false,
+            output, offset, length, out var written, timeoutBudgetMs, cancellationToken);
         return written;
     }
 
@@ -86,9 +85,8 @@ internal sealed class FastbootUdpPackets(IPEndPoint endpoint, int maxAttempts, i
         {
             var chunk = Math.Min(length - sent, _maxDataLength);
             var flag = sent + chunk < length ? PacketFlag.Continuation : PacketFlag.None;
-            Exchange(client, PacketId.Fastboot, flag, (ushort)_sequence, data, offset + sent, chunk, maxAttempts, true,
-                null, 0, 0, out var next, out _, timeoutBudgetMs, cancellationToken, deadline);
-            _sequence = next;
+            Exchange(client, PacketId.Fastboot, flag, data, offset + sent, chunk, maxAttempts, true,
+                null, 0, 0, out _, timeoutBudgetMs, cancellationToken, deadline);
             sent += chunk;
         }
         while (sent < length);
@@ -128,9 +126,9 @@ internal sealed class FastbootUdpPackets(IPEndPoint endpoint, int maxAttempts, i
     }
 
     private byte[] Exchange(
-        UdpClient client, PacketId id, PacketFlag flag, ushort sequence, byte[] data, int offset, int length,
+        UdpClient client, PacketId id, PacketFlag flag, byte[] data, int offset, int length,
         int attempts, bool requireEmpty, byte[]? output, int outputOffset, int outputLength,
-        out ushort nextSequence, out int written, int timeoutBudgetMs = 0, CancellationToken cancellationToken = default,
+        out int written, int timeoutBudgetMs = 0, CancellationToken cancellationToken = default,
         long writeDeadline = long.MaxValue)
     {
         List<byte>? collected = output is null && !requireEmpty ? [] : null;
@@ -148,7 +146,7 @@ internal sealed class FastbootUdpPackets(IPEndPoint endpoint, int maxAttempts, i
             var packet = _sendBuffer;
             packet[0] = (byte)id;
             packet[1] = (byte)flag;
-            BinaryPrimitives.WriteUInt16BigEndian(packet.AsSpan(2, 2), sequence);
+            BinaryPrimitives.WriteUInt16BigEndian(packet.AsSpan(2, 2), _sequence);
             if (length > 0)
             {
                 Array.Copy(data, offset, packet, HeaderSize, length);
@@ -182,12 +180,13 @@ internal sealed class FastbootUdpPackets(IPEndPoint endpoint, int maxAttempts, i
                             throw new IOException("UDP protocol error: incomplete header.");
                         }
 
-                        if (BinaryPrimitives.ReadUInt16BigEndian(response.AsSpan(2, 2)) != sequence ||
+                        if (BinaryPrimitives.ReadUInt16BigEndian(response.AsSpan(2, 2)) != _sequence ||
                             (response[0] != (byte)id && response[0] != (byte)PacketId.Error))
                         {
                             continue;
                         }
 
+                        _sequence = unchecked((ushort)(_sequence + 1));
                         var payloadLength = response.Length - HeaderSize;
                         if (response[0] == (byte)PacketId.Error)
                         {
@@ -205,10 +204,8 @@ internal sealed class FastbootUdpPackets(IPEndPoint endpoint, int maxAttempts, i
                                 }
                             }
 
-                            sequence = (ushort)((sequence + 1) & 0xFFFF);
                             if ((response[1] & (byte)PacketFlag.Continuation) == 0)
                             {
-                                nextSequence = sequence;
                                 throw new IOException(BuildErrorMessage(errorPayload));
                             }
 
@@ -252,10 +249,8 @@ internal sealed class FastbootUdpPackets(IPEndPoint endpoint, int maxAttempts, i
                         }
 
                         valid = true;
-                        sequence = (ushort)((sequence + 1) & 0xFFFF);
                         if ((response[1] & (byte)PacketFlag.Continuation) == 0)
                         {
-                            nextSequence = sequence;
                             return collected is null ? [] : [.. collected];
                         }
 

@@ -58,6 +58,9 @@ public sealed class HdcServerSyncClient : Contracts.IHdcSyncClient
     /// <para>为 <see langword="true"/> 时，检查帧声明压缩，出站数据块在 64 字节前缀后压缩；压缩未能缩小时保持原始字节。</para></value>
     public bool Compress { get; set; }
 
+    /// <inheritdoc/>
+    public Func<FileSystemInfo?, HdcFileMode>? SendMode { get; set; }
+
     /// <summary>
     /// Sends one regular file, or a whole directory through <see cref="SendDirectory"/>.
     /// <para>发送单个常规文件；目录经 <see cref="SendDirectory"/> 发送。</para>
@@ -128,12 +131,14 @@ public sealed class HdcServerSyncClient : Contracts.IHdcSyncClient
         HdcSyncClient.ValidatePath(remotePath);
         ArgumentOutOfRangeException.ThrowIfNegative(maximumBytes);
         ArgumentOutOfRangeException.ThrowIfLessThan(maximumFiles, 1);
-        var (root, files) = HdcTransferEngine.CollectDirectoryFiles(localPath, maximumBytes, maximumFiles, cancellationToken);
+        var mode = SendMode;
+        List<DirectoryInfo>? directories = mode is null ? null : [];
+        var (root, files) = HdcTransferEngine.CollectDirectoryFiles(localPath, maximumBytes, maximumFiles, cancellationToken, directories);
         using var channel = OpenChannel(HdcServerRemoteCommand.Build(
-            "file send", root.FullName, root.FullName, remotePath), cancellationToken);
+            "file send", root.FullName, mode is null ? "" : "-m", root.FullName, remotePath), cancellationToken);
         HdcTransferEngine.Expect(channel, HdcCommand.FileInit, cancellationToken);
         channel.SendCommand(HdcCommand.WakeupSlaveTask, []);
-        HdcTransferEngine.SendDirectory(channel, root, files, remotePath, holdTimestamp, Compress, Progress, cancellationToken);
+        HdcTransferEngine.SendDirectory(channel, root, files, remotePath, holdTimestamp, Compress, Progress, cancellationToken, mode, directories);
     }
 
     /// <summary>
@@ -173,11 +178,13 @@ public sealed class HdcServerSyncClient : Contracts.IHdcSyncClient
         HdcSyncClient.ValidatePath(remotePath);
         var localPath = source is FileStream named ? named.Name : remotePath;
         var hostDirectory = source is FileStream namedFile ? Path.GetDirectoryName(namedFile.Name) : null;
+        var mode = HdcTransferEngine.PrepareMode(source, SendMode);
+        cancellationToken.ThrowIfCancellationRequested();
         using var channel = OpenChannel(HdcServerRemoteCommand.Build(
-            "file send", hostDirectory, localPath, remotePath), cancellationToken);
+            "file send", hostDirectory, mode is null ? "" : "-m", localPath, remotePath), cancellationToken);
         HdcTransferEngine.Expect(channel, HdcCommand.FileInit, cancellationToken);
         channel.SendCommand(HdcCommand.WakeupSlaveTask, []);
-        HdcTransferEngine.SendStream(channel, source, remotePath, fileSize, holdTimestamp, Compress, Progress, cancellationToken);
+        HdcTransferEngine.SendStream(channel, source, remotePath, fileSize, holdTimestamp, Compress, Progress, cancellationToken, mode);
     }
 
     /// <summary>

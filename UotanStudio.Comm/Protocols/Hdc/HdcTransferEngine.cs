@@ -2,28 +2,13 @@ using System.Buffers;
 
 namespace UotanStudio.Comm.Protocols.Hdc;
 
-/// <summary>
-/// Shared HDC file-transfer state machine driven over an <see cref="IHdcTaskChannel"/>.
-/// <para>在 <see cref="IHdcTaskChannel"/> 上驱动的共享 HDC 文件传输状态机。</para>
-/// </summary>
 internal static class HdcTransferEngine
 {
-    /// <summary>
-    /// Source bytes copied per transfer chunk. The stable daemon payload ceiling is 60 KiB and every chunk reserves
-    /// the 64-byte transfer metadata prefix, so one read fills a frame that stays within that stable limit.
-    /// <para>每个传输块从源读取的字节数。守护进程稳定版负载上限为 60 KiB，而每个块都要预留 64 字节传输元数据前缀，
-    /// 因此一次读取填充的帧不会超过该稳定版上限。</para>
-    /// </summary>
     internal const int ChunkSourceBufferSize = HdcConstants.MaxPayloadSizeStable - 64;
 
     private const int FeatureBytes = 8;
     private const byte HugeBufferFlag = 1;
 
-    /// <summary>
-    /// Characters a daemon-reported path segment may never contain; the set is fixed for the process,
-    /// so the per-entry receive loop scans against one cached instance.
-    /// <para>守护进程上报的路径段绝不允许包含的字符；该集合在进程内固定不变，因此逐项接收循环只针对一个缓存实例扫描。</para>
-    /// </summary>
     private static readonly SearchValues<char> InvalidRemoteNameChars = SearchValues.Create(Path.GetInvalidFileNameChars());
 
     /// <summary>
@@ -94,6 +79,9 @@ internal static class HdcTransferEngine
         return config;
     }
 
+    internal static byte[]? PrepareMode(Stream source, Func<FileSystemInfo?, HdcFileMode>? mode)
+        => mode is null ? null : HdcTransferCodec.EncodeMode(mode(source is FileStream file ? new FileInfo(file.Name) : null));
+
     /// <summary>
     /// Sends one file through a channel whose task was opened by this call: file check, begin, data and completion.
     /// <para>通过本次调用打开任务的通道发送单个文件：文件检查、开始、数据与完成。</para>
@@ -109,12 +97,30 @@ internal static class HdcTransferEngine
     /// <param name="compress">Compress outgoing chunks. <para>压缩出站数据块。</para></param>
     /// <param name="progress">Optional per-chunk progress callback. <para>可选的逐块进度回调。</para></param>
     /// <param name="ct">Cancels between bounded packets. <para>在有界数据包之间取消。</para></param>
+    /// <param name="mode">Encoded file mode or null. <para>编码后的文件模式，或为空。</para></param>
     internal static void SendStream(IHdcTaskChannel channel, Stream source, string remotePath, long fileSize,
-        bool holdTimestamp, bool compress, Action<long, long>? progress, CancellationToken ct)
+        bool holdTimestamp, bool compress, Action<long, long>? progress, CancellationToken ct, byte[]? mode = null)
     {
         var config = CreateSendConfig(source, remotePath, fileSize, holdTimestamp, compress);
+        if (mode is not null)
+        {
+            SendMode(channel, HdcCommand.FileMode, mode, ct);
+        }
+
         channel.SendCommand(HdcCommand.FileCheck, HdcTransferCodec.EncodeConfig(config));
         SendStreamBody(channel, source, fileSize, compress, progress, ct);
+    }
+
+    private static void SendMode(IHdcTaskChannel channel, HdcCommand command, byte[] payload, CancellationToken ct)
+    {
+        ct.ThrowIfCancellationRequested();
+        channel.SendCommand(command, payload);
+        if (Expect(channel, HdcCommand.FileMode, ct).Payload is { Length: > 0 })
+        {
+            throw new InvalidDataException("Invalid HDC file mode acknowledgement.");
+        }
+
+        ct.ThrowIfCancellationRequested();
     }
 
     /// <summary>
@@ -147,13 +153,14 @@ internal static class HdcTransferEngine
     /// <param name="maximumFiles">Maximum number of files in one task; at least 1.
     /// <para>单个任务的最大文件数；至少为 1。</para></param>
     /// <param name="ct">Cancels the walk between entries. <para>在条目之间取消遍历。</para></param>
+    /// <param name="directories">Optional directory list for mode sync. <para>用于模式同步的可选目录列表。</para></param>
     /// <returns>The root and its files in walk order. <para>根目录及其按遍历顺序排列的文件。</para></returns>
     /// <exception cref="DirectoryNotFoundException"><paramref name="localPath"/> is not an existing directory.
     /// <para><paramref name="localPath"/> 不是现有目录。</para></exception>
     /// <exception cref="IOException">A link was encountered, a budget was exceeded or the tree is empty.
     /// <para>遇到链接、预算超限或树为空。</para></exception>
     internal static (DirectoryInfo Root, List<FileInfo> Files) CollectDirectoryFiles(string localPath,
-        long maximumBytes, int maximumFiles, CancellationToken ct)
+        long maximumBytes, int maximumFiles, CancellationToken ct, List<DirectoryInfo>? directories = null)
     {
         var root = new DirectoryInfo(localPath);
         if (!root.Exists) throw new DirectoryNotFoundException(localPath);
@@ -167,6 +174,7 @@ internal static class HdcTransferEngine
             ct.ThrowIfCancellationRequested();
             if ((directory.Attributes & FileAttributes.ReparsePoint) != 0)
                 throw new IOException("HDC directory send does not follow links.");
+            directories?.Add(directory);
             foreach (var item in directory.EnumerateFileSystemInfos())
             {
                 ct.ThrowIfCancellationRequested();
@@ -206,8 +214,11 @@ internal static class HdcTransferEngine
     /// <param name="compress">Compress outgoing chunks. <para>压缩出站数据块。</para></param>
     /// <param name="progress">Optional per-chunk progress callback. <para>可选的逐块进度回调。</para></param>
     /// <param name="ct">Cancels between files and between packets. <para>在文件之间与数据包之间取消。</para></param>
+    /// <param name="mode">Optional file mode provider. <para>可选文件模式提供程序。</para></param>
+    /// <param name="directories">Directory entries in walk order. <para>按遍历顺序排列的目录条目。</para></param>
     internal static void SendDirectory(IHdcTaskChannel channel, DirectoryInfo root, List<FileInfo> files,
-        string remotePath, bool holdTimestamp, bool compress, Action<long, long>? progress, CancellationToken ct)
+        string remotePath, bool holdTimestamp, bool compress, Action<long, long>? progress, CancellationToken ct,
+        Func<FileSystemInfo?, HdcFileMode>? mode = null, List<DirectoryInfo>? directories = null)
     {
         foreach (var file in files.OrderBy(f => f.FullName, StringComparer.Ordinal))
         {
@@ -216,6 +227,24 @@ internal static class HdcTransferEngine
             if (input.Length != file.Length) throw new IOException("HDC source file changed during directory preparation.");
             var config = CreateSendConfig(input, remotePath, input.Length, holdTimestamp, compress);
             config.OptionalName = root.Name + "/" + Path.GetRelativePath(root.FullName, file.FullName).Replace('\\', '/');
+            if (mode is not null)
+            {
+                SendMode(channel, HdcCommand.FileMode, HdcTransferCodec.EncodeMode(mode(file)), ct);
+                if (directories is not null)
+                {
+                    for (var i = directories.Count - 1; i >= 0; i--)
+                    {
+                        ct.ThrowIfCancellationRequested();
+                        var directory = directories[i];
+                        var name = directory == root ? root.Name
+                            : root.Name + "/" + Path.GetRelativePath(root.FullName, directory.FullName).Replace('\\', '/');
+                        SendMode(channel, HdcCommand.DirMode, HdcTransferCodec.EncodeMode(mode(directory), name), ct);
+                    }
+
+                    directories = null;
+                }
+            }
+
             channel.SendCommand(HdcCommand.FileCheck, HdcTransferCodec.EncodeConfig(config));
             SendFileData(channel, input, input.Length, compress, progress, ct);
             if (Expect(channel, HdcCommand.FileFinish, ct).Payload is not [1])

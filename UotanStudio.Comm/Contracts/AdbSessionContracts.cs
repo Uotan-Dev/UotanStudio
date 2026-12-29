@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using System.Runtime.CompilerServices;
 using AdbSyncCompression = UotanStudio.Comm.Protocols.Adb.AdbSyncCompression;
 using ShellResult = UotanStudio.Comm.Protocols.Adb.ShellResult;
 using SyncEntry = UotanStudio.Comm.Protocols.Adb.SyncEntry;
@@ -101,8 +102,8 @@ public interface IAdbDeviceSession : IDisposable
     /// <param name="command">The command line for the device shell. <para>设备 shell 的命令行。</para></param>
     /// <param name="timeoutMs">Per-read wait in milliseconds before the command is considered
     /// stuck. <para>单次读取的等待毫秒数，超时即判定命令卡住。</para></param>
-    /// <returns>The captured stdout, stderr and exit code; the exit code is <c>0</c> when the
-    /// stream closed without an exit frame. <para>捕获的 stdout、stderr 与退出码；流关闭而未见退出帧时退出码为 <c>0</c>。</para></returns>
+    /// <returns>Captured stdout, stderr and status; 255 if shell v2 closes without a status, or 0 for legacy shell.
+    /// <para>捕获的 stdout、stderr 与退出状态；shell v2 关闭时未收到退出状态则为 255，旧版 shell 为 0。</para></returns>
     /// <exception cref="TimeoutException">A read timed out while the stream was still open.
     /// <para>流仍打开时读取超时。</para></exception>
     ShellResult ExecuteCommand(string command, int timeoutMs = 30000);
@@ -112,8 +113,8 @@ public interface IAdbDeviceSession : IDisposable
     /// <param name="command">The command line for the device shell. <para>设备 shell 的命令行。</para></param>
     /// <param name="cancellationToken">Cancels every stream read; pass a token armed with
     /// <c>CancelAfter</c> to bound the wait. <para>取消每次流读取；用 <c>CancelAfter</c> 装配令牌即可限制等待时长。</para></param>
-    /// <returns>The captured stdout, stderr and exit code; the exit code is <c>0</c> when the
-    /// stream closed without an exit frame. <para>捕获的 stdout、stderr 与退出码；流关闭而未见退出帧时退出码为 <c>0</c>。</para></returns>
+    /// <returns>Captured stdout, stderr and status; 255 if shell v2 closes without a status, or 0 for legacy shell.
+    /// <para>捕获的 stdout、stderr 与退出状态；shell v2 关闭时未收到退出状态则为 255，旧版 shell 为 0。</para></returns>
     /// <exception cref="TimeoutException">A read timed out after 30 seconds while the stream was still
     /// open. <para>流仍打开时某次读取超过 30 秒。</para></exception>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was
@@ -198,8 +199,8 @@ public interface IAdbShellClient
     /// stuck. <para>单次读取的等待毫秒数，超时即判定命令卡住。</para></param>
     /// <param name="cancellationToken">Cancels the command between and during reads.
     /// <para>在读取之间与读取期间取消命令。</para></param>
-    /// <returns>The captured stdout, stderr and exit code; the exit code is <c>0</c> when the
-    /// stream closed without an exit frame. <para>捕获的 stdout、stderr 与退出码；流关闭而未见退出帧时退出码为 <c>0</c>。</para></returns>
+    /// <returns>Captured stdout, stderr and status; 255 if shell v2 closes without a status, or 0 for legacy shell.
+    /// <para>捕获的 stdout、stderr 与退出状态；shell v2 关闭时未收到退出状态则为 255，旧版 shell 为 0。</para></returns>
     /// <exception cref="TimeoutException">A read timed out while the stream was still open.
     /// <para>流仍打开时读取超时。</para></exception>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was signalled.
@@ -214,8 +215,8 @@ public interface IAdbShellClient
     /// to discard. <para>每个 stderr 帧负载的回调；<see langword="null"/> 表示丢弃。</para></param>
     /// <param name="cancellationToken">Cancels the read that is in progress; the loop stops as soon as the
     /// wait observes the cancellation. <para>取消进行中的读取；等待一旦观察到取消即停止循环。</para></param>
-    /// <returns>The exit code; <c>0</c> when the stream closed or cancellation took effect before
-    /// an exit frame arrived. <para>退出码；流关闭或退出帧到达前被取消时为 <c>0</c>。</para></returns>
+    /// <returns>The exit status, 255 if shell v2 closes or reading is cancelled without a status, or 0 for legacy shell.
+    /// <para>退出状态；shell v2 关闭或读取取消时未收到退出状态则为 255，旧版 shell 为 0。</para></returns>
     /// <exception cref="InvalidDataException">The stream ended with a truncated shell v2 frame.
     /// <para>流在 shell v2 帧未完整时结束。</para></exception>
     ValueTask<int> ExecuteStreamingAsync(Action<byte[]>? onStdout, Action<byte[]>? onStderr,
@@ -299,8 +300,8 @@ public interface IAdbSyncClient : IAsyncDisposable
     /// <param name="remotePath">Destination path on the device. <para>设备上的目标路径。</para></param>
     /// <param name="mode">Unix permission bits encoded in the sync request as octal; the default
     /// <c>0x81A4</c> is regular-file <c>0644</c>. <para>以八进制编码进 sync 请求的 Unix 权限位；默认 <c>0x81A4</c> 即普通文件 <c>0644</c>。</para></param>
-    /// <param name="mtime">Device-side modification timestamp in seconds; <c>0</c> means the
-    /// current UTC time at transfer. <para>设备侧修改时间（秒）；<c>0</c> 表示传输时的当前 UTC 时间。</para></param>
+    /// <param name="mtime">Unix seconds; null preserves the source file time and zero means the Unix epoch.
+    /// <para>Unix 秒；为空时保留源文件修改时间，零表示 Unix 纪元。</para></param>
     /// <param name="cancellationToken">Checked before each client chunk is read and sent; cancellation
     /// stops the push between packets. <para>在读取并发送每个客户端数据块前检查；取消会在数据包之间停止推送。</para></param>
     /// <param name="compression">Sync v2 data-stream codec; <see cref="AdbSyncCompression.Auto"/> picks the
@@ -318,9 +319,20 @@ public interface IAdbSyncClient : IAsyncDisposable
     /// unexpected id. <para>设备拒绝传输或返回了非预期标识。</para></exception>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was signalled.
     /// <para><paramref name="cancellationToken"/> 已触发。</para></exception>
-    ValueTask PushAsync(string localPath, string remotePath, uint mode = 0x81A4, uint mtime = 0,
+    /// <exception cref="OverflowException">The source timestamp does not fit unsigned 32-bit Unix seconds.
+    /// <para>源文件时间戳超出无符号 32 位 Unix 秒的范围。</para></exception>
+    ValueTask PushAsync(string localPath, string remotePath, uint mode = 0x81A4, uint? mtime = null,
         CancellationToken cancellationToken = default, AdbSyncCompression compression = AdbSyncCompression.Auto,
         bool dryRun = false);
+
+    /// <summary>Compatibility overload for compiled callers; zero requests the current time.
+    /// <para>供已编译调用方使用的兼容重载；零表示当前时间。</para></summary>
+    [OverloadResolutionPriority(-1)]
+    ValueTask PushAsync(string localPath, string remotePath, uint mode, uint mtime,
+        CancellationToken cancellationToken, AdbSyncCompression compression, bool dryRun)
+        => PushAsync(localPath, remotePath, mode,
+            mtime == 0 ? checked((uint)DateTimeOffset.UtcNow.ToUnixTimeSeconds()) : (uint?)mtime,
+            cancellationToken, compression, dryRun);
 
     /// <summary>Pushes a stream to the device. <para>异步推送流到设备。</para></summary>
     /// <param name="source">Read to end-of-stream in client chunk sizes; ownership stays
@@ -328,8 +340,8 @@ public interface IAdbSyncClient : IAsyncDisposable
     /// <param name="remotePath">Destination path on the device. <para>设备上的目标路径。</para></param>
     /// <param name="mode">Unix permission bits encoded in the sync request as octal; the default
     /// <c>0x81A4</c> is regular-file <c>0644</c>. <para>以八进制编码进 sync 请求的 Unix 权限位；默认 <c>0x81A4</c> 即普通文件 <c>0644</c>。</para></param>
-    /// <param name="mtime">Device-side modification timestamp in seconds; <c>0</c> means the
-    /// current UTC time at transfer. <para>设备侧修改时间（秒）；<c>0</c> 表示传输时的当前 UTC 时间。</para></param>
+    /// <param name="mtime">Unix seconds; null uses the current time and zero means the Unix epoch.
+    /// <para>Unix 秒；为空时取当前时间，零表示 Unix 纪元。</para></param>
     /// <param name="cancellationToken">Checked before each client chunk is read and sent; cancellation
     /// stops the push between packets. <para>在读取并发送每个客户端数据块前检查；取消会在数据包之间停止推送。</para></param>
     /// <param name="compression">Sync v2 data-stream codec; <see cref="AdbSyncCompression.Auto"/> picks the
@@ -345,13 +357,23 @@ public interface IAdbSyncClient : IAsyncDisposable
     /// unexpected id. <para>设备拒绝传输或返回了非预期标识。</para></exception>
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was signalled.
     /// <para><paramref name="cancellationToken"/> 已触发。</para></exception>
-    ValueTask PushStreamAsync(Stream source, string remotePath, uint mode = 0x81A4, uint mtime = 0,
+    ValueTask PushStreamAsync(Stream source, string remotePath, uint mode = 0x81A4, uint? mtime = null,
         CancellationToken cancellationToken = default, AdbSyncCompression compression = AdbSyncCompression.Auto,
         bool dryRun = false);
 
+    /// <summary>Compatibility overload for compiled callers; zero requests the current time.
+    /// <para>供已编译调用方使用的兼容重载；零表示当前时间。</para></summary>
+    [OverloadResolutionPriority(-1)]
+    ValueTask PushStreamAsync(Stream source, string remotePath, uint mode, uint mtime,
+        CancellationToken cancellationToken, AdbSyncCompression compression, bool dryRun)
+        => PushStreamAsync(source, remotePath, mode,
+            mtime == 0 ? null : (uint?)mtime,
+            cancellationToken, compression, dryRun);
+
     /// <summary>Pulls a remote file to a local path. <para>异步拉取远程文件到本地路径。</para></summary>
     /// <param name="remotePath">Device-side source file. <para>设备侧源文件。</para></param>
-    /// <param name="localPath">Local destination; created or truncated. <para>本地目标；不存在则创建，存在则截断。</para></param>
+    /// <param name="localPath">Local destination; created or replaced only after the transfer succeeds.
+    /// <para>本地目标；仅在传输成功后创建或替换。</para></param>
     /// <param name="cancellationToken">Checked before each device chunk is written; cancellation stops
     /// the pull between packets. <para>在写入每个设备数据块前检查；取消会在数据包之间停止拉取。</para></param>
     /// <param name="compression">Sync v2 data-stream codec; <see cref="AdbSyncCompression.Auto"/> picks the

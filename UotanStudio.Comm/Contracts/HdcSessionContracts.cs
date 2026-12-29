@@ -1,4 +1,5 @@
 using HdcDeviceServices = UotanStudio.Comm.Protocols.Hdc.HdcDeviceServices;
+using HdcFileMode = UotanStudio.Comm.Protocols.Hdc.HdcFileMode;
 using ShellResult = UotanStudio.Comm.Protocols.Hdc.ShellResult;
 
 namespace UotanStudio.Comm.Contracts;
@@ -149,6 +150,26 @@ public interface IHdcShellClient
 /// <summary>HDC sync (file transfer) client for one session route. <para>面向单个会话路由的 HDC sync（文件传输）客户端。</para></summary>
 public interface IHdcSyncClient : IDisposable
 {
+    /// <summary>Gets or sets the Unix metadata provider for <c>file send -m</c>.
+    /// <para>获取或设置 <c>file send -m</c> 的 Unix 元数据提供程序。</para></summary>
+    /// <value>Called for each file and directory, or with <see langword="null"/> for an unnamed stream.
+    /// A null provider (default) disables mode sync. The daemon decides whether metadata can be applied.
+    /// <para>逐文件和目录调用；匿名流的参数为 <see langword="null"/>。默认不设置提供程序，不同步模式。
+    /// 元数据是否能应用取决于设备端。</para></value>
+    /// <exception cref="NotSupportedException">The implementation does not support mode sync.
+    /// <para>当前实现不支持模式同步。</para></exception>
+    Func<FileSystemInfo?, HdcFileMode>? SendMode
+    {
+        get => null;
+        set
+        {
+            if (value is not null)
+            {
+                throw new NotSupportedException("This HDC client does not support file mode synchronization.");
+            }
+        }
+    }
+
     /// <summary>Sends a local file to the device. <para>发送本地文件到设备。</para></summary>
     /// <param name="localPath">
     /// Local file path; a directory is expanded into a bounded directory send.

@@ -6,12 +6,6 @@ using UotanStudio.Comm.Diagnostics;
 
 namespace UotanStudio.Comm.Protocols.Adb;
 
-/// <summary>
-/// Represents a parsed shell v2 protocol frame.
-/// <para>解析后的 shell v2 协议帧。</para>
-/// </summary>
-/// <param name="kind">The frame kind.<para>帧类型。</para></param>
-/// <param name="payload">The frame payload.<para>帧负载。</para></param>
 internal readonly struct ShellFrame(ShellFrameKind kind, byte[] payload)
 {
     /// <summary>
@@ -58,35 +52,18 @@ public readonly struct ShellResult(byte[] stdout, byte[] stderr, int exitCode)
     /// Gets the exit code.
     /// <para>获取退出码。</para>
     /// </summary>
-    /// <value>The value of the shell exit frame, or 0 when the stream closed without one.
-    /// <para>shell 退出帧的值；流关闭而未见退出帧时为 0。</para></value>
+    /// <value>The exit status, 255 if shell v2 closes without a status, or 0 for legacy shell.
+    /// <para>退出状态；shell v2 关闭时未收到退出状态则为 255，旧版 shell 为 0。</para></value>
     public int ExitCode { get; } = exitCode;
 }
 
-/// <summary>
-/// Client for the ADB shell protocol: executes commands on the device and exposes stdout / stderr /
-/// exit code. Prefers shell v2 when the peer advertises <c>shell_v2</c>, and falls back to the
-/// <c>shell:</c> service when its banner has no features.
-/// <para>ADB shell 协议客户端：在设备上执行命令并暴露 stdout / stderr / 退出码。对端宣告
-/// <c>shell_v2</c> 时优先使用 shell v2；特性横幅为空时回退到 <c>shell:</c> 服务。</para>
-/// </summary>
-/// <param name="connection">The ADB connection.<para>ADB 连接。</para></param>
-/// <param name="command">The command to execute.<para>要执行的命令。</para></param>
-/// <param name="term">Terminal type, or null for default.<para>终端类型，null 表示默认。</para></param>
-/// <param name="pty">Whether to use a pseudo-terminal.<para>是否使用伪终端。</para></param>
 internal sealed class AdbShellClient(AdbConnection connection, string command, string? term = null, bool pty = false) : IAdbShellClient
 {
     private const int FrameHeaderSize = 5;
     private const int MaxFramePayloadSize = 16 * 1024 * 1024;
 
-    /// <summary>Close-stdin frame (<c>kIdCloseStdin</c>, empty payload) sent once the shell v2 service is open.
-    /// <para>shell v2 服务打开后立即发送的关闭 stdin 帧（<c>kIdCloseStdin</c>，空负载）。</para></summary>
     private static readonly byte[] CloseStdinFrame = [(byte)ShellFrameKind.CloseStdin, 0, 0, 0, 0];
 
-    /// <summary>
-    /// Incremental shell-v2 frame parser used across ADB WRTE chunk boundaries.
-    /// <para>跨 ADB WRTE 块边界增量解析 shell v2 帧。</para>
-    /// </summary>
     internal sealed class FrameParser
     {
         private byte[] _buffer = [];
@@ -172,6 +149,8 @@ internal sealed class AdbShellClient(AdbConnection connection, string command, s
     private readonly string? _term = term;
     private readonly bool _pty = pty;
     private readonly bool _useLegacyShell = !PeerSupportsShellV2(connection);
+
+    private int MissingExitCode => _useLegacyShell ? 0 : 255;
 
     /// <summary>
     /// Checks whether the peer supports shell v2: server-mediated sessions keep the v2 path, direct
@@ -295,11 +274,12 @@ internal sealed class AdbShellClient(AdbConnection connection, string command, s
 
         var stdoutBytes = stdout.ToArray();
         var stderrBytes = stderr.ToArray();
+        var status = exitCode ?? MissingExitCode;
         CommTrace.State("adb-shell",
-            $"shell done: exit={exitCode ?? 0}, stdout={stdoutBytes.Length} B, stderr={stderrBytes.Length} B, {stopwatch.ElapsedMilliseconds} ms.");
+            $"shell done: exit={status}, stdout={stdoutBytes.Length} B, stderr={stderrBytes.Length} B, {stopwatch.ElapsedMilliseconds} ms.");
         CommTrace.Payload("adb-shell", "stdout", stdoutBytes);
         CommTrace.Payload("adb-shell", "stderr", stderrBytes);
-        return new ShellResult(stdoutBytes, stderrBytes, exitCode ?? 0);
+        return new ShellResult(stdoutBytes, stderrBytes, status);
     }
 
     /// <summary>Sends the close-stdin frame as a best-effort hint: a fast peer may close the stream before the
@@ -342,8 +322,8 @@ internal sealed class AdbShellClient(AdbConnection connection, string command, s
     /// <param name="onStderr">Callback for stderr chunks.<para>stderr 块回调。</para></param>
     /// <param name="cancellationToken">Cancels the read that is in progress; the loop stops as soon as the
     /// wait observes the cancellation. <para>取消进行中的读取；等待一旦观察到取消即停止循环。</para></param>
-    /// <returns>The exit code; <c>0</c> when the stream closed or cancellation took effect before
-    /// an exit frame arrived. <para>退出码；流关闭或退出帧到达前被取消时为 <c>0</c>。</para></returns>
+    /// <returns>The exit status, 255 if shell v2 closes or reading is cancelled without a status, or 0 for legacy shell.
+    /// <para>退出状态；shell v2 关闭或读取取消时未收到退出状态则为 255，旧版 shell 为 0。</para></returns>
     /// <exception cref="InvalidDataException">A shell v2 stream ended with a truncated frame.
     /// <para>shell v2 流在帧未完整时结束。</para></exception>
     public async ValueTask<int> ExecuteStreamingAsync(Action<byte[]>? onStdout, Action<byte[]>? onStderr,
@@ -412,7 +392,7 @@ internal sealed class AdbShellClient(AdbConnection connection, string command, s
             parser.Complete();
         }
 
-        return exitCode ?? 0;
+        return exitCode ?? MissingExitCode;
     }
 
     /// <summary>

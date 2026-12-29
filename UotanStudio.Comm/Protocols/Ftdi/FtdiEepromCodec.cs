@@ -56,46 +56,30 @@ public static class FtdiEepromCodec
     /// <summary>Offset of the first IO pin group byte. <para>首个 IO 引脚组字节的偏移。</para></summary>
     public const int PinGroupBaseOffset = 0x0C;
 
-    /// <summary>The attributes bit claiming the device is self powered. <para>声明设备自供电的属性位。</para></summary>
     private const byte SelfPoweredBit = 0x40;
 
-    /// <summary>The attributes bit enabling remote wakeup. <para>启用远程唤醒的属性位。</para></summary>
     private const byte RemoteWakeupBit = 0x20;
 
-    /// <summary>The attributes bit that is always set. <para>始终置位的属性位。</para></summary>
     private const byte AlwaysSetAttributeBit = 0x80;
 
-    /// <summary>The chip-configuration bit presenting the serial number string. <para>提供序列号字符串的芯片配置位。</para></summary>
     private const byte UseSerialNumberBit = 0x08;
 
-    /// <summary>The chip-configuration bit selecting the explicit USB version. <para>选择显式 USB 版本的芯片配置位。</para></summary>
     private const byte UseExplicitUsbVersionBit = 0x10;
 
-    /// <summary>The chip-configuration bit pulling IO pins low during suspend. <para>挂起期间拉低 IO 引脚的芯片配置位。</para></summary>
     private const byte SuspendPullDownsBit = 0x04;
 
-    /// <summary>The chip-configuration bit enabling isochronous IN transfers. <para>启用等时输入传输的芯片配置位。</para></summary>
     private const byte IsochronousInBit = 0x01;
 
-    /// <summary>The chip-configuration bit enabling isochronous OUT transfers. <para>启用等时输出传输的芯片配置位。</para></summary>
     private const byte IsochronousOutBit = 0x02;
 
-    /// <summary>The channel byte bit selecting the virtual COM port driver. <para>选择虚拟串口驱动的通道字节位。</para></summary>
-    private const byte VirtualComPortBit = 0x08;
+    private const byte SuspendOnDbus7Bit = 0x80;
 
-    /// <summary>The channel-mode mask inside one channel nibble. <para>通道半字节中的模式掩码。</para></summary>
-    private const byte ChannelModeMask = 0x07;
-
-    /// <summary>The RS485 enable bit of the quad family. <para>四通道系列的 RS485 启用位。</para></summary>
     private const byte Rs485EnableBit = 0x10;
 
-    /// <summary>The Schmitt trigger bit inside one IO pin nibble. <para>单个 IO 引脚半字节中的施密特触发位。</para></summary>
     private const byte SchmittTriggerBit = 0x08;
 
-    /// <summary>The slow slew bit inside one IO pin nibble. <para>单个 IO 引脚半字节中的慢压摆率位。</para></summary>
     private const byte SlowSlewBit = 0x04;
 
-    /// <summary>The smallest area that holds every field this codec reads. <para>容纳本编解码器所读全部字段的最小区域。</para></summary>
     private const int MinimumDecodableBytes = 0x14;
     /// <summary>
     /// Decodes the field view of a configuration area. Bytes past the area length are ignored, and a
@@ -136,7 +120,7 @@ public static class FtdiEepromCodec
             SuspendPullDowns = (chipConfig & SuspendPullDownsBit) != 0,
             IsochronousIn = (chipConfig & IsochronousInBit) != 0,
             IsochronousOut = (chipConfig & IsochronousOutBit) != 0,
-            SuspendOnDbus7 = info.Family is FtdiChipFamily.Ft2232H && (area[0x01] & 0x80) != 0,
+            SuspendOnDbus7 = info.Family is FtdiChipFamily.Ft2232H && (area[0x01] & SuspendOnDbus7Bit) != 0,
             Manufacturer = ReadString(area, area[ManufacturerOffsetField], area[ManufacturerLengthField]),
             Product = ReadString(area, area[ProductOffsetField], area[ProductLengthField]),
             SerialNumber = ReadString(area, area[SerialOffsetField], area[SerialLengthField]),
@@ -159,11 +143,24 @@ public static class FtdiEepromCodec
     /// <para>编码后的区域，大小与 <paramref name="original"/> 相同。</para></returns>
     /// <exception cref="ArgumentException">A string is too long for the area.
     /// <para>字符串超出区域可容纳的长度。</para></exception>
+    /// <exception cref="FtdiException">The family does not support the requested FT1284 or DBUS7 option.
+    /// <para>所选芯片系列不支持请求的 FT1284 模式或 DBUS7 挂起选项。</para></exception>
     public static byte[] Encode(ReadOnlySpan<byte> original, FtdiEepromConfiguration configuration,
         FtdiChipInfo info)
     {
         ArgumentNullException.ThrowIfNull(configuration);
         ArgumentNullException.ThrowIfNull(info);
+        if (configuration.SuspendOnDbus7 && info.Family is not FtdiChipFamily.Ft2232H)
+        {
+            throw new FtdiException("Ftdi.Eeprom.UnsupportedSuspend", "Suspend on DBUS7 requires an FT2232H.");
+        }
+
+        if (info.Family is not FtdiChipFamily.Ft232H &&
+            configuration.Channels.Any(channel => channel.Mode is FtdiChannelMode.Ft1284))
+        {
+            throw new FtdiException("Ftdi.Eeprom.UnsupportedMode", "FT1284 mode requires an FT232H.");
+        }
+
         var buffer = original.ToArray();
         if (buffer.Length < MinimumDecodableBytes)
         {
@@ -281,6 +278,9 @@ public static class FtdiEepromCodec
         buffer[BcdUsbHighOffset] = (byte)(configuration.BcdUsb >> 8);
     }
 
+    private static (int ModeMask, int VcpBit) ChannelLayout(FtdiChipFamily family)
+        => family is FtdiChipFamily.Ft232H ? (0x0F, 0x10) : (0x07, 0x08);
+
     private static IReadOnlyList<FtdiChannelConfig> DecodeChannels(ReadOnlySpan<byte> area, FtdiChipInfo info)
     {
         if (info.ChannelCount == 0)
@@ -288,15 +288,16 @@ public static class FtdiEepromCodec
             return [];
         }
 
+        var (modeMask, vcpBit) = ChannelLayout(info.Family);
         var channels = new FtdiChannelConfig[info.ChannelCount];
         for (var index = 0; index < channels.Length; index++)
         {
             var shift = index >= 2 ? 4 : 0;
-            var nibble = (area[index % 2] >> shift) & 0x0F;
+            var value = area[index % 2] >> shift;
             channels[index] = new FtdiChannelConfig
             {
-                Mode = DecodeChannelMode((byte)(nibble & ChannelModeMask), info.Family),
-                Driver = (nibble & VirtualComPortBit) != 0
+                Mode = DecodeChannelMode((byte)(value & modeMask), info.Family),
+                Driver = (value & vcpBit) != 0
                     ? FtdiChannelDriver.VirtualComPort
                     : FtdiChannelDriver.D2xx,
                 Rs485Enabled = info.Family is FtdiChipFamily.Ft4232H && (area[0x0B] & (Rs485EnableBit << index)) != 0
@@ -351,20 +352,28 @@ public static class FtdiEepromCodec
     private static void EncodeChannels(Span<byte> buffer, FtdiEepromConfiguration configuration,
         FtdiChipInfo info)
     {
+        if (info.Family is FtdiChipFamily.Ft2232H)
+        {
+            buffer[0x01] = configuration.SuspendOnDbus7
+                ? (byte)(buffer[0x01] | SuspendOnDbus7Bit)
+                : (byte)(buffer[0x01] & ~SuspendOnDbus7Bit);
+        }
+
+        var (modeMask, vcpBit) = ChannelLayout(info.Family);
         var count = Math.Min(configuration.Channels.Count, info.ChannelCount);
         for (var index = 0; index < count; index++)
         {
             var channel = configuration.Channels[index];
             var shift = index >= 2 ? 4 : 0;
-            var nibble = (byte)EncodeChannelMode(channel.Mode);
+            var value = (int)EncodeChannelMode(channel.Mode);
             if (channel.Driver is FtdiChannelDriver.VirtualComPort)
             {
-                nibble |= VirtualComPortBit;
+                value |= vcpBit;
             }
 
             var byteIndex = index % 2;
-            var mask = (byte)(0x0F << shift);
-            buffer[byteIndex] = (byte)((buffer[byteIndex] & ~mask) | (nibble << shift));
+            var mask = (modeMask | vcpBit) << shift;
+            buffer[byteIndex] = (byte)((buffer[byteIndex] & ~mask) | (value << shift));
             if (info.Family is not FtdiChipFamily.Ft4232H || buffer.Length <= 0x0B)
             {
                 continue;

@@ -132,24 +132,46 @@ public sealed partial class FastbootSession
         return response.RequestsFastbootReboot;
     }
 
-    /// <summary>
-    /// Wipes user data by erasing the userdata, cache, and metadata partitions. Only <c>erase:</c> is
-    /// sent; the <c>format:</c> command is not part of the wire protocol and is never used.
-    /// <para>通过擦除 userdata、cache 和 metadata 分区来清除用户数据。只发送 <c>erase:</c>，
-    /// 绝不在线协议中发送不属于该协议的 <c>format:</c> 命令。</para>
-    /// Every erase response is checked: this is the destructive factory-wipe equivalent, so a failed
-    /// partition surfaces as an exception instead of a silent partial wipe.
-    /// <para>每个擦除响应都会被检查：这是破坏性的恢复出厂等价操作，失败的分区会以异常呈现而非静默的部分清除。</para>
-    /// </summary>
-    /// <exception cref="FastbootException">A partition could not be erased.
-    /// <para>某分区无法擦除。</para></exception>
+    /// <summary>Erases userdata and the available cache and metadata partitions. This is erase-only: it does not create or flash filesystems.
+    /// <para>擦除 userdata 及存在的 cache 和 metadata 分区。此操作仅擦除，不会创建或刷入文件系统。</para></summary>
+    /// <exception cref="FastbootException">Userdata is unavailable, a probe fails unexpectedly or an erase fails. Prior erases cannot be rolled back.
+    /// <para>userdata 不可用、探测异常或擦除失败。已执行的擦除无法回滚。</para></exception>
     public void WipeUserData()
     {
         using var exchange = EnterExchange();
-        foreach (var partition in new[] { "userdata", "cache", "metadata" })
+        foreach (var (partition, _) in GetWipeTargets(CancellationToken.None))
         {
             ExecuteCommand(FastbootConstants.CommandErase + partition).ThrowIfFailed();
         }
+    }
+
+    private List<(string Partition, string Type)> GetWipeTargets(CancellationToken cancellationToken)
+    {
+        List<(string, string)> targets = [];
+        foreach (var partition in new[] { "userdata", "cache", "metadata" })
+        {
+            var reply = ExecuteCommand(FastbootConstants.CommandGetVar + FastbootConstants.VarPartitionTypePrefix + partition, cancellationToken);
+            var type = reply.Info.Trim();
+            var absent = reply.IsSuccess ? type.Length == 0
+                : reply.State == FastbootResponseState.Fail && reply.ReceivedTerminalFrame &&
+                  (type.Equals("Invalid partition", StringComparison.OrdinalIgnoreCase) ||
+                   type.Equals("Partition not found", StringComparison.OrdinalIgnoreCase) ||
+                   type.Equals("No such partition", StringComparison.OrdinalIgnoreCase));
+            if (absent && partition != "userdata")
+            {
+                continue;
+            }
+
+            reply.ThrowIfFailed();
+            if (type.Length == 0)
+            {
+                throw new FastbootException(FastbootResponseState.Fail, $"Missing partition type for {partition}.");
+            }
+
+            targets.Add((partition, type));
+        }
+
+        return targets;
     }
 
 }

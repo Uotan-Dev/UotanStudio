@@ -87,12 +87,11 @@ public sealed partial class FastbootSession
     /// Resolves the target partition name against A/B slots: a name that already carries an explicit
     /// slot suffix (e.g. <c>system_ext_a</c>) is flashed verbatim, so the compound base name is never
     /// re-split or re-suffixed; other slot-capable partitions get the current active slot appended.
-    /// For a colon-qualified name only the first token receives the suffix (<c>vendor_boot_a:default</c>),
-    /// matching AOSP's partition-name rule. Non-slot partitions are returned unchanged; a slot-capable
+    /// For a colon-qualified name only the first token receives the suffix (<c>vendor_boot_a:default</c>). Non-slot partitions are returned unchanged; a slot-capable
     /// partition whose current slot cannot be determined throws instead of silently losing its slot.
     /// <para>按 A/B 槽位解析目标分区名：已带显式槽位后缀的名（如 <c>system_ext_a</c>）按原样刷写，
     /// 绝不拆分或追加第二个后缀；其余支持槽位的分区追加当前活跃槽位；非槽位分区原样返回。</para>
-    /// <para>带冒号限定名称只给首个词元追加后缀（<c>vendor_boot_a:default</c>），与 AOSP 分区名规则一致。
+    /// <para>带冒号限定名称只给首个词元追加后缀（<c>vendor_boot_a:default</c>）。
     /// 支持槽位但无法确定当前槽位的分区会抛出异常，而不是静默丢失槽位。</para>
     /// </summary>
     private string ResolvePartitionWithSlot(string partition)
@@ -146,8 +145,8 @@ public sealed partial class FastbootSession
 
     /// <summary>
     /// Gets the size of the specified partition in bytes, parsed as hexadecimal with or without a
-    /// <c>0x</c> prefix like AOSP's partition-size helper.
-    /// <para>以字节获取指定分区大小：像 AOSP 的分区大小辅助函数一样按十六进制解析（可带或不带 <c>0x</c> 前缀）。</para>
+    /// <c>0x</c> prefix.
+    /// <para>以字节获取指定分区大小：按十六进制解析（可带或不带 <c>0x</c> 前缀）。</para>
     /// Returns 0 when the device does not report the partition size or reports a malformed value; device
     /// replies are untrusted, so a non-numeric answer never surfaces as a parsing exception from a fetch
     /// or flash path.
@@ -162,31 +161,22 @@ public sealed partial class FastbootSession
         return ParseDeviceSize(GetVariable(FastbootConstants.VarPartitionSizePrefix + partition));
     }
 
-    /// <summary>
-    /// Parses a byte count reported by the device as hexadecimal, with or without a <c>0x</c> prefix,
-    /// matching the AOSP partition-size helper that treats a bare value as implicit hexadecimal.
-    /// <para>将设备上报的字节数按十六进制解析（可带或不带 <c>0x</c> 前缀），与 AOSP 分区大小辅助函数
-    /// 把裸值视为隐式十六进制的规则一致。</para>
-    /// </summary>
+    /// <summary>Parses the reported byte count as hexadecimal with or without a <c>0x</c> prefix.
+    /// <para>按十六进制解析上报的字节数，允许省略 <c>0x</c> 前缀。</para></summary>
     /// <param name="value">Raw getvar payload; device replies are untrusted. <para>原始 getvar 负载；设备应答不可信。</para></param>
     /// <returns>The parsed byte count, or 0 when the value is empty, whitespace or not a number.
     /// <para>解析出的字节数；值为空、全空白或非数字时为 0。</para></returns>
-    internal static long ParseDeviceSize(string value)
+    internal static long ParseDeviceSize(string value) => TryParseDeviceSize(value, out var size) ? size : 0;
+
+    private static bool TryParseDeviceSize(string value, out long size)
     {
-        if (string.IsNullOrWhiteSpace(value))
+        var text = value.AsSpan().Trim();
+        if (text.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
         {
-            return 0;
+            text = text[2..];
         }
 
-        value = value.Trim();
-        if (value.StartsWith("0x", StringComparison.OrdinalIgnoreCase))
-        {
-            value = value[2..];
-        }
-
-        return value is { Length: > 0 } && long.TryParse(value, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out var parsed)
-            ? parsed
-            : 0;
+        return long.TryParse(text, NumberStyles.AllowHexSpecifier, CultureInfo.InvariantCulture, out size) && size >= 0;
     }
 
     /// <summary>
@@ -260,9 +250,8 @@ public sealed partial class FastbootSession
     /// Gets the number of A/B slots on the device.
     /// <para>获取设备上的 A/B 槽位数量。</para>
     /// </summary>
-    /// <returns>The parsed slot count, or 0 when the device does not report a valid value, matching the
-    /// AOSP slot count helper used by its A/B support check.
-    /// <para>解析出的槽位数量；设备未报告有效值时返回 0，与 AOSP 的 A/B 支持判定所用槽位数量辅助函数一致。</para></returns>
+    /// <returns>The parsed slot count, or 0 when the device does not report a valid value.
+    /// <para>解析出的槽位数量；设备未报告有效值时返回 0。</para></returns>
     public int GetSlotCount()
     {
         using var exchange = EnterExchange();
@@ -401,8 +390,8 @@ public sealed partial class FastbootSession
     }
 
     /// <summary>
-    /// Checks whether the fastboot-info.txt version is supported (version ≤ 1, the AOSP host tool version).
-    /// <para>检查 fastboot-info.txt 版本是否受支持（版本 ≤ 1，即 AOSP 宿主工具版本）。</para>
+    /// Checks whether the fastboot-info.txt version is supported (version ≤ 1).
+    /// <para>检查 fastboot-info.txt 版本是否受支持（版本 ≤ 1）。</para>
     /// </summary>
     /// <param name="version">Version string to test; must parse as an unsigned integer. <para>待测的版本字符串；必须能解析为无符号整数。</para></param>
     /// <returns><see langword="true"/> when <paramref name="version"/> parses and is at most 1. <para><paramref name="version"/> 可解析且不超过 1 时返回 <see langword="true"/>。</para></returns>

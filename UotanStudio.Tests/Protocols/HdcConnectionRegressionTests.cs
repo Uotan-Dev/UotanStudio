@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using UotanStudio.Comm.Protocols.Hdc;
 using UotanStudio.Comm.Transports.Abstractions;
 using UotanStudio.Mirroring;
@@ -51,6 +52,81 @@ public sealed class HdcConnectionRegressionTests
         Assert.Contains("HDC idle read timeout", OhscrcpyFailure.DescribeHdcCause(error));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void SendStream_DirectModeSelection_UsesOrderedDaemonCommands(bool enabled)
+    {
+        using var transport = new ScriptedTransport();
+        EnqueueHandshake(transport);
+        using var connection = new HdcConnection(transport, HdcAuthentication.CreateNew());
+        connection.Connect();
+        var commands = new List<HdcCommand>();
+        transport.OnWrite = request =>
+        {
+            if (request.Command is HdcCommand.ChannelClose or HdcCommand.HeartbeatMsg)
+            {
+                return;
+            }
+
+            commands.Add(request.Command);
+            switch (request.Command)
+            {
+                case HdcCommand.FileMode:
+                    Assert.Equal(Convert.FromHexString("08ED830210E80718E90722002A00"), request.Payload);
+                    transport.Enqueue(new HdcMessage(HdcCommand.FileMode, request.ChannelId, 0, []));
+                    break;
+                case HdcCommand.FileCheck:
+                    transport.Enqueue(new HdcMessage(HdcCommand.FileBegin, request.ChannelId, 0, []));
+                    break;
+                case HdcCommand.FileData:
+                    Assert.Equal(0xA5, request.Payload![64]);
+                    transport.Enqueue(new HdcMessage(HdcCommand.FileFinish, request.ChannelId, 0, [1]));
+                    break;
+                case HdcCommand.FileFinish:
+                    Assert.Equal(new byte[] { 0 }, request.Payload);
+                    break;
+            }
+        };
+        using var client = new HdcSyncClient(connection);
+        if (enabled)
+        {
+            client.SendMode = entry =>
+            {
+                Assert.Null(entry);
+                return new HdcFileMode((UnixFileMode)0x1ED, 1000, 1001);
+            };
+        }
+
+        using var source = new MemoryStream([0xA5]);
+        using var guard = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        guard.CancelAfter(TimeSpan.FromSeconds(5));
+        client.SendStream(source, "/data/test", 1, cancellationToken: guard.Token);
+
+        Assert.Equal(enabled ? new[] { 12, 3006, 3001, 3003, 3004 } : new[] { 12, 3001, 3003, 3004 },
+            commands.Select(command => (int)command));
+    }
+
+    [Fact]
+    public void Execute_DirectFailureEcho_ThrowsInsteadOfReturningStdout()
+    {
+        using var transport = new ScriptedTransport();
+        EnqueueHandshake(transport);
+        using var connection = new HdcConnection(transport, HdcAuthentication.CreateNew());
+        connection.Connect();
+        transport.OnWrite = request =>
+        {
+            if (request.Command == HdcCommand.UnityExecute)
+            {
+                transport.Enqueue(new HdcMessage(HdcCommand.Echo, request.ChannelId, 0, "\0denied"u8.ToArray()));
+            }
+        };
+
+        var error = Assert.Throws<IOException>(() => new HdcShellClient(connection, "echo ok").Execute(5000));
+
+        Assert.Equal("denied", error.InnerException?.Message);
+    }
+
     private static void EnqueueHandshake(ScriptedTransport transport)
     {
         transport.Enqueue(new HdcMessage(HdcCommand.Handshake, 0, 0,
@@ -86,7 +162,8 @@ public sealed class HdcConnectionRegressionTests
 
     private sealed class ScriptedTransport : ICommTransport
     {
-        private readonly Queue<Segment> _segments = new();
+        private readonly ConcurrentQueue<Segment> _segments = new();
+        public Action<HdcMessage>? OnWrite { get; set; }
         private bool _disposed;
 
         public bool IsConnected { get; private set; } = true;
@@ -113,23 +190,23 @@ public sealed class HdcConnectionRegressionTests
                 return 0;
             }
 
-            if (_segments.Count == 0)
+            var started = Environment.TickCount64;
+            Segment? segment;
+            while (!_segments.TryPeek(out segment))
             {
-                var started = Environment.TickCount64;
-                while (Environment.TickCount64 - started < timeoutMs)
+                if (_disposed)
                 {
-                    if (_disposed)
-                    {
-                        return 0;
-                    }
-
-                    Thread.Sleep(10);
+                    return 0;
                 }
 
-                throw new TimeoutException("HDC idle read timeout.");
+                if (Environment.TickCount64 - started >= timeoutMs)
+                {
+                    throw new TimeoutException("HDC idle read timeout.");
+                }
+
+                Thread.Sleep(10);
             }
 
-            var segment = _segments.Peek();
             if (!segment.Paused && segment.PauseMs > 0)
             {
                 if (segment.PauseMs >= timeoutMs)
@@ -146,7 +223,7 @@ public sealed class HdcConnectionRegressionTests
             segment.Offset += count;
             if (segment.Offset == segment.Data.Length)
             {
-                _segments.Dequeue();
+                _segments.TryDequeue(out _);
             }
 
             return count;
@@ -156,7 +233,11 @@ public sealed class HdcConnectionRegressionTests
             CancellationToken cancellationToken = default)
             => Task.FromResult(Read(buffer, offset, length, timeoutMs));
 
-        public long Write(byte[] data, int offset, int length, int timeoutMs) => length;
+        public long Write(byte[] data, int offset, int length, int timeoutMs)
+        {
+            OnWrite?.Invoke(HdcDaemonCodec.Decode(data.AsSpan(offset, length)));
+            return length;
+        }
 
         public Task<long> WriteAsync(byte[] data, int offset, int length, int timeoutMs,
             CancellationToken cancellationToken = default)

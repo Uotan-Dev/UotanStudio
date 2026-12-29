@@ -22,10 +22,8 @@ namespace UotanStudio.Comm.Protocols.WindowsPhone;
 /// </remarks>
 public sealed class IpOverUsbDeviceSession : IAsyncDisposable, IDisposable
 {
-    /// <summary>Default bounded wait for one optional Sirep or CoreCon probe, in milliseconds. <para>单项可选 Sirep 或 CoreCon 探测的默认有界等待（毫秒）。</para></summary>
     internal const int DefaultProbeTimeoutMs = 4000;
 
-    /// <summary>Default bounded wait for the Sirep <c>Eci0</c> reply once its stream is open, in milliseconds. The phone's Sirep service serves one client at a time: it answers within milliseconds when it is free and not at all while it is still finishing a previous session, so a longer wait only delays the status. <para>Sirep 流打开后等待 <c>Eci0</c> 应答的默认有界等待（毫秒）。手机的 Sirep 服务一次只服务一个客户端：空闲时数毫秒内应答，仍在收尾上一个会话时完全不应答，因此更长的等待只会推迟状态。</para></summary>
     internal const int DefaultSirepReplyTimeoutMs = 2000;
 
     private const int ProbeStreamCloseTimeoutMs = 1000;
@@ -125,6 +123,54 @@ public sealed class IpOverUsbDeviceSession : IAsyncDisposable, IDisposable
         return info;
     }
 
+    /// <summary>Downloads a file from a running CoreCon service within 60 seconds and atomically replaces the
+    /// destination only after a complete, size-checked transfer.
+    /// <para>在 60 秒内从已运行的 CoreCon 服务下载文件，仅在接收完整并核对大小后原子替换目标。</para></summary>
+    /// <param name="remotePath">A phone path under SharedData, APPID_INSTALL or APPID_ISOROOT with a braced product
+    /// GUID, or the default app account’s APPDATA directory.
+    /// <para>手机端 SharedData、带花括号产品 GUID 的 APPID_INSTALL 或 APPID_ISOROOT，或默认应用账户 APPDATA 下的文件路径。</para></param>
+    /// <param name="destinationPath">Local file in an existing directory. <para>已有目录中的本地文件。</para></param>
+    /// <param name="maximumBytes">Inclusive byte limit, zero for empty files only. <para>允许的最大字节数，零仅允许空文件。</para></param>
+    /// <param name="cancellationToken">Cancels the transfer before commit. <para>提交前取消传输。</para></param>
+    /// <returns>The verified file size in bytes. <para>经核验的文件字节数。</para></returns>
+    /// <exception cref="ArgumentException">A path or limit is invalid. <para>路径或上限无效。</para></exception>
+    /// <exception cref="InvalidDataException">Invalid reply or size limit exceeded. <para>响应无效或大小超限。</para></exception>
+    /// <exception cref="IOException">The device or local file operation failed. <para>设备或本地文件操作失败。</para></exception>
+    /// <exception cref="TimeoutException">The transfer timed out. <para>传输超时。</para></exception>
+    /// <exception cref="OperationCanceledException">The caller cancelled. <para>调用方取消了传输。</para></exception>
+    public async Task<long> ReceiveFileAsync(string remotePath, string destinationPath, long maximumBytes = 64 * 1024 * 1024,
+        CancellationToken cancellationToken = default)
+    {
+        ObjectDisposedException.ThrowIf(Volatile.Read(ref _disposed) != 0, this);
+        cancellationToken.ThrowIfCancellationRequested();
+        ArgumentOutOfRangeException.ThrowIfNegative(maximumBytes);
+        ArgumentException.ThrowIfNullOrWhiteSpace(destinationPath);
+        var destination = Path.GetFullPath(destinationPath);
+        var request = CoreConFileReceiver.BuildStartRequest(remotePath);
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(60));
+        Stream? stream = null;
+        try
+        {
+            stream = await _session.OpenStreamCoreAsync(CoreConProtocol.DefaultPort, IPAddress.Loopback, boundedReceive: true, timeout.Token)
+                .ConfigureAwait(false);
+            await HandshakeCoreConAsync(stream, timeout.Token).ConfigureAwait(false);
+            return await CoreConFileReceiver.ReceiveAsync(stream, request, destination, maximumBytes, timeout.Token)
+                .ConfigureAwait(false);
+        }
+        catch (OperationCanceledException exception) when (timeout.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+        {
+            throw new TimeoutException("The CoreCon file transfer exceeded 60 seconds.", exception);
+        }
+        finally
+        {
+            if (stream is not null)
+            {
+                await CloseProbeStreamAsync(stream).ConfigureAwait(false);
+            }
+        }
+    }
+
     /// <summary>
     /// Closes the tunnel and stops its reader, blocking until the bounded tunnel teardown returns. The borrowed USB
     /// session stays owned by the caller.
@@ -159,26 +205,19 @@ public sealed class IpOverUsbDeviceSession : IAsyncDisposable, IDisposable
             stream = await _session.OpenStreamAsync(SirepPort, IPAddress.Loopback, timeout.Token).ConfigureAwait(false);
             stage = "waiting for the Eci0 reply";
             waitMs = _sirepReplyTimeoutMs;
-            timeout.CancelAfter(waitMs);
+            timeout.CancelAfter(Timeout.Infinite);
             var client = new SirepClient(stream, waitMs);
-            await client.ConnectAsync(SirepProtocol.DefaultClientId, timeout.Token).ConfigureAwait(false);
+            await client.ConnectAsync(SirepProtocol.DefaultClientId, cancellationToken).ConfigureAwait(false);
             info.SirepConnected = true;
             info.SirepStatus = $"Sirep Eci0 accepted on port {SirepPort}.";
         }
-        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        catch (Exception exception) when (exception is OperationCanceledException or TimeoutException)
         {
+            cancellationToken.ThrowIfCancellationRequested();
             info.SirepConnected = false;
             info.SirepStatus = $"The Sirep probe timed out after {waitMs} ms while {stage}.";
         }
-        catch (OperationCanceledException)
-        {
-            throw;
-        }
-        catch (ObjectDisposedException)
-        {
-            throw;
-        }
-        catch (Exception exception)
+        catch (Exception exception) when (exception is not ObjectDisposedException)
         {
             info.SirepConnected = false;
             info.SirepStatus = DescribeProbeFailure("Sirep", exception);
@@ -202,16 +241,8 @@ public sealed class IpOverUsbDeviceSession : IAsyncDisposable, IDisposable
         {
             stream = await _session.OpenStreamAsync((ushort)CoreConProtocol.DefaultPort, IPAddress.Loopback, timeout.Token)
                 .ConfigureAwait(false);
-            stage = "waiting for the phone transport byte";
-            var transportByte = await ReadSingleByteAsync(stream, timeout.Token).ConfigureAwait(false);
-            await stream.WriteAsync(CoreConProtocol.BuildTransportHandshake(transportByte), timeout.Token)
-                .ConfigureAwait(false);
-            await stream.FlushAsync(timeout.Token).ConfigureAwait(false);
-            stage = "waiting for the phone client handshake byte";
-            var clientByte = await ReadSingleByteAsync(stream, timeout.Token).ConfigureAwait(false);
-            await stream.WriteAsync(CoreConProtocol.BuildClientHandshakeReply(clientByte), timeout.Token)
-                .ConfigureAwait(false);
-            await stream.FlushAsync(timeout.Token).ConfigureAwait(false);
+            stage = "completing the CoreCon handshake";
+            await HandshakeCoreConAsync(stream, timeout.Token).ConfigureAwait(false);
             await stream.WriteAsync(CoreConProtocol.BuildGetSystemInfoMessage(), timeout.Token).ConfigureAwait(false);
             await stream.FlushAsync(timeout.Token).ConfigureAwait(false);
             stage = "waiting for the system information reply";
@@ -274,6 +305,18 @@ public sealed class IpOverUsbDeviceSession : IAsyncDisposable, IDisposable
                 await CloseProbeStreamAsync(stream).ConfigureAwait(false);
             }
         }
+    }
+
+    private static async Task HandshakeCoreConAsync(Stream stream, CancellationToken cancellationToken)
+    {
+        var transportByte = await ReadSingleByteAsync(stream, cancellationToken).ConfigureAwait(false);
+        await stream.WriteAsync(CoreConProtocol.BuildTransportHandshake(transportByte), cancellationToken)
+            .ConfigureAwait(false);
+        await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
+        var clientByte = await ReadSingleByteAsync(stream, cancellationToken).ConfigureAwait(false);
+        await stream.WriteAsync(CoreConProtocol.BuildClientHandshakeReply(clientByte), cancellationToken)
+            .ConfigureAwait(false);
+        await stream.FlushAsync(cancellationToken).ConfigureAwait(false);
     }
 
     private static async Task<byte> ReadSingleByteAsync(Stream stream, CancellationToken cancellationToken)

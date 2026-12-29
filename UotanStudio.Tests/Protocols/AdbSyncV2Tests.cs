@@ -183,6 +183,265 @@ public sealed class AdbSyncV2Tests
     }
 
     [Fact(Timeout = 15000)]
+    public async Task PullAsync_DataThenFail_PreservesDestinationAndRemovesTemporaryFile()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var transport = new ScriptedAdbTransport(SendRecvOnlyFeatures);
+        transport.EnqueueResponse(PayloadFrame([.. "DATA"u8, 3, 0, 0, 0, 1, 2, 3, .. "FAIL"u8, 4, 0, 0, 0, .. "gone"u8]));
+        using var authentication = AdbAuthentication.CreateNew();
+        using var session = new AdbSession(transport, authentication);
+        session.Connect();
+        await using var sync = session.CreateSyncClient();
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            var target = Path.Combine(directory.FullName, "backup.bin");
+            await File.WriteAllTextAsync(target, "original", ct);
+
+            var failure = await Assert.ThrowsAsync<InvalidDataException>(() =>
+                sync.PullAsync("/sdcard/file.bin", target, ct).AsTask());
+
+            Assert.Contains("gone", failure.Message, StringComparison.Ordinal);
+            Assert.Equal("original", await File.ReadAllTextAsync(target, ct));
+            Assert.Single(directory.GetFiles());
+        }
+        finally
+        {
+            directory.Delete(true);
+        }
+    }
+
+    [Fact(Timeout = 15000)]
+    public async Task PullAsync_CancelledBeforeRequest_PreservesDestinationWithoutOpeningStream()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var transport = new ScriptedAdbTransport(NoV2Features);
+        using var authentication = AdbAuthentication.CreateNew();
+        using var session = new AdbSession(transport, authentication);
+        session.Connect();
+        await using var sync = session.CreateSyncClient();
+        using var cancelled = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        cancelled.Cancel();
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            var target = Path.Combine(directory.FullName, "backup.bin");
+            await File.WriteAllTextAsync(target, "original", ct);
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
+                sync.PullAsync("/sdcard/file.bin", target, cancelled.Token).AsTask());
+
+            Assert.Equal("original", await File.ReadAllTextAsync(target, ct));
+            Assert.Single(directory.GetFiles());
+            Assert.DoesNotContain(transport.Writes, frame => frame.AsSpan().StartsWith("OPEN"u8));
+        }
+        finally
+        {
+            directory.Delete(true);
+        }
+    }
+
+    [Fact(Timeout = 15000)]
+    public async Task PullAsync_DataThenDone_ReplacesDestinationWithExactBytes()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var transport = new ScriptedAdbTransport(NoV2Features);
+        transport.EnqueueResponse(PayloadFrame([.. "DATA"u8, 3, 0, 0, 0, 1, 2, 3, .. "DONE"u8, 0, 0, 0, 0]));
+        using var authentication = AdbAuthentication.CreateNew();
+        using var session = new AdbSession(transport, authentication);
+        session.Connect();
+        await using var sync = session.CreateSyncClient();
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            var target = Path.Combine(directory.FullName, "backup.bin");
+            await File.WriteAllTextAsync(target, "original", ct);
+
+            await sync.PullAsync("/sdcard/file.bin", target, ct);
+
+            Assert.Equal(new byte[] { 1, 2, 3 }, await File.ReadAllBytesAsync(target, ct));
+            Assert.Single(directory.GetFiles());
+        }
+        finally
+        {
+            directory.Delete(true);
+        }
+    }
+
+    [Theory(Timeout = 15000)]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExecuteAsync_ShellV2ClosedAfterStdoutWithoutExit_Returns255(bool streaming)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var transport = new ScriptedAdbTransport(FullV2Features);
+        transport.EnqueueResponse(PayloadFrame([1, 2, 0, 0, 0, 65, 66]),
+            AdbMessaging.Serialize(new AdbMessage(AdbCommand.Clse, 100, 1, [])));
+        using var authentication = AdbAuthentication.CreateNew();
+        using var session = new AdbSession(transport, authentication);
+        session.Connect();
+        var shell = session.CreateShellClient("echo AB");
+
+        if (streaming)
+        {
+            var stdout = new List<byte>();
+            var status = await shell.ExecuteStreamingAsync(stdout.AddRange, null, ct);
+            Assert.Equal(255, status);
+            Assert.Equal("AB"u8.ToArray(), stdout.ToArray());
+        }
+        else
+        {
+            var result = await shell.ExecuteAsync(cancellationToken: ct);
+            Assert.Equal(255, result.ExitCode);
+            Assert.Equal("AB"u8.ToArray(), result.Stdout);
+        }
+    }
+
+    [Theory(Timeout = 15000)]
+    [InlineData(0)]
+    [InlineData(37)]
+    public async Task ExecuteAsync_ShellV2WithExit_UsesReportedStatus(int status)
+    {
+        var transport = new ScriptedAdbTransport(FullV2Features);
+        transport.EnqueueResponse(PayloadFrame([3, 1, 0, 0, 0, (byte)status]));
+        using var authentication = AdbAuthentication.CreateNew();
+        using var session = new AdbSession(transport, authentication);
+        session.Connect();
+
+        var result = await session.ExecuteCommandAsync("exit " + status, TestContext.Current.CancellationToken);
+
+        Assert.Equal(status, result.ExitCode);
+    }
+
+    [Theory(Timeout = 15000)]
+    [InlineData(NoV2Features, false)]
+    [InlineData(SendRecvOnlyFeatures, true)]
+    public async Task PushAsync_FileTimestampAndExplicitEpoch_WriteExpectedDonePacket(string banner, bool overrideTime)
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var transport = new ScriptedAdbTransport(banner);
+        using var authentication = AdbAuthentication.CreateNew();
+        using var session = new AdbSession(transport, authentication);
+        session.Connect();
+        await using var sync = session.CreateSyncClient();
+        var source = Path.GetTempFileName();
+        try
+        {
+            await File.WriteAllTextAsync(source, "file", ct);
+            File.SetLastWriteTimeUtc(source, DateTimeOffset.FromUnixTimeSeconds(1_700_000_000).UtcDateTime);
+
+            if (overrideTime)
+            {
+                await sync.PushAsync(source, "/sdcard/file.bin", 0x81A4, 0u, ct, AdbSyncCompression.None, false);
+            }
+            else
+            {
+                await sync.PushAsync(source, "/sdcard/file.bin", cancellationToken: ct);
+            }
+
+            var done = Assert.Single(ClientSyncPayloads(transport), p => p.AsSpan().StartsWith("DONE"u8));
+            byte[] expected = overrideTime
+                ? [.. "DONE"u8, 0, 0, 0, 0]
+                : [.. "DONE"u8, 0, 0xF1, 0x53, 0x65];
+            Assert.Equal(expected, done);
+        }
+        finally
+        {
+            File.Delete(source);
+        }
+    }
+
+    [Theory(Timeout = 15000)]
+    [InlineData(0u)]
+    [InlineData(uint.MaxValue)]
+    public async Task PushStreamAsync_ExplicitBoundaryTimestamp_PreservesAllBits(uint timestamp)
+    {
+        var transport = new ScriptedAdbTransport(SendRecvOnlyFeatures);
+        using var authentication = AdbAuthentication.CreateNew();
+        using var session = new AdbSession(transport, authentication);
+        session.Connect();
+        await using var sync = session.CreateSyncClient();
+        using var source = new MemoryStream();
+
+        await sync.PushStreamAsync(source, "/sdcard/empty.bin", mtime: timestamp,
+            cancellationToken: TestContext.Current.CancellationToken);
+
+        var done = Assert.Single(ClientSyncPayloads(transport), p => p.AsSpan().StartsWith("DONE"u8));
+        byte[] expected = timestamp == 0
+            ? [.. "DONE"u8, 0, 0, 0, 0]
+            : [.. "DONE"u8, 255, 255, 255, 255];
+        Assert.Equal(expected, done);
+    }
+
+    [Fact(Timeout = 15000)]
+    public async Task PullAsync_CancelledWhileWaitingForData_DiscardsTemporaryFile()
+    {
+        var ct = TestContext.Current.CancellationToken;
+        var transport = new ScriptedAdbTransport(NoV2Features);
+        using var authentication = AdbAuthentication.CreateNew();
+        using var session = new AdbSession(transport, authentication);
+        session.Connect();
+        await using var sync = session.CreateSyncClient();
+        using var cancellation = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        var directory = Directory.CreateTempSubdirectory();
+        try
+        {
+            var target = Path.Combine(directory.FullName, "backup.bin");
+            await File.WriteAllTextAsync(target, "original", ct);
+
+            var pull = sync.PullAsync("/sdcard/file.bin", target, cancellation.Token).AsTask();
+            await transport.ReceiveRequested.Task.WaitAsync(ct);
+            cancellation.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => pull);
+
+            Assert.Equal("original", await File.ReadAllTextAsync(target, ct));
+            Assert.Single(directory.GetFiles());
+        }
+        finally
+        {
+            directory.Delete(true);
+        }
+    }
+
+    [Fact(Timeout = 15000)]
+    public async Task ExecuteAsync_LegacyShellWithoutExit_ReturnsRawOutputAndZero()
+    {
+        var transport = new ScriptedAdbTransport(SendRecvOnlyFeatures) { LegacyOutput = "legacy"u8.ToArray() };
+        using var authentication = AdbAuthentication.CreateNew();
+        using var session = new AdbSession(transport, authentication);
+        session.Connect();
+
+        var result = await session.ExecuteCommandAsync("printf legacy", TestContext.Current.CancellationToken);
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Equal("legacy"u8.ToArray(), result.Stdout);
+    }
+
+    [Fact(Timeout = 15000)]
+    public async Task PushAsync_PreEpochFile_RejectsTimestampBeforeOpeningStream()
+    {
+        var transport = new ScriptedAdbTransport(SendRecvOnlyFeatures);
+        using var authentication = AdbAuthentication.CreateNew();
+        using var session = new AdbSession(transport, authentication);
+        session.Connect();
+        await using var sync = session.CreateSyncClient();
+        var source = Path.GetTempFileName();
+        try
+        {
+            File.SetLastWriteTimeUtc(source, DateTime.UnixEpoch.AddSeconds(-2));
+
+            await Assert.ThrowsAsync<OverflowException>(() => sync.PushAsync(source, "/sdcard/file.bin",
+                cancellationToken: TestContext.Current.CancellationToken).AsTask());
+
+            Assert.DoesNotContain(transport.Writes, frame => frame.AsSpan().StartsWith("OPEN"u8));
+        }
+        finally
+        {
+            File.Delete(source);
+        }
+    }
+
+    [Fact(Timeout = 15000)]
     public async Task PushStreamAsync_CompressedCodec_EncodesContinuousStream()
     {
         var raw = new byte[96_000];
@@ -262,9 +521,6 @@ public sealed class AdbSyncV2Tests
 
     private const uint SyncFlagsZstd = 4;
 
-    /// <summary>Width of one sync packet: a four-character id and a little-endian value.
-    /// <para>单个 sync 数据包的宽度：四个字符的标识加一个小端数值。</para>
-    /// </summary>
     private const int SyncIdPacketBytes = 8;
 
     private static byte[] Cnxn(string banner) =>
@@ -425,13 +681,6 @@ public sealed class AdbSyncV2Tests
         return output.ToArray();
     }
 
-    /// <summary>
-    /// Reactive fake device: answers every client OPEN and WRTE frame with the matching OKAY
-    /// acknowledgement and, for each acknowledged sync request, releases the next scripted response
-    /// burst onto the read queue.
-    /// <para>响应式假设备：对客户端的每条 OPEN 与 WRTE 帧回匹配的 OKAY 确认，并对每条被确认的 sync 请求
-    /// 把下一组脚本化响应帧释放到读队列。</para>
-    /// </summary>
     private sealed class ScriptedAdbTransport : ICommTransport
     {
         private readonly string _banner;
@@ -452,6 +701,10 @@ public sealed class AdbSyncV2Tests
         }
 
         public bool IsConnected => !_eof;
+
+        public TaskCompletionSource ReceiveRequested { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public byte[]? LegacyOutput { get; init; }
 
         public IReadOnlyList<byte[]> Writes
         {
@@ -548,6 +801,11 @@ public sealed class AdbSyncV2Tests
                 _writes.Add(frame);
             }
 
+            if (frame.AsSpan().StartsWith("RECV"u8))
+            {
+                ReceiveRequested.TrySetResult();
+            }
+
             if (IsSyncDone(frame))
             {
                 Deliver(PayloadFrame([.. "OKAY"u8, .. Le32(0)]));
@@ -565,6 +823,17 @@ public sealed class AdbSyncV2Tests
             if (command == "OPEN")
             {
                 Deliver(AdbMessaging.Serialize(new AdbMessage(AdbCommand.Okay, 100, arg0, [])));
+                if (LegacyOutput is not null)
+                {
+                    Deliver(PayloadFrame(LegacyOutput));
+                }
+
+                return;
+            }
+
+            if (command == "OKAY" && LegacyOutput is not null)
+            {
+                Deliver(AdbMessaging.Serialize(new AdbMessage(AdbCommand.Clse, 100, arg0, [])));
                 return;
             }
 

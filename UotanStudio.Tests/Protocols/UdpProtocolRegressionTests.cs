@@ -128,6 +128,47 @@ public sealed class UdpProtocolRegressionTests
         Assert.False(session.IsConnected);
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExecuteCommand_UdpError_AdvancesPastEveryMatchedErrorPacket(bool fragmented)
+    {
+        using var budget = CreateBudget();
+        using var server = new UdpClient(new IPEndPoint(IPAddress.Loopback, 0));
+        using var transport = await ConnectAsync(server, budget.Token);
+        using var session = new FastbootSession(transport);
+
+        var first = Task.Run(() => session.ExecuteCommand("getvar:version", budget.Token), budget.Token);
+        var request = await server.ReceiveAsync(budget.Token);
+        Assert.Equal(new byte[] { 3, 0, 0x12, 0x35 }, request.Buffer[..4]);
+        server.Send([0, 0, 0x12, 0x34, 88], 5, request.RemoteEndPoint);
+        if (fragmented)
+        {
+            server.Send([0, 1, 0x12, 0x35, 65], 5, request.RemoteEndPoint);
+            var ack = await server.ReceiveAsync(budget.Token);
+            Assert.Equal(new byte[] { 0, 0, 0x12, 0x36 }, ack.Buffer);
+            server.Send([0, 0, 0x12, 0x36, 66], 5, request.RemoteEndPoint);
+        }
+        else
+        {
+            server.Send([0, 0, 0x12, 0x35, 65, 66], 6, request.RemoteEndPoint);
+        }
+
+        var error = await Assert.ThrowsAsync<IOException>(() => first);
+        Assert.Contains("AB", error.Message);
+        var next = Task.Run(() => session.ExecuteCommand("getvar:product", budget.Token), budget.Token);
+        var command = await server.ReceiveAsync(budget.Token);
+        var sequence = fragmented ? (byte)0x37 : (byte)0x36;
+        Assert.Equal(new byte[] { 3, 0, 0x12, sequence }, command.Buffer[..4]);
+        Assert.Equal("getvar:product"u8.ToArray(), command.Buffer[4..]);
+        server.Send(command.Buffer, 4, command.RemoteEndPoint);
+        var read = await server.ReceiveAsync(budget.Token);
+        Assert.Equal(new byte[] { 3, 0, 0x12, (byte)(sequence + 1) }, read.Buffer);
+        byte[] reply = [.. read.Buffer, .. "OKAYfresh"u8];
+        server.Send(reply, reply.Length, read.RemoteEndPoint);
+        Assert.Equal("fresh", (await next).Info);
+    }
+
     private static CancellationTokenSource CreateBudget()
     {
         var source = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
