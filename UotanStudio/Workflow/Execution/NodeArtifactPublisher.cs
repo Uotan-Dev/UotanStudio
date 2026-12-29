@@ -4,7 +4,6 @@ using UotanStudio.Pipeline.Projects;
 
 namespace UotanStudio.Workflow.Execution;
 
-/// <summary>Publishes one node artifact through a same-directory temporary file without buffering an input file.<para>通过同目录临时文件发布单个节点产物，不缓冲输入文件。</para></summary>
 internal static class NodeArtifactPublisher
 {
     /// <summary>Copies supported input data, preserving the previous destination if copying or cancellation fails.<para>复制受支持的输入数据，复制或取消失败时保留原有目标。</para></summary>

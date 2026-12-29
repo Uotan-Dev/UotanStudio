@@ -13,17 +13,8 @@ namespace UotanStudio.ViewModels.Editors.MultiColumnBrowser;
 /// </summary>
 public sealed class CompareHexRowCollection : IReadOnlyList<CompareRowViewModel>, IList, IDisposable
 {
-    /// <summary>
-    /// Bytes per row.
-    /// <para>每行字节数。</para>
-    /// </summary>
     private const int BytesPerLine = 16;
 
-    /// <summary>
-    /// Window-cache capacity: keeps the bytes of the 256 most recently accessed rows so cache hits
-    /// avoid repeated seeks and reads.
-    /// <para>窗口缓存容量：保留最近访问的 256 行的字节，命中时避免重复 seek 与读取。</para>
-    /// </summary>
     private const int CacheCapacity = 256;
 
     private int _selectedIndex = -1;
@@ -453,12 +444,6 @@ public sealed class CompareHexRowCollection : IReadOnlyList<CompareRowViewModel>
         return sb.ToString();
     }
 
-    /// <summary>
-    /// A cache slot holding the byte data and read counts of the last row read into it; its byte buffers
-    /// are reused under the collection's single lock.
-    /// <para>缓存槽：保存最近一次读取到的行字节数据与读取长度；槽内字节缓冲被复用，
-    /// 配合统一的锁保护并发访问。</para>
-    /// </summary>
     private sealed class CacheSlot
     {
         /// <summary>

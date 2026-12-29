@@ -8,7 +8,6 @@ using UotanStudio.Services.Ui.Firmware;
 
 namespace UotanStudio.Services.Firmware;
 
-/// <summary>Builds image and Android DAT outputs on disk.<para>在磁盘上构建镜像与 Android DAT 产物。</para></summary>
 internal static class ImageOutputService
 {
     /// <summary>

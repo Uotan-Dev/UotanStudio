@@ -1379,13 +1379,6 @@ public sealed class FlashService : IFlashService
         };
     }
 
-    /// <summary>
-    /// Forwards every Comm progress entry to a callback on the reporting thread, so the localized text is produced
-    /// without the asynchronous dispatch <see cref="Progress{T}"/> performs.
-    /// <para>在触发上报的线程上把每条 Comm 进度转发给回调，使本地化文本无需经过 <see cref="Progress{T}"/> 的异步派发。</para>
-    /// </summary>
-    /// <param name="report">Callback invoked synchronously for every reported entry.
-    /// <para>每条进度都会同步调用的回调。</para></param>
     private sealed class FlashServiceProgressRelay(Action<FlashServiceProgress> report)
         : IProgress<FlashServiceProgress>
     {
@@ -1396,10 +1389,6 @@ public sealed class FlashService : IFlashService
         public void Report(FlashServiceProgress value) => report(value);
     }
 
-    /// <summary>
-    /// Last reported progress per partition, used for 100 ms throttling.
-    /// <para>按分区记录的上次进度上报，用于 100ms 节流去重。</para>
-    /// </summary>
     private static readonly PartitionProgressThrottle ProgressThrottle = new();
 
     /// <summary>
@@ -1878,39 +1867,20 @@ public sealed class FlashService : IFlashService
             .FirstOrDefault(f => !Path.GetExtension(f).Equals(".xml", StringComparison.OrdinalIgnoreCase));
     }
 
-    /// <summary>Little-endian <c>RKFP</c> magic the vendor private GPT variant starts with.
-    /// <para>厂商私有 GPT 变体以小端 <c>RKFP</c> 魔数开始。</para></summary>
     private const uint RkfpMagic = 0x50464B52;
 
-    /// <summary>RKFP header bytes up to and including the entry count field.
-    /// <para>RKFP 头部到条目数量字段为止的字节数。</para></summary>
     private const int RkfpHeaderLength = 36;
 
-    /// <summary>RKFP per-entry UTF-16 name bytes.
-    /// <para>RKFP 每条目的 UTF-16 名称字节数。</para></summary>
     private const int RkfpEntryNameBytes = 32;
 
-    /// <summary>Upper bound on RKFP entries accepted from untrusted device data.
-    /// <para>从不可信设备数据接受的 RKFP 条目数量上限。</para></summary>
     private const int MaxRkfpEntries = 128;
 
-    /// <summary>Sectors read from LBA 0 to cover the RKFP header and its entry array.
-    /// <para>从 LBA 0 读取以覆盖 RKFP 头部与条目数组的扇区数。</para></summary>
     private const int RkfpHeaderSectors = 36;
 
-    /// <summary>Primary GPT area size in sectors: protective MBR, header and the 128-entry array.
-    /// <para>主 GPT 区域的扇区数：保护性 MBR、头部与 128 条目的数组。</para></summary>
     private const int GptPrimarySectors = 34;
 
-    /// <summary>Backup GPT area size in sectors: header and entry array.
-    /// <para>备份 GPT 区域的扇区数：头部与条目数组。</para></summary>
     private const int GptBackupSectors = 33;
 
-    /// <summary>
-    /// Microsoft basic data partition type GUID in GPT mixed-endian byte form, the type every parameter entry
-    /// receives in the vendor conversion.
-    /// <para>GPT 混端字节序的 Microsoft basic data 分区类型 GUID，厂商转换给每个 parameter 条目都使用该类型。</para>
-    /// </summary>
     private static readonly byte[] RkdlBasicDataPartitionTypeBytes =
         new Guid("EBD0A0A2-B9E5-4433-87C0-68B6B72699C7").ToByteArray();
 }

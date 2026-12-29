@@ -3,8 +3,8 @@ using Avalonia.Controls;
 
 namespace UotanStudio.Views.Delivery.Components;
 
-/// <summary><para>按内容排列输出镜像与脚本设置，并将可滚动内容限制在可用高度内。</para>
-/// Arranges output images and script settings at their content heights, bounded by available space.</summary>
+/// <summary>Arranges output images and script settings at their content heights, bounded by available space.
+/// <para>按内容排列输出镜像与脚本设置，并将可滚动内容限制在可用高度内。</para></summary>
 public sealed partial class DeliveryOutputSectionsPanel : Panel
 {
     static DeliveryOutputSectionsPanel() => AffectsMeasure<DeliveryOutputSectionsPanel>(SpacingProperty);

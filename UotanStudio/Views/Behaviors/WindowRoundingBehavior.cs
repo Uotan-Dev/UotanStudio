@@ -24,13 +24,8 @@ namespace UotanStudio.Views.Behaviors;
 /// </remarks>
 public static class WindowRoundingBehavior
 {
-    /// <summary>The corner radius applied to rounded windows.<para>圆角窗口使用的半径。</para></summary>
     internal const double CornerRadius = 8;
 
-    /// <summary>
-    /// The style class toggled on a window while Linux corner rounding is active.
-    /// <para>Linux 圆角生效时在窗口上切换的样式类名。</para>
-    /// </summary>
     internal const string RoundedClassName = "linux-rounded";
 
     private static readonly ConditionalWeakTable<Window, Tracker> Trackers = new();

@@ -11,13 +11,10 @@ namespace UotanStudio.ViewModels.Workspace;
 
 internal partial class ImageViewModel
 {
-    /// <summary>Sparse conversion direction key (explorer "sparse convert"). <para>稀疏转换方向标识（资源管理器「稀疏转换」）。</para></summary>
     internal const string ConvertSparse = "sparse";
 
-    /// <summary>IMG-to-DAT conversion direction key. <para>IMG→DAT 转换方向标识。</para></summary>
     internal const string ConvertImgToDat = "dat";
 
-    /// <summary>IMG-to-BR conversion direction key. <para>IMG→BR 转换方向标识。</para></summary>
     internal const string ConvertImgToBr = "br";
 
     /// <summary>Whether the file can be converted between sparse, raw, dat and br forms, which decides whether the conversion menu is offered.
@@ -26,10 +23,6 @@ internal partial class ImageViewModel
     /// <returns><see langword="true"/> when at least one conversion applies. <para>至少一种转换适用时为 <see langword="true"/>。</para></returns>
     internal static bool SupportsFormatConversion(string path) => ImageInputService.SupportsFormatConversion(path);
 
-    /// <summary>
-    /// The expected result of a format conversion, used by the pre-action confirmation dialog.
-    /// <para>格式转换的预期结果描述，用于执行前的确认对话框。</para>
-    /// </summary>
     internal sealed record FormatConversionPreview(string Operation, string OutputDirectory, IReadOnlyList<string> OutputPaths);
 
     /// <summary>
@@ -38,9 +31,10 @@ internal partial class ImageViewModel
     /// <para>计算一次格式转换的预期结果，供右键菜单弹出确认对话框展示操作内容与预期输出文件。</para>
     /// </summary>
     /// <param name="sourcePath">Absolute path of the source image. <para>源镜像的绝对路径。</para></param>
-    /// <param name="direction"><para>转换方向：<see cref="ConvertSparse"/>、<see cref="ConvertImgToDat"/>、<see cref="ConvertImgToBr"/>。</para>
-    /// Conversion direction: <see cref="ConvertSparse"/>, <see cref="ConvertImgToDat"/> or <see cref="ConvertImgToBr"/>.</param>
-    /// <returns>预期输出描述；源不属于活动子项目等校验不通过时抛出异常。</returns>
+    /// <param name="direction">Conversion direction: <see cref="ConvertSparse"/>, <see cref="ConvertImgToDat"/> or <see cref="ConvertImgToBr"/>.
+    /// <para>转换方向：<see cref="ConvertSparse"/>、<see cref="ConvertImgToDat"/>、<see cref="ConvertImgToBr"/>。</para></param>
+    /// <returns>Expected output description. Validation fails if the source is outside the active subproject.
+    /// <para>预期输出描述；源不属于活动子项目等校验不通过时抛出异常。</para></returns>
     internal FormatConversionPreview GetFormatConversionPreview(string sourcePath, string direction)
     {
         var (full, project) = ValidateConversionSource(sourcePath);
@@ -70,16 +64,12 @@ internal partial class ImageViewModel
         return new FormatConversionPreview(GetOperationLabel(direction, format, baseName), outputDir, outputPaths);
     }
 
-    /// <summary>
-    /// <para>执行一次镜像格式转换并把按字节进度上报到镜像管理面板的进度显示
-    /// （百分比、可视化进度、速度、已处理大小与预计剩余时间）。</para>
-    /// Runs one image format conversion and reports byte progress to the image manager panel's
-    /// progress display (percentage, visual progress, speed, processed size and estimated time left).
-    /// </summary>
+    /// <summary>Runs one image format conversion and reports byte progress to the image manager panel's progress display (percentage, visual progress, speed, processed size and estimated time left).
+    /// <para>执行一次镜像格式转换并把按字节进度上报到镜像管理面板的进度显示 （百分比、可视化进度、速度、已处理大小与预计剩余时间）。</para></summary>
     /// <param name="sourcePath">Absolute path of the source image. <para>源镜像的绝对路径。</para></param>
     /// <param name="direction">Conversion direction (same as <see cref="GetFormatConversionPreview"/>). <para>转换方向（同 <see cref="GetFormatConversionPreview"/>）。</para></param>
-    /// <returns>本次转换产出到 <c>output/</c> 的绝对路径列表。</returns>
-    /// <exception cref="IOException">源不属于活动子项目或转换失败时抛出。</exception>
+    /// <returns>Absolute paths written to <c>output/</c> by this conversion. <para>本次转换产出到 <c>output/</c> 的绝对路径列表。</para></returns>
+    /// <exception cref="IOException">The source is outside the active subproject or conversion failed. <para>源不属于活动子项目或转换失败时抛出。</para></exception>
     internal async Task<IReadOnlyList<string>> RunExplorerFormatConversionAsync(string sourcePath, string direction)
     {
         if (IsOperating)
@@ -124,7 +114,7 @@ internal partial class ImageViewModel
         }
     }
 
-    /// <summary>Resolves and validates the source image of a conversion against the active sub-project.</summary>
+    /// <summary>Resolves and validates the source image of a conversion against the active sub-project. <para>根据活动子项目解析并校验待转换的源镜像。</para></summary>
     private static (string Full, SubProjectContext Project) ValidateConversionSource(string sourcePath)
     {
         var context = ProjectContextService.Instance;
@@ -138,7 +128,8 @@ internal partial class ImageViewModel
         return (full, project);
     }
 
-    /// <summary>Builds the localized operation label shown in the confirmation dialog and progress text.</summary>
+    /// <summary>Builds the localized operation label shown in the confirmation dialog and progress text.
+    /// <para>生成确认对话框和进度提示使用的本地化操作名称。</para></summary>
     private static string GetOperationLabel(string direction, ImageFormatKind format, string baseName)
     {
         var language = LanguageService.Instance;
@@ -150,7 +141,8 @@ internal partial class ImageViewModel
         return string.Format(language.GetString(direction == ConvertImgToBr ? "Image_ConvertImgToBr" : "Image_ConvertImgToDat"), baseName);
     }
 
-    /// <summary>Creates a phase progress that reports the UTC context and maps a phase-local byte count onto the overall total.</summary>
+    /// <summary>Creates a phase progress that reports the UTC context and maps a phase-local byte count onto the overall total.
+    /// <para>创建阶段进度，将阶段字节数映射到总进度并报告 UTC 上下文。</para></summary>
     private IProgress<long> CreateConversionByteProgress(long baseOffset, long globalTotal, int generation)
         => new Progress<long>(local =>
         {
@@ -264,7 +256,7 @@ internal partial class ImageViewModel
         }
     }
 
-    /// <summary>Streams bytes from source to destination while reporting cumulative processed bytes.</summary>
+    /// <summary>Streams bytes from source to destination while reporting cumulative processed bytes. <para>流式复制数据并报告累计处理字节数。</para></summary>
     private static void CopyWithProgress(Stream source, Stream destination, long total, IProgress<long> progress)
     {
         var buffer = new byte[1024 * 1024];
@@ -290,11 +282,6 @@ internal partial class ImageViewModel
         }
     }
 
-    /// <summary>
-    /// Wraps a stream and counts read bytes so readers without a progress hook (sparse writing,
-    /// Brotli compression) can report byte progress; reports the local count (0..total).
-    /// <para>包装流并统计已读字节，供无进度回调的读取方（稀疏写出、Brotli 压缩）按字节上报进度。</para>
-    /// </summary>
     private sealed class ProgressReadStream : Stream
     {
         private readonly Stream _inner;

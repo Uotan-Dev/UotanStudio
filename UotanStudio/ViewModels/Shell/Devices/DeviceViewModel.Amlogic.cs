@@ -8,16 +8,10 @@ namespace UotanStudio.ViewModels.Shell.Devices;
 
 public partial class DeviceViewModel
 {
-    /// <summary>Persisted value of "leave the device running after a flash".
-    /// <para>「烧录后保持运行」的持久化取值。</para></summary>
     private const string AmlogicPostFlashActionNone = "none";
 
-    /// <summary>Persisted value of "reboot to the system after a flash".
-    /// <para>「烧录后重启到系统」的持久化取值。</para></summary>
     private const string AmlogicPostFlashActionReboot = "reboot";
 
-    /// <summary>Persisted value of "power the device off after a flash".
-    /// <para>「烧录后关机」的持久化取值。</para></summary>
     private const string AmlogicPostFlashActionPowerOff = "poweroff";
 
     private bool _amlogicSettingsLoaded;

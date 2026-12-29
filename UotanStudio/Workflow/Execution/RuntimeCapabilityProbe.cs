@@ -36,7 +36,5 @@ public static class RuntimeCapabilityProbe
 
     private static PluginRuntimeCapability? _capabilityOverride;
 
-    /// <summary>Gets the effective capability, honoring an override when present.<para>获取生效的能力等级，存在覆盖时使用覆盖值。</para></summary>
-    /// <value>The capability in effect for this process.<para>本进程当前生效的能力等级。</para></value>
     internal static PluginRuntimeCapability EffectiveCapability => _capabilityOverride ?? Capability;
 }

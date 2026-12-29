@@ -82,7 +82,7 @@ public enum EditorOpenMode
     /// </summary>
     Log,
 
-    /// <summary>Open validated ELF metadata in a read-only information panel.</summary>
+    /// <summary>Open validated ELF metadata in a read-only information panel. <para>在只读信息面板中打开已校验的 ELF 元数据。</para></summary>
     Elf,
 
     /// <summary>Open the Qualcomm image analysis workspace explicitly.

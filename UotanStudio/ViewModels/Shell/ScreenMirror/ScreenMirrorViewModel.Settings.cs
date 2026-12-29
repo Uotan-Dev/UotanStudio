@@ -12,8 +12,6 @@ public partial class ScreenMirrorViewModel
     private AppSettings? _pendingSettings;
     private AppSettings _activeSettings = new();
     internal AppSettings PendingSettings => _pendingSettings ??= SettingsPersistenceService.Instance.LoadSettings().Copy();
-    /// <summary>Decoder options for the active session.<para>当前会话的解码器选项。</para></summary>
-    /// <value>Decoder options derived from the active settings.<para>依据当前生效设置得出的解码器选项。</para></value>
     internal VideoDecoderOptions ActiveDecoderOptions
     {
         get
@@ -45,9 +43,9 @@ public partial class ScreenMirrorViewModel
     private bool _hasPendingMirrorSettings;
 
     /// <summary>
-    /// Whether the active session deploys the downloadable scrcpy server, so the property panel offers
+    /// Whether the active session deploys the downloadable mirroring server, so the property panel offers
     /// server updates only where they apply.
-    /// <para>当前会话是否部署可下载的 scrcpy 服务端；属性面板据此只在实际适用时提供更新。</para>
+    /// <para>当前会话是否部署可下载的 投屏服务端；属性面板据此只在实际适用时提供更新。</para>
     /// </summary>
     [ObservableProperty]
     private bool _usesScrcpyServer = true;
@@ -56,8 +54,8 @@ public partial class ScreenMirrorViewModel
     private bool CanUpdateMirrorServer() => !IsUpdatingMirrorServer && !_disposed;
 
     /// <summary>
-    /// Fetches the newest published scrcpy server and installs it for the next session.
-    /// <para>获取最新发布的 scrcpy 服务端，并安装供下一次会话使用。</para>
+    /// Fetches the newest published mirroring server and installs it for the next session.
+    /// <para>获取最新发布的 投屏服务端，并安装供下一次会话使用。</para>
     /// </summary>
     /// <remarks>
     /// A running session keeps the jar it already deployed: the version is fixed when the arguments are

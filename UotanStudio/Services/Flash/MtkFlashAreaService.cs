@@ -5,11 +5,6 @@ using UotanStudio.Core.Streams;
 
 namespace UotanStudio.Services.Flash;
 
-/// <summary>
-/// Captures device storage over absolute region-agnostic addresses: a walk of the reported
-/// addressable area, a start-sector and count read, or a byte offset and length read.
-/// <para>按与区域无关的绝对地址采集设备存储：遍历代理几何信息所上报的可寻址区域、按起始扇区与扇区数读取，或按字节偏移与长度读取。</para>
-/// </summary>
 internal static class MtkFlashAreaService
 {
     /// <summary>
@@ -178,13 +173,6 @@ internal static class MtkFlashAreaService
         }
     }
 
-    /// <summary>
-    /// Turns the per-chunk delivered byte totals the walk reports into flashing progress, publishing at most one
-    /// status per window so a multi-gigabyte read cannot queue millions of records; <see cref="Flush"/> still
-    /// hands the newest total to the sink when the walk ends, faults or is cancelled.
-    /// <para>把遍历逐块上报的已交付字节总数转成刷写进度，每个窗口最多发布一条状态，因此数 GB 的读取不会排队
-    /// 上百万条记录；遍历结束、出错或被取消时，<see cref="Flush"/> 仍会把最新的总数交给接收方。</para>
-    /// </summary>
     private sealed class AreaProgress(MtkDaProtocol family, long totalBytes, IProgress<FlashProgress>? sink)
         : IProgress<long>
     {
@@ -201,20 +189,6 @@ internal static class MtkFlashAreaService
     }
 }
 
-/// <summary>
-/// The result of one region-agnostic absolute-range capture: the family, the requested range, the published
-/// bytes, the SHA-256 and the walk bounds.
-/// <para>一次与区域无关的绝对范围采集结果：家族、请求范围、已发布字节、SHA-256 与遍历界限。</para>
-/// </summary>
-/// <param name="Family">The agent family that served the read. <para>提供本次读取的代理家族。</para></param>
-/// <param name="Source">The discovery path that reported the address space. <para>上报该地址空间的发现路径。</para></param>
-/// <param name="AbsoluteOffset">The requested absolute start byte. <para>请求的绝对起始字节。</para></param>
-/// <param name="ByteLength">The published byte count. <para>已发布的字节数。</para></param>
-/// <param name="Sha256Hex">The lowercase hexadecimal SHA-256 of the published bytes. <para>已发布字节的小写十六进制 SHA-256。</para></param>
-/// <param name="ChunkBytes">The per-transfer bound except a shorter tail. <para>除较短尾块外每次传输的上限。</para></param>
-/// <param name="AlignmentBytes">The transfer alignment the request had to satisfy. <para>请求所满足的传输对齐。</para></param>
-/// <param name="TotalAddressableBytes">The total ordinary address space the family reported. <para>该家族上报的普通地址空间总大小。</para></param>
-/// <param name="Regions">The regions forming the space with their absolute base offsets. <para>构成该地址空间的区域及其绝对基准偏移。</para></param>
 internal sealed record MtkAreaDumpRecord(MtkDaProtocol Family, MtkStorageDiscoverySource Source, long AbsoluteOffset,
     long ByteLength, string Sha256Hex, int ChunkBytes, int AlignmentBytes, long TotalAddressableBytes,
     IReadOnlyList<MtkFlashAreaRegion> Regions);

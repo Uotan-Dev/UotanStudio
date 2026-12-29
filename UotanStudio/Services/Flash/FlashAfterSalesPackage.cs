@@ -55,10 +55,6 @@ public sealed record AfterSalesPackageContents(
 /// </summary>
 public static class FlashAfterSalesPackage
 {
-    /// <summary>
-    /// Directories whose presence marks a folder as an after-sales package rather than a plain image directory.
-    /// <para>标记目录属于售后包而不是普通镜像目录的目录名。</para>
-    /// </summary>
     private static readonly string[] MarkerDirectories =
         ["META", "RADIO", "MY_MANIFEST", "OTA", "PRODUCT", "SYSTEM", "VENDOR", "RECOVERY"];
 

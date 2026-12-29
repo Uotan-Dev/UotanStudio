@@ -26,8 +26,6 @@ public sealed class McpToolCallLog : IMcpToolCallAudit
 
     private const string Source = "McpTool";
 
-    /// <summary>Largest response body echoed into the log, mirroring the server's own recording limit.
-    /// <para>回显到日志的响应正文上限，与服务器自身的记录上限一致。</para></summary>
     private const int ResponseLimitBytes = 8 * 1024;
 
     private McpToolCallLog()

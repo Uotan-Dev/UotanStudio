@@ -72,10 +72,6 @@ public partial class DexEditorViewModel : Document, ITool, ISearchableDocument
     /// </summary>
     [ObservableProperty] private string _source = string.Empty;
 
-    /// <summary>
-    /// Active disassembly editor for workspace actions.
-    /// <para>供工作区操作使用的反汇编编辑器。</para>
-    /// </summary>
     internal AvaloniaEdit.TextEditor? Editor { get; set; }
 
     /// <inheritdoc/>
@@ -192,10 +188,6 @@ public partial class DexEditorViewModel : Document, ITool, ISearchableDocument
     /// </summary>
     [ObservableProperty] private string _signStatus = string.Empty;
 
-    /// <summary>
-    /// The parsed DEX model (for statistics and rebuild; empty in the merged view).
-    /// <para>解析后的 DEX 模型（用于统计与重建；合并视图下为空）。</para>
-    /// </summary>
     private DexFile? _dex;
 
     /// <summary>
@@ -324,7 +316,7 @@ public partial class DexEditorViewModel : Document, ITool, ISearchableDocument
     /// to the merged view; plain DEX files parse directly.
     /// <para>异步加载 DEX 或 JAR/APK 容器：容器时枚举条目并默认进入合并视图；普通 DEX 直接解析。</para>
     /// </summary>
-    /// <param name="path">DEX 或容器文件路径。<para>DEX or container file path.</para></param>
+    /// <param name="path">DEX or container file path. <para>DEX 或容器文件路径。</para></param>
     public async Task LoadAsync(string path)
     {
         if (string.IsNullOrWhiteSpace(path))
@@ -403,10 +395,6 @@ public partial class DexEditorViewModel : Document, ITool, ISearchableDocument
         }
     }
 
-    /// <summary>
-    /// The entry being loaded programmatically (prevents reentrant selection callbacks).
-    /// <para>正在程序化加载的条目名（防止选择回调重入）。</para>
-    /// </summary>
     private string? _loadingEntry;
 
     /// <summary>
@@ -445,7 +433,7 @@ public partial class DexEditorViewModel : Document, ITool, ISearchableDocument
     /// and statistics.
     /// <para>加载容器内指定 DEX 条目（为空时取第一个），生成反汇编文本与统计。</para>
     /// </summary>
-    /// <param name="entryName">DEX 条目名；为空取第一个。<para>The DEX entry name; the first when empty.</para></param>
+    /// <param name="entryName">The DEX entry name; the first when empty. <para>DEX 条目名；为空取第一个。</para></param>
     public async Task LoadEntryAsync(string? entryName)
     {
         if (!IsContainer || string.IsNullOrWhiteSpace(FilePath)) return;
@@ -840,7 +828,7 @@ public partial class DexEditorViewModel : Document, ITool, ISearchableDocument
     /// is selected).
     /// <para>把选中的资源条目导出到目标文件（返回 false 表示取消或未选择）。</para>
     /// </summary>
-    /// <param name="outputPath">输出文件路径。<para>The output file path.</para></param>
+    /// <param name="outputPath">The output file path. <para>输出文件路径。</para></param>
     public async Task<bool> ExportResourceAsync(string outputPath)
     {
         if (!IsContainer || string.IsNullOrWhiteSpace(FilePath) || SelectedResource is not { } entry)
@@ -857,7 +845,7 @@ public partial class DexEditorViewModel : Document, ITool, ISearchableDocument
     /// Replaces the selected resource entry with a local file and marks the document dirty.
     /// <para>用本地文件替换选中的资源条目并标记文档为已修改。</para>
     /// </summary>
-    /// <param name="sourceFilePath">替换内容来源文件。<para>The local file providing the content.</para></param>
+    /// <param name="sourceFilePath">The local file providing the content. <para>替换内容来源文件。</para></param>
     public async Task ReplaceResourceAsync(string sourceFilePath)
     {
         if (!IsContainer || string.IsNullOrWhiteSpace(FilePath) || SelectedResource is not { } entry)
@@ -924,8 +912,8 @@ public partial class DexEditorViewModel : Document, ITool, ISearchableDocument
     /// returning results to be applied on the UI thread.
     /// <para>在后台线程执行 DEX 解析、全量反汇编与统计，返回供 UI 线程应用的结果。</para>
     /// </summary>
-    /// <param name="bytes">DEX 原始字节。<para>The raw DEX bytes.</para></param>
-    /// <returns>包含解析模型、反汇编文本与统计的结果对象。</returns>
+    /// <param name="bytes">The raw DEX bytes. <para>DEX 原始字节。</para></param>
+    /// <returns>Result containing the parsed model, disassembly and statistics. <para>包含解析模型、反汇编文本与统计的结果对象。</para></returns>
     private static DexLoadResult LoadModel(byte[] bytes)
     {
         var dex = DexFile.Load(bytes);
@@ -970,19 +958,6 @@ public partial class DexEditorViewModel : Document, ITool, ISearchableDocument
         SignStatus = string.Empty;
     }
 
-    /// <summary>
-    /// One-shot result data of a background DEX load; a null <c>Dex</c> marks the merged view
-    /// (no single model).
-    /// <para>后台加载 DEX 的一次性结果数据；<c>Dex</c> 为空表示合并视图（无单一模型）。</para>
-    /// </summary>
-    /// <param name="Dex">解析后的 DEX 模型；合并视图为 null。<para>The parsed DEX model; null for the merged view.</para></param>
-    /// <param name="Source">反汇编文本。<para>The disassembly text.</para></param>
-    /// <param name="ClassCount">类总数。<para>Total class count.</para></param>
-    /// <param name="MethodCount">方法总数。<para>Total method count.</para></param>
-    /// <param name="FieldCount">字段总数。<para>Total field count.</para></param>
-    /// <param name="StringCount">字符串表条目数。<para>String table entry count.</para></param>
-    /// <param name="TypeCount">类型表条目数。<para>Type table entry count.</para></param>
-    /// <param name="Version">DEX 版本号；合并视图为空。<para>The DEX version; empty for the merged view.</para></param>
     private sealed record DexLoadResult(
         DexFile? Dex,
         string Source,

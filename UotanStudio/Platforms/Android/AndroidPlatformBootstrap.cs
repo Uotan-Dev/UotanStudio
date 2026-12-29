@@ -5,44 +5,18 @@ using UotanStudio.Comm.Transports.Usb.Backend.Android;
 
 namespace UotanStudio.Android;
 
-/// <summary>
-/// Publishes the platform services the shared transports and path contracts need, once per process.
-/// <para>每个进程公布一次共享传输层与路径契约所需的平台服务。</para>
-/// </summary>
-/// <remarks>
-/// Publishing happens before the UI framework lifecycle completes, because services create their storage paths and probe
-/// for devices during their own start-up. Failures are contained here: a host that cannot publish the JNI context keeps
-/// running with app-private roots and a USB transport that reports itself unavailable.
-/// <para>公布发生在 UI 框架生命周期完成之前，因为各服务在自身启动期间会创建存储路径并探测设备。失败在此收敛：
-/// 无法公布 JNI 上下文的宿主仍以应用私有根继续运行，USB 传输报告自身不可用。</para>
-/// </remarks>
 internal static class AndroidPlatformBootstrap
 {
     private static Activity? _activity;
     private static AndroidUsbOthBridge? _usb;
     private static SafWorkDirectory? _storage;
 
-    /// <summary>
-    /// Gets the activity the shell is hosted in, or null before it was created.
-    /// <para>获取承载 Shell 的 Activity；创建之前为 null。</para>
-    /// </summary>
     internal static Activity? Activity => _activity;
 
-    /// <summary>
-    /// Gets the app-private path roots in force. <para>获取当前生效的应用私有路径根。</para>
-    /// </summary>
     internal static AndroidPathRoots? Roots { get; private set; }
 
-    /// <summary>
-    /// Gets the storage picker that resolves user-granted directories, or null before attachment.
-    /// <para>获取解析用户授权目录的存储选择器；挂接之前为 null。</para>
-    /// </summary>
     internal static SafWorkDirectory? Storage => _storage;
 
-    /// <summary>
-    /// Raised after a user-granted directory replaced the projects root, so views can refresh.
-    /// <para>用户授权目录替换项目根之后触发，供视图刷新。</para>
-    /// </summary>
     internal static event Action? PathRootsChanged;
 
     /// <summary>

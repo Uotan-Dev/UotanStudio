@@ -1,10 +1,5 @@
 namespace UotanStudio.ViewModels.Workspace;
 
-/// <summary>
-/// Captures and restores the project explorer's expanded directories as project-root-relative paths, so the
-/// expansion state can travel with a solution file.
-/// <para>按工程根相对路径捕获与恢复项目资源管理器的已展开目录，使展开状态可以随解决方案文件保存。</para>
-/// </summary>
 internal static class ExplorerExpansionState
 {
     /// <summary>

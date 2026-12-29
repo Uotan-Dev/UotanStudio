@@ -1,11 +1,5 @@
 namespace UotanStudio.Services.Flash;
 
-/// <summary>
-/// Publishes a completed staging directory under its final name, retrying the short-lived access denial Windows
-/// reports while an antivirus scanner or the search indexer still holds a freshly written file open.
-/// <para>把已完成的暂存目录发布为其最终名称；对 Windows 在杀毒扫描器或搜索索引仍持有新写入文件时所报告的
-/// 短暂访问拒绝进行重试。</para>
-/// </summary>
 internal static class FlashStagingDirectory
 {
     private const int MaximumAttempts = 5;

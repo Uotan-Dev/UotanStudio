@@ -2,24 +2,12 @@ using System.Runtime.InteropServices;
 
 namespace UotanStudio.Services.Logging;
 
-/// <summary>
-/// Shared renderer for exception log lines: type, message, error codes, inner exceptions and a bounded
-/// throw-site call path.
-/// <para>异常日志行的共享渲染器：类型、消息、错误码、内层异常与有界的抛出点调用路径。</para>
-/// </summary>
 internal static class ExceptionLogText
 {
-    /// <summary>Stack-frame budget for first-chance (caught) exception entries.
-    /// <para>首次机会（被捕获）异常条目的堆栈帧预算。</para></summary>
     internal const int FirstChanceStackFrames = 10;
 
-    /// <summary>Stack-frame budget for unhandled exception entries.
-    /// <para>未处理异常条目的堆栈帧预算。</para></summary>
     internal const int UnhandledStackFrames = 16;
 
-    /// <summary>Maximum inner exceptions listed for one entry; deeper chains still reach the log through their
-    /// own first-chance entries.
-    /// <para>单条条目最多列出的内层异常数；更深的链路仍会经各自的首次机会条目进入日志。</para></summary>
     private const int MaxInnerExceptions = 5;
 
     /// <summary>

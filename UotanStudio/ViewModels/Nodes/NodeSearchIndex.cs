@@ -3,7 +3,6 @@ using UotanStudio.Workflow.Registry;
 
 namespace UotanStudio.ViewModels.Nodes;
 
-/// <summary>Searchable metadata for one toolbox item, independent of the current locale.<para>单个工具箱条目的可检索元数据，不依赖当前语言。</para></summary>
 internal sealed class NodeSearchIndex
 {
     private readonly string _text;

@@ -7,11 +7,6 @@ using UotanStudio.Core.Magic;
 
 namespace UotanStudio.Services.Images;
 
-/// <summary>
-/// Extension and signature catalogue for the image viewer: the single source of truth for which file
-/// suffixes belong to the image browser and for magic-byte format recognition.
-/// <para>图片查看器的扩展名与签名目录：统一维护归入图片浏览器的后缀集合与魔数格式识别。</para>
-/// </summary>
 internal static class ImageFileCatalog
 {
     /// <summary>
@@ -38,7 +33,6 @@ internal static class ImageFileCatalog
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void RegisterOptionalCodecs() => ImageCodecs.Register(HeifImageDecoder.Registration);
 
-    /// <summary>Extension to codec-format table; entries whose format the facade cannot decode are kept so the viewer can name them.</summary>
     private static readonly FrozenDictionary<string, ImageFormat> _formats =
         new Dictionary<string, ImageFormat>(StringComparer.OrdinalIgnoreCase)
         {

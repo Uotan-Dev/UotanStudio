@@ -1,16 +1,5 @@
 namespace UotanStudio.Services.Logging;
 
-/// <summary>
-/// Stamps every entry written through it with one correlation scope while forwarding the rest of the contract
-/// unchanged.
-/// <para>给通过它写入的每条条目附上同一个关联作用域，其余契约原样转发。</para>
-/// </summary>
-/// <remarks>
-/// The interpolated and format overloads are not re-implemented: the interface defaults format the text and call
-/// <see cref="Write(LogLevel, string, string)"/>, which is the only member that adds the scope.
-/// <para>插值与格式化重载不重新实现：接口默认实现负责格式化文本并调用
-/// <see cref="Write(LogLevel, string, string)"/>，作用域只在这一个成员上补充。</para>
-/// </remarks>
 internal sealed class ScopedUnifiedLog(IUnifiedLog inner, string scope) : IUnifiedLog
 {
     /// <summary>

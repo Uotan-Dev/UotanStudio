@@ -3,70 +3,42 @@ using UotanStudio.Workflow.Registry;
 
 namespace UotanStudio.Workflow.Nodes;
 
-/// <summary>
-/// Declarative port table for the consolidated data-domain nodes. Each merged node publishes one dispatch selector
-/// (an <c>Operation</c> or <c>Direction</c> text port) plus the union of the ports of the individual nodes it
-/// consolidates, so a port keeps its title, type and required flag. Ports whose relevance depends on the
-/// selector carry a <see cref="NodeInputDeclaration.VisibleWhen"/> rule composed from
-/// <see cref="NodePortVisibility"/>; ports carrying a value stay visible and are evaluated at execution time.
-/// <para>收敛后的数据域节点声明式端口表。每个合并节点只发布一个分派选择器（<c>Operation</c> 或 <c>Direction</c>
-/// 文本端口），以及所合并的各节点已声明端口的并集，使端口保留其标题、类型与必填标记。相关性取决于选择器的
-/// 端口携带由 <see cref="NodePortVisibility"/> 组合出的 <see cref="NodeInputDeclaration.VisibleWhen"/> 规则；
-/// 承载取值的端口保持可见，并在执行期求值。</para>
-/// </summary>
 internal static class DataNodePorts
 {
-    /// <summary>Title of the operation selector shared by the merged data nodes.<para>合并数据节点共用的操作选择器标题。</para></summary>
     internal const string OperationTitle = "Operation";
 
-    /// <summary>Title of the direction selector used by the codec and cipher nodes.<para>编解码与加密节点使用的方向选择器标题。</para></summary>
     internal const string DirectionTitle = "Direction";
 
-    /// <summary>Direction value that compresses the input bytes.<para>压缩输入字节的方向取值。</para></summary>
     internal const string CompressDirection = "Compress";
 
-    /// <summary>Direction value that decompresses the input bytes.<para>解压输入字节的方向取值。</para></summary>
     internal const string DecompressDirection = "Decompress";
 
-    /// <summary>Direction value that encrypts the input bytes.<para>加密输入字节的方向取值。</para></summary>
     internal const string EncryptDirection = "Encrypt";
 
-    /// <summary>Direction value that decrypts the input bytes.<para>解密输入字节的方向取值。</para></summary>
     internal const string DecryptDirection = "Decrypt";
 
-    /// <summary>Operation value that joins two byte sequences.<para>拼接两段字节序列的操作取值。</para></summary>
     internal const string ConcatOperation = "Concat";
 
-    /// <summary>Operation value that extracts a byte range.<para>截取字节区间的操作取值。</para></summary>
     internal const string SliceOperation = "Slice";
 
-    /// <summary>Operation value that reverses byte order inside each four-byte group.<para>以四字节为单位倒序排列字节的操作取值。</para></summary>
     internal const string SwapOperation = "Swap";
 
-    /// <summary>Operation value that splits text into a list.<para>把文本切分为列表的操作取值。</para></summary>
     internal const string FromTextOperation = "FromText";
 
-    /// <summary>Operation value that selects one list element.<para>取列表单个元素的操作取值。</para></summary>
     internal const string ElementAtOperation = "ElementAt";
 
-    /// <summary>Operation value that counts list elements.<para>统计列表元素的操作取值。</para></summary>
     internal const string CountOperation = "Count";
 
-    /// <summary>Operation value that runs an embedded sub-graph once per element.<para>对每个元素执行一次内嵌子图的操作取值。</para></summary>
     internal const string MapOperation = "Map";
 
-    /// <summary>Operation value that lists files in a directory.<para>列出目录文件的操作取值。</para></summary>
     internal const string FromDirectoryOperation = "FromDirectory";
 
-    /// <summary>All byte-transform operations in dispatch order.<para>按分派顺序排列的全部字节变换操作。</para></summary>
     internal static readonly string[] ByteTransformOperations =
         [ConcatOperation, SliceOperation, SwapOperation];
 
-    /// <summary>All list operations in dispatch order.<para>按分派顺序排列的全部列表操作。</para></summary>
     internal static readonly string[] ListOperations =
         [FromTextOperation, ElementAtOperation, CountOperation, MapOperation, FromDirectoryOperation];
 
-    /// <summary>Lower-case cipher algorithm names the cipher node accepts.<para>加密节点接受的小写算法名。</para></summary>
     internal static readonly string[] CipherAlgorithms = ["aes", "aes-256", "xor"];
 
     private static readonly NodeInputDeclaration CodecAlgorithm = new(

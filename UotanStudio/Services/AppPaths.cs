@@ -57,7 +57,7 @@ public static class AppPaths
     /// <value><c><see cref="Root"/>/publishers/trust.json</c>. <para><c><see cref="Root"/>/publishers/trust.json</c>。</para></value>
     public static string PublisherTrustFile => Path.Combine(Root, "publishers", "trust.json");
 
-    /// <summary>scrcpy server jar cache root. <para>scrcpy server jar 缓存根目录。</para></summary>
+    /// <summary>mirroring server jar cache root. <para>mirroring server jar 缓存根目录。</para></summary>
     /// <value><c><see cref="Root"/>/ScrcpyServer</c>. <para><c><see cref="Root"/>/ScrcpyServer</c>。</para></value>
     public static string ScrcpyServer => Path.Combine(Root, "ScrcpyServer");
 

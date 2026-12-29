@@ -32,25 +32,11 @@ public class WorkspaceViewModel : ViewModelBase, IDisposable
     private Task? _backgroundRestore;
     private int _restoreGeneration;
 
-    /// <summary>
-    /// The window that was in front before a deferred restore started. Deferred documents are opened without
-    /// activation, so it only needs to be restored once, after the last deferred document is in place.
-    /// <para>延迟还原开始前处于前台的窗口。延迟文档打开时都不激活，因此只需在最后一个延迟文档就位后恢复一次。</para>
-    /// </summary>
     private IDockable? _restoreForeground;
 
-    /// <summary>
-    /// Completion of the deferred document restore. The foreground window is restored before this task is created;
-    /// persistence waits for it before rewriting the session so a partially restored layout is not captured.
-    /// <para>延迟文档还原的完成任务。前台窗口会先于该任务还原；持久化在重写会话前等待它，避免捕获部分还原的布局。</para>
-    /// </summary>
     internal Task? BackgroundRestore => _backgroundRestore;
 
     internal ProjectExplorerViewModel? ProjectExplorer => (_factory as IWorkspaceDockFactory)?.ProjectExplorer as ProjectExplorerViewModel;
-    /// <summary>
-    /// Exposes the concrete workspace factory for project-lifecycle document cleanup.
-    /// <para>供工程生命周期清理文档使用。</para>
-    /// </summary>
     internal IWorkspaceDockFactory? DockFactory => _factory as IWorkspaceDockFactory;
 
     /// <summary>
@@ -958,7 +944,8 @@ public class WorkspaceViewModel : ViewModelBase, IDisposable
         Services.Ui.Workspace.DocumentNotifications.Publish(document);
     }
 
-    /// <summary>Opens a typed document and refreshes its properties after loading only while it remains active.</summary>
+    /// <summary>Opens a typed document and refreshes its properties after loading only while it remains active.
+    /// <para>打开指定类型的文档，加载后仅在该文档仍处于活动状态时刷新属性。</para></summary>
     internal Task OpenOrActivateDocumentAsync<TDocument>(string path,
         Func<TDocument, string?> getPath, Func<string, TDocument> create,
         Func<TDocument, string, Task> load) where TDocument : class, IDockable

@@ -33,29 +33,13 @@ public enum BuildChannel
 /// </remarks>
 public static class BuildInfo
 {
-    /// <summary>
-    /// Assembly metadata key carrying the distribution channel.
-    /// <para>程序集中承载发行通道的元数据键。</para>
-    /// </summary>
     private const string ChannelMetadataKey = "UotanVersionChannel";
 
-    /// <summary>
-    /// The assembly that owns the compiled build metadata.
-    /// <para>承载编译期构建元数据的程序集。</para>
-    /// </summary>
     private static readonly Assembly Self = typeof(BuildInfo).Assembly;
 
-    /// <summary>
-    /// The informational version, optionally suffixed with <c>+&lt;commit&gt;</c> by the SDK.
-    /// <para>信息性版本，SDK 可能在其后追加 <c>+&lt;commit&gt;</c>。</para>
-    /// </summary>
     private static readonly string InformationalVersion =
         Self.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? string.Empty;
 
-    /// <summary>
-    /// Position of the <c>+</c> separating the semantic version from the commit, or -1 when absent.
-    /// <para>分隔语义化版本与提交哈希的 <c>+</c> 位置；不存在时为 -1。</para>
-    /// </summary>
     private static readonly int MetadataSeparator = InformationalVersion.IndexOf('+', StringComparison.Ordinal);
 
     /// <summary>

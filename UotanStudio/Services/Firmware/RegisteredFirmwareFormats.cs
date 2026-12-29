@@ -3,7 +3,6 @@ using UotanStudio.Firmware.Application.Formats;
 
 namespace UotanStudio.Services.Firmware;
 
-/// <summary>Shared registered-format lookup and directory packing, without adapter-specific defaults.<para>共享的已注册格式查找与目录打包，不含适配器特定默认值。</para></summary>
 internal static class RegisteredFirmwareFormats
 {
     /// <summary>Looks up a registered format by name without normalizing the input.<para>按名称查找已注册格式，不对输入做规范化。</para></summary>

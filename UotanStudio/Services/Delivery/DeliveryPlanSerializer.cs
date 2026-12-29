@@ -3,11 +3,6 @@ using UotanStudio.Pipeline.Delivery;
 
 namespace UotanStudio.Services.Delivery;
 
-/// <summary>
-/// Serializes a delivery plan onto the facade JSON contract through a source-generated context,
-/// avoiding reflection-based serialization that breaks under trimming.
-/// <para>经源生成上下文把交付计划序列化到门面 JSON 契约，避免裁剪下会失效的反射序列化。</para>
-/// </summary>
 internal static class DeliveryPlanSerializer
 {
     /// <summary>

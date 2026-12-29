@@ -9,10 +9,6 @@ namespace UotanStudio.Services.Devices;
 
 public sealed partial class DeviceMonitorService
 {
-    /// <summary>
-    /// Conventional fastboot-over-TCP port, used when a fastboot address omits the port.
-    /// <para>fastboot-over-TCP 的约定端口；fastboot 地址省略端口时补用。</para>
-    /// </summary>
     private const int FastbootTcpDefaultPort = 5554;
 
     internal static bool TryNormalizeNetworkAddress(DeviceProtocolKind protocol, string? input, out string address,
@@ -630,10 +626,6 @@ public sealed partial class DeviceMonitorService
         }
     }
 
-    /// <summary>
-    /// The deadline for re-browsing the secure connect port by IP address after a failed handshake.
-    /// <para>握手失败后按 IP 重新浏览安全连接端口的等待上限。</para>
-    /// </summary>
     private static readonly TimeSpan RediscoverSecurePortTimeout = TimeSpan.FromSeconds(3);
 
     /// <summary>

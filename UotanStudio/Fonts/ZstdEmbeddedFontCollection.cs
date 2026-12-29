@@ -6,22 +6,6 @@ using UotanStudio.Assets;
 
 namespace UotanStudio.Fonts;
 
-/// <summary>
-/// A font collection that decodes a bundled variable face from either the <see cref="AssetCatalog.MiSans"/> or the
-/// <see cref="AssetCatalog.JetBrainsMono"/> bundle into memory once at startup and serves every requested weight by
-/// pinning the variable <c>wght</c> axis.
-/// Pinned weight instances are produced through <see cref="GlyphTypeface.WithVariations"/> so they share the
-/// parsed glyph and variation tables with the source face instead of each holding a full copy.
-/// <para>启动时把随包可变字形从 <see cref="AssetCatalog.MiSans"/> 或 <see cref="AssetCatalog.JetBrainsMono"/> 资源包
-/// 一次性解码到内存，并按请求的字重固定可变字形的 <c>wght</c> 轴来提供全部字重。固定字重的实例经
-/// <see cref="GlyphTypeface.WithVariations"/> 生成，因此与源字形共享已解析的字形表和变体表，而不是每份各持有一份完整副本。</para>
-/// </summary>
-/// <remarks>
-/// Variable faces declare a standard 400 default. The override below maps each requested weight onto
-/// <c>wght</c>, and preserves upright vs. italic selection when both faces are registered.
-/// <para>可变字形的默认字重为标准的 400。下面的重写把每个请求字重映射到 <c>wght</c>，
-/// 并在同时注册正体与斜体字形时保留样式选择。</para>
-/// </remarks>
 internal sealed class ZstdEmbeddedFontCollection : FontCollectionBase
 {
     private static readonly Uri _uiKey = new(BundledFont.CollectionKey);
@@ -86,13 +70,6 @@ internal sealed class ZstdEmbeddedFontCollection : FontCollectionBase
         _faceCount = loaded;
     }
 
-    /// <summary>
-    /// Gets whether the bundled faces were decoded and registered during startup. The settings page reports the
-    /// <c>fonts</c> bundle as decompressed only when this is <see langword="true"/>, because the faces never reach
-    /// the on-disk materialization cache.
-    /// <para>获取随包字形是否已在启动时解码并注册。字形从不出现在磁盘物化缓存中，因此设置页只在它为
-    /// <see langword="true"/> 时把 <c>fonts</c> 资源包报告为已解压。</para>
-    /// </summary>
     internal static bool FacesDecoded { get; private set; }
 
     /// <summary>

@@ -4,10 +4,6 @@ using Td = Irihi.Iconica.TDesign.Icons;
 
 namespace UotanStudio.Views.Controls;
 
-/// <summary>
-/// Maps a runtime <see cref="AppIconKind"/> to the native the built-in control library the built-in icons the built-in icon set control that renders it.
-/// <para>把运行时 <see cref="AppIconKind"/> 映射到实际渲染它的内置控件库内置图标内置图标集原生控件。</para>
-/// </summary>
 internal static class AppIconFactory
 {
     /// <summary>
@@ -16,7 +12,7 @@ internal static class AppIconFactory
     /// <para>为请求的语义图标创建内置图标控件。未映射的标识回退到通用文件图标，避免出现空白占位。</para>
     /// </summary>
     /// <param name="kind">The semantic icon identifier. <para>语义图标标识。</para></param>
-    /// <returns>The 内置图标 control that draws the icon. <para>绘制该图标的内置图标控件。</para></returns>
+    /// <returns>The built-in control that draws the icon. <para>绘制该图标的内置图标控件。</para></returns>
     internal static TDesignIconBase Create(AppIconKind kind) => kind switch
     {
         AppIconKind.File => new Td.File(),

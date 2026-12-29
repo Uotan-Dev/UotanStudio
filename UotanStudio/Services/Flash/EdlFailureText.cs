@@ -2,11 +2,6 @@ using UotanStudio.Comm.Protocols.Edl;
 
 namespace UotanStudio.Services.Flash;
 
-/// <summary>
-/// Renders a firehose rejection as user-facing text, preferring the evidence-backed error
-/// classification over the bare response value.
-/// <para>把 firehose 的拒绝响应渲染成面向用户的文本，优先使用有证据支撑的错误分类，而不是裸响应值。</para>
-/// </summary>
 internal static class EdlFailureText
 {
     /// <summary>

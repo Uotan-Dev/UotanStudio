@@ -48,10 +48,6 @@ public sealed record DangerousConfirmRequest
     public string? DeviceIdentifier { get; init; }
 }
 
-/// <summary>
-/// Choice made when the save that runs before shutdown did not complete.
-/// <para>退出前保存未完成时用户的选择。</para>
-/// </summary>
 internal enum CloseFailureChoice
 {
     /// <summary>Try the save again. <para>重新尝试保存。</para></summary>
@@ -64,30 +60,8 @@ internal enum CloseFailureChoice
     Cancel
 }
 
-/// <summary>
-/// Shows localized message windows through the modal overlay, so a desktop host keeps opening native
-/// dialog windows while a single-window host can present the same content in process.
-/// <para>经模态叠加层显示本地化的消息窗口：桌面宿主继续打开原生对话框窗口，单窗口宿主则可以在进程内呈现
-/// 同样的内容。</para>
-/// </summary>
-/// <remarks>
-/// Every surface is presented through <see cref="ModalOverlayProvider.Current"/> with the caller supplied
-/// owner. On a desktop host that is still <see cref="Window.ShowDialog{TResult}(Window)"/> on a native window
-/// with the exact window the caller configured, so the observable behaviour is unchanged. When the caller has
-/// no owner window to parent to, the overlay completes with the default result instead of raising
-/// <see cref="ArgumentNullException"/>, which keeps the dialog chain usable on a single-view host.
-/// <para>每个表面都连同调用方提供的所有者一起经 <see cref="ModalOverlayProvider.Current"/> 呈现。桌面宿主上
-/// 仍是对调用方配置好的原生窗口调用 <see cref="Window.ShowDialog{TResult}(Window)"/>，因此可观察行为不变。
-/// 调用方没有可挂靠的所有者窗口时，叠加层以默认结果完成而不是抛出 <see cref="ArgumentNullException"/>，
-/// 使对话框链路在单视图宿主上依然可用。</para>
-/// </remarks>
 internal static class DialogService
 {
-    /// <summary>
-    /// Style class carried by the unsaved-changes prompt so the shared message window can style its
-    /// "Discard" button as a neutral action while "Save" keeps the accent fill.
-    /// <para>未保存修改提示框携带的样式类：共享消息窗口据此把「放弃修改」画成中性按钮，只让「保存」保留主色实心。</para>
-    /// </summary>
     internal const string UnsavedChangesDialogClass = "unsaved-changes-dialog";
 
     internal static Window? GetOwnerWindow() =>

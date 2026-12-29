@@ -186,7 +186,7 @@ public partial class QcnEditorViewModel : Document, ITool, ICommandSaveableDocum
     /// Asynchronously loads and parses the QCN file; format failures surface a localized error.
     /// <para>异步加载并解析 QCN 文件；容器或记录不符合格式时在错误栏给出本地化提示。</para>
     /// </summary>
-    /// <param name="path">QCN 文件路径。<para>The QCN file path.</para></param>
+    /// <param name="path">The QCN file path. <para>QCN 文件路径。</para></param>
     /// <param name="cancellationToken">
     /// Cancellation token carried through the background parse.
     /// <para>取消令牌，贯穿后台解析。</para>
@@ -389,8 +389,8 @@ public partial class QcnNvItemViewModel : ObservableObject
     /// Creates an item view model.
     /// <para>创建条目视图模型。</para>
     /// </summary>
-    /// <param name="item">底层条目数据。 The underlying item data.</param>
-    /// <param name="onChanged">数据变更回调（标记文档为脏）。 Callback on data change (marks the document dirty).</param>
+    /// <param name="item">The underlying item data. <para>底层条目数据。</para></param>
+    /// <param name="onChanged">Callback on data change (marks the document dirty). <para>数据变更回调（标记文档为脏）。</para></param>
     public QcnNvItemViewModel(QcnNvItem item, Action onChanged)
     {
         _item = item;

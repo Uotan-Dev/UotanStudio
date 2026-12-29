@@ -60,12 +60,6 @@ public sealed class LanguageService : ILocalizer
         }
     }
 
-    /// <summary>
-    /// Gets the lazy default instance without resolving the container, so a registration factory can
-    /// return it without re-entering <c>Instance</c> or the service provider.
-    /// <para>获取不解析容器的惰性默认实例，使注册工厂返回它时不会重新进入 <c>Instance</c> 或服务提供程序。</para>
-    /// </summary>
-    /// <value>The shared default instance. <para>共享的默认实例。</para></value>
     internal static LanguageService Default => _instance.Value;
 
     private static readonly (ILinguaManager Manager, string[] Keys)[] ModuleKeys =
@@ -128,11 +122,6 @@ public sealed class LanguageService : ILocalizer
     /// </summary>
     public static event EventHandler? ThemeChanged;
 
-    /// <summary>
-    /// Gets the culture name of the default fallback language, which matches the invariant
-    /// (base) resource file the generator embeds.
-    /// <para>获取默认回退语言的区域性名称，对应生成器内嵌的不变（基线）资源文件。</para>
-    /// </summary>
     private const string FallbackCulture = "en-US";
 
     private LanguageService()

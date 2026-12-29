@@ -18,25 +18,10 @@ namespace UotanStudio.Views.Controls;
 /// </summary>
 public partial class CodeEditor : TextEditor
 {
-    /// <summary>
-    /// The syntax colorizer attached to the text view once the template is applied; <c>null</c> while
-    /// the editor has no template or when highlighting is unavailable.
-    /// <para>模板应用后挂到文本视图上的语法着色器；编辑器尚无模板或高亮不可用时为 <c>null</c>。</para>
-    /// </summary>
     private TintSyntaxColorizer? _colorizer;
 
-    /// <summary>
-    /// The language id the colorizer currently holds, tracked separately because
-    /// <see cref="TintSyntaxColorizer.SetLanguage"/> resets the tokenizer on every call.
-    /// <para>着色器当前持有的语言标识；因为 <see cref="TintSyntaxColorizer.SetLanguage"/> 每次调用都会
-    /// 重置分词器，这里单独记录以跳过重复安装。</para>
-    /// </summary>
     private string? _installedLanguage;
 
-    /// <summary>
-    /// The theme variant the colorizer currently resolves token colors against.
-    /// <para>着色器当前用于解析 token 颜色的主题变体。</para>
-    /// </summary>
     private ThemeVariant? _installedThemeVariant;
 
     /// <inheritdoc />

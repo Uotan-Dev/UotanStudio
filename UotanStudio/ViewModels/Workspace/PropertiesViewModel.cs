@@ -14,12 +14,6 @@ using UotanStudio.ViewModels.Shell.ScreenMirror;
 
 namespace UotanStudio.ViewModels.Workspace;
 
-/// <summary>
-/// Properties view model, dynamically displaying the currently selected node's properties or the
-/// selected image's detailed parameters, subscribed to node-editor and image selection changes.
-/// <para>属性视图模型，动态显示当前选中节点的属性或选中镜像的详细参数，
-/// 订阅节点编辑器选中变更消息与镜像选中变更消息。</para>
-/// </summary>
 internal partial class PropertiesViewModel : Tool
 {
     /// <summary>
@@ -36,7 +30,6 @@ internal partial class PropertiesViewModel : Tool
             private set => SetProperty(ref field, value);
         } = string.Empty;
 
-        /// <summary>Resource key used to refresh this label after a language switch.</summary>
         internal string? LabelResourceKey { get; }
 
         private string FallbackLabel { get; }
@@ -183,12 +176,6 @@ internal partial class PropertiesViewModel : Tool
     /// </summary>
     public ObservableCollection<PropertyRow> Properties { get; } = new CoalescingPropertyRows();
 
-    /// <summary>
-    /// Property-row collection that coalesces one burst of row changes into a single reset notification
-    /// delivered on the UI dispatcher before the next render, so the bound grid rebuilds its rows once.
-    /// <para>属性行集合：把一轮密集的行变更合并为一次重置通知，在下次渲染前由 UI 调度器投递，
-    /// 使绑定的表格只重建一轮行。</para>
-    /// </summary>
     private sealed class CoalescingPropertyRows : ObservableCollection<PropertyRow>
     {
         private bool _resetScheduled;
@@ -237,18 +224,8 @@ internal partial class PropertiesViewModel : Tool
     [NotifyPropertyChangedFor(nameof(ContentTypeDisplay))]
     private PropertiesContentType _contentType = PropertiesContentType.None;
 
-    /// <summary>
-    /// Reference to the current text document (target for language-selector write-back);
-    /// <c>null</c> when the active document is not a text document.
-    /// <para>当前活动的文本文档引用（语言选择器回写目标）；非文本文档时为 <c>null</c>。</para>
-    /// </summary>
     private FileViewModel? _currentTextDocument;
 
-    /// <summary>
-    /// Reference to the current Hex document (target for encoding-selector write-back);
-    /// <c>null</c> when the active document is not a Hex document.
-    /// <para>当前活动的 Hex 文档引用（编码选择器回写目标）；非 Hex 文档时为 <c>null</c>。</para>
-    /// </summary>
     private HexEditorViewModel? _currentHexDocument;
 
     private long _imageDetailsGeneration;
@@ -289,11 +266,6 @@ internal partial class PropertiesViewModel : Tool
     [ObservableProperty]
     private string _selectedEncoding = string.Empty;
 
-    /// <summary>
-    /// Encoding-selector change suppression flag (prevents write-back when programmatically
-    /// setting <see cref="SelectedEncoding"/>).
-    /// <para>编码选择器变更抑制标志（程序化设置 <see cref="SelectedEncoding"/> 时避免触发回写）。</para>
-    /// </summary>
     private bool _suppressEncodingChange;
 
     /// <summary>
@@ -355,10 +327,8 @@ internal partial class PropertiesViewModel : Tool
         }
     }
 
-    /// <summary>Localized string lookup supplied by the composition root. <para>由组合根提供的本地化字符串查询。</para></summary>
     private readonly ILocalizer _localizer;
 
-    /// <summary>Unified log sink supplied by the composition root. <para>由组合根提供的统一日志接收端。</para></summary>
     private readonly IUnifiedLog _log;
 
     /// <summary>
@@ -474,7 +444,7 @@ internal partial class PropertiesViewModel : Tool
         RefreshForTextDocument(doc);
     }
 
-    /// <summary>Dispatches typed document properties in the existing precedence order.</summary>
+    /// <summary>Dispatches typed document properties in the existing precedence order. <para>按优先级分派各类文档的属性。</para></summary>
     private bool RefreshTypedDocument(ActiveDocumentChangedMessage message)
     {
         switch (message)
@@ -762,11 +732,6 @@ internal partial class PropertiesViewModel : Tool
         }
     }
 
-    /// <summary>
-    /// Language-selector change suppression flag (prevents write-back when programmatically setting
-    /// <see cref="SelectedLanguage"/>).
-    /// <para>语言选择器变更抑制标志（程序化设置 <see cref="SelectedLanguage"/> 时避免触发回写）。</para>
-    /// </summary>
     private bool _suppressLanguageChange;
 
     /// <summary>
@@ -801,7 +766,7 @@ internal partial class PropertiesViewModel : Tool
         }
     }
 
-    /// <summary>Resets selection state after the caller has cleared its own property rows.</summary>
+    /// <summary>Resets selection state after the caller has cleared its own property rows. <para>调用方清空属性行后重置选择状态。</para></summary>
     private void ResetSelection()
     {
         SelectedNodeTitle = string.Empty;
@@ -1537,16 +1502,16 @@ public enum PropertiesContentType
     /// </summary>
     CompareEntry,
 
-    /// <summary>Live screen-mirror parameters and rates.</summary>
+    /// <summary>Live screen-mirror parameters and rates. <para>实时投屏参数与速率。</para></summary>
     ScreenMirror,
 
-    /// <summary>ELF header or selected segment/section metadata.</summary>
+    /// <summary>ELF header or selected segment/section metadata. <para>ELF 头或所选程序段、节的元数据。</para></summary>
     ElfDocument,
 
-    /// <summary>Partition table or selected partition.</summary>
+    /// <summary>Partition table or selected partition. <para>分区表或选中的分区。</para></summary>
     PartitionDocument,
 
-    /// <summary>Offline log document and filter state.</summary>
+    /// <summary>Offline log document and filter state. <para>离线日志文档和筛选状态。</para></summary>
     LogDocument,
 
     /// <summary>

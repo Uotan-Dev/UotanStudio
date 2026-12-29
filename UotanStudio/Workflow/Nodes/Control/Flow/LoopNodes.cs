@@ -4,8 +4,6 @@ using UotanStudio.Workflow.Execution;
 
 namespace UotanStudio.Workflow.Nodes;
 
-/// <summary>Loop and jump declarations; the execution engine owns iteration and dispatch.
-/// <para>循环与跳转节点声明；迭代与分派由执行引擎负责。</para></summary>
 internal static class LoopNodes
 {
     internal static FlowNodeViewModel CreateForEachNode()

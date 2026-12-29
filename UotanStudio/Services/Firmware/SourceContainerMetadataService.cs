@@ -14,10 +14,6 @@ using UotanStudio.Services.Projects;
 
 namespace UotanStudio.Services.Firmware;
 
-/// <summary>
-/// Bounded, source-generated project configuration storage for Super and Payload containers.
-/// <para>面向 Super 与 Payload 容器的有界源生成工程配置存储。</para>
-/// </summary>
 internal static class SourceContainerMetadataService
 {
     private const long MaximumBytes = 32 * 1024 * 1024;

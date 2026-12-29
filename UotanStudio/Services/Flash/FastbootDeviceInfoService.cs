@@ -93,12 +93,6 @@ public sealed record FastbootDeviceInfo(
 /// </remarks>
 public static class FastbootDeviceInfoService
 {
-    /// <summary>
-    /// Variables the BootROM FDL stage is asked for, in display order. The first three are the core boot-chain
-    /// variables; the rest are reported by some FDL builds and are read only when they answer.
-    /// <para>向 BootROM FDL 阶段询问的变量，按显示顺序排列。前三个是核心引导链变量；其余由部分 FDL 固件上报，
-    /// 仅在确实应答时才读取。</para>
-    /// </summary>
     private static readonly (string Variable, string LabelKey)[] FdlVariables =
     [
         (SpacemiTConstants.VarBromVersion, "Flash_FastbootInfo_BromVersion"),
@@ -108,13 +102,6 @@ public static class FastbootDeviceInfoService
         ("serialno", "Flash_FastbootInfo_Serial")
     ];
 
-    /// <summary>
-    /// Variables a fastboot endpoint reports, in display order: the standard identity facts plus the two storage sizes
-    /// the SpacemiT package selects its partition tables with. The U-Boot gadget answers <c>getvar all</c>, so these are
-    /// picked out of that single answer; a gadget that refuses <c>getvar all</c> is asked for them one at a time.
-    /// <para>fastboot 端点上报的变量，按显示顺序排列：标准身份事实，加上进迭时空包用来选择分区表的两个存储容量。U-Boot
-    /// gadget 应答 <c>getvar all</c>，因此这些值从同一次应答中挑出；拒绝 <c>getvar all</c> 的 gadget 则逐个询问它们。</para>
-    /// </summary>
     private static readonly (string Variable, string LabelKey)[] StandardVariables =
     [
         ("version", "Flash_FastbootInfo_UbootVersion"),

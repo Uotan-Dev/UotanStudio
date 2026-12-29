@@ -84,9 +84,9 @@ public sealed record AppUpdateCheckResult(
 public sealed record AppUpdateDownloadProgress(long Processed, long Total);
 
 /// <summary>
-/// Checks for application updates from the project's GitHub releases and downloads the matching
+/// Checks for application updates from the release feed and downloads the matching
 /// package for the current platform.
-/// <para>从项目的 GitHub Release 检查应用更新，并下载当前平台对应的安装包。</para>
+/// <para>从项目的 发布源 检查应用更新，并下载当前平台对应的安装包。</para>
 /// </summary>
 /// <remarks>
 /// Release metadata and the artifact both come from <c>UotanStudio.Net</c>; this service only decides
@@ -99,16 +99,8 @@ public sealed record AppUpdateDownloadProgress(long Processed, long Total);
 /// </remarks>
 public sealed class AppUpdateService
 {
-    /// <summary>
-    /// The repository owner read from <see cref="BuildInfo.RepositoryUrl"/>'s fixed coordinates.
-    /// <para>由 <see cref="BuildInfo.RepositoryUrl"/> 固定坐标得到的仓库拥有者。</para>
-    /// </summary>
     private const string Owner = "Uotan-Dev";
 
-    /// <summary>
-    /// The repository name read from <see cref="BuildInfo.RepositoryUrl"/>'s fixed coordinates.
-    /// <para>由 <see cref="BuildInfo.RepositoryUrl"/> 固定坐标得到的仓库名。</para>
-    /// </summary>
     private const string Repository = "UotanStudio";
 
     private readonly HttpClient _client;

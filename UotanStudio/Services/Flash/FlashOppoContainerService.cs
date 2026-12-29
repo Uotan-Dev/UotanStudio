@@ -14,8 +14,6 @@ namespace UotanStudio.Services.Flash;
 /// </summary>
 public static class FlashOppoContainerService
 {
-    /// <summary>Entry whose text names the flashable partitions of a MediaTek-style archive.
-    /// <para>联发科风格包中列出可刷写分区的条目名。</para></summary>
     private const string ScatterEntryName = "scatter";
 
     /// <summary>

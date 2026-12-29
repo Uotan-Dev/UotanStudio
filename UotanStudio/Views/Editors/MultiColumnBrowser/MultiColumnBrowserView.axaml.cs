@@ -33,30 +33,12 @@ namespace UotanStudio.Views.Editors.MultiColumnBrowser;
 /// </summary>
 public partial class MultiColumnBrowserView : UserControl
 {
-    /// <summary>
-    /// Row-template <c>MinHeight</c>: every row is a fixed 20 px, used to estimate the row index
-    /// from a scroll offset (fallback when measuring fails).
-    /// <para>行模板 <c>MinHeight</c>：各行恒为 20px，用于按偏移估算行索引（实测失败时兜底）。</para>
-    /// </summary>
     private const double RowMinHeight = 20.0;
 
-    /// <summary>
-    /// Column gap width: the 1 px divider line sits in the middle with draggable space around it.
-    /// <para>列间隔宽度：1px 分割线落在中间，两侧留出可抓取的拖动区域。</para>
-    /// </summary>
     private const double DividerWidth = 5.0;
 
-    /// <summary>
-    /// Minimum width of one column; it lives on the column definition so the <see cref="GridSplitter"/>
-    /// honours it while dragging.
-    /// <para>单列最小宽度：写在列定义上，<see cref="GridSplitter"/> 拖动时才会遵守。</para>
-    /// </summary>
     private const double MinColumnWidth = 140.0;
 
-    /// <summary>
-    /// Minimum pointer movement (in pixels) before a drag starts; anything smaller counts as a click.
-    /// <para>开始拖拽所需的最小移动距离（像素）：小于它视为点击，避免误触开始拖拽。</para>
-    /// </summary>
     private const double DragThreshold = 8.0;
 
     private readonly List<ColumnVisuals> _columnVisuals = [];
@@ -87,11 +69,6 @@ public partial class MultiColumnBrowserView : UserControl
         AddHandler(PointerReleasedEvent, OnPreviewPointerReleased, RoutingStrategies.Tunnel);
     }
 
-    /// <summary>
-    /// The runtime parts of one file column: its container, the row list actually shown, and that
-    /// list's scroll container.
-    /// <para>一个文件列在视图层的运行时部件：列容器、本列实际显示的行列表与其滚动容器。</para>
-    /// </summary>
     private sealed class ColumnVisuals(CompareColumnViewModel column, ContentControl container)
     {
         /// <summary>
@@ -369,7 +346,7 @@ public partial class MultiColumnBrowserView : UserControl
     /// </summary>
     private void OnColumnContainerLoaded(object? sender, RoutedEventArgs e) => AttachScrollViewers();
 
-    /// <summary>懒解析某一列的列表与滚动容器（容器已实现但缓存还没跟上时补上）。</summary>
+    /// <summary>Resolves a realized column list and scroll container on demand. <para>懒解析某一列的列表与滚动容器（容器已实现但缓存还没跟上时补上）。</para></summary>
     private void EnsureColumnResolved(ColumnVisuals visuals)
     {
         if (visuals.List is not null)
@@ -454,7 +431,7 @@ public partial class MultiColumnBrowserView : UserControl
         return innermost ?? list.FindDescendantOfType<ScrollViewer>();
     }
 
-    /// <summary>卸载或重建列前退订所有滚动容器，防止悬挂引用与重复订阅。</summary>
+    /// <summary>Detaches scroll handlers before unloading or rebuilding columns. <para>卸载或重建列前退订所有滚动容器，防止悬挂引用与重复订阅。</para></summary>
     private void DetachScrollViewers()
     {
         foreach (var visuals in _columnVisuals)
@@ -1263,29 +1240,31 @@ public partial class MultiColumnBrowserView : UserControl
         }
     }
 
-    /// <summary>断行：对比状态交给文档（两栏共享行列表），浏览状态交给所属列（各自的文件）。</summary>
+    /// <summary>Splits a line through the shared comparison document or its browsing column.
+    /// <para>断行：对比状态交给文档（两栏共享行列表），浏览状态交给所属列（各自的文件）。</para></summary>
     private (int Index, int Caret) SplitRow(ListBox list, CompareRowViewModel row, bool leftSide, int caret)
         => ResolveTextRowOwner(list) is { IsCompareSide: true } && DataContext is MultiColumnBrowserViewModel vm && vm.IsComparing
             ? vm.SplitTextRow(row, leftSide, caret)
             : ResolveTextRowOwner(list)?.SplitTextRow(row, leftSide, caret) ?? (0, 0);
 
-    /// <summary>与下一行合并（沿用同一套归属判定）。</summary>
+    /// <summary>Joins the next line through the comparison document or browsing column. <para>与下一行合并（沿用同一套归属判定）。</para></summary>
     private (int Index, int Caret) JoinRowWithNext(ListBox list, CompareRowViewModel row, bool leftSide)
         => ResolveTextRowOwner(list) is { IsCompareSide: true } && DataContext is MultiColumnBrowserViewModel vm && vm.IsComparing
             ? vm.JoinTextRowWithNext(row, leftSide)
             : ResolveTextRowOwner(list)?.JoinTextRowWithNext(row, leftSide) ?? (0, 0);
 
-    /// <summary>并入上一行（沿用同一套归属判定）。</summary>
+    /// <summary>Joins the previous line through the comparison document or browsing column. <para>并入上一行（沿用同一套归属判定）。</para></summary>
     private (int Index, int Caret) JoinRowWithPrevious(ListBox list, CompareRowViewModel row, bool leftSide)
         => ResolveTextRowOwner(list) is { IsCompareSide: true } && DataContext is MultiColumnBrowserViewModel vm && vm.IsComparing
             ? vm.JoinTextRowWithPrevious(row, leftSide)
             : ResolveTextRowOwner(list)?.JoinTextRowWithPrevious(row, leftSide) ?? (0, 0);
 
-    /// <summary>取行列表所属的文件列（浏览状态用它承载编辑与保存）。</summary>
+    /// <summary>Gets the file column that edits and saves the browsing list. <para>取行列表所属的文件列（浏览状态用它承载编辑与保存）。</para></summary>
     private static CompareColumnViewModel? ResolveTextRowOwner(ListBox list)
         => list.DataContext as CompareColumnViewModel;
 
-    /// <summary>行列表上的 Delete 键：删除所选行在该侧的内容（两侧都空的行整行移除）。</summary>
+    /// <summary>Deletes selected content on this side and removes rows empty on both sides.
+    /// <para>行列表上的 Delete 键：删除所选行在该侧的内容（两侧都空的行整行移除）。</para></summary>
     /// <param name="sender">The row list. <para>行列表。</para></param>
     /// <param name="e">The key event. <para>按键事件。</para></param>
     private void OnRowListKeyDown(object? sender, KeyEventArgs e)
@@ -1332,7 +1311,7 @@ public partial class MultiColumnBrowserView : UserControl
         ResolveTextRowOwner(list)?.DeleteSelectedTextRows(indices);
     }
 
-    /// <summary>按方向键把行选择范围扩展一行（Shift+↑/↓）。</summary>
+    /// <summary>Extends selection by one row with Shift and an arrow key. <para>按方向键把行选择范围扩展一行（Shift+↑/↓）。</para></summary>
     private static bool ExtendSelectionByRow(ListBox list, int delta)
     {
         if (list.ItemsSource is not IReadOnlyList<CompareRowViewModel> rows || rows.Count == 0
@@ -1357,7 +1336,7 @@ public partial class MultiColumnBrowserView : UserControl
         return true;
     }
 
-    /// <summary>文本对比的行右键菜单：删除所选行。</summary>
+    /// <summary>Deletes selected rows from the text comparison context menu. <para>文本对比的行右键菜单：删除所选行。</para></summary>
     private void OnDeleteSelectedTextRows(object? sender, RoutedEventArgs e)
     {
         if (DataContext is not MultiColumnBrowserViewModel vm)
@@ -1403,7 +1382,7 @@ public partial class MultiColumnBrowserView : UserControl
     private ListBox? FindListFor(Visual source)
         => source.GetSelfAndVisualAncestors().OfType<ListBox>().FirstOrDefault();
 
-    /// <summary>该行列表是否属于右侧模板（对比右列渲染右侧单元格）。</summary>
+    /// <summary>Whether this list renders the right-hand comparison cells. <para>该行列表是否属于右侧模板（对比右列渲染右侧单元格）。</para></summary>
     private static bool IsRightList(ListBox list)
         => (list.DataContext as CompareColumnViewModel)?.UsesRightCells == true;
 
@@ -1419,7 +1398,7 @@ public partial class MultiColumnBrowserView : UserControl
 /// </summary>
 public sealed class DepthToIndentConverter : IValueConverter
 {
-    /// <summary>共享实例，供 XAML 以 <c>{x:Static}</c> 引用。<para>Shared instance for XAML <c>{x:Static}</c> use.</para></summary>
+    /// <summary>Shared instance for XAML <c>{x:Static}</c> use. <para>共享实例，供 XAML 以 <c>{x:Static}</c> 引用。</para></summary>
     public static DepthToIndentConverter Instance { get; } = new();
 
     /// <inheritdoc />

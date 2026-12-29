@@ -9,9 +9,9 @@ using UotanStudio.ViewModels.Shell.ScreenMirror;
 namespace UotanStudio.Views.Shell.ScreenMirror;
 
 /// <summary>
-/// scrcpy screen-mirror document view: shows the decoded device frame and
+/// Screen-mirror document view: shows the decoded device frame and
 /// forwards mouse / wheel / key events to the device.
-/// <para>scrcpy 投屏文档视图：显示解码后的设备画面，并把鼠标/滚轮/键盘事件转发给设备。</para>
+/// <para>投屏文档视图：显示解码后的设备画面，并把鼠标/滚轮/键盘事件转发给设备。</para>
 /// </summary>
 public partial class ScreenMirrorView : UserControl
 {
@@ -142,8 +142,8 @@ public partial class ScreenMirrorView : UserControl
     }
 
     /// <summary>
-    /// Forwards typed text as scrcpy INJECT_TEXT instead of per-key codes so layout differences stay on the device.
-    /// <para>把文本输入转发为 scrcpy INJECT_TEXT，避免逐键映射布局差异。</para>
+    /// Forwards typed text as <c>INJECT_TEXT</c> instead of per-key codes so layout differences stay on the device.
+    /// <para>把文本输入转发为 <c>INJECT_TEXT</c>，避免逐键映射布局差异。</para>
     /// </summary>
     /// <inheritdoc />
     protected override void OnTextInput(TextInputEventArgs e)

@@ -9,16 +9,13 @@ internal partial class ImageViewModel
 {
     private int _progressGeneration;
 
-    /// <summary>How long the completed-operation report stays before the progress area resets to zero.<para>操作完成后进度区归零前的保持时长。</para></summary>
     private static readonly TimeSpan ReportHideDelay = TimeSpan.FromSeconds(5);
 
     private CancellationTokenSource? _hideReportCts;
     private FileSystemWorkStage? _fileSystemStage;
 
-    /// <summary>Current batch item index shown as the "[x/x]" group; 0 hides the group.<para>当前批次条目序号，作为「[x/x]」分组显示；为 0 时不显示该分组。</para></summary>
     private int _busyIndex;
 
-    /// <summary>Current batch item total shown as the "[x/x]" group; 0 hides the group.<para>当前批次条目总数，作为「[x/x]」分组显示；为 0 时不显示该分组。</para></summary>
     private int _busyTotal;
 
     /// <summary>

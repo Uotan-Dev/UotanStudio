@@ -18,7 +18,6 @@ using FormatDetector = UotanStudio.Core.FormatDetector;
 
 namespace UotanStudio.Services.Firmware;
 
-/// <summary>Filesystem layout probed from a raw image header.<para>从 raw 镜像头部探测出的文件系统布局。</para></summary>
 internal enum RawImageLayout
 {
     /// <summary>ext4 filesystem image.<para>ext4 文件系统镜像。</para></summary>
@@ -31,12 +30,6 @@ internal enum RawImageLayout
     F2fs,
 }
 
-/// <summary>
-/// The format identity produced by image probing; persistence reuses the labels mapped by
-/// <see cref="ImageInputService.GetFormatLabel"/> and enum names are never display text.
-/// <para>镜像探测得到的格式标识。持久化沿用 <see cref="ImageInputService.GetFormatLabel"/>
-/// 映射出的既有标签，枚举名本身不作为显示文案。</para>
-/// </summary>
 internal enum ImageFormatKind
 {
     /// <summary>Unrecognized content.<para>未能识别的内容。</para></summary>
@@ -132,7 +125,7 @@ internal enum ImageFormatKind
     /// <summary>ChromeOS kernel image.<para>ChromeOS 内核镜像。</para></summary>
     ChromeOsBoot,
 
-    /// <summary>NVIDIA Tegra blob.<para>NVIDIA Tegra blob。</para></summary>
+    /// <summary>NVIDIA Tegra blob.<para>NVIDIA Tegra 二进制包。</para></summary>
     TegraBlob,
 
     /// <summary>zImage kernel.<para>zImage 内核。</para></summary>
@@ -142,16 +135,10 @@ internal enum ImageFormatKind
     RkResource,
 }
 
-/// <summary>
-/// Image input-side responsibilities: format probing and source-path resolution, returning only plain
-/// data such as format identities, labels, layouts and absolute paths.
-/// <para>镜像输入侧职责：格式探测与源文件路径解析，只返回格式标识、标签、布局和绝对路径等纯数据。</para>
-/// </summary>
 internal sealed class ImageInputService
 {
     private readonly Func<string, string?> _resolvePath;
 
-    /// <summary>Warning sink taking a category and a message.<para>接收类别与消息的警告输出槽。</para></summary>
     private readonly Action<string, string> _logWarning;
 
     /// <summary>
@@ -360,15 +347,6 @@ internal sealed class ImageInputService
             : ImageFormatKind.Unknown;
     }
 
-    /// <summary>
-    /// Extensions accepted as format-conversion inputs (partition and raw images). Determined by extension only,
-    /// so the explorer's menu gate never reads a file header; optical-disc images stay out because DAT/BR targets
-    /// Android OTA partitions. OTA artifacts (<c>.dat</c>, <c>.br</c>, <c>.transfer.list</c>) are handled by the
-    /// split-volume and open-with entries instead.
-    /// <para>被接受为格式转换输入的扩展名（分区镜像与裸镜像）。只按扩展名判定，资源管理器的菜单显隐因此不读文件头；
-    /// 光盘镜像不在其内，因为 DAT/BR 的目标是 Android OTA 分区。OTA 工件（<c>.dat</c>、<c>.br</c>、
-    /// <c>.transfer.list</c>）改由分卷与打开方式入口处理。</para>
-    /// </summary>
     private static readonly FrozenSet<string> ConversionSourceExtensions =
         [with(StringComparer.Ordinal), ".img", ".raw", ".bin", ".simg", ".sparse", ".super", ".image"];
 
@@ -472,19 +450,10 @@ internal sealed class ImageInputService
         _ => ImageFormatKind.Unknown,
     };
 
-    /// <summary>Format name published by the HarmonyOS update.bin handler.
-    /// <para>HarmonyOS update.bin 处理器发布的格式名。</para>
-    /// </summary>
     private const string HarmonyUpdateBinFormatName = "HarmonyOS update.bin";
 
-    /// <summary>Format name published by the Coolpad CPB handler.
-    /// <para>酷派 CPB 处理器发布的格式名。</para>
-    /// </summary>
     private const string CoolpadCpbFormatName = "Coolpad CPB Package";
 
-    /// <summary>Format name published by the AMLogic ampack handler.
-    /// <para>AMLogic ampack 处理器发布的格式名。</para>
-    /// </summary>
     private const string AmlogicFormatName = "AMLogic ampack";
 
     /// <summary>
@@ -718,16 +687,12 @@ internal sealed class ImageInputService
     private static bool IsPayloadHeader(ReadOnlySpan<byte> header) =>
         PayloadTool.IsPayload(header.ToArray());
 
-    /// <summary>Offset of the ext4 superblock inside the image.<para>ext4 超级块在镜像内的偏移。</para></summary>
     private const int Ext4SuperblockOffset = 1024;
 
-    /// <summary>Offset of the ext4 inode count.<para>ext4 inode 计数的偏移。</para></summary>
     private const int Ext4InodeCountOffset = Ext4SuperblockOffset;
 
-    /// <summary>Offset of the ext4 block count.<para>ext4 块计数的偏移。</para></summary>
     private const int Ext4BlockCountOffset = Ext4SuperblockOffset + 4;
 
-    /// <summary>Offset of the ext4 log block size.<para>ext4 对数块大小的偏移。</para></summary>
     private const int Ext4LogBlockSizeOffset = Ext4SuperblockOffset + 24;
 
     /// <summary>

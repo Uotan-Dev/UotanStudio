@@ -3,61 +3,19 @@ using UotanStudio.Workflow.Registry;
 
 namespace UotanStudio.Workflow.Nodes;
 
-/// <summary>
-/// Constant port declarations shared by the patch node family: the ports whose definition never depends on the node
-/// that declares them.
-/// <para>Patch 节点家族共享的常量端口声明：定义不随声明节点变化的端口。</para>
-/// </summary>
-/// <remarks>
-/// A <see cref="NodeInputDeclaration"/> is located on a node by its title, so sharing one instance across node types
-/// is equivalent to redeclaring it. Visibility predicates are the exception: they read the controlling declaration
-/// captured at construction, which is why every port that carries a <see cref="NodeInputDeclaration.VisibleWhen"/>
-/// rule lives in <see cref="PatchCommonPorts"/> as a factory rather than as a field — a shared instance would bind
-/// the rule to the controlling port of whichever node it was built for. Neither an initial value nor a declared
-/// <see cref="NodeInputDeclaration.Required"/> flag is mutated while a node is edited, so the instances stay read-only
-/// after construction.
-/// <para>端口按标题在节点上定位，因此跨节点类型共享同一实例与逐处重新声明等价。例外是可见性谓词：它在构造时捕获被引用的声明对象，所以凡是带 <see cref="NodeInputDeclaration.VisibleWhen"/> 规则的端口都以工厂方法提供而不是字段——共享实例会把规则绑到构造它的那个节点的控制端口上。初始值与声明的 <see cref="NodeInputDeclaration.Required"/> 在编辑节点时都不会被改写，所以实例在构造之后保持只读。</para>
-/// </remarks>
 internal static class PatchCommonPorts
 {
-    /// <summary>
-    /// Category choices common to every configuration reader: the whole-file view and the on-disk entry kinds.
-    /// <para>所有配置读取器共用的类别选项：整文件视图与磁盘上的条目类型。</para>
-    /// </summary>
     internal static readonly string[] FileKinds =
         ["Any", "Regular", "Directory", "Symlink", "Block", "Character", "Pipe", "Socket"];
 
-    /// <summary>
-    /// Text encodings the patch family can read and write.
-    /// <para>Patch 家族可读写的文本编码。</para>
-    /// </summary>
     internal static readonly string[] TextEncodings = ["utf8", "utf8-bom", "utf16-le", "utf16-be"];
 
-    /// <summary>
-    /// Image file systems the patch family can address.
-    /// <para>Patch 家族可寻址的镜像文件系统。</para>
-    /// </summary>
     internal static readonly string[] ImageFileSystems = ["EXT4", "EROFS"];
 
-    /// <summary>
-    /// Default extraction size budget for one image read, 64 GiB as a decimal digit string.
-    /// <para>单次镜像读取的默认解压大小预算，即 64 GiB 的十进制数字串。</para>
-    /// </summary>
     internal const string DefaultExtractionBudget = "68719476736";
 
-    /// <summary>
-    /// Gets the title of the operation selector, the port most patch nodes branch on; typed once so the
-    /// <see cref="TextValue"/> lookup and the factories below cannot drift apart.
-    /// <para>获取操作选择器标题，即多数 Patch 节点用来分派的端口；在此唯一定义，避免 <see cref="TextValue"/> 查找与下列工厂方法彼此漂移。</para>
-    /// </summary>
-    /// <value>The literal <c>Operation</c>. <para>字面量 <c>Operation</c>。</para></value>
     internal const string OperationTitle = "Operation";
 
-    /// <summary>
-    /// Gets the title of the operation that replaces content instead of rewriting it wholesale.
-    /// <para>获取以内容替换而非整体改写的方式执行的操作标题。</para>
-    /// </summary>
-    /// <value>The literal <c>Replace</c>. <para>字面量 <c>Replace</c>。</para></value>
     internal const string ReplaceOperation = "Replace";
 
     /// <summary>

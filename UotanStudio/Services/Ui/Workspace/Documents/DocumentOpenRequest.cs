@@ -3,11 +3,6 @@ using UotanStudio.UiAbstractions;
 
 namespace UotanStudio.Services.Ui.Workspace.Documents;
 
-/// <summary>
-/// Unified document-open request covering the parameter shapes used across open paths: a single
-/// file, a compare pair, a device serial and an object handoff.
-/// <para>统一的文档打开请求：覆盖单文件、对比双路径、设备序列号与对象交接等参数形态。</para>
-/// </summary>
 internal sealed record DocumentOpenRequest
 {
     /// <summary>The primary file path. <para>主文件路径。</para></summary>

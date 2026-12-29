@@ -2,11 +2,6 @@ using UotanStudio.Services.Compare;
 
 namespace UotanStudio.ViewModels.Editors.MultiColumnBrowser;
 
-/// <summary>
-/// One aligned slot of a text comparison: each side occupies one line, so the slot index is the alignment
-/// index. A side without content is a filler slot that is never written to the file.
-/// <para>文本对比的一个对齐槽：两侧各占一行，槽号即对齐序号。某一侧没有内容即为填充槽，不会写入文件。</para>
-/// </summary>
 internal sealed class CompareTextSlot
 {
     /// <summary>The left side's content.<para>左侧内容。</para></summary>
@@ -65,23 +60,12 @@ internal sealed class CompareTextSlot
     }
 }
 
-/// <summary>
-/// Slot model of a text comparison where both documents hold one line per slot.
-/// Edits on one side touch only that side's slot content, so the other side's file is never rewritten.
-/// <para>文本对比的槽模型：两侧文档一行一槽。某一侧的编辑只改动该侧槽内容，对侧文件不会因此被改写。</para>
-/// </summary>
 internal sealed class CompareTextSlotModel
 {
-    /// <summary>
-    /// The placeholder text shown for a filler slot: writing content into a filler turns it into a real line.
-    /// <para>填充槽显示的占位文本：向填充槽写入内容即使其成为真实行。</para>
-    /// </summary>
     internal const string FillerText = "/";
 
     private readonly List<CompareTextSlot> _slots = [];
 
-    /// <summary>The slot list as a read-only view.<para>槽列表（只读视图）。</para></summary>
-    /// <value>The read-only list of slots.<para>只读的槽列表。</para></value>
     internal IReadOnlyList<CompareTextSlot> Slots => _slots;
 
     /// <summary>
@@ -305,15 +289,6 @@ internal sealed class CompareTextSlotModel
         }
     }
 
-    /// <summary>
-    /// A slot's state snapshot for undo and redo; the explicit presence flags keep blank lines and fillers
-    /// apart.
-    /// <para>槽状态快照（撤销/重做用）；显式的存在性标记可区分空行与填充槽。</para>
-    /// </summary>
-    /// <param name="Left">The snapshot's left content.<para>快照的左侧内容。</para></param>
-    /// <param name="Right">The snapshot's right content.<para>快照的右侧内容。</para></param>
-    /// <param name="HasLeft">Whether the left side kept the line.<para>左侧是否保留该行。</para></param>
-    /// <param name="HasRight">Whether the right side kept the line.<para>右侧是否保留该行。</para></param>
     internal readonly record struct SlotState(string Left, string Right, bool HasLeft, bool HasRight);
 
     /// <summary>Captures every slot's state as an undo point.<para>捕获全部槽状态作为撤销点。</para></summary>

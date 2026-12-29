@@ -84,29 +84,12 @@ public partial class ArscEditorViewModel : Document, ITool, ISearchableDocument,
     /// </summary>
     public ObservableCollection<ArscDetailRow> Details { get; } = [];
 
-    /// <summary>
-    /// The parsed resource-table model (for the details pane and rebuild-save).
-    /// <para>解析后的资源表模型（供详情取值与重建保存）。</para>
-    /// </summary>
     private ResourceTable? _table;
 
-    /// <summary>
-    /// The line-based decompiled search text (package→type→configuration→entry), generated and cached
-    /// after loading; the text carrier of this read-only structured view.
-    /// <para>行式反编译搜索文本（包→类型→配置→条目），加载后生成并缓存；只读结构化视图的文本载体。</para>
-    /// </summary>
     private string? _searchText;
 
-    /// <summary>
-    /// Search-text line start offset → structural anchor (maps a match offset back to a resource-tree node).
-    /// <para>搜索文本行起始偏移 → 结构锚点（供匹配偏移映射回资源树节点）。</para>
-    /// </summary>
     private readonly List<(int Offset, ResSearchAnchor Anchor)> _searchAnchors = [];
 
-    /// <summary>
-    /// Model reference → left-tree node, used to resolve a search anchor into a selectable node.
-    /// <para>模型引用 → 左栏节点，用于把搜索锚点解析成可选中的树节点。</para>
-    /// </summary>
     private readonly Dictionary<ResPackage, ArscTreeNodeViewModel> _packageNodes = [];
     private readonly Dictionary<ResType, ArscTreeNodeViewModel> _typeNodes = [];
     private readonly Dictionary<ResEntry, ArscTreeNodeViewModel> _entryNodes = [];
@@ -148,7 +131,7 @@ public partial class ArscEditorViewModel : Document, ITool, ISearchableDocument,
     /// Asynchronously loads an ARSC file: read bytes, parse, and build the resource tree.
     /// <para>异步加载 ARSC 文件：读取字节 → 解析 → 构建资源树。</para>
     /// </summary>
-    /// <param name="path">ARSC 文件路径。<para>ARSC file path.</para></param>
+    /// <param name="path">ARSC file path. <para>ARSC 文件路径。</para></param>
     public async Task LoadAsync(string path)
     {
         if (string.IsNullOrWhiteSpace(path))
@@ -598,7 +581,7 @@ public partial class ArscDetailRow : ObservableObject
         _applyEdit = applyEdit;
     }
 
-    /// <summary>详情键名。<para>Detail key name.</para></summary>
+    /// <summary>Detail key name. <para>详情键名。</para></summary>
     public string Key { get; }
 
     /// <summary>
@@ -607,7 +590,7 @@ public partial class ArscDetailRow : ObservableObject
     /// </summary>
     [ObservableProperty] private string _value;
 
-    /// <summary>是否可编辑（无写回回调时为只读）。<para>Whether the row is editable (read-only without a callback).</para></summary>
+    /// <summary>Whether the row is editable (read-only without a callback). <para>是否可编辑（无写回回调时为只读）。</para></summary>
     public bool IsEditable => _applyEdit is not null;
 
     partial void OnValueChanged(string value)
@@ -626,18 +609,18 @@ public partial class ArscDetailRow : ObservableObject
 /// </summary>
 public sealed class ResEntryEntry
 {
-    /// <summary>条目模型。<para>The entry model.</para></summary>
+    /// <summary>The entry model. <para>条目模型。</para></summary>
     public ResEntry Entry { get; init; } = new();
 
-    /// <summary>解析后的键名。<para>The resolved key name.</para></summary>
+    /// <summary>The resolved key name. <para>解析后的键名。</para></summary>
     public string Key { get; init; } = string.Empty;
 
-    /// <summary>所属包 ID。<para>The owning package ID.</para></summary>
+    /// <summary>The owning package ID. <para>所属包 ID。</para></summary>
     public byte PackageId { get; init; }
 
-    /// <summary>全局字符串池（String 型值编辑 Intern 用）。<para>The global string pool (for String-typed value editing).</para></summary>
+    /// <summary>The global string pool (for String-typed value editing). <para>全局字符串池（String 型值编辑 Intern 用）。</para></summary>
     public Firmware.Formats.AXml.AXmlStringPool GlobalPool { get; init; } = new();
 
-    /// <summary>格式化值文本（树节点可展示）。<para>Formatted value text (for tree display).</para></summary>
+    /// <summary>Formatted value text (for tree display). <para>格式化值文本（树节点可展示）。</para></summary>
     public string ValueText { get; init; } = string.Empty;
 }

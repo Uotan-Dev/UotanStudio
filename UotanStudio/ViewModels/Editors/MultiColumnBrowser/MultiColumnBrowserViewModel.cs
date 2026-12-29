@@ -28,11 +28,6 @@ namespace UotanStudio.ViewModels.Editors.MultiColumnBrowser;
 /// </summary>
 public sealed partial class MultiColumnBrowserViewModel : Document, ITool, ICommandSaveableDocument
 {
-    /// <summary>
-    /// Columns created when the document opens: two columns is both the common browsing layout and the number
-    /// a comparison needs.
-    /// <para>文档打开时的默认列数：两列既是最常见的浏览布局，也是对比所需的列数。</para>
-    /// </summary>
     private const int DefaultColumnCount = 2;
 
     private readonly IComparisonService _comparison;
@@ -42,7 +37,7 @@ public sealed partial class MultiColumnBrowserViewModel : Document, ITool, IComm
     /// </summary>
     public MultiColumnBrowserViewModel() : this(ComparisonService.CreateDefault()) { }
 
-    /// <summary>Creates a document with an explicitly supplied comparison backend.</summary>
+    /// <summary>Creates a document with an explicitly supplied comparison backend. <para>使用指定的比较后端创建文档。</para></summary>
     internal MultiColumnBrowserViewModel(IComparisonService comparison)
     {
         ArgumentNullException.ThrowIfNull(comparison);
@@ -80,9 +75,6 @@ public sealed partial class MultiColumnBrowserViewModel : Document, ITool, IComm
     private bool _lastTextUndoWasStructural;
     private long _textUndoBytes;
 
-    /// <summary>文本对比撤销历史的内存上限（字节估算）：超过后丢弃最早的撤销点，避免大文件长时间编辑占用过多内存。</summary>
-    /// Memory cap (estimated bytes) of the text-comparison undo history: the oldest points are dropped beyond it so a long editing
-    /// session on a large file stays bounded.
     private const long MaxTextUndoBytes = 24L * 1024 * 1024;
 
     /// <summary>
@@ -91,11 +83,6 @@ public sealed partial class MultiColumnBrowserViewModel : Document, ITool, IComm
     /// </summary>
     public ObservableCollection<CompareColumnViewModel> Columns { get; } = [];
 
-    /// <summary>
-    /// The comparison backend: the boundary for column content reads (text/metadata), directory comparison and
-    /// file copy.
-    /// <para>对比后端：列内容读取（文本/元数据）、目录比对与文件复制的边界。</para>
-    /// </summary>
     internal IComparisonService Comparison => _comparison;
 
     /// <summary>
@@ -297,13 +284,13 @@ public sealed partial class MultiColumnBrowserViewModel : Document, ITool, IComm
     /// </summary>
     public bool IsTextEditorMode => IsComparing && Mode == CompareMode.Text && _textModel is not null;
 
-    /// <summary>某一侧编辑器应显示的文本（一行一槽，填充槽显示斜杠）。 One side's editor text (one line per slot, slashes for fillers).</summary>
+    /// <summary>One side's editor text (one line per slot, slashes for fillers). <para>某一侧编辑器应显示的文本（一行一槽，填充槽显示斜杠）。</para></summary>
     internal string ProjectText(bool leftSide) => _textModel?.Project(leftSide) ?? string.Empty;
 
-    /// <summary>某一侧需要整行着色的槽号（0 起）。 The slot indices (0-based) to colour on one side.</summary>
+    /// <summary>The slot indices (0-based) to colour on one side. <para>某一侧需要整行着色的槽号（0 起）。</para></summary>
     internal List<int> HighlightedSlots(bool leftSide) => _textModel?.HighlightedSlots(leftSide) ?? [];
 
-    /// <summary>某一侧的真实行（跳过填充槽），保存用。 One side's real lines with fillers skipped, used for saving.</summary>
+    /// <summary>One side's real lines with fillers skipped, used for saving. <para>某一侧的真实行（跳过填充槽），保存用。</para></summary>
     internal List<string> RealLines(bool leftSide) => _textModel?.RealLines(leftSide) ?? [];
 
     /// <summary>
@@ -381,7 +368,8 @@ public sealed partial class MultiColumnBrowserViewModel : Document, ITool, IComm
         RebuildTextRows();
     }
 
-    /// <summary>按槽模型重建行投影（供汇总、差异导航与属性面板使用；文本对比的编辑面是编辑器）。</summary>
+    /// <summary>Rebuilds the slot projection for summaries, difference navigation and properties.
+    /// <para>按槽模型重建行投影（供汇总、差异导航与属性面板使用；文本对比的编辑面是编辑器）。</para></summary>
     /// Rebuilds the row projection from the slot model (used by the summary, diff navigation and the properties panel; the text
     /// editors are the editing surface).
     private void RebuildTextRows()
@@ -419,21 +407,13 @@ public sealed partial class MultiColumnBrowserViewModel : Document, ITool, IComm
         NotifyColumnsCompareState();
     }
 
-    /// <summary>
-    /// One undo point of a text comparison: a slot-state snapshot plus both sides' caret slots. Both editors share this single
-    /// history, so a structural edit that touched both sides is always undone/redone as a unit and the panes can never drift.
-    /// <para>文本对比的一个撤销点：槽状态快照 + 两侧光标所在槽号。两侧编辑器共享同一份撤销历史，
-    /// 因此一次「两侧各改一处」的结构编辑永远一起撤销/重做，不会把两侧弄错位。</para>
-    /// </summary>
     private sealed record TextUndoEntry(
         List<CompareTextSlotModel.SlotState> Slots,
         int LeftSlot,
         int RightSlot);
 
-    /// <summary>文本对比是否可以撤销/重做。 Whether the text comparison can undo/redo.</summary>
     internal bool CanUndoText => _textUndo.Count > 0;
 
-    /// <summary>文本对比是否可以重做。 Whether the text comparison can redo.</summary>
     internal bool CanRedoText => _textRedo.Count > 0;
 
     /// <summary>
@@ -474,7 +454,7 @@ public sealed partial class MultiColumnBrowserViewModel : Document, ITool, IComm
         }
     }
 
-    /// <summary>估算一个撤销点的内存占用（两侧文本字符数 + 每槽固定开销）。</summary>
+    /// <summary>Estimates snapshot size from both texts and the fixed cost per slot. <para>估算一个撤销点的内存占用（两侧文本字符数 + 每槽固定开销）。</para></summary>
     /// Estimates one undo point's memory footprint (both sides' characters plus a fixed cost per slot).
     private static long EstimateBytes(TextUndoEntry entry)
     {
@@ -510,7 +490,7 @@ public sealed partial class MultiColumnBrowserViewModel : Document, ITool, IComm
         return (entry.LeftSlot, entry.RightSlot);
     }
 
-    /// <summary>重做一次文本对比编辑（与撤销对称）。 Redoes one text-comparison edit (the mirror of undo).</summary>
+    /// <summary>Redoes one text-comparison edit (the mirror of undo). <para>重做一次文本对比编辑（与撤销对称）。</para></summary>
     internal (int LeftSlot, int RightSlot)? RedoText()
     {
         if (_textModel is null || _textRedo.Count == 0)
@@ -1024,7 +1004,7 @@ public sealed partial class MultiColumnBrowserViewModel : Document, ITool, IComm
         ErrorMessage = message;
     }
 
-    /// <summary>清除当前错误提示。</summary>
+    /// <summary>Clears the displayed error. <para>清除当前错误提示。</para></summary>
     internal void ClearError()
     {
         HasError = false;
@@ -1121,7 +1101,7 @@ public sealed partial class MultiColumnBrowserViewModel : Document, ITool, IComm
         };
     }
 
-    /// <summary>列状态变化后刷新文档级派生属性（空文档提示）。</summary>
+    /// <summary>Refreshes document state, including the empty hint, after a column change. <para>列状态变化后刷新文档级派生属性（空文档提示）。</para></summary>
     internal void NotifyColumnsChanged() => OnPropertyChanged(nameof(IsEmptyDocument));
 
     /// <summary>
@@ -1132,10 +1112,10 @@ public sealed partial class MultiColumnBrowserViewModel : Document, ITool, IComm
     /// <param name="side">The column's role (left/right). <para>列的角色（左/右）。</para></param>
     internal bool IsFileDirty(CompareColumnSide side) => side == CompareColumnSide.Right ? _dirtyRight : _dirtyLeft;
 
-    /// <summary>记录文本编辑（文本对比中任一侧文本被修改时由行模型回调）。</summary>
+    /// <summary>Records a row edit on either side of a text comparison. <para>记录文本编辑（文本对比中任一侧文本被修改时由行模型回调）。</para></summary>
     internal void MarkRowEdited(CompareRowViewModel row, bool leftSide) => MarkDirty(leftSide);
 
-    /// <summary>标记某一侧文件为已修改并刷新该列头的保存按钮。</summary>
+    /// <summary>Marks one side as modified and refreshes its save button. <para>标记某一侧文件为已修改并刷新该列头的保存按钮。</para></summary>
     private void MarkDirty(bool leftSide)
     {
         if (leftSide)
@@ -1150,7 +1130,7 @@ public sealed partial class MultiColumnBrowserViewModel : Document, ITool, IComm
         NotifyColumnsDirtyState();
     }
 
-    /// <summary>清除某一侧的已修改标记。</summary>
+    /// <summary>Clears the modified flag for one side. <para>清除某一侧的已修改标记。</para></summary>
     private void ClearDirty(bool leftSide)
     {
         if (leftSide)
@@ -1207,7 +1187,7 @@ public sealed partial class MultiColumnBrowserViewModel : Document, ITool, IComm
         OnPropertyChanged(nameof(IsDirty));
     }
 
-    /// <summary>把「已修改」状态变化通知到各列（决定保存按钮是否显示）并同步标签未保存标记。</summary>
+    /// <summary>Refreshes column save buttons and the tab’s unsaved marker. <para>把「已修改」状态变化通知到各列（决定保存按钮是否显示）并同步标签未保存标记。</para></summary>
     private void NotifyColumnsDirtyState()
     {
         foreach (var column in Columns)
@@ -1363,7 +1343,7 @@ public sealed partial class MultiColumnBrowserViewModel : Document, ITool, IComm
         RebuildTextRows();
     }
 
-    /// <summary>取行在投影行列表中的索引（行列表与槽一一对应）。</summary>
+    /// <summary>Gets the row index in the one-to-one slot projection. <para>取行在投影行列表中的索引（行列表与槽一一对应）。</para></summary>
     private int IndexOfRow(CompareRowViewModel row)
     {
         if (_textRows is null)
@@ -1487,8 +1467,8 @@ public sealed partial class MultiColumnBrowserViewModel : Document, ITool, IComm
     /// </summary>
     /// <param name="path">The file path. <para>文件路径。</para></param>
     /// <param name="cancellationToken">The cancellation token. <para>取消令牌。</para></param>
-    /// <param name="edited">文本被编辑时的回调（浏览列用它把自己的文件标记为已修改）。
-    /// <para>Callback invoked when the text is edited (a browsing column uses it to mark its own file modified).</para></param>
+    /// <param name="edited">Callback invoked when the text is edited (a browsing column uses it to mark its own file modified).
+    /// <para>文本被编辑时的回调（浏览列用它把自己的文件标记为已修改）。</para></param>
     /// <returns>The rows that display the file (an observable collection that supports structural editing). <para>该文件的展示行（可结构编辑的可观察集合）。</para></returns>
     internal async Task<ObservableCollection<CompareRowViewModel>> BuildFileRowsAsync(
         string path,
@@ -1939,7 +1919,7 @@ public sealed partial class MultiColumnBrowserViewModel : Document, ITool, IComm
         return AddColumn();
     }
 
-    /// <summary>把文件列数量补足到指定值。</summary>
+    /// <summary>Adds file columns up to the requested count. <para>把文件列数量补足到指定值。</para></summary>
     private void EnsureColumnCount(int count)
     {
         while (Columns.Count < count)
@@ -1948,7 +1928,7 @@ public sealed partial class MultiColumnBrowserViewModel : Document, ITool, IComm
         }
     }
 
-    /// <summary>列集合变化后刷新文档级派生属性与各列的关闭按钮状态。</summary>
+    /// <summary>Refreshes document state and column close buttons after collection changes. <para>列集合变化后刷新文档级派生属性与各列的关闭按钮状态。</para></summary>
     private void OnColumnsChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
         NotifyColumnsChanged();
@@ -1958,7 +1938,8 @@ public sealed partial class MultiColumnBrowserViewModel : Document, ITool, IComm
         }
     }
 
-    /// <summary>把对比模式派生的可见性变化通知到每一列（列头的差异导航/十六进制按钮）。</summary>
+    /// <summary>Notifies columns when comparison mode changes the navigation and hex buttons.
+    /// <para>把对比模式派生的可见性变化通知到每一列（列头的差异导航/十六进制按钮）。</para></summary>
     private void NotifyColumnsCompareState()
     {
         foreach (var column in Columns)

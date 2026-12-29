@@ -6,10 +6,6 @@ namespace UotanStudio.Services.Flash;
 /// <summary>Executes one declared shell command on an ADB target.<para>在 ADB 目标上执行一条已声明的 Shell 命令。</para></summary>
 public static class DeviceShellCommandService
 {
-    /// <summary>Per-read wait for the submitted command. The stream path this replaces had no deadline, so the command
-    /// port gets a budget wide enough for a slow declared command instead of the thirty-second default.
-    /// <para>所提交命令的单次读取等待。被替代的流路径没有期限，因此指令端口使用足以容纳慢速已声明命令的预算，而不是三十秒的
-    /// 默认值。</para></summary>
     private const int CommandReadTimeoutMs = 600_000;
 
     /// <summary>Runs the command over the exact routed ADB target and returns its UTF-8 output.<para>在精确路由的 ADB 目标上运行命令并返回其 UTF-8 输出。</para></summary>

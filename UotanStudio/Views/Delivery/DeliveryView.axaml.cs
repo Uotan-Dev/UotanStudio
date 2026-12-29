@@ -14,7 +14,7 @@ using UotanStudio.Workflow.Execution;
 
 namespace UotanStudio.Views.Delivery;
 
-/// <summary>Coordinates the existing delivery form, plan persistence and file output. <para>ROM 交付页面，协调原有表单方案保存和文件输出。</para></summary>
+/// <summary>Coordinates the delivery form, plan persistence and file output. <para>ROM 交付页面，协调表单、方案保存和文件输出。</para></summary>
 public partial class DeliveryView : UserControl
 {
     private const double MinimumSidebarWidth = 268;

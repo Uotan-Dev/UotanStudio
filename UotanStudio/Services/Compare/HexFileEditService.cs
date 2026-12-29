@@ -2,10 +2,6 @@ using UotanStudio.Core.IO;
 
 namespace UotanStudio.Services.Compare;
 
-/// <summary>
-/// Reads bounded hex-editor buffers and atomically saves byte snapshots.
-/// <para>读取有界十六进制编辑缓冲，并原子保存字节快照。</para>
-/// </summary>
 internal static class HexFileEditService
 {
     internal const long MaximumBytes = 256L * 1024 * 1024;

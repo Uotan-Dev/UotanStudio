@@ -6,12 +6,6 @@ using UotanStudio.Mcp.Tools;
 using UotanStudio.Services.Logging;
 namespace UotanStudio.Services.Mcp;
 
-/// <summary>
-/// Owns the embedded MCP HTTP server: the expose toggle, port, sandbox root and flash gate start, re-target
-/// or stop the loopback listener, which lives as long as the application.
-/// <para>管理嵌入式 MCP HTTP 服务器：暴露开关、端口、沙箱根目录与刷写门控负责启动、换配置或停止回环监听，
-/// 服务器随应用生命周期存在。</para>
-/// </summary>
 internal sealed class McpExposureService
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -19,23 +13,15 @@ internal sealed class McpExposureService
     private readonly Func<UotanStudio.Pipeline.Delivery.IDeliveryTools?> _deliveryToolsFactory;
     private readonly Func<UotanStudio.Pipeline.Delivery.IDeliverySigningKeyProvider?> _signingKeyFactory;
 
-    /// <summary>Creates the live project-session port, or null when this host exposes none.
-    /// <para>创建活动工程会话端口；本宿主未暴露时为 null。</para></summary>
     private readonly Func<IProjectSessionGateway?>? _projectSessionFactory;
 
-    /// <summary>Creates the device writer executed flash plans use, or null when this host has none.
-    /// <para>创建已执行刷写计划使用的设备写入器；本宿主没有时为 null。</para></summary>
     private readonly Func<IFlashExecutionGateway?>? _flashExecutionFactory;
 
-    /// <summary>Creates the UI bridge that reflects tool calls in the shell, or null in headless runs.
-    /// <para>创建在界面中反映工具调用的桥；无头运行时为 null。</para></summary>
     private readonly Func<IMcpUiBridge?>? _uiBridgeFactory;
     private McpHttpServerHost? _host;
 
-    /// <summary>Sandbox root live in <see cref="_host"/>; empty marks the unrestricted sandbox. <para>当前生效实例的沙箱根目录；空字符串表示不受限。</para></summary>
     private string _activeRoot = string.Empty;
 
-    /// <summary>Whether the live instance registers the flashing tools. <para>当前生效实例是否注册刷写类工具。</para></summary>
     private bool _activeAllowFlash;
 
     private McpExposureService()
@@ -78,21 +64,12 @@ internal sealed class McpExposureService
         _uiBridgeFactory = uiBridgeFactory;
     }
 
-    /// <summary>The global singleton. <para>全局单例。</para></summary>
-    /// <value>The shared exposure service instance. <para>共享的暴露服务实例。</para></value>
     internal static McpExposureService Instance { get; } = new();
 
-    /// <summary>Gets whether the endpoint is listening. <para>获取当前是否正在监听。</para></summary>
-    /// <value>True while the loopback listener is running. <para>回环监听正在运行时为 true。</para></value>
     internal bool IsRunning => _host?.IsRunning == true;
 
-    /// <summary>Gets the listening port (0 while stopped). <para>获取当前监听端口（未运行时为 0）。</para></summary>
-    /// <value>The active listening port, or 0 while stopped. <para>当前监听端口，停止时为 0。</para></value>
     internal int Port => _host?.Port ?? 0;
 
-    /// <summary>Gets the reason the last start failed. <para>获取最近一次启动失败的原因。</para></summary>
-    /// <value>The failure reason, or <see langword="null"/> while disabled or after a successful start.
-    /// <para>失败原因，未启用或启动成功时为 <see langword="null"/>。</para></value>
     internal string? LastError { get; private set; }
 
     /// <summary>

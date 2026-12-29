@@ -5,11 +5,6 @@ using System.Text;
 
 namespace UotanStudio.Services.Terminal;
 
-/// <summary>
-/// Context passed to a terminal CLI bridge handler for one intercepted <c>adb</c>, <c>fastboot</c>,
-/// or <c>hdc</c> invocation.
-/// <para>一次被拦截的 <c>adb</c>、<c>fastboot</c> 或 <c>hdc</c> 调用传给终端 CLI 桥接处理器的上下文。</para>
-/// </summary>
 internal sealed class TerminalCliInvocation
 {
     private readonly Func<byte, ReadOnlyMemory<byte>, CancellationToken, Task> _sendFrame;

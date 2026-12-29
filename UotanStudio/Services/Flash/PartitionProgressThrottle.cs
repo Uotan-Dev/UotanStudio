@@ -2,8 +2,6 @@ using System.Collections.Concurrent;
 
 namespace UotanStudio.Services.Flash;
 
-/// <summary>Shares the existing per-partition 100 ms progress policy; instances keep separate histories.
-/// <para>共享按分区的 100 毫秒进度策略；各实例保留独立的历史记录。</para></summary>
 internal sealed class PartitionProgressThrottle
 {
     private readonly ConcurrentDictionary<string, (string Status, long Ticks)> _lastReports = new();

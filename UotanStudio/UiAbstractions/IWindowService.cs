@@ -165,16 +165,8 @@ public interface IWindowService
     void ShowAboutDialog();
 }
 
-/// <summary>
-/// No-op window service used when a view model is constructed without a host shell.
-/// <para>未通过宿主 Shell 构造视图模型时使用的空窗口服务。</para>
-/// </summary>
 internal sealed class NullWindowService : IWindowService
 {
-    /// <summary>
-    /// The shared no-op instance.
-    /// <para>共享的空实现实例。</para>
-    /// </summary>
     internal static NullWindowService Instance { get; } = new();
 
     public bool HasOwnerWindow => false;

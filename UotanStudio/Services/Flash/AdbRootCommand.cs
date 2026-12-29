@@ -3,10 +3,6 @@ using UotanStudio.Comm.Contracts;
 
 namespace UotanStudio.Services.Flash;
 
-/// <summary>
-/// Root execution mode resolved for an online ADB target.
-/// <para>在线 ADB 目标解析出的 root 执行方式。</para>
-/// </summary>
 internal enum AdbRootMode
 {
     /// <summary>No noninteractive root shell is available.<para>没有可用的非交互式 root shell。</para></summary>
@@ -17,18 +13,10 @@ internal enum AdbRootMode
     AdbdRoot,
 }
 
-/// <summary>
-/// Probes and builds the shell commands that give an ADB target root execution.
-/// <para>探测并构建让 ADB 目标以 root 执行的 shell 命令。</para>
-/// </summary>
 internal static class AdbRootCommand
 {
-    /// <summary>Per-read wait for identity and block-device probes.
-    /// <para>身份与块设备探测的单次读取等待。</para></summary>
     internal const int ProbeReadTimeoutMs = 6_000;
 
-    /// <summary>Per-read wait for a direct write; <c>dd</c> reports nothing until it finishes.
-    /// <para>直接写入的单次读取等待；<c>dd</c> 完成前没有输出。</para></summary>
     internal const int WriteReadTimeoutMs = 600_000;
 
     /// <summary>Reads the identity output and reports whether it is uid 0.

@@ -11,6 +11,7 @@ namespace UotanStudio.ViewModels.Shell.Devices;
 
 public partial class DeviceViewModel
 {
+    /// <summary>Reads device details over a shared HDC session. <para>通过共享 HDC 会话读取设备详情。</para></summary>
     /// <remarks>
     /// The whole detail pass shares one direct session. Each additional direct session costs a USB interface
     /// open, a stale-block drain and a fresh daemon handshake, and measured on a real target that came to

@@ -26,11 +26,6 @@ public sealed partial class CompareColumnViewModel
     /// </summary>
     public bool IsRemoteColumn => RemoteTarget is not null;
 
-    /// <summary>
-    /// Gets the session of this column, creating it on first use so the connection is only opened when the
-    /// column actually loads content.
-    /// <para>获取本列的会话；首次使用时才创建，因此只有在列真正加载内容时才会建立连接。</para>
-    /// </summary>
     internal IRemoteFileSystem RemoteSession
         => _remoteSession ??= RemoteFileSystemService.Instance.CreateSession(
             RemoteTarget ?? throw new InvalidOperationException("The column has no remote target."));

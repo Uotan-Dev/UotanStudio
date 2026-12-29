@@ -6,10 +6,6 @@ using UotanStudio.Services.Devices;
 
 namespace UotanStudio.Services.Flash;
 
-/// <summary>Validated standalone LP metadata and its required physical Super capacity.
-/// <para>已校验的独立 LP 元数据及其所需的物理 Super 容量。</para></summary>
-/// <param name="MetadataImage">The serialized standalone metadata image bytes. <para>已序列化的独立元数据镜像字节。</para></param>
-/// <param name="DeviceSize">The Super capacity the metadata requires. <para>该元数据要求的 Super 容量。</para></param>
 internal sealed record PreparedSuperEmpty(byte[] MetadataImage, long DeviceSize);
 
 /// <summary>Applies a validated standalone super_empty metadata image in Fastbootd.

@@ -100,12 +100,6 @@ internal partial class TerminalViewModel : Tool, IDisposable
         Session?.RefreshStatus();
     }
 
-    /// <summary>
-    /// Gets the profile a new terminal is opened with: a device shell terminal, or a toolbar profile
-    /// that carries no arguments, falls back to the default shell instead of spawning the host again.
-    /// <para>获取新终端使用的配置：设备 shell 终端、或工具栏中不带参数的那个配置，都回退到默认 shell，
-    /// 而不会再次启动宿主本身。</para>
-    /// </summary>
     internal TerminalProfile? CloneProfile =>
         _deviceShell is null && SelectedProfile is { Arguments.Length: > 0 } selected ? selected : null;
 

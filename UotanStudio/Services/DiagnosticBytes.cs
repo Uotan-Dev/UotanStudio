@@ -3,20 +3,10 @@ using System.Text;
 
 namespace UotanStudio.Services;
 
-/// <summary>
-/// Renders the bytes around a failure offset as a bounded hexadecimal excerpt for diagnostic logs. Nothing here is
-/// shown to users: the log keeps the raw evidence, the dialog keeps the localized sentence.
-/// <para>把失败偏移附近的字节渲染为有界的十六进制片段，供诊断日志使用。该内容从不展示给用户：日志保留原始证据，
-/// 弹窗保留本地化文案。</para>
-/// </summary>
 internal static class DiagnosticBytes
 {
-    /// <summary>Number of bytes rendered on each side of the reported offset.
-    /// <para>所报偏移两侧各自渲染的字节数。</para></summary>
     internal const int Radius = 32;
 
-    /// <summary>Hard ceiling on the rendered bytes, so one huge buffer can never flood the log.
-    /// <para>渲染字节数的硬上限，使单个超大的缓冲区不会淹没日志。</para></summary>
     internal const int MaximumBytes = 64;
 
     /// <summary>
@@ -79,14 +69,6 @@ internal static class DiagnosticBytes
     }
 }
 
-/// <summary>
-/// A rendered, log-only diagnostic excerpt for one failure: the byte offset that failed and the bounded hexadecimal
-/// text around it. It never reaches a dialog.
-/// <para>单个失败的、仅用于日志的诊断片段：失败的字节偏移及其附近有界的十六进制文本。它从不进入弹窗。</para>
-/// </summary>
-/// <param name="Offset">Byte offset the failure was detected at. <para>检测到失败的字节偏移。</para></param>
-/// <param name="Text">The bounded hexadecimal excerpt, empty when there was nothing to render.
-/// <para>有界的十六进制片段；没有可渲染内容时为空串。</para></param>
 internal sealed record DiagnosticExcerpt(long Offset, string Text)
 {
     /// <summary>

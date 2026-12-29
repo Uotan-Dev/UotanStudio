@@ -10,13 +10,13 @@ namespace UotanStudio.ViewModels.Shell;
 /// </summary>
 public enum ChecksumMatchResult
 {
-    /// <summary>尚未比对（没有文件或粘贴内容为空）。 Not compared yet (no file or empty pasted text).</summary>
+    /// <summary>Not compared yet (no file or empty pasted text). <para>尚未比对（没有文件或粘贴内容为空）。</para></summary>
     None,
 
-    /// <summary>粘贴内容与任一校验值一致。 The pasted text matches one of the computed values.</summary>
+    /// <summary>The pasted text matches one of the computed values. <para>粘贴内容与任一校验值一致。</para></summary>
     Correct,
 
-    /// <summary>粘贴内容与所有校验值都不一致。 The pasted text matches none of the computed values.</summary>
+    /// <summary>The pasted text matches none of the computed values. <para>粘贴内容与所有校验值都不一致。</para></summary>
     Wrong,
 }
 
@@ -27,11 +27,6 @@ public enum ChecksumMatchResult
 /// </summary>
 public sealed partial class ChecksumViewModel : ObservableObject
 {
-    /// <summary>
-    /// The cancellation source of the running verification; switching files cancels it so stale
-    /// results never reach the UI.
-    /// <para>当前校验任务的取消源；文件切换清空结果时取消进行中的校验，旧结果不得写回界面。</para>
-    /// </summary>
     private CancellationTokenSource? _verifyCts;
 
     /// <summary>
@@ -40,31 +35,31 @@ public sealed partial class ChecksumViewModel : ObservableObject
     /// </summary>
     [ObservableProperty] private string _filePath = string.Empty;
 
-    /// <summary>MD5 复选框。 The MD5 checkbox.</summary>
+    /// <summary>The MD5 checkbox. <para>MD5 复选框。</para></summary>
     [ObservableProperty] private bool _md5Selected = true;
 
-    /// <summary>SHA1 复选框。 The SHA1 checkbox.</summary>
+    /// <summary>The SHA1 checkbox. <para>SHA1 复选框。</para></summary>
     [ObservableProperty] private bool _sha1Selected = true;
 
-    /// <summary>SHA256 复选框。 The SHA256 checkbox.</summary>
+    /// <summary>The SHA256 checkbox. <para>SHA256 复选框。</para></summary>
     [ObservableProperty] private bool _sha256Selected = true;
 
-    /// <summary>CRC 复选框。 The CRC checkbox.</summary>
+    /// <summary>The CRC checkbox. <para>CRC 复选框。</para></summary>
     [ObservableProperty] private bool _crcSelected = true;
 
-    /// <summary>MD5 结果（只读）。 The MD5 result (read-only).</summary>
+    /// <summary>The MD5 result (read-only). <para>MD5 结果（只读）。</para></summary>
     [ObservableProperty] private string _md5Value = string.Empty;
 
-    /// <summary>SHA1 结果（只读）。 The SHA1 result (read-only).</summary>
+    /// <summary>The SHA1 result (read-only). <para>SHA1 结果（只读）。</para></summary>
     [ObservableProperty] private string _sha1Value = string.Empty;
 
-    /// <summary>SHA256 结果（只读）。 The SHA256 result (read-only).</summary>
+    /// <summary>The SHA256 result (read-only). <para>SHA256 结果（只读）。</para></summary>
     [ObservableProperty] private string _sha256Value = string.Empty;
 
-    /// <summary>CRC 结果（只读）。 The CRC result (read-only).</summary>
+    /// <summary>The CRC result (read-only). <para>CRC 结果（只读）。</para></summary>
     [ObservableProperty] private string _crcValue = string.Empty;
 
-    /// <summary>「粘贴并校验」输入内容。 The "paste and verify" input text.</summary>
+    /// <summary>The "paste and verify" input text. <para>「粘贴并校验」输入内容。</para></summary>
     [ObservableProperty] private string _pastedText = string.Empty;
 
     /// <summary>
@@ -82,7 +77,7 @@ public sealed partial class ChecksumViewModel : ObservableObject
     /// </summary>
     public bool IsIdle => !IsBusy;
 
-    /// <summary>比对结果（驱动勾/叉指示）。 The comparison result (drives the tick/cross indicator).</summary>
+    /// <summary>The comparison result (drives the tick/cross indicator). <para>比对结果（驱动勾/叉指示）。</para></summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasMatchResult))]
     [NotifyPropertyChangedFor(nameof(PasteIsCorrect))]

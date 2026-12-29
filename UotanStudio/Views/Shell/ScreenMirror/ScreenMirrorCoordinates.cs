@@ -3,7 +3,6 @@ using UotanStudio.Mirroring;
 
 namespace UotanStudio.Views.Shell.ScreenMirror;
 
-/// <summary>Maps image-local logical coordinates through centered Uniform stretching to video pixels.<para>将图像内逻辑坐标经居中 Uniform 拉伸映射为视频像素坐标。</para></summary>
 internal static class ScreenMirrorCoordinates
 {
     /// <summary>

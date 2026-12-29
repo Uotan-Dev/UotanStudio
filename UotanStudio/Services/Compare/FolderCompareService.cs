@@ -443,10 +443,6 @@ public sealed class FolderCompareService
         }
     }
 
-    /// <summary>
-    /// Chunk size for the streaming equality comparison.
-    /// <para>流式相等比较的分块大小。</para>
-    /// </summary>
     private const int ChunkSize = 1024 * 1024;
 
     private static async Task<byte[]> ComputeSha256Async(string path, CancellationToken ct)

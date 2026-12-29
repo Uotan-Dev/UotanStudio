@@ -3,14 +3,6 @@ using UotanStudio.Comm.Protocols.Edl;
 
 namespace UotanStudio.Services.Devices;
 
-/// <summary>
-/// Preserves probe handshakes until the next operation on the same physical endpoint. A parked lease is reused
-/// only while its typed EDL session is live and its generation probe still matches.
-/// <para>在同一物理端点的下一次操作之前保留探测握手。仅当类型化 EDL 会话仍在线且代际探针仍然匹配时，才会复用暂存的租约。</para>
-/// </summary>
-/// <param name="open">Opens a fresh lease for the endpoint.<para>为该端点打开一个新的租约。</para></param>
-/// <param name="changed">Notifies about publishable state changes.<para>通知可发布的状态变化。</para></param>
-/// <param name="leaseIsCurrent">Reports whether a parked lease's transport generation is still current.<para>报告暂存租约的传输代际是否仍然有效。</para></param>
 internal sealed class EdlConnectionCache(
     Func<DetectedDevice, CancellationToken, Task<DeviceLease>> open,
     Action changed,
@@ -20,37 +12,10 @@ internal sealed class EdlConnectionCache(
     private readonly Dictionary<string, Entry> _entries = new(StringComparer.Ordinal);
     private bool _disposed;
 
-    /// <summary>
-    /// How long an explicit probe waits for a probe already running on the same endpoint before reporting the state
-    /// that probe leaves behind. A caller asking for the state is asking for the result of a probe, so returning the
-    /// value the entry held before the in-flight probe ran reports a stale <see cref="EdlProtocolState.Unknown"/> for
-    /// a target that is about to be classified — which is exactly what a caller arriving right after discovery sees,
-    /// because discovery starts its own probe. The window covers one full probe (read budget, wake and the loader
-    /// transition) without letting a pathological holder block the caller; the caller's token still bounds it.
-    /// <para>显式探测在同一端点上已有探测运行时最多等多久，之后回报那次探测留下的状态。向调用方索取状态就是索取一次
-    /// 探测的结果，因此返回正在进行的探测运行之前的旧值，会把一个即将被分类的目标报成过期的
-    /// <see cref="EdlProtocolState.Unknown"/>——而这正是设备刚被发现后立刻赶到的调用方所看到的情形，因为发现流程
-    /// 自己会启动一次探测。该窗口覆盖一次完整探测（读取预算、唤醒与 loader 切换），又不让异常持有者阻塞调用方；
-    /// 调用方自己的令牌仍是等待的真正上界。</para>
-    /// </summary>
     private const int ProbeJoinBudgetMs = 6_000;
 
-    /// <summary>
-    /// Optional generation-liveness probe supplied after construction; the constructor delegate wins when both are
-    /// present. Without a probe, liveness relies on the session's own connection state.
-    /// <para>构造之后提供的可选代际判活探针；与构造参数同时存在时构造参数优先。没有探针时仅按会话自身的连接状态判活。</para>
-    /// </summary>
-    /// <value>The generation-liveness probe, or <c>null</c> when generation is not checked.<para>代际判活探针；不检查代际时为 <c>null</c>。</para></value>
     internal Func<DeviceLease, bool>? LeaseCurrentProbe { get; set; }
 
-    /// <summary>
-    /// Releases the device behind a lease: the owner returns the borrow and then drops custody, so the endpoint is
-    /// really free again. Without it the lease's own dispose only returns the borrow and the device stays settled.
-    /// <para>释放租约背后的设备：持有方先归还借用再撤销保管，使端点真正重新空闲。未设置时，租约自身的释放只归还借用，
-    /// 设备会继续留在稳定持有状态。</para>
-    /// </summary>
-    /// <value>The release delegate, or <c>null</c> to fall back to the lease's own disposal.
-    /// <para>释放委托；为 <c>null</c> 时回退到租约自身的释放。</para></value>
     internal Func<DeviceLease, Task>? ReleaseDevice { get; set; }
 
     private Task ReleaseAsync(DeviceLease lease)
@@ -84,31 +49,10 @@ internal sealed class EdlConnectionCache(
 
     private const long ParkedLeaseIdleLimitMilliseconds = 60_000;
 
-    /// <summary>
-    /// Upper bound applied to the relink offer's own timeout so one failed run can never park the
-    /// caller on a wait measured in hours.
-    /// <para>对重链提议自带超时的上限，使一次失败的运行绝不会把调用方挂在以小时计的等待上。</para>
-    /// </summary>
     private const int MaximumRelinkWaitMilliseconds = 120_000;
 
-    /// <summary>
-    /// How many re-enumeration rebuilds one run may consume; one relink attempt keeps the operation
-    /// bounded while still covering the single post-programmer mode switch of a flash run.
-    /// <para>一次运行可消费的重枚举重建次数；单次重链尝试既覆盖刷写运行唯一一次写入 programmer 后的
-    /// 模式切换，又让操作保持有界。</para>
-    /// </summary>
     private const int MaximumRelinkAttempts = 1;
 
-    /// <summary>
-    /// Gets or sets the delegate that waits for the re-enumerated replacement endpoint of a failed link
-    /// and opens a lease on it. It receives the consumed relink offer, the cooperative wait deadline in
-    /// milliseconds and the cancellation token, and returns <see langword="null"/> when the device did
-    /// not re-enumerate in time or the evidence cannot be correlated. When unset, failures keep the
-    /// original behaviour of publishing the offer and releasing the lease without waiting.
-    /// <para>获取或设置等待失败链路的重枚举替代端点并在其上打开租约的委托。它收到已消费的重链提议、
-    /// 协作式等待的毫秒截止时间与取消令牌，设备未按时重枚举或证据无法关联时返回
-    /// <see langword="null"/>。未设置时，失败保持原有行为：发布提议并释放租约，不等待。</para>
-    /// </summary>
     internal Func<EdlRelinkOffer, int, CancellationToken, Task<DeviceLease?>>? ReconnectWaiter { get; set; }
 
     /// <summary>

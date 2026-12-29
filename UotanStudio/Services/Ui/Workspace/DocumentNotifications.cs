@@ -6,10 +6,6 @@ using UotanStudio.ViewModels.Shell.ScreenMirror;
 
 namespace UotanStudio.Services.Ui.Workspace;
 
-/// <summary>
-/// Single adapter for document selection and refresh notifications, including typed payloads.
-/// <para>文档选中与刷新通知的单一适配入口，包含具类型负载。</para>
-/// </summary>
 internal static class DocumentNotifications
 {
     /// <summary>

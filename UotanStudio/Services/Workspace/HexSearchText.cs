@@ -1,21 +1,7 @@
 namespace UotanStudio.Services.Workspace;
 
-/// <summary>
-/// A searchable snapshot of raw binary content: one text character per byte, mirroring the ASCII
-/// column of the hex view. Character and byte offsets are identical by construction.
-/// <para>原始二进制内容的可搜索快照：每字节一个文本字符，与十六进制视图的 ASCII 列一致；
-/// 由此字符偏移与字节偏移天然相同。</para>
-/// </summary>
-/// <param name="Text">
-/// The text carrier exposed to find/replace.
-/// <para>供查找/替换使用的文本载体。</para>
-/// </param>
 internal sealed record HexSearchSnapshot(string Text);
 
-/// <summary>
-/// Builds text projections of in-memory binary documents without depending on hex view controls.
-/// <para>为内存中的二进制文档构建文本投影，不依赖十六进制视图控件。</para>
-/// </summary>
 internal static class HexSearchText
 {
     /// <summary>

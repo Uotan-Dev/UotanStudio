@@ -61,12 +61,6 @@ public static class EdlManifestInference
 
     private static readonly string[] ProgrammerExtensions = [".bin", ".mbn", ".elf", ".melf"];
 
-    /// <summary>
-    /// The per-image rules in claim order: exact vendor stems first, then a well-known stem prefix, and the
-    /// Firehose identifier resolved by the <c>firehose</c> name token.
-    /// <para>按认领顺序排列的单镜像规则：先是厂商精确主干名，再是知名主干前缀，Firehose 标识按
-    /// <c>firehose</c> 名称词解析。</para>
-    /// </summary>
     private static readonly (uint ImageId, string ExactStem, string? StemPrefix, string? ExcludedPrefix)[] Rules =
     [
         (36, "multi_image_qti", "multi_image_qti", null),

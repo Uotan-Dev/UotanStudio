@@ -12,11 +12,6 @@ public sealed class RemoteFileSystemService
     /// <summary>Shared singleton instance.<para>共享单例实例。</para></summary>
     public static RemoteFileSystemService Instance => LazyInstance.Value;
 
-    /// <summary>
-    /// Test seam: when set, session creation returns this factory's result instead of opening a real connection,
-    /// so column loading can be verified without a network endpoint. Never set in production.
-    /// <para>测试接缝：设置后会话创建返回该工厂的结果而不建立真实连接，使列加载无需网络端点即可验证。生产代码从不设置。</para>
-    /// </summary>
     internal Func<RemoteConnectionProfile, IRemoteFileSystem>? SessionFactoryOverride { get; set; }
 
     /// <summary>

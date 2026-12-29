@@ -16,12 +16,8 @@ public sealed partial class FlashViewModel
     private readonly ProgressMeter _busyByteMeter;
     private readonly ProgressMeter _busyPercentMeter;
 
-    /// <summary>Byte weight per row for the current busy scope, resolved once because file probes are expensive.
-    /// <para>当前忙碌范围内每行的字节权重，只解析一次以避免反复探测文件。</para></summary>
     private readonly Dictionary<FlashPartitionEntry, long> _busyRowWeights = [];
 
-    /// <summary>Whether a source outside the row grid feeds the byte meter, so row-derived samples must not override it.
-    /// <para>行列表之外的来源是否正在向字节计量器供数；此时不得用行推导样本覆盖它。</para></summary>
     private bool _busyManualTransfer;
 
     private static (ProgressMeter Byte, ProgressMeter Percent) CreateBusyMeters(TimeProvider clock)

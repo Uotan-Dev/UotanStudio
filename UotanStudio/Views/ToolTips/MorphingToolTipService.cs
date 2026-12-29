@@ -1,6 +1,3 @@
-// Ported from ShadUI (https://github.com/Sylinko/shad-ui), commit 25e463bfe921ac9c41e2f99c60bd6d50e79ff267.
-// Tooltip smoothness updates adapted from OpenDevTools.Avalonia (https://github.com/Sylinko/OpenDevTools.Avalonia),
-// commit 093f2044d0295a7b4b17acff424343a7bb561d31.
 // Copyright (c) 2025 Accountech Business Management Services; Copyright (c) 2026 Sylinko; MIT License.
 
 using System.Diagnostics;
@@ -29,12 +26,6 @@ internal enum MorphingToolTipState
     Closing,
 }
 
-/// <summary>
-/// Window-scoped independent-<see cref="Popup"/> read-only tooltip service.
-/// Reuses standard <see cref="ToolTip"/> attached properties while rendering inside a single persistent,
-/// click-through <see cref="Popup"/> whose envelope resizes only at start/end of morph transitions
-/// (avoiding per-frame OS window resizes).
-/// </summary>
 internal sealed class MorphingToolTipService : IDisposable
 {
     private const double DefaultMaxWidth = 320.0;

@@ -2,12 +2,6 @@ using System.Diagnostics;
 
 namespace UotanStudio.Services.Devices;
 
-/// <summary>
-/// Prototype bridge to the macOS deviceCapture helper. The helper runs as root through an osascript
-/// administrator prompt and keeps the claimed USB device alive until the process ends.
-/// <para>macOS deviceCapture 助手的原型桥接。助手经 osascript 管理员授权以 root 运行，并在进程结束前
-/// 持续独占指定的 USB 设备。</para>
-/// </summary>
 internal sealed class MacUsbCaptureService
 {
     private const string HelperFileName = "uotan-usbcapture";

@@ -14,30 +14,14 @@ namespace UotanStudio.ViewModels.Workspace;
 
 internal partial class AdbLogViewModel : Tool, IDisposable, ILogViewModel
 {
-    /// <summary>Upper bound of entries published by one timer tick; each flush raises one range notification.
-    /// <para>单个计时器 tick 发布的条目上限；每次刷新只触发一次区间通知。</para>
-    /// </summary>
     private const int FlushBatchEntries = 250;
 
-    /// <summary>Upper bound of source characters published by one timer tick, so one flush never inserts an
-    /// unbounded amount of text into the log view.
-    /// <para>单个计时器 tick 发布的原始字符上限，使一次刷新插入日志视图的文本量有界。</para>
-    /// </summary>
     private const int FlushBatchCharacters = 64 * 1024;
 
-    /// <summary>Consecutive capture failures after which automatic recovery stops and keeps the last error visible.
-    /// <para>连续抓取失败达到该次数后停止自动恢复，并保留最后一次错误提示。</para>
-    /// </summary>
     private const int CaptureFailureLimit = 5;
 
-    /// <summary>First wait before a failed or empty capture is retried automatically; it doubles up to the limit below.
-    /// <para>抓取失败或空结束后的首次自动重试等待；之后逐次翻倍直到下方上限。</para>
-    /// </summary>
     private static readonly TimeSpan CaptureRestartBackoff = TimeSpan.FromSeconds(5);
 
-    /// <summary>Upper bound of the automatic retry wait.
-    /// <para>自动重试等待的上限。</para>
-    /// </summary>
     private static readonly TimeSpan CaptureRestartBackoffLimit = TimeSpan.FromSeconds(60);
 
     private readonly Lock _sync = new();

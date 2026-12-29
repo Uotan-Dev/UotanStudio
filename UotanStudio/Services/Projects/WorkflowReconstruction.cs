@@ -5,8 +5,6 @@ using UotanStudio.Workflow.Registry;
 
 namespace UotanStudio.Services.Projects;
 
-/// <summary>Shared node creation, input conversion and endpoint lookup for canvas and CLI loading.
-/// <para>画布与命令行加载共用的节点创建、输入转换与端点查找。</para></summary>
 internal static class WorkflowReconstruction
 {
     private static readonly Lock CatalogGate = new();

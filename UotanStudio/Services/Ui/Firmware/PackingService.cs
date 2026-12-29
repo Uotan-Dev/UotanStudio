@@ -13,11 +13,6 @@ using UotanStudio.ViewModels.Workspace;
 
 namespace UotanStudio.Services.Ui.Firmware;
 
-/// <summary>
-/// Packing service that builds an image from a source directory according to recorded directory metadata
-/// or the given packing settings.
-/// <para>打包服务：依据记录的目录元数据或给定的打包设置，把源目录构建为镜像。</para>
-/// </summary>
 internal static class PackingService
 {
     /// <summary>

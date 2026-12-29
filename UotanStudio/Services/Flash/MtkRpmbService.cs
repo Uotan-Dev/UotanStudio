@@ -4,12 +4,6 @@ using UotanStudio.Services.Devices;
 
 namespace UotanStudio.Services.Flash;
 
-/// <summary>
-/// Read-only RPMB capture entry point on devices the monitor leases: the session body lives in Comm, and this
-/// service only adapts Comm's synchronous progress records to <see cref="FlashProgress"/>.
-/// <para>设备监视器租约下的只读 RPMB 捕获入口：会话体位于 Comm，本服务只把 Comm 的同步进度记录适配为
-/// <see cref="FlashProgress"/>。</para>
-/// </summary>
 internal static class MtkRpmbService
 {
     /// <summary>Captures RPMB bytes on a session the device lease already owns.
@@ -95,9 +89,6 @@ internal static class MtkRpmbService
     private static IProgress<MtkMaintenanceProgress>? AdaptProgress(IProgress<FlashProgress>? progress) =>
         progress is null ? null : new FlashProgressAdapter(progress);
 
-    /// <summary>Forwarding adapter that keeps progress delivery synchronous.
-    /// <para>保持进度同步投递的转发适配器。</para></summary>
-    /// <param name="inner">The host sink to forward into. <para>要转发到的宿主接收器。</para></param>
     private sealed class FlashProgressAdapter(IProgress<FlashProgress> inner) : IProgress<MtkMaintenanceProgress>
     {
         /// <summary>Forwards one Comm record as a host progress entry.

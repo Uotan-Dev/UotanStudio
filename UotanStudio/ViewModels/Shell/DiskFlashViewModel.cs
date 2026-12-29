@@ -43,11 +43,6 @@ public sealed partial class DiskFlashViewModel : ObservableObject
     private FlashStage? _meterStage;
     private bool _isElevated;
 
-    /// <summary>
-    /// Identifies the current flash run so callbacks posted by <see cref="Progress{T}"/> after the run ended are
-    /// ignored instead of touching state that has already been cleared.
-    /// <para>标识当前烧录轮次，使 <see cref="Progress{T}"/> 在轮次结束后才投递的回调被忽略，而不是访问已清理的状态。</para>
-    /// </summary>
     private int _progressGeneration;
 
     private static LanguageService Language => LanguageService.Instance;

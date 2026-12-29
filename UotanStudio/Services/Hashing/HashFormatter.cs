@@ -2,11 +2,6 @@ using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Services.Hashing;
 
-/// <summary>
-/// Hashes an in-memory buffer and renders the digest as lowercase hexadecimal, selected by
-/// algorithm name.
-/// <para>对内存中的缓冲区做哈希，并按算法名以小写十六进制输出摘要。</para>
-/// </summary>
 internal static class HashFormatter
 {
     /// <summary>

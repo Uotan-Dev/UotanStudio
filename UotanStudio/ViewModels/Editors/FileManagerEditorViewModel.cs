@@ -18,10 +18,6 @@ namespace UotanStudio.ViewModels.Editors;
 /// </summary>
 public partial class FileManagerEditorViewModel : Document, ITool
 {
-    /// <summary>
-    /// Cancellation source of the current load; cancelled when a new load starts or the document closes.
-    /// <para>当前加载任务的取消源；触发新的加载或关闭文档时取消旧任务。</para>
-    /// </summary>
     private CancellationTokenSource? _loadCts;
 
     private ImageBrowserSession? _session;

@@ -6,29 +6,13 @@ using UotanStudio.Firmware.Formats.Gpt;
 
 namespace UotanStudio.Services.Flash;
 
-/// <summary>
-/// Recognises a Qualcomm flat firmware folder that carries partition-table backups instead of manifests and builds
-/// the per-LUN XML package from those files offline: each <c>gpt_main&lt;lun&gt;.bin</c> is parsed into a table, the
-/// same rawprogram/patch/partition documents the device-based writer produces are generated from it, and every
-/// program row is bound to the image file that exists beside it.
-/// <para>识别携带分区表备份而非清单的高通平铺固件目录，并离线用这些文件构建每 LUN 的 XML 包：把每个
-/// <c>gpt_main&lt;lun&gt;.bin</c> 解析成表，生成与设备侧写入器相同的 rawprogram/patch/partition 文档，
-/// 并把每条 program 条目绑定到其旁边实际存在的镜像文件。</para>
-/// </summary>
 internal static class EdlGptFolderXmlInference
 {
-    /// <summary>File-name patterns accepted as a region's primary GPT backup; the capture is the LUN number.
-    /// <para>被接受为区域主 GPT 备份的文件名模式；捕获组是 LUN 号。</para></summary>
     private static readonly Regex PrimaryGptName = new(
         @"^gpt_main(\d*)\.bin$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
 
-    /// <summary>Image extensions tried, in order, when binding a partition row to an existing file.
-    /// <para>把分区条目绑定到现有文件时按顺序尝试的镜像扩展名。</para></summary>
     private static readonly string[] ImageExtensions = [".img", ".bin", ".ext4", ".sparse"];
 
-    /// <summary>Partition labels whose presence marks a folder as Qualcomm-specific firmware; generic labels such
-    /// as <c>boot</c> or <c>system</c> are excluded on purpose.
-    /// <para>其存在标志着目录为高通专属固件的分区标签；刻意排除 <c>boot</c>、<c>system</c> 等通用标签。</para></summary>
     private static readonly string[] QualcommSignatureLabels =
     [
         "abl", "xbl", "xbl_config", "tz", "hyp", "devcfg", "keymaster", "cmnlib", "cmnlib64",
@@ -188,19 +172,12 @@ internal static class EdlGptFolderXmlInference
         return new EdlGptXmlPackage(folder, rawProgramPath, patchPath, partitionPath, primaryPath, backupPath, layout);
     }
 
-    /// <summary>Byte offset of the current-LBA field inside the GPT header.
-    /// <para>GPT 头内当前 LBA 字段的字节偏移。</para></summary>
     private const int HeaderCurrentLbaOffset = 24;
 
-    /// <summary>Byte offset of the last-usable-LBA field inside the GPT header.
-    /// <para>GPT 头内最后可用 LBA 字段的字节偏移。</para></summary>
     private const int HeaderLastUsableOffset = 48;
 
-    /// <summary>Byte offset of the entry-array location field inside the GPT header.
-    /// <para>GPT 头内条目数组位置字段的字节偏移。</para></summary>
     private const int HeaderEntryArrayOffset = 72;
 
-    /// <summary>Byte size of one GUID. <para>单个 GUID 的字节长度。</para></summary>
     private const int GuidBytes = 16;
 
     /// <summary>

@@ -4,11 +4,6 @@ using UotanStudio.ViewModels.Shell.Devices;
 
 namespace UotanStudio.Composition;
 
-/// <summary>
-/// Owns the application-scoped device monitor and releases it, together with any device session
-/// already created, when the desktop shuts down.
-/// <para>持有应用级设备监视实例，并在桌面关闭时连同已创建的设备会话一并释放。</para>
-/// </summary>
 internal sealed class DesktopApplicationServices : IDisposable
 {
     private readonly Lazy<DeviceMonitorService> _monitor;
@@ -16,9 +11,9 @@ internal sealed class DesktopApplicationServices : IDisposable
     private bool _disposed;
 
     /// <summary>
-    /// Compatibility entry: forwards to the explicit constructor with the application-scoped monitor
+    /// Forwards to the explicit constructor with the application-scoped monitor
     /// and the default device-session accessor.
-    /// <para>兼容入口：以应用级设备监视实例与默认设备会话访问器转发到显式构造。</para>
+    /// <para>以应用级设备监视实例与默认设备会话访问器转发到显式构造。</para>
     /// </summary>
     internal DesktopApplicationServices() : this(static () => App.DeviceMonitor, null) { }
 
@@ -101,9 +96,6 @@ internal sealed class DesktopApplicationServices : IDisposable
         }
     }
 
-    /// <summary>Default budget for the shutdown device release.
-    /// <para>关闭时设备释放的默认预算。</para>
-    /// </summary>
     private static readonly TimeSpan DeviceLeaseReleaseBudget =
         Comm.Devices.Services.DeviceController.ShutdownReleaseBudget;
 

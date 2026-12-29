@@ -17,16 +17,12 @@ namespace UotanStudio.Views.Editors.MultiColumnBrowser;
 public partial class MultiColumnBrowserView
 {
 
-    /// <summary>同步编辑器文档时置位，避免把程序写入当成用户编辑。</summary>
     private bool _syncingEditors;
 
-    /// <summary>每个对比编辑器的高亮着色器（按行着色整行差异）。</summary>
     private readonly Dictionary<TextEditor, CompareLineHighlighter> _editors = [];
 
-    /// <summary>最后一次右键命中的编辑器（右键菜单项据此定位编辑器）。</summary>
     private TextEditor? _contextEditor;
 
-    /// <summary>编辑器滚动镜像中置位（防回环）。 Set while mirroring editor scrolling (guards against loops).</summary>
     private bool _syncingEditorScroll;
 
     /// <summary>
@@ -95,7 +91,7 @@ public partial class MultiColumnBrowserView
         }
     }
 
-    /// <summary>取编辑器内部的滚动容器（代码编辑器未公开该部件，按可视树解析）。</summary>
+    /// <summary>Finds the editor’s scroll container in the visual tree. <para>取编辑器内部的滚动容器（代码编辑器未公开该部件，按可视树解析）。</para></summary>
     /// Resolves the editor's inner scroll container (the code editor does not expose the part, so the visual tree is used).
     private static ScrollViewer? ResolveEditorScrollViewer(TextEditor editor)
         => editor.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault();
@@ -122,7 +118,7 @@ public partial class MultiColumnBrowserView
         }
     }
 
-    /// <summary>同步实现：写入两侧投影并刷新差异着色。 The synchronisation itself: writes both projections and refreshes the diff colouring.</summary>
+    /// <summary>The synchronisation itself: writes both projections and refreshes the diff colouring. <para>同步实现：写入两侧投影并刷新差异着色。</para></summary>
     private void SyncCompareEditorsCore(MultiColumnBrowserViewModel vm, TextEditor? skip)
     {
         _syncingEditors = true;
@@ -152,7 +148,7 @@ public partial class MultiColumnBrowserView
         }
     }
 
-    /// <summary>枚举当前对比中的编辑器及其所属侧。 Enumerates the compare editors with the side they show.</summary>
+    /// <summary>Enumerates the compare editors with the side they show. <para>枚举当前对比中的编辑器及其所属侧。</para></summary>
     private List<(TextEditor Editor, bool LeftSide)> EnumerateCompareEditors()
     {
         List<(TextEditor, bool)> result = [];
@@ -167,11 +163,11 @@ public partial class MultiColumnBrowserView
         return result;
     }
 
-    /// <summary>在列容器里取文本对比编辑器（按名字查找）。 Finds the compare text editor inside a column container.</summary>
+    /// <summary>Finds the compare text editor inside a column container. <para>在列容器里取文本对比编辑器（按名字查找）。</para></summary>
     private static TextEditor? ResolveCompareEditor(ContentControl container)
         => ResolveEditor(container, "CompareTextEditor");
 
-    /// <summary>按名字在列容器里查找编辑器。 Finds an editor by name inside a column container.</summary>
+    /// <summary>Finds an editor by name inside a column container. <para>按名字在列容器里查找编辑器。</para></summary>
     private static TextEditor? ResolveEditor(ContentControl container, string name)
     {
         foreach (var editor in container.GetVisualDescendants().OfType<TextEditor>())
@@ -206,7 +202,8 @@ public partial class MultiColumnBrowserView
         SyncCompareEditors();
     }
 
-    /// <summary>接线浏览文本编辑器：把列里的文本推给编辑器，并把用户的编辑写回列（标记已修改）。</summary>
+    /// <summary>Loads column text into the browsing editor and writes user edits back as changes.
+    /// <para>接线浏览文本编辑器：把列里的文本推给编辑器，并把用户的编辑写回列（标记已修改）。</para></summary>
     /// Wires the browsing text editor: the column's text is pushed into the editor and the user's edits are written back into
     /// the column (marking it modified).
     private void WireBrowseEditor(ColumnVisuals visuals)
@@ -289,18 +286,18 @@ public partial class MultiColumnBrowserView
         editor.Document.Text = visuals.Column.EditorText;
     }
 
-    /// <summary>记录右键命中的编辑器（菜单项在弹出层里，取不到编辑器本身）。</summary>
+    /// <summary>Records the editor targeted by a context click for popup menu commands. <para>记录右键命中的编辑器（菜单项在弹出层里，取不到编辑器本身）。</para></summary>
     /// Records the editor a context request hit (menu items live in a popup and cannot resolve the editor themselves).
     private void OnEditorContextRequested(object? sender, ContextRequestedEventArgs e)
         => _contextEditor = sender as TextEditor;
 
-    /// <summary>菜单项对应的编辑器：优先右键记录，回退到当前聚焦的编辑器。</summary>
+    /// <summary>Resolves the context editor or falls back to the focused editor. <para>菜单项对应的编辑器：优先右键记录，回退到当前聚焦的编辑器。</para></summary>
     /// The editor a menu item applies to: the recorded context editor, falling back to the focused one.
     private TextEditor? ResolveMenuEditor()
         => _contextEditor ?? EnumerateCompareEditors().Select(pair => pair.Editor).FirstOrDefault(editor => editor.IsFocused)
             ?? _columnVisuals.Select(visuals => visuals.BrowseEditor).FirstOrDefault(editor => editor?.IsFocused == true);
 
-    /// <summary>编辑器右键菜单：剪切。</summary>
+    /// <summary>Cuts selected editor text. <para>编辑器右键菜单：剪切。</para></summary>
     private void OnEditorCut(object? sender, RoutedEventArgs e)
     {
         if (ResolveMenuEditor() is { } editor)
@@ -309,7 +306,7 @@ public partial class MultiColumnBrowserView
         }
     }
 
-    /// <summary>编辑器右键菜单：复制。</summary>
+    /// <summary>Copies selected editor text. <para>编辑器右键菜单：复制。</para></summary>
     private void OnEditorCopy(object? sender, RoutedEventArgs e)
     {
         if (ResolveMenuEditor() is { } editor)
@@ -318,7 +315,7 @@ public partial class MultiColumnBrowserView
         }
     }
 
-    /// <summary>编辑器右键菜单：粘贴。</summary>
+    /// <summary>Pastes into the editor. <para>编辑器右键菜单：粘贴。</para></summary>
     private void OnEditorPaste(object? sender, RoutedEventArgs e)
     {
         if (ResolveMenuEditor() is { } editor)
@@ -327,7 +324,7 @@ public partial class MultiColumnBrowserView
         }
     }
 
-    /// <summary>编辑器右键菜单：全选。</summary>
+    /// <summary>Selects all editor text. <para>编辑器右键菜单：全选。</para></summary>
     private void OnEditorSelectAll(object? sender, RoutedEventArgs e)
     {
         if (ResolveMenuEditor() is { } editor)
@@ -426,7 +423,7 @@ public partial class MultiColumnBrowserView
         SyncCompareEditors();
     }
 
-    /// <summary>取差异行底色（主题画刷优先，取不到时用半透明红）。 Resolves the diff-line brush (theme first, translucent red as fallback).</summary>
+    /// <summary>Resolves the diff-line brush (theme first, translucent red as fallback). <para>取差异行底色（主题画刷优先，取不到时用半透明红）。</para></summary>
     private IBrush ResolveDiffBrush()
         => this.TryFindResource("DiffBackgroundBrush", out var brush) && brush is IBrush found
             ? found
@@ -482,7 +479,7 @@ public partial class MultiColumnBrowserView
         }
     }
 
-    /// <summary>取某一侧的对比编辑器。 Returns a side's compare editor.</summary>
+    /// <summary>Returns a side's compare editor. <para>取某一侧的对比编辑器。</para></summary>
     private TextEditor? FindEditor(bool leftSide)
         => EnumerateCompareEditors().Where(pair => pair.LeftSide == leftSide).Select(pair => pair.Editor).FirstOrDefault();
 
@@ -497,10 +494,10 @@ public partial class MultiColumnBrowserView
         vm.ReportError(UserError.Describe(ex));
     }
 
-    /// <summary>取编辑器光标所在槽号（无光标时为 0）。 Returns the editor's caret slot (0 when there is no caret).</summary>
+    /// <summary>Returns the editor's caret slot (0 when there is no caret). <para>取编辑器光标所在槽号（无光标时为 0）。</para></summary>
     private static int CaretSlot(TextEditor? editor) => editor is null ? 0 : Math.Max(0, editor.TextArea.Caret.Line - 1);
 
-    /// <summary>清空编辑器自带的撤销栈（撤销由两侧共享的历史负责）。 Clears the editor's own undo stack (the shared history owns undo).</summary>
+    /// <summary>Clears the editor's own undo stack (the shared history owns undo). <para>清空编辑器自带的撤销栈（撤销由两侧共享的历史负责）。</para></summary>
     private static void ClearEditorUndo(TextEditor editor) => editor.Document.UndoStack.ClearAll();
 
     /// <summary>
@@ -540,7 +537,7 @@ public partial class MultiColumnBrowserView
         }
     }
 
-    /// <summary>把光标放回指定槽所在行的末尾。 Places the caret at the end of the given slot's line.</summary>
+    /// <summary>Places the caret at the end of the given slot's line. <para>把光标放回指定槽所在行的末尾。</para></summary>
     private static void RestoreEditorCaret(TextEditor editor, int slot)
     {
         var document = editor.Document;
@@ -642,7 +639,7 @@ public partial class MultiColumnBrowserView
         return (startLine, removedLines, lines, caretColumn);
     }
 
-    /// <summary>数一段文本里的换行符个数。 Counts the newline characters in a piece of text.</summary>
+    /// <summary>Counts the newline characters in a piece of text. <para>数一段文本里的换行符个数。</para></summary>
     private static int CountNewlines(string? text)
     {
         if (string.IsNullOrEmpty(text))
@@ -662,7 +659,7 @@ public partial class MultiColumnBrowserView
         return count;
     }
 
-    /// <summary>取某个文档所属的对比编辑器与它显示的侧（左/右）。 Finds the compare editor and side owning a document.</summary>
+    /// <summary>Finds the compare editor and side owning a document. <para>取某个文档所属的对比编辑器与它显示的侧（左/右）。</para></summary>
     private (TextEditor? Editor, bool LeftSide) FindCompareEditorSide(TextDocument? document)
     {
         if (document is null)
@@ -681,12 +678,6 @@ public partial class MultiColumnBrowserView
         return (null, true);
     }
 
-    /// <summary>结构变化后把光标放回目标行与列。 Restores the caret to the given line and column after a structural change.</summary>
-    /// <summary>
-    /// Whole-line diff background renderer: paints translucent bands for the given line numbers, matching the row list's
-    /// whole-row colouring.
-    /// <para>差异行整行背景着色器：按行号集合画半透明色块（与行列表期间的整行变色一致）。</para>
-    /// </summary>
     private sealed class CompareLineHighlighter(IBrush brush) : IBackgroundRenderer
     {
         private HashSet<int> _lines = [];

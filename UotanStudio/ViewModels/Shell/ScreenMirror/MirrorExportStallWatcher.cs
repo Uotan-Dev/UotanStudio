@@ -1,18 +1,7 @@
 namespace UotanStudio.ViewModels.Shell.ScreenMirror;
 
-/// <summary>
-/// Detects a stuck GPU-export presentation: video packets keep arriving while the composition presenter's
-/// completed-frame counter stays frozen, which strands every export slot behind its keyed mutex and leaves the
-/// picture black with the coverage flag still asserting that composition owns the video area. One-shot per
-/// instance: after a trigger the session must switch its decode output away from GPU export.
-/// <para>检测卡死的 GPU 导出呈现：视频包持续到达而合成呈现器的完成帧计数保持冻结，此时每个导出槽位都被键互锁
-/// 扣住，画面保持黑屏，而覆盖标志仍声称合成器持有视频区域。每个实例只触发一次：触发后会话必须把解码输出
-/// 切离 GPU 导出。</para>
-/// </summary>
 internal sealed class MirrorExportStallWatcher
 {
-    /// <summary>Frozen-composition window a stall must persist before it triggers.
-    /// <para>停滞必须持续满该窗口才会触发。</para></summary>
     internal const long StallMilliseconds = 3000;
 
     private long _baselineTicks;

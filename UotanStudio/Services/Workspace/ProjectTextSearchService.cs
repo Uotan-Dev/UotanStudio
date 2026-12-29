@@ -2,28 +2,8 @@ using System.Text;
 
 namespace UotanStudio.Services.Workspace;
 
-/// <summary>
-/// A matching project file together with the text that was searched.
-/// <para>命中匹配的项目文件及被搜索的文本。</para>
-/// </summary>
-/// <param name="Path">
-/// The matching file path.
-/// <para>匹配的文件路径。</para>
-/// </param>
-/// <param name="Text">
-/// The contents that were searched.
-/// <para>被搜索的文件内容。</para>
-/// </param>
-/// <param name="Matches">
-/// The matches found in that text.
-/// <para>该文本中找到的匹配项。</para>
-/// </param>
 internal sealed record ProjectTextSearchResult(string Path, string Text, IReadOnlyList<TextSearchMatch> Matches);
 
-/// <summary>
-/// Reads text files without following directory links and without artificial scan caps.
-/// <para>读取文本文件，不跟随目录链接，也不设置人为的扫描上限。</para>
-/// </summary>
 internal static class ProjectTextSearchService
 {
     internal static IReadOnlyList<ProjectTextSearchResult> Find(string root, TextSearchOptions options,

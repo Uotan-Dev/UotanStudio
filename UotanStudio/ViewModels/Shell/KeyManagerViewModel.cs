@@ -58,7 +58,7 @@ public partial class KeyManagerViewModel : ViewModelBase
     /// <summary>Whether the UI is showing the APK certificate purpose.
     /// <para>当前是否选择了 APK 密钥用途。</para>
     /// </summary>
-    /// <summary>当前是否选择了 APK 证书用途。</summary>
+    /// <summary>Whether APK certificate usage is selected. <para>当前是否选择了 APK 证书用途。</para></summary>
     public bool IsApkCertificate => KindIndex == (int)ManagedKeyKind.Apk;
     /// <summary>Whether the UI is showing the JAR purpose (library-backed, 2048/4096 bits).
     /// <para>当前是否选择了 JAR 用途（库后端支持，2048/4096 位）。</para>
@@ -274,7 +274,7 @@ public partial class KeyManagerViewModel : ViewModelBase
         SelectedKey = Keys.FirstOrDefault(k => k.Id == id) ?? Keys.FirstOrDefault();
     }
 
-    /// <summary>Starts a new key without modifying the selected entry.</summary>
+    /// <summary>Starts a new key without modifying the selected entry. <para>新建密钥而不修改所选条目。</para></summary>
     [RelayCommand]
     private void NewKey()
     {

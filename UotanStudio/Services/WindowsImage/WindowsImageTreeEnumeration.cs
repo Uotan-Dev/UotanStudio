@@ -2,10 +2,6 @@ using System.Runtime.CompilerServices;
 
 namespace UotanStudio.Services.WindowsImage;
 
-/// <summary>
-/// Shared bounded materialization used by every image filesystem adapter.
-/// <para>所有镜像文件系统适配器共用的有界物化逻辑。</para>
-/// </summary>
 internal static class WindowsImageTreeEnumeration
 {
     internal static async IAsyncEnumerable<WindowsImageTreeEntry> BoundAsync(

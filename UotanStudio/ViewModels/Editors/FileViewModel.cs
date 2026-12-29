@@ -34,10 +34,6 @@ public partial class FileViewModel : Document, ITool, IEditable, ISaveableDocume
     private DateTime _loadedWriteTime;
     private long? _fileSize;
 
-    /// <summary>
-    /// Reusable magic-sniff buffer (libmagic-style fallback, avoids per-file allocation).
-    /// <para>魔数嗅探缓冲区（libmagic 风格兜底，避免每文件分配）。</para>
-    /// </summary>
     private readonly byte[] _magicProbeBuffer = new byte[4096];
 
     /// <summary>
@@ -62,8 +58,8 @@ public partial class FileViewModel : Document, ITool, IEditable, ISaveableDocume
     private string _text = string.Empty;
 
     /// <summary>
-    /// The TextMate syntax language id; empty means no syntax highlighting is installed.
-    /// <para>TextMate 语法语言标识；空值表示不安装语法高亮。</para>
+    /// The syntax language id; empty means no syntax highlighting is installed.
+    /// <para>语法语言标识；空值表示不安装语法高亮。</para>
     /// </summary>
     [ObservableProperty]
     private string _language = string.Empty;
@@ -370,7 +366,8 @@ public partial class FileViewModel : Document, ITool, IEditable, ISaveableDocume
     /// The raw file bytes.
     /// <para>文件的原始字节。</para>
     /// </param>
-    /// <returns>编码名称（如 <c>UTF-8</c>、<c>UTF-16 LE</c>、<c>ASCII</c>）。</returns>
+    /// <returns>Encoding name, such as <c>UTF-8</c>, <c>UTF-16 LE</c> or <c>ASCII</c>.
+    /// <para>编码名称（如 <c>UTF-8</c>、<c>UTF-16 LE</c>、<c>ASCII</c>）。</para></returns>
     private static string DetectEncoding(byte[] data)
     {
         if (data is null || data.Length == 0)
@@ -577,10 +574,6 @@ public partial class FileViewModel : Document, ITool, IEditable, ISaveableDocume
         OnPropertyChanged(nameof(ISearchableDocument.SearchText));
     }
 
-    /// <summary>
-    /// TextEditor reference set by FileView on load, used to support clipboard operations.
-    /// <para>由 FileView 在加载时设置的 TextEditor 引用，用于支持剪贴板操作。</para>
-    /// </summary>
     internal AvaloniaEdit.TextEditor? Editor { get; set; }
 
     /// <inheritdoc/>

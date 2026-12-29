@@ -6,10 +6,6 @@ using Avalonia.VisualTree;
 
 namespace UotanStudio.Views.ToolTips;
 
-/// <summary>
-/// Installs a window-scoped morphing tooltip service on every window opened by the application.
-/// <para>为应用打开的每个窗口安装窗口级变形 Tooltip 服务。</para>
-/// </summary>
 internal static class MorphingToolTipHost
 {
     private static readonly AttachedProperty<HostAttachment?> AttachmentProperty =

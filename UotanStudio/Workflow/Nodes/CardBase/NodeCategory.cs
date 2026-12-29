@@ -26,6 +26,6 @@ public enum NodeCategory
     /// <para>输出节点。</para>
     /// </summary>
     Output,
-    /// <summary>Host-rendered composite node provided by a visual-plugin graph.</summary>
+    /// <summary>Host-rendered composite node provided by a visual-plugin graph. <para>由可视化插件图提供、宿主呈现的复合节点。</para></summary>
     Plugin
 }

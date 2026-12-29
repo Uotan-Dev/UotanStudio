@@ -35,18 +35,10 @@ public sealed partial record AdbLogcatEntry(string RawText, string Timestamp, in
         _ => null
     };
 
-    /// <summary>
-    /// Complete displayed and searchable text.
-    /// <para>用于显示和搜索的完整日志行。</para>
-    /// </summary>
     private string? _text;
     public string Text => _text ??= Priority == '\0' ? RawText
         : $"{Timestamp,-23} {ProcessId + "-" + ThreadId,-13} {Tag,-24} {ProcessName,-32} {Priority} {Message}";
 
-    /// <summary>
-    /// Display columns retaining complete field spans.
-    /// <para>保留完整字段范围的显示列。</para>
-    /// </summary>
     private IReadOnlyList<LogTextColumn>? _columns;
     public IReadOnlyList<LogTextColumn> Columns => _columns ??= Priority == '\0' ? [] :
     [

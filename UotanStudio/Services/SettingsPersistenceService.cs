@@ -410,9 +410,9 @@ public class AppSettings : IJsonOnDeserialized
 
     /// <summary>
     /// Gets or sets whether screen mirroring forwards device audio to the application. Enabled by
-    /// default; devices older than Android 11 ignore it because scrcpy cannot capture audio there.
+    /// default; devices older than Android 11 ignore it because the mirroring server cannot capture audio there.
     /// <para>获取或设置投屏是否把设备音频转发到应用内播放。默认启用；Android 11 之前的设备会忽略该项，
-    /// 因为 scrcpy 无法在这些设备上采集音频。</para>
+    /// 因为 投屏服务端无法在这些设备上采集音频。</para>
     /// </summary>
     /// <value>True when audio is forwarded; the default is <see langword="true"/>.
     /// <para>为真时转发音频；默认为 <see langword="true"/>。</para></value>
@@ -782,10 +782,6 @@ public sealed class RemoteConnectionProfile
     };
 }
 
-/// <summary>
-/// JSON serialization context for <see cref="AppSettings"/>, providing source generation support for AOT compatibility.
-/// <para><see cref="AppSettings"/> 的 JSON 序列化上下文，为 AOT 兼容提供源生成支持。</para>
-/// </summary>
 [JsonSerializable(typeof(AppSettings))]
 [JsonSerializable(typeof(Ui.Workspace.WorkspaceSessionSnapshot))]
 [JsonSerializable(typeof(ThemeMode))]
@@ -850,12 +846,6 @@ public class SettingsPersistenceService
         }
     }
 
-    /// <summary>
-    /// Gets the lazy default instance without resolving the container, so a registration factory can
-    /// return it without re-entering <c>Instance</c> or the service provider.
-    /// <para>获取不解析容器的惰性默认实例，使注册工厂返回它时不会重新进入 <c>Instance</c> 或服务提供程序。</para>
-    /// </summary>
-    /// <value>The shared default instance. <para>共享的默认实例。</para></value>
     internal static SettingsPersistenceService Default => LazyInstance.Value;
 
     /// <summary>

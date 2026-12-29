@@ -1,9 +1,5 @@
 namespace UotanStudio.Services.Compare;
 
-/// <summary>
-/// Finds the start of the adjacent contiguous difference without wrapping.
-/// <para>查找相邻连续差异区段的起点，不循环跳转。</para>
-/// </summary>
 internal static class DifferenceNavigation
 {
     internal static int Find(int count, int current, bool forward, Func<int, bool> isDifferent)

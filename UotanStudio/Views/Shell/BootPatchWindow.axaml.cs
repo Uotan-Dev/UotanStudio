@@ -83,8 +83,6 @@ public partial class BootPatchWindow : Window
         try { return Path.GetFullPath(path); } catch { return path; }
     }
 
-    /// <summary>Source selected in the file list; <see langword="null"/> for the custom-file entry.
-    /// <para>文件列表中已选择的来源；自选文件条目为 <see langword="null"/>。</para></summary>
     private RootPatchPackageSource? SelectedSource => RootPatchSources.FromIndex(FileSourceBox.SelectedIndex);
 
     private RootPatchPackage? SelectedRelease()
@@ -99,11 +97,8 @@ public partial class BootPatchWindow : Window
         await RefreshReleasesAsync();
     }
 
-    /// <summary>Resolves the patch mode from the detected package content: KernelSU packages carrying a
-    /// KernelPatch image take the KPM path, kernel modules take the LKM path, and kernel images or
-    /// AnyKernel3 packages take the GKI path.
-    /// <para>按检测到的包内容解析修补模式：携带 KernelPatch 镜像的 KernelSU 包走 KPM，内核模块走 LKM，
-    /// 内核镜像或 AnyKernel3 压缩包走 GKI。</para></summary>
+    /// <summary>Resolves LKM for modules, KPM for patch images and GKI for kernel images. Module KMI entries take precedence in mixed packages.
+    /// <para>内核模块使用 LKM，修补镜像使用 KPM，内核镜像使用 GKI；混合包优先按模块 KMI 条目判定。</para></summary>
     private BootPatchMode ResolvedPatchMode() => _detection?.Kind switch
     {
         BootPatchKind.KernelSu => _detection.Kmis is { Count: > 0 } || !_detection.HasKernelPatchImage
@@ -116,10 +111,10 @@ public partial class BootPatchWindow : Window
     };
 
     /// <summary>Applies the resolved patch mode to the option rows: GKI drops the device field and shows the GKI
-    /// version list, KPM turns the device field into the superkey field, KernelSU LKM shows the module KMI list,
-    /// and a Magisk package without PREINITDEVICE hides the device field.
+    /// version list, KPM turns the device field into the superkey field, LKM shows the module KMI list,
+    /// and a ramdisk package without PREINITDEVICE hides the device field.
     /// <para>把解析出的修补模式应用到选项行：GKI 隐藏设备框并显示 GKI 版本列表，KPM 把设备框变为超级密钥框，
-    /// KernelSU LKM 显示模块 KMI 列表，不含 PREINITDEVICE 的 Magisk 包隐藏设备框。</para></summary>
+    /// LKM 显示模块 KMI 列表，不含 PREINITDEVICE 的内存盘包隐藏设备框。</para></summary>
     private void UpdatePatchModeState()
     {
         var detection = _detection;
@@ -140,9 +135,9 @@ public partial class BootPatchWindow : Window
             : string.Empty;
     }
 
-    /// <summary>Reports whether the option row must show the KMI list: KernelSU LKM chooses the module KMI, and a
-    /// GKI package asks the user to confirm the GKI version it carries. Pending KernelSU sources show automatic KMI selection.
-    /// <para>报告选项行是否显示 KMI 列表：KernelSU 来源加载期间显示自动识别，LKM 选择模块 KMI，GKI 包要求确认它携带的版本。</para>
+    /// <summary>Reports whether the option row must show the KMI list: LKM chooses the module KMI, and a
+    /// GKI package asks the user to confirm the GKI version it carries. Pending module sources show automatic KMI selection.
+    /// <para>报告选项行是否显示 KMI 列表：内核模块来源加载期间显示自动识别，LKM 选择模块 KMI，GKI 包要求确认它携带的版本。</para>
     /// </summary>
     private bool RequiresKmiChoice()
     {

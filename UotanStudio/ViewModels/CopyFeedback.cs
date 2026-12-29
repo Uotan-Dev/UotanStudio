@@ -10,10 +10,6 @@ namespace UotanStudio.ViewModels;
 /// </summary>
 public sealed class CopyFeedback : ObservableObject
 {
-    /// <summary>
-    /// How long the confirmation stays visible.
-    /// <para>确认提示的显示时长。</para>
-    /// </summary>
     private static readonly TimeSpan VisibleDuration = TimeSpan.FromSeconds(2);
 
     private DispatcherTimer? _timer;

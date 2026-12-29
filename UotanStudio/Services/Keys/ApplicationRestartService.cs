@@ -4,11 +4,6 @@ using UotanStudio.Services.Ui;
 
 namespace UotanStudio.Services.Keys;
 
-/// <summary>
-/// Provides the ability to close the main window and restart the application in a new process, so all
-/// state can be saved before restarting and the solution that was open can be reopened.
-/// <para>提供通过关闭主窗口并以新进程重启应用程序的能力，可在重启前保存全部状态并重新打开关闭前的解决方案。</para>
-/// </summary>
 internal static class ApplicationRestartService
 {
     /// <summary>

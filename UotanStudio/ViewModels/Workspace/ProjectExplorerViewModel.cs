@@ -10,13 +10,6 @@ using UotanStudio.Services.Projects;
 
 namespace UotanStudio.ViewModels.Workspace;
 
-/// <summary>
-/// Project explorer view model, showing the real directory tree rooted at the current project's
-/// <c>images/</c> and <c>output/</c> folders, rebuilding on project open/close via the
-/// project-context-changed message.
-/// <para>项目资源管理器视图模型，以当前工程的 <c>images/</c> 与 <c>output/</c> 目录为根展示真实目录树，
-/// 订阅工程上下文变更消息并在打开/关闭工程时重建树。</para>
-/// </summary>
 internal partial class ProjectExplorerViewModel : Tool, IDisposable
 {
     /// <summary>
@@ -126,18 +119,8 @@ internal partial class ProjectExplorerViewModel : Tool, IDisposable
         }
     }
 
-    /// <summary>
-    /// Watches the project <c>images/</c> and <c>output/</c> directories so the tree
-    /// auto-syncs after external file changes.
-    /// <para>监听工程 <c>images/</c> 与 <c>output/</c> 目录的文件系统变更，
-    /// 在外部增删改后自动同步树结构。</para>
-    /// </summary>
     private FileSystemWatcher? _watcher;
 
-    /// <summary>
-    /// Debounce timer for file-system events: coalesces bursts (bulk copies etc.) into one refresh.
-    /// <para>文件系统变更事件的防抖计时器：合并高频事件（批量复制等）后统一刷新。</para>
-    /// </summary>
     private readonly Timer _fsDebounceTimer;
 
     /// <summary>
@@ -267,7 +250,8 @@ internal partial class ProjectExplorerViewModel : Tool, IDisposable
         }
     }
 
-    /// <summary>Shares watcher setup while retaining the two roots and their existing event subscriptions.</summary>
+    /// <summary>Shares watcher setup while retaining the two roots and their existing event subscriptions.
+    /// <para>为两个根目录共用监视器设置，并分别保留事件订阅。</para></summary>
     private void ConfigureWatcher(FileSystemWatcher watcher, bool includeChanged)
     {
         watcher.IncludeSubdirectories = true;
@@ -318,21 +302,13 @@ internal partial class ProjectExplorerViewModel : Tool, IDisposable
 /// </summary>
 public sealed partial class ExplorerNode : ObservableObject
 {
-    /// <summary>目录展开状态。 Whether the directory is expanded.</summary>
+    /// <summary>Whether the directory is expanded. <para>目录展开状态。</para></summary>
     [ObservableProperty] private bool _isExpanded;
 
     private bool _childrenLoaded;
 
-    /// <summary>
-    /// Cancels the previous child scan when a newer scan for the same directory starts.
-    /// <para>同一目录开始新一轮扫描时取消上一轮扫描。</para>
-    /// </summary>
     private CancellationTokenSource? _childrenRefresh;
 
-    /// <summary>
-    /// Set of project folder paths (populated by ProjectExplorerViewModel on refresh), used to auto-mark lazily-loaded children.
-    /// <para>项目文件夹路径集合（由 ProjectExplorerViewModel 在刷新时填充），用于懒加载子节点时自动标记。</para>
-    /// </summary>
     internal static HashSet<string> ProjectFolderPaths { get; } = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>

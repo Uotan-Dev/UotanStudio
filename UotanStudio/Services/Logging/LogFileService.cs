@@ -110,8 +110,6 @@ public static class LogFileService
         JsonSerializer.Serialize(writer, record, JsonContext.LogFileRecord);
     }
 
-    /// <summary>The JSON Lines record separator: a single LF, independent of the platform.
-    /// <para>JSON Lines 的记录分隔符：单个 LF，与平台无关。</para></summary>
     internal static ReadOnlyMemory<byte> LineBreak { get; } = "\n"u8.ToArray();
 
     /// <summary>Reads exported logs, logcat text or project logs without live-cache eviction.<para>读取导出日志、logcat 或项目日志，不执行实时缓存淘汰。</para></summary>

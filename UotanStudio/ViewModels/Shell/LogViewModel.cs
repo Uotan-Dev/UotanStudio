@@ -44,10 +44,6 @@ public partial class LogViewModel : ViewModelBase, IDisposable
         /// <para>挂在条目上的结构化字段；不携带时为 null。</para></summary>
         public IReadOnlyList<LogField>? Fields { get; }
 
-        /// <summary>
-        /// Cached displayed text, invalidated when the timestamp, level, source or message changes.
-        /// <para>缓存的展示文本；时间戳、级别、来源或消息变化时失效。</para>
-        /// </summary>
         private string? _text;
 
         /// <summary>
@@ -137,78 +133,28 @@ public partial class LogViewModel : ViewModelBase, IDisposable
     /// </summary>
     public IReadOnlyList<LogEntryViewModel> AllEntries => _allEntries;
 
-    /// <summary>
-    /// Raw buffer of all log entries (unfiltered); the oldest entries are evicted once the entry or character
-    /// budget is exceeded.
-    /// <para>全部日志条目的原始缓冲（未筛选）；超出条目数或字符预算时淘汰最旧条目。</para>
-    /// </summary>
     private readonly List<LogEntryViewModel> _allEntries = [];
 
-    /// <summary>
-    /// Log service owning the debug-mode switch; while debug mode is on the panel keeps every entry it receives.
-    /// <para>持有调试模式开关的日志服务；调试模式开启期间，面板保留收到的每一条条目。</para>
-    /// </summary>
     private readonly LogService _source;
 
-    /// <summary>
-    /// Entry-count guard mirroring the store budget.
-    /// <para>与服务存储预算一致的条目数护栏。</para>
-    /// </summary>
     private readonly int _maxEntries;
 
-    /// <summary>
-    /// Character budget mirroring the store budget, counted over the complete displayed line.
-    /// <para>与服务存储预算一致的字符预算，按完整展示行计数。</para>
-    /// </summary>
     private readonly long _maxCharacters;
 
-    /// <summary>
-    /// Characters currently retained in <see cref="_allEntries"/>.
-    /// <para><see cref="_allEntries"/> 当前保留的字符数。</para>
-    /// </summary>
     private long _retainedCharacters;
 
-    /// <summary>
-    /// Lock guarding <see cref="_pendingEntries"/> which is enqueued from any thread.
-    /// <para>待刷新日志的锁对象，保护跨线程入队的 <see cref="_pendingEntries"/>。</para>
-    /// </summary>
     private readonly Lock _pendingGate = new();
 
-    /// <summary>
-    /// Backlog of entries waiting for the batch flush; producer threads only lock-append,
-    /// the UI thread drains it on the flush timer.
-    /// <para>待批量刷新的日志队列：入队线程只做加锁追加，UI 线程由定时器批量消费。</para>
-    /// </summary>
     private readonly List<LogEntry> _pendingEntries = [];
 
-    /// <summary>
-    /// Hash set of registered source names, replacing linear Contains lookups on <see cref="Sources"/>.
-    /// <para>已登记组件名的哈希集合，替代对 <see cref="Sources"/> 的线性 Contains 查找。</para>
-    /// </summary>
     private readonly HashSet<string> _sourceSet = new(StringComparer.Ordinal) { string.Empty };
 
-    /// <summary>
-    /// Batch flush timer: drains the backlog on the UI thread every 100 ms.
-    /// <para>批量刷新定时器：每 100ms 在 UI 线程一次性消费积压日志。</para>
-    /// </summary>
     private readonly DispatcherTimer _flushTimer = new() { Interval = TimeSpan.FromMilliseconds(100) };
 
-    /// <summary>
-    /// Search input debounce (250 ms); avoids rebuilding the display collection on every keystroke.
-    /// <para>搜索输入防抖定时器（250ms），避免每次按键都全量重建展示集合。</para>
-    /// </summary>
     private UiDebounce? _searchDebounce;
 
-    /// <summary>
-    /// Unsubscribe delegate.
-    /// <para>取消订阅委托。</para>
-    /// </summary>
     private Action? _unsubscribe;
 
-    /// <summary>
-    /// Whether resources have been disposed.
-    /// <para>是否已释放资源。</para>
-    /// </summary>
     private bool _disposed;
 
     /// <summary>

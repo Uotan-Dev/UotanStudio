@@ -4,7 +4,6 @@ using UotanStudio.ViewModels.Workspace;
 
 namespace UotanStudio.ViewModels.Editors.MultiColumnBrowser;
 
-/// <summary>Projects comparison data into aligned rows without reading files or owning document state.</summary>
 internal static class ComparisonRowBuilder
 {
     /// <summary>
@@ -122,7 +121,7 @@ internal static class ComparisonRowBuilder
             hasRightLine: node.RightName.Length > 0);
     }
 
-    /// <summary>目录或缺失侧的副文本为空，文件给出可读大小。</summary>
+    /// <summary>File size for a file, or empty text for a directory or missing side. <para>目录或缺失侧的副文本为空，文件给出可读大小。</para></summary>
     private static string SizeText(long size, bool isDirectory)
         => isDirectory || size < 0 ? string.Empty : FormatSize(size);
 
@@ -152,7 +151,7 @@ internal static class ComparisonRowBuilder
     /// </summary>
     /// <param name="lines">The file's lines. <para>文件行。</para></param>
     /// <param name="leftSide">Whether the file is on the left side. <para>文件是否在左侧。</para></param>
-    /// <param name="edited">文本被编辑时的回调（供文档标记「已修改」）。<para>Callback invoked when the text is edited.</para></param>
+    /// <param name="edited">Callback invoked when the text is edited. <para>文本被编辑时的回调（供文档标记「已修改」）。</para></param>
     internal static List<CompareRowViewModel> ForTextSingleSide(
         IReadOnlyList<string> lines,
         bool leftSide,

@@ -1,6 +1,5 @@
 namespace UotanStudio.Services.Projects;
 
-/// <summary>Performs non-overwriting explorer transfers.<para>执行不覆盖已有内容的资源管理器传输。</para></summary>
 internal static class ExplorerFileOperations
 {
     private const int CopyBufferSize = 256 * 1024;

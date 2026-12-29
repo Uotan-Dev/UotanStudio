@@ -6,8 +6,8 @@ using UotanStudio.ViewModels.Shell.ScreenMirror;
 namespace UotanStudio.Views.Shell.ScreenMirror;
 
 /// <summary>
-/// Renders YUV planes through Skia's active GPU backend, with the existing bitmap fallback.
-/// <para>经 Skia 当前 GPU 后端渲染 YUV 平面，并保留既有位图回退。</para>
+/// Renders YUV planes through the active GPU backend, with the existing bitmap fallback.
+/// <para>经 当前 GPU 后端渲染 YUV 平面，并保留既有位图回退。</para>
 /// </summary>
 public sealed class ScreenMirrorVideoControl : Control
 {

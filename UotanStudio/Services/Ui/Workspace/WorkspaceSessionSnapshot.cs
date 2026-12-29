@@ -28,11 +28,6 @@ internal sealed class WorkspaceDockState
     public string? ActiveId { get; set; }
 }
 
-/// <summary>
-/// Identity of the window that was in the foreground when the session was saved. Documents carry their kind and
-/// persisted path (or device key for a mirror); non-document docks carry their stable dock id.
-/// <para>保存会话时处于前台的窗口标识。文档记录种类与持久化路径（投屏为设备键）；非文档停靠面板记录稳定的 Dock Id。</para>
-/// </summary>
 internal sealed class WorkspaceActiveWindow
 {
     /// <summary>The persisted document kind, or <c>Dock</c> for a tool pane. <para>持久化的文档种类，工具面板为 <c>Dock</c>。</para></summary>

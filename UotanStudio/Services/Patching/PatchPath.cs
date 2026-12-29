@@ -1,6 +1,5 @@
 namespace UotanStudio.Services.Patching;
 
-/// <summary>Path confinement shared by patch workspaces and publication.<para>补丁工作区与发布共用的路径限制逻辑。</para></summary>
 internal static class PatchPath
 {
     internal static StringComparer Comparer => OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;

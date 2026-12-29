@@ -9,15 +9,15 @@ namespace UotanStudio.Services.PatchPackages;
 /// directly onto this enum. <para>声明顺序与窗口呈现的列表顺序一致，因此下拉框索引可直接映射到本枚举。</para></remarks>
 public enum RootPatchPackageSource
 {
-    /// <summary>Magisk release.<para>Magisk 发布版。</para></summary>
+    /// <summary>Boot ramdisk patch package.<para>启动镜像内存盘修补包。</para></summary>
     Magisk,
-    /// <summary>Magisk Alpha fork maintained by its own project.<para>由各自项目维护的 Magisk Alpha 分支。</para></summary>
+    /// <summary>Alternate boot ramdisk patch package.<para>备用启动镜像内存盘修补包。</para></summary>
     MagiskAlpha,
-    /// <summary>KernelSU release.<para>KernelSU 发布版。</para></summary>
+    /// <summary>Kernel module or GKI package.<para>内核模块或 GKI 包。</para></summary>
     KernelSu,
-    /// <summary>SukiSU release, patched through the KernelSU path.<para>SukiSU 发布版，按 KernelSU 路径修补。</para></summary>
+    /// <summary>Kernel package supporting module, KPM and GKI modes.<para>支持模块、KPM 及 GKI 模式的内核包。</para></summary>
     SukiSu,
-    /// <summary>APatch release.<para>APatch 发布版。</para></summary>
+    /// <summary>Password-protected kernel patch package.<para>需要密码的内核修补包。</para></summary>
     APatch,
 }
 
@@ -27,8 +27,8 @@ public enum RootPatchPackageSource
 /// </summary>
 public static class RootPatchSources
 {
-    /// <summary>KernelPatch superkey the flash panel's root patch uses when the caller supplies none.
-    /// <para>闪刷面板的 Root 修补在调用方未提供密钥时使用的 KernelPatch 超级密钥。</para>
+    /// <summary>kernel patch superkey the flash panel's root patch uses when the caller supplies none.
+    /// <para>闪刷面板的 Root 修补在调用方未提供密钥时使用的 内核修补超级密钥。</para>
     /// </summary>
     /// <remarks>The patch core accepts any non-empty key. The boot patch window leaves its superkey field
     /// empty for the user to fill; this value only backs the flash panel, which has no key input.
@@ -78,8 +78,7 @@ public static class RootPatchSources
         /// <summary>Returns the human-readable project name with canonical casing.
         /// <para>返回规范大小写的项目显示名称。</para></summary>
         /// <param name="source">Provisionable source. <para>可供给来源。</para></param>
-        /// <returns>The canonical project name such as <c>Magisk</c> or <c>KernelSU</c>.
-        /// <para>规范的项目名称，例如 <c>Magisk</c> 或 <c>KernelSU</c>。</para></returns>
+        /// <returns>The source name with canonical casing. <para>按规范大小写显示的来源名称。</para></returns>
         public string DisplayName() => source switch
         {
             RootPatchPackageSource.Magisk => "Magisk",
@@ -93,15 +92,8 @@ public static class RootPatchSources
         /// <summary>Returns the package family a source's downloads are expected to contain.
         /// <para>返回该来源的下载文件预期包含的包类型族。</para></summary>
         /// <param name="source">Provisionable source. <para>可供给来源。</para></param>
-        /// <returns>
-        /// <see cref="BootPatchKind.Magisk"/> for both Magisk sources and <see cref="BootPatchKind.APatch"/> for
-        /// APatch; the KernelSU-path sources list <see cref="BootPatchKind.KernelSu"/> but also publish standalone
-        /// kernel packages. Use <see cref="Accepts"/> for the full verdict, because SukiSU also accepts KernelPatch
-        /// packages and both KernelSU-path sources accept GKI kernel packages.
-        /// <para>两个 Magisk 来源为 <see cref="BootPatchKind.Magisk"/>，APatch 为 <see cref="BootPatchKind.APatch"/>；
-        /// KernelSU 路径来源声明 <see cref="BootPatchKind.KernelSu"/>，但也发布独立内核包。完整判定请用
-        /// <see cref="Accepts"/>，因为 SukiSU 也接受 KernelPatch 包，两个 KernelSU 路径来源也接受 GKI 内核包。</para>
-        /// </returns>
+        /// <returns>The primary package family, or <see cref="BootPatchKind.Unknown"/> for an unrecognized source.
+        /// <para>主要包类型；未识别的来源返回 <see cref="BootPatchKind.Unknown"/>。其他可用类型由 <see cref="Accepts"/> 判断。</para></returns>
         public BootPatchKind ExpectedKind() => source switch
         {
             RootPatchPackageSource.Magisk or RootPatchPackageSource.MagiskAlpha => BootPatchKind.Magisk,
@@ -114,21 +106,19 @@ public static class RootPatchSources
         /// <para>判断检测到的包类型族能否由该来源修补。</para></summary>
         /// <param name="source">Provisionable source. <para>可供给来源。</para></param>
         /// <param name="kind">Detected package family. <para>检测到的包类型族。</para></param>
-        /// <returns><see langword="true"/> for the expected family; SukiSU also accepts KernelPatch/KPM builds, and
-        /// both KernelSU-path sources accept <see cref="BootPatchKind.GkiKernel"/> kernel packages that patch in
-        /// GKI mode. <para>类型族符合预期时为 <see langword="true"/>；SukiSU 另接受 KernelPatch/KPM 构建，两个
-        /// KernelSU 路径来源也接受按 GKI 模式修补的 <see cref="BootPatchKind.GkiKernel"/> 内核包。</para></returns>
+        /// <returns>True for the expected type, GKI images from either module source, or KPM builds from the combined source.
+        /// <para>包类型符合预期、任一模块来源提供 GKI 镜像或多模式来源提供 KPM 包时返回 true。</para></returns>
         public bool Accepts(BootPatchKind kind)
             => kind == source.ExpectedKind()
                 || (source == RootPatchPackageSource.SukiSu && kind == BootPatchKind.KernelPatch)
                 || (source is RootPatchPackageSource.KernelSu or RootPatchPackageSource.SukiSu
                     && kind == BootPatchKind.GkiKernel);
 
-        /// <summary>Returns the KernelPatch superkey the flash panel uses for this source when the caller supplies none.
-        /// <para>返回闪刷面板在该来源未提供密钥时使用的 KernelPatch 超级密钥。</para></summary>
+        /// <summary>Returns the kernel patch superkey the flash panel uses for this source when the caller supplies none.
+        /// <para>返回闪刷面板在该来源未提供密钥时使用的 内核修补超级密钥。</para></summary>
         /// <param name="source">Provisionable source. <para>可供给来源。</para></param>
-        /// <returns><see cref="KernelPatchDefaultSuperKey"/> for SukiSU; <see langword="null"/> otherwise.
-        /// <para>SukiSU 为 <see cref="KernelPatchDefaultSuperKey"/>；其他来源为 <see langword="null"/>。</para></returns>
+        /// <returns><see cref="KernelPatchDefaultSuperKey"/> for the combined module and KPM source; <see langword="null"/> otherwise.
+        /// <para>多模式模块来源返回 <see cref="KernelPatchDefaultSuperKey"/>；其他来源为 <see langword="null"/>。</para></returns>
         public string? DefaultSuperKey()
             => source == RootPatchPackageSource.SukiSu ? KernelPatchDefaultSuperKey : null;
     }

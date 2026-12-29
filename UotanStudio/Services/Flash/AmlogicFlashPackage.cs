@@ -170,7 +170,7 @@ public sealed class AmlogicFlashPackage
             image.Length, entries);
     }
 
-    /// <summary>Formats one header fact for the summary line.</summary>
+    /// <summary>Formats one header fact for the summary line. <para>为摘要行格式化一项头部信息。</para></summary>
     /// <param name="package">The loaded container. <para>已加载的容器。</para></param>
     /// <returns>The header generation as the container declares it.
     /// <para>按容器声明给出的头部版本。</para></returns>

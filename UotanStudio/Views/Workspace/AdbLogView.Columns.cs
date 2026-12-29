@@ -8,7 +8,6 @@ namespace UotanStudio.Views.Workspace;
 
 public partial class AdbLogView
 {
-    /// <summary>Reuses laid-out column text across redraws and streaming inserts.<para>在重绘与流式插入之间复用已排版的列文本。</para></summary>
     private readonly LogColumnTextCache _columnTextCache = new(4096);
 
     private sealed class LogPriorityBackgroundRenderer : IBackgroundRenderer
@@ -119,13 +118,6 @@ public partial class AdbLogView
         }
     }
 
-    /// <summary>
-    /// Bounded cache of laid-out column text keyed by text, available width, font and foreground brush.
-    /// Elements are only built on the UI thread, so the cache needs no locking; when the cap is reached the
-    /// whole table is dropped so streamed log text cannot grow it without bound.
-    /// <para>按文本、可用宽度、字体与前景画刷缓存已排版的列文本。元素只在 UI 线程构建，缓存无需加锁；
-    /// 达到上限时整体清空，避免持续流入的日志文本使其无界增长。</para>
-    /// </summary>
     private sealed class LogColumnTextCache(int capacity)
     {
         private readonly Dictionary<ColumnTextKey, FormattedText> _entries = [];
@@ -158,7 +150,6 @@ public partial class AdbLogView
         public void Clear() => _entries.Clear();
     }
 
-    /// <summary>Identifies one laid-out column text; brushes compare by reference while typefaces use their value equality.<para>标识一份已排版的列文本；画刷按引用比较，字体按其值相等性比较。</para></summary>
     private readonly record struct ColumnTextKey(
         string Text,
         double MaxWidth,

@@ -13,13 +13,6 @@ namespace UotanStudio.ViewModels.Flash;
 /// </summary>
 public sealed partial class FlashViewModel
 {
-    /// <summary>
-    /// Confirmation token the dangerous dialog requires before a firmware-side erase is allowed to start; it is the
-    /// exact phrase the Comm operation behind the same gesture requires, so the word the user types and the word the
-    /// operation validates can never drift apart.
-    /// <para>危险确认窗口要求在固件侧擦除开始前输入的确认口令；它与同一动作背后的 Comm 操作要求的精确短语一致，因此用户
-    /// 输入的口令与操作校验的口令不会出现分歧。</para>
-    /// </summary>
     internal const string RkMaintenanceConfirmWord = RockchipOperations.WipeConfirmationPhrase;
 
     /// <summary>Erases the system disk through the device firmware after the dangerous confirmation.

@@ -14,7 +14,7 @@ public partial class ManifestTreeNodeViewModel : ObservableObject
     /// Creates a Manifest structure tree item.
     /// <para>创建 Manifest 结构树项。</para>
     /// </summary>
-    /// <param name="element">对应的 AXML 元素。<para>The backing AXML element.</para></param>
+    /// <param name="element">The backing AXML element. <para>对应的 AXML 元素。</para></param>
     public ManifestTreeNodeViewModel(AXmlElement element)
     {
         Element = element;

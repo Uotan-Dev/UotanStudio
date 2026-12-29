@@ -3,13 +3,6 @@ using System.Text;
 
 namespace UotanStudio.Services.Terminal;
 
-/// <summary>
-/// Binary framing shared by <see cref="TerminalCliBridgeServer"/> and
-/// <see cref="TerminalCliBridgeClient"/> over a local named pipe. Every frame is bounded so
-/// untrusted or truncated pipe traffic cannot exhaust memory.
-/// <para><see cref="TerminalCliBridgeServer"/> 与 <see cref="TerminalCliBridgeClient"/> 在本地命名管道上共用的
-/// 二进制帧格式。所有帧均设有长度上限，防止不可信或截断的管道数据耗尽内存。</para>
-/// </summary>
 internal static class TerminalCliBridgeProtocol
 {
     internal const int ProtocolVersion = 1;

@@ -3,10 +3,6 @@ using UotanStudio.Services.Devices;
 
 namespace UotanStudio.ViewModels.Flash;
 
-/// <summary>
-/// The device modes the flash page distinguishes when it decides which controls a selected endpoint offers.
-/// <para>烧录页面在决定所选端点提供哪些控件时区分的设备模式。</para>
-/// </summary>
 internal enum FlashDeviceMode
 {
     /// <summary>No device is selected, so no device-facing control is usable.
@@ -51,13 +47,6 @@ internal enum FlashDeviceMode
     Amlogic
 }
 
-/// <summary>
-/// The protocol families the page treats with a narrower shared-action set than the mode table alone:
-/// ADB and fastboot endpoints answer only the shared flash action, HDC endpoints answer no action at all,
-/// while every other protocol keeps the full behavior.
-/// <para>页面以比模式表更窄的通用动作集合对待的协议族：ADB 与 fastboot 端点只保留通用烧录动作，
-/// HDC 端点不保留任何动作，其余协议维持完整行为。</para>
-/// </summary>
 internal enum FlashDeviceKind
 {
     /// <summary>The protocol has no additional restriction: the mode and each control's own condition decide.
@@ -103,15 +92,6 @@ internal enum FlashDeviceKind
     Amlogic
 }
 
-/// <summary>
-/// The stage a Rockchip endpoint is proven to be in. The stage is evidence, not a guess: mask ROM and the
-/// usbplug loader share one product ID, and the descriptor bit that tells them apart is often unreadable
-/// through the Windows rockusb driver, so an endpoint whose stage was never proven stays
-/// <see cref="Unknown"/> and keeps the commands the device itself can refuse.
-/// <para>瑞芯微端点被证实的阶段。阶段是证据而不是猜测：mask ROM 与 usbplug loader 共用同一产品 ID，而区分两者的
-/// 描述符位经常无法经 Windows rockusb 驱动读出，因此阶段从未被证实的端点保持 <see cref="Unknown"/>，并保留那些
-/// 设备自己能拒绝的命令。</para>
-/// </summary>
 internal enum RockchipStage
 {
     /// <summary>No stage was proven: the descriptor carried no readable <c>bcdUSB</c> value and the reported serial
@@ -134,18 +114,6 @@ internal enum RockchipStage
     Loader
 }
 
-/// <summary>
-/// Protocol mapping primitives the page needs before it asks each control its own condition: the mode and restricted
-/// kind a selected endpoint belongs to, plus the stage verdict for the loader download.
-/// <para>页面在询问每个控件自身条件之前所需的协议映射基础：所选端点所属的模式与受限种类，以及引导下载的阶段结论。</para>
-/// </summary>
-/// <remarks>
-/// Every control carries a
-/// <see cref="FlashControlGate"/> that holds its own condition. This type keeps only the shared mapping rules those
-/// conditions read.
-/// <para>每个控件自带持有自身条件的 <see cref="FlashControlGate"/>。本类型只保留
-/// 这些条件读取的公共映射规则。</para>
-/// </remarks>
 internal static class FlashDeviceUiPolicy
 {
     /// <summary>

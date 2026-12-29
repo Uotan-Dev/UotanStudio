@@ -58,8 +58,8 @@ public static partial class FlashProtocolDisplayBehavior
         "RkExpander" => FlashProtocolCatalog.Rockchip,
         "SunxiExpander" => FlashProtocolCatalog.Sunxi,
         "UnisocExpander" => FlashProtocolCatalog.Unisoc,
-        "AmlogicExpander" => FlashProtocolCatalog.Amlogic,
         "NvidiaExpander" => FlashProtocolCatalog.Tegra,
+        "AmlogicExpander" => FlashProtocolCatalog.Amlogic,
         _ => null
     };
 }

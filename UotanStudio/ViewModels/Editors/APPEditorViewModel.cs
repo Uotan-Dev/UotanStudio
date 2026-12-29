@@ -132,7 +132,7 @@ public partial class APPEditorViewModel : Document, ITool
     /// </summary>
     [ObservableProperty] private bool _hasIcon;
 
-    /// <summary>Whether the APK can currently be installed to the selected online ADB device.</summary>
+    /// <summary>Whether the APK can currently be installed to the selected online ADB device. <para>是否可向所选在线 ADB 设备安装 APK。</para></summary>
     [ObservableProperty]
     [NotifyCanExecuteChangedFor(nameof(SignHapCommand))]
     [NotifyCanExecuteChangedFor(nameof(InstallHapCommand))]
@@ -141,10 +141,6 @@ public partial class APPEditorViewModel : Document, ITool
     /// <summary>Path of the signed HAP produced by the automatic signing flow. <para>自动签名流程产出的已签名 HAP 路径。</para></summary>
     [ObservableProperty] private string _hapSigningOutputPath = string.Empty;
 
-    /// <summary>
-    /// The parsed APK metadata (for the properties panel).
-    /// <para>解析后的 APK 元数据（属性面板取值用）。</para>
-    /// </summary>
     private ApkInfo? _info;
 
     /// <summary>
@@ -153,10 +149,6 @@ public partial class APPEditorViewModel : Document, ITool
     /// </summary>
     public ApkInfo? Info => _info;
 
-    /// <summary>
-    /// The parsed HarmonyOS metadata (for the properties panel).
-    /// <para>解析后的 HarmonyOS 元数据（属性面板取值用）。</para>
-    /// </summary>
     private HapInfo? _hapInfo;
 
     /// <summary>

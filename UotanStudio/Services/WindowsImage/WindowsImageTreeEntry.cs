@@ -10,10 +10,6 @@ namespace UotanStudio.Services.WindowsImage;
 /// <param name="Length">File length in bytes, zero for directories. <para>文件字节数；目录为零。</para></param>
 public sealed record WindowsImageTreeEntry(string Path, string Name, bool IsDirectory, long Length);
 
-/// <summary>
-/// Creates validated entries from raw image paths and applies the shared depth and length bounds.
-/// <para>从镜像原始路径创建已验证条目，并套用共享的深度与长度上限。</para>
-/// </summary>
 internal static class WindowsImageTreeEntryFactory
 {
     internal static WindowsImageTreeEntry? TryCreate(string? rawPath, bool isDirectory, long length)

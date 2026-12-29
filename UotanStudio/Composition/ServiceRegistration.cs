@@ -24,21 +24,6 @@ using UotanStudio.ViewModels.Workspace;
 
 namespace UotanStudio.Composition;
 
-/// <summary>
-/// Composition-root registrations for the desktop host: application services and the shell view
-/// models are added through explicit factories, and the catalog names every application-scoped
-/// singleton so <see cref="ServiceHub"/> resolves all of them instead of only a subset. The container
-/// never scans assemblies, never activates constructors by reflection and never uses
-/// <see cref="ActivatorUtilities"/>; type-mapped registration stays out because the host view models
-/// expose internal constructors next to public parameterless ones, so a mapping would silently pick the
-/// parameterless overload, and because open generic registrations fail at run time under NativeAOT
-/// without any build diagnostic.
-/// <para>桌面宿主的组合根注册：应用服务与 Shell 视图模型全部通过显式工厂加入，目录覆盖每一个应用级
-/// 单例，使 <see cref="ServiceHub"/> 能解析全部单例而不只是其中一部分。容器不扫描程序集、不反射激活
-/// 构造函数、也不使用 <see cref="ActivatorUtilities"/>；类型映射注册保持禁用，因为宿主视图模型的内部
-/// 构造函数与公共无参构造函数并存，映射会静默选中无参重载，而开放泛型注册在 NativeAOT 下运行时才失败
-/// 且没有任何编译诊断。</para>
-/// </summary>
 internal static class ServiceRegistration
 {
     /// <summary>
@@ -155,8 +140,6 @@ internal static class ServiceRegistration
     /// <para>提供程序在构建时是否校验描述符图。</para></summary>
     private const bool ValidateRegisteredGraph = true;
 #else
-    /// <summary>Whether the provider validates its descriptor graph while it is built.
-    /// <para>提供程序在构建时是否校验描述符图。</para></summary>
     private const bool ValidateRegisteredGraph = false;
 #endif
 }

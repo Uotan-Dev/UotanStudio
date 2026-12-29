@@ -913,17 +913,8 @@ public static partial class FileAssociationService
         .Replace("\\", "\\\\", StringComparison.Ordinal)
         .Replace("\"", "\\\"", StringComparison.Ordinal);
 
-    /// <summary>Describes one file association to register on any platform.<para>描述要在任意平台注册的一条文件关联。</para></summary>
-    /// <param name="Extension">Normalized extension with a leading dot.<para>带前导点的规范化扩展名。</para></param>
-    /// <param name="ProgId">Windows ProgId.<para>Windows ProgId。</para></param>
-    /// <param name="IconFile">Bundled icon file name.<para>随包图标文件名。</para></param>
-    /// <param name="Description">Human-readable description.<para>可读描述。</para></param>
     internal sealed record AssociationSpec(string Extension, string ProgId, string IconFile, string Description);
 
-    /// <summary>Describes a macOS document type declaration.<para>描述一条 macOS 文档类型声明。</para></summary>
-    /// <param name="Extension">Normalized extension.<para>规范化后的扩展名。</para></param>
-    /// <param name="BundleIdentifier">Target application bundle identifier.<para>目标应用包标识符。</para></param>
-    /// <param name="IconFile">Bundled ICNS resource name used as the Finder icon.<para>Finder 使用的随包 ICNS 资源名。</para></param>
     internal sealed record MacDocumentType(string Extension, string BundleIdentifier, string IconFile);
 }
 

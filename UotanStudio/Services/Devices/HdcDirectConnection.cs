@@ -4,11 +4,6 @@ using UotanStudio.Comm.Routing;
 
 namespace UotanStudio.Services.Devices;
 
-/// <summary>Leases the shared authenticated direct HDC session for one target; server-owned targets and
-/// ServerOnly mode are rejected instead of bypassing the server. A WinUSB-bound HDC interface accepts a single
-/// open handle, so concurrent consumers share one connection and open their own channels instead of reopening it.
-/// <para>为单个目标租用共享的已认证 HDC 直连会话；server 拥有目标或仅 server 模式时直接拒绝，不会绕过 server。
-/// 绑定 WinUSB 的 HDC 接口只接受一个句柄，因此并发消费方共享一条连接并各自打开通道，而不是重新打开接口。</para></summary>
 internal static class HdcDirectConnection
 {
     internal static (HdcSessionHandle Lease, HdcSession Session) Open(

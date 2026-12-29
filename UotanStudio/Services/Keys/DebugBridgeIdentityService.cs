@@ -3,8 +3,6 @@ using UotanStudio.Comm.Protocols.Hdc;
 
 namespace UotanStudio.Services.Keys;
 
-/// <summary>Prepares the persistent debug-bridge identities a native session needs before device discovery.
-/// <para>在设备发现之前，为原生会话准备所需的持久化调试桥身份。</para></summary>
 internal static class DebugBridgeIdentityService
 {
     internal static Func<AppSettings> LoadSettings = SettingsPersistenceService.Instance.LoadSettings;

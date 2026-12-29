@@ -4,11 +4,6 @@ using UotanStudio.Workflow.Registry;
 
 namespace UotanStudio.Workflow.Nodes;
 
-/// <summary>
-/// Declarative port table for the patch node family: each TypeKey's port set, defaults and panel rules are defined
-/// exactly once here.
-/// <para>Patch 节点家族的声明式端口表：每个 TypeKey 的端口集合、默认值与面板规则在此唯一定义。</para>
-/// </summary>
 internal static partial class PatchNodePorts
 {
     private static readonly NodeInputDeclaration CheckOldValue =

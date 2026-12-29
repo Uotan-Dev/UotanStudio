@@ -27,13 +27,8 @@ public interface IDiskFlashDialogs
     Task ShowWarningAsync(string title, string message);
 }
 
-/// <summary>
-/// Fallback dialogs used when no host shell is attached; every call completes immediately.
-/// <para>未附加宿主 Shell 时使用的回退对话框；所有调用立即完成。</para>
-/// </summary>
 internal sealed class NullDiskFlashDialogs : IDiskFlashDialogs
 {
-    /// <summary>The shared no-op instance.<para>共享的空实现实例。</para></summary>
     internal static NullDiskFlashDialogs Instance { get; } = new();
 
     public Task ShowErrorAsync(string title, string message) => Task.CompletedTask;

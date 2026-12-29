@@ -2,7 +2,7 @@ using UotanStudio.Comm.Devices.Services.HandshakeEvidence;
 
 namespace UotanStudio.Services.Devices;
 
-/// <summary>Route used to reach a device during the HandshakeReady stage.</summary>
+/// <summary>Route used to reach a device during the HandshakeReady stage. <para>在 HandshakeReady 阶段访问设备的路由。</para></summary>
 /// <para>HandshakeReady 阶段访问设备所使用的路由。</para>
 public enum HandshakeRoute
 {

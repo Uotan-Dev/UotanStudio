@@ -4,54 +4,34 @@ using Avalonia.Media;
 
 namespace UotanStudio.Views.Controls;
 
-/// <summary>
-/// Draws the node canvas background grid in canvas units inside the editor's grid-line slot.
-/// <para>在编辑器的网格槽位内，按画布单位绘制节点画布背景网格。</para>
-/// </summary>
-/// <remarks>
-/// <para>
-/// the node canvas engine fills the whole editor template with an opaque canvas background, so a grid placed beside the editor is
-/// always hidden; the editor's <c>GridLineTemplate</c> is the only backdrop that paints above that fill and below the
-/// nodes and connections. That slot also sits inside the editor's zoom transform, so this control draws in canvas
-/// units and lets the editor scale it, which keeps the grid aligned with the nodes at every zoom level. the node canvas engine's own
-/// grid line only repaints when its <c>OffsetX</c>/<c>OffsetY</c> change and never on zoom; every input here is
-/// registered with <c>AffectsRender</c>, so pan and zoom both repaint it.
-/// </para>
-/// <para>
-/// 节点画布引擎用不透明的画布底色铺满整个编辑器模板，因此放在编辑器旁边的网格总会被遮住；编辑器的
-/// <c>GridLineTemplate</c> 是唯一既能画在底色之上、又位于节点与连线之下的背景槽位。该槽位同时处在编辑器的缩放变换内，
-/// 所以本控件按画布单位绘制、由编辑器负责缩放，使网格在任何缩放级别都与节点对齐。节点画布引擎自带的网格线只在
-/// OffsetX/OffsetY 变化时刷新、缩放时从不刷新；这里每个输入都登记到 AffectsRender，平移与缩放都会重绘。
-/// </para>
-/// </remarks>
 internal sealed class CanvasGrid : Control
 {
-    /// <summary>Spacing in canvas units between two grid lines.</summary>
+    /// <summary>Spacing in canvas units between two grid lines. <para>相邻网格线的间距，以画布单位计。</para></summary>
     /// <para>两条网格线之间的画布单位距离。</para>
     public static readonly StyledProperty<double> ZoomProperty =
         AvaloniaProperty.Register<CanvasGrid, double>(nameof(Zoom), 1d);
 
-    /// <summary>Horizontal canvas pan offset in canvas units.</summary>
+    /// <summary>Horizontal canvas pan offset in canvas units. <para>水平平移量，以画布单位计。</para></summary>
     /// <para>画布水平平移量（画布单位）。</para>
     public static readonly StyledProperty<double> OffsetXProperty =
         AvaloniaProperty.Register<CanvasGrid, double>(nameof(OffsetX));
 
-    /// <summary>Vertical canvas pan offset in canvas units.</summary>
+    /// <summary>Vertical canvas pan offset in canvas units. <para>垂直平移量，以画布单位计。</para></summary>
     /// <para>画布垂直平移量（画布单位）。</para>
     public static readonly StyledProperty<double> OffsetYProperty =
         AvaloniaProperty.Register<CanvasGrid, double>(nameof(OffsetY));
 
-    /// <summary>Canvas units between two grid lines.</summary>
+    /// <summary>Canvas units between two grid lines. <para>相邻网格线的画布单位数。</para></summary>
     /// <para>两条网格线之间的画布单位距离。</para>
     public static readonly StyledProperty<double> SpacingProperty =
         AvaloniaProperty.Register<CanvasGrid, double>(nameof(Spacing), 20d);
 
-    /// <summary>Thickness of a grid line in screen pixels.</summary>
+    /// <summary>Thickness of a grid line in screen pixels. <para>网格线的屏幕像素宽度。</para></summary>
     /// <para>一条网格线的屏幕像素粗细。</para>
     public static readonly StyledProperty<double> LineThicknessProperty =
         AvaloniaProperty.Register<CanvasGrid, double>(nameof(LineThickness), 1d);
 
-    /// <summary>Brush of a grid line.</summary>
+    /// <summary>Brush of a grid line. <para>绘制网格线的画刷。</para></summary>
     /// <para>网格线画刷。</para>
     public static readonly StyledProperty<IBrush?> LineBrushProperty =
         AvaloniaProperty.Register<CanvasGrid, IBrush?>(nameof(LineBrush));

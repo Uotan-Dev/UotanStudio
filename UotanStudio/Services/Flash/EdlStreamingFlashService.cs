@@ -3,40 +3,13 @@ using UotanStudio.Comm.Protocols.Edl;
 using UotanStudio.Comm.Protocols.Edl.Streaming;
 
 namespace UotanStudio.Services.Flash;
-/// <summary>
-/// Runs named-partition EDL program, backup and partition-table reads against the Streaming DLOAD backend,
-/// which a command-mode target reaches without a Firehose programmer.
-/// <para>面向流式 DLOAD 后端的 EDL 分区编程、回读与分区表读取；命令模式目标在没有 Firehose programmer
-/// 时走这一后端。</para>
-/// </summary>
+
 internal static class EdlStreamingFlashService
 {
-    /// <summary>
-    /// The block ceiling for one streaming bad-block scan, bounding the controller round-trips a single scan
-    /// may cause.
-    /// <para>单次流式坏块扫描的块数上限，为一次扫描可能产生的控制器往返数设界。</para>
-    /// </summary>
     private const int MaxBadBlockScanBlocks = 512;
-    /// <summary>
-    /// The accepted codewords-per-page ceiling, derived from <c>sectors_per_page = PAGESIZE / sectorsize</c>
-    /// over the supported sector-size range.
-    /// <para>可接受的每页码字数上限，由 <c>sectors_per_page = PAGESIZE / sectorsize</c> 在受支持的扇区尺寸
-    /// 区间上导出。</para>
-    /// </summary>
     private const uint MaxSectorsPerPage = (uint)(StreamingConstants.MaxReportedSectorBytes
         / StreamingConstants.MinReportedSectorBytes);
-    /// <summary>
-    /// The largest bad-marker byte position that fits, namely the 10-bit BAD_BLOCK_BYTE_NUM field of
-    /// NAND_DEV0_CFG1.
-    /// <para>坏块标记字节位置可写入的最大值，即 NAND_DEV0_CFG1 中 BAD_BLOCK_BYTE_NUM 的 10 位域宽。</para>
-    /// </summary>
     private const uint MaxBadBlockByteNumber = 0x3FF;
-    /// <summary>
-    /// The window that must stay addressable from the controller base: NAND_FLASH_BUFFER sits at base +0x100
-    /// and carries one <see cref="StreamingConstants.BadMarkBufferSize"/>-byte bad-mark buffer.
-    /// <para>从控制器基地址起需要保持可寻址的窗口：NAND_FLASH_BUFFER 位于基地址 +0x100，其上一个坏标记
-    /// 缓冲区宽 <see cref="StreamingConstants.BadMarkBufferSize"/> 字节。</para>
-    /// </summary>
     private const int FlashBufferWindowBytes = 0x100 + StreamingConstants.BadMarkBufferSize;
     /// <summary>
     /// Programs an image file into the start address the streaming backend reports for the named partition,
@@ -56,10 +29,6 @@ internal static class EdlStreamingFlashService
             StreamingProgressBridge.ForFlash(progress), ct).ConfigureAwait(false);
         return new FlashResult { Success = outcome.Success, Summary = outcome.Summary };
     }
-    /// <summary>
-    /// Bridges the host's flash progress reporter onto the Comm streaming progress type on the reporting thread.
-    /// <para>在触发上报的线程上把宿主的刷写进度报告器桥接到 Comm 的流式进度类型。</para>
-    /// </summary>
     private static class StreamingProgressBridge
     {
         /// <summary>Wraps a host flash reporter, or returns <see langword="null"/> when none was supplied.
@@ -83,9 +52,6 @@ internal static class EdlStreamingFlashService
                     sink.Report(new BackupProgress(value.Partition, value.Percent, value.Status)))
                 : null;
     }
-    /// <summary>Forwards streaming progress entries to a callback on the reporting thread.
-    /// <para>在触发上报的线程上把流式进度条目转发给回调。</para>
-    /// </summary>
     private sealed class EdlStreamingProgressRelay(Action<EdlStreamingProgress> report) : IProgress<EdlStreamingProgress>
     {
         /// <inheritdoc/>

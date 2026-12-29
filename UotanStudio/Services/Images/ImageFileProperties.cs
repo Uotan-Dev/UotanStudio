@@ -47,14 +47,6 @@ public sealed record ImageFileProperties
     public bool Decodable { get; init; }
 }
 
-/// <summary>
-/// Result of one inspection: the attributes, an optional PNG preview encoded from the decoded raster,
-/// and an optional localized error key.
-/// <para>单次探测结果：属性、由解码栅格编码的可选 PNG 预览，以及可选的本地化错误键。</para>
-/// </summary>
-/// <param name="Properties">Attributes read from the file.<para>从文件读取的属性。</para></param>
-/// <param name="PreviewPng">PNG bytes for display, or null when decoding was not possible.<para>用于显示的 PNG 字节；无法解码时为 null。</para></param>
-/// <param name="ErrorKey">Localized status key, or null on success.<para>本地化状态键；成功时为 null。</para></param>
 internal sealed record ImageFileSnapshot(
     ImageFileProperties Properties,
     byte[]? PreviewPng,

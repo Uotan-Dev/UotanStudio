@@ -11,33 +11,8 @@ using TintFontStyle = Tint.FontStyle;
 
 namespace UotanStudio.Views.Controls;
 
-/// <summary>
-/// Bridges the syntax coloring engine tokenizer to the code editor's line transformers: the document is tokenized with a
-/// TextMate grammar and theme, and each line's tokens become text-run foreground, typeface,
-/// decorations and background.
-/// <para>把语法着色引擎分词器接到代码编辑器的行变换器上：用 TextMate 语法与主题对文档分词，
-/// 并把每行 token 转换为文本运行的前景色、字体、装饰与背景。</para>
-/// </summary>
-/// <remarks>
-/// <para>the code editor asks for lines in arbitrary order, while a TextMate tokenizer only advances
-/// forward from the previous line's state. The tokenization of the document's leading lines is
-/// therefore cached as a contiguous prefix: coloring line N tokenizes lines K+1..N only, where K is
-/// the number of lines already cached. An edit on line L drops the cache from L onward, because the
-/// edit changes the state entering that line. Blank lines are tokenized too: they can close a
-/// block comment or a heredoc, so skipping them would leave the following lines in a stale state.</para>
-/// <para>代码编辑器按任意顺序请求行，而 TextMate 分词器只能从上一行状态向前推进，因此这里把文档
-/// 前若干行的分词结果按连续前缀缓存：为第 N 行着色时只分词第 K+1..N 行（K 为已缓存行数）。第 L 行发生
-/// 编辑时从 L 起丢弃缓存，因为编辑改变了进入该行的状态。空白行同样要分词：它可能结束块注释或 heredoc，
-/// 跳过会让后续行沿用过期状态。</para>
-/// </remarks>
 internal sealed class TintSyntaxColorizer : DocumentColorizingTransformer, IDisposable
 {
-    /// <summary>
-    /// Maps the language ids resolved by <see cref="UiAbstractions.SyntaxLanguageRegistry"/> to the
-    /// TextMate grammars bundled with the syntax coloring engine.
-    /// <para>把 <see cref="UiAbstractions.SyntaxLanguageRegistry"/> 解析出的语言标识映射到语法着色引擎内置的
-    /// TextMate 语法。</para>
-    /// </summary>
     private static readonly Dictionary<string, IGrammarSource> s_grammarsByLanguageId =
         new(StringComparer.OrdinalIgnoreCase)
         {
@@ -79,28 +54,10 @@ internal sealed class TintSyntaxColorizer : DocumentColorizingTransformer, IDisp
             ["asm"] = AsmX86Grammar.Instance,
         };
 
-    /// <summary>
-    /// The grammar set registered once per process. A grammar that includes another (Markdown fenced
-    /// blocks, XML and HTML embedding, YAML 1.2 anchors, PHP inside HTML) resolves only when the
-    /// included grammar is registered as well.
-    /// <para>每进程只注册一次的语法集合。包含其它语法的语法（Markdown 围栏代码块、XML 与 HTML 内嵌、
-    /// YAML 1.2 锚点、HTML 中的 PHP）只有在被包含的语法也已注册时才能解析。</para>
-    /// </summary>
-    /// <para>每进程只注册一次的语法集合。包含其它语法的语法（Markdown 围栏代码块、XML 与 HTML 内嵌、
-    /// YAML 1.2 锚点）只有在被包含的语法也已注册时才能解析。</para>
-    /// </summary>
     private static readonly Lazy<GrammarRegistry> s_registry = new(CreateRegistry);
 
-    /// <summary>
-    /// The dark theme, resolved once because <see cref="Theme.FromSource"/> rebuilds the color map.
-    /// <para>深色主题，只解析一次，因为 <see cref="Theme.FromSource"/> 每次都会重建颜色表。</para>
-    /// </summary>
     private static readonly Lazy<Theme> s_darkTheme = new(() => Theme.FromSource(TintThemes.DarkPlus));
 
-    /// <summary>
-    /// The light theme, resolved once; pairs with <see cref="s_darkTheme"/>.
-    /// <para>浅色主题，只解析一次，与 <see cref="s_darkTheme"/> 配对。</para>
-    /// </summary>
     private static readonly Lazy<Theme> s_lightTheme = new(() => Theme.FromSource(TintThemes.LightPlus));
 
     private readonly TextView _textView;
@@ -109,32 +66,12 @@ internal sealed class TintSyntaxColorizer : DocumentColorizingTransformer, IDisp
 
     private readonly Action<Exception>? _exceptionHandler;
 
-    /// <summary>
-    /// Tokenization of the document's leading lines: entry <c>i</c> holds line <c>i + 1</c>, so the
-    /// list length is the number of tokenized lines and the last entry's end state is where the next
-    /// line starts.
-    /// <para>文档开头若干行的分词结果：第 <c>i</c> 项对应第 <c>i + 1</c> 行，因此列表长度即已分词行数，
-    /// 最后一项的结束状态就是下一行的起始状态。</para>
-    /// </summary>
     private readonly List<TokenizedLine> _lines = [];
 
-    /// <summary>
-    /// Brushes parsed from the theme's color literals, keyed by the literal itself.
-    /// <para>由主题的颜色字面量解析出的画刷，以字面量为键。</para>
-    /// </summary>
     private readonly Dictionary<string, IBrush> _brushCache = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>
-    /// Typefaces built for tokens carrying a font style, keyed by the style flags and font family so a
-    /// change of editor font does not keep a stale typeface.
-    /// <para>为带字体样式的 token 构建的字体，以样式标志与字族为键，使编辑器字体变化时不会沿用旧字体。</para>
-    /// </summary>
     private readonly Dictionary<(int Style, string Family), Typeface> _typefaceCache = [];
 
-    /// <summary>
-    /// Text decorations built for tokens carrying underline or strikethrough, keyed by the style flags.
-    /// <para>为带下划线或删除线的 token 构建的文本装饰，以样式标志为键。</para>
-    /// </summary>
     private readonly Dictionary<int, TextDecorationCollection> _decorationCache = [];
 
     private Tokenizer? _tokenizer;
@@ -176,8 +113,8 @@ internal sealed class TintSyntaxColorizer : DocumentColorizingTransformer, IDisp
     public bool HasGrammar => _tokenizer is not null;
 
     /// <summary>
-    /// Gets the TextMate scope name of the installed grammar, or <c>null</c> when none is installed.
-    /// <para>获取已安装语法的 TextMate 作用域名，未安装时为 <c>null</c>。</para>
+    /// Gets the grammar scope name of the installed grammar, or <c>null</c> when none is installed.
+    /// <para>获取已安装语法的 语法作用域名，未安装时为 <c>null</c>。</para>
     /// </summary>
     public string? ScopeName => _tokenizer?.ScopeName;
 
@@ -603,13 +540,5 @@ internal sealed class TintSyntaxColorizer : DocumentColorizingTransformer, IDisp
         Reset();
     }
 
-    /// <summary>
-    /// One tokenized line: the copied token ranges and the grammar state the line ended with.
-    /// <para>一行分词结果：复制出的 token 区间与该行结束时的语法状态。</para>
-    /// </summary>
-    /// <param name="Tokens">The line's tokens, copied out of the tokenizer's reused buffer.
-    /// <para>该行的 token，已从分词器复用的缓冲区复制出来。</para></param>
-    /// <param name="EndState">The state the following line starts from.
-    /// <para>下一行的起始状态。</para></param>
     private readonly record struct TokenizedLine(Token[] Tokens, StateStack EndState);
 }

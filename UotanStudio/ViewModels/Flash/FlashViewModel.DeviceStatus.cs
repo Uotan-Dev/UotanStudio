@@ -108,31 +108,10 @@ public sealed partial class FlashViewModel
     /// </summary>
     public ObservableCollection<FlashDeviceStatusEntry> DeviceStatus { get; } = [];
 
-    /// <summary>
-    /// Serializes device status publications: rows are published only when no newer fill has started,
-    /// so a stale click cannot overwrite newer rows.
-    /// <para>串行化设备状态发布：仅在没有更新的填充启动时才发布行，防止过期的点击覆盖新行。</para>
-    /// </summary>
     private int _rkStatusRefreshEpoch;
 
-    /// <summary>
-    /// The last rows published for each device key, so switching to another device and back shows that device's own
-    /// read again instead of an empty table or the rows of the device the user just left.
-    /// <para>每个设备键最近一次发布的行，使切到别处再切回时仍显示该设备自己的读取结果，而不是空表或刚离开那台设备的行。</para>
-    /// </summary>
-    /// <remarks>
-    /// Only published reads are cached; nothing here opens a session. The cache follows the table rather than the
-    /// device list, so a device whose read failed keeps no rows and shows the empty state when selected again until it
-    /// is read successfully — a failure is not worth remembering.
-    /// <para>只缓存已发布的读取结果，这里不打开任何会话。缓存跟随表格而不跟随设备列表：读取失败的设备不留行，再次选中时显示
-    /// 空态，直到成功读取——失败不值得记住。</para>
-    /// </remarks>
     private readonly Dictionary<string, FlashDeviceStatusEntry[]> _deviceStatusCache = new(StringComparer.Ordinal);
 
-    /// <summary>
-    /// Cooperative bound for the read-only RKDL status query, so the table is never held up by a device.
-    /// <para>只读 RKDL 状态查询的协作式时限；到点即放弃，不让该表格被设备拖住。</para>
-    /// </summary>
     private const int RkdlStatusTimeoutMs = 5000;
 
     /// <summary>

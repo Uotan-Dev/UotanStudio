@@ -19,8 +19,8 @@ internal sealed partial class PackImageEntry(string filePath, bool isOriginal = 
 {
     public string FilePath { get; } = filePath;
     public string Name { get; } = Path.GetFileName(filePath);
-    /// <summary><para>显示名；与其它来源重名时追加来源标注（如 “boot.img (delivery)”）。</para>
-    /// Display name; a source label is appended when the file name collides with another source.</summary>
+    /// <summary>Display name; a source label is appended when the file name collides with another source.
+    /// <para>显示名；与其它来源重名时追加来源标注（如 “boot.img (delivery)”）。</para></summary>
     public string DisplayName { get; } = sourceLabel is null ? Path.GetFileName(filePath)
         : $"{Path.GetFileName(filePath)} ({sourceLabel})";
     public bool IsOriginal { get; } = isOriginal;

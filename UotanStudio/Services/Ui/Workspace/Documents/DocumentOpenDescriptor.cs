@@ -4,11 +4,6 @@ using UotanStudio.ViewModels.Workspace;
 
 namespace UotanStudio.Services.Ui.Workspace.Documents;
 
-/// <summary>
-/// Registration for one document kind: the session Kind string, the explicit open mode, menu
-/// metadata, the routing probe, the open factory, the dedup key and the cleanup hook.
-/// <para>单一文档种类的登记项：承载会话 Kind、显式打开模式、菜单元数据、路由谓词、打开工厂、去重键与清理钩子。</para>
-/// </summary>
 internal sealed record DocumentOpenDescriptor
 {
     /// <summary>The kind string persisted in session snapshots (verbatim match with the DTO). <para>会话快照使用的种类字符串（与持久化 DTO 的 Kind 逐字一致）。</para></summary>
@@ -31,7 +26,7 @@ internal sealed record DocumentOpenDescriptor
     /// <value>The ascending menu position, or a negative value. <para>升序菜单位置，或为负值。</para></value>
     public int MenuOrder { get; init; } = -1;
 
-    /// <summary>The semantic 内置图标 icon for the menu entry; null when the entry is iconless. <para>菜单项的内置图标语义图标；无图标时为 null。</para></summary>
+    /// <summary>The semantic icon for the menu entry; null when the entry is iconless. <para>菜单项的图标语义标识；无图标时为 null。</para></summary>
     /// <value>The icon identifier, or null when iconless. <para>图标标识，无图标时为 null。</para></value>
     public AppIconKind? IconKind { get; init; }
 

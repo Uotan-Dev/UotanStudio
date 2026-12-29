@@ -3,10 +3,6 @@ using UotanStudio.Services.Compare;
 
 namespace UotanStudio.ViewModels.Editors.MultiColumnBrowser;
 
-/// <summary>
-/// Status colour palette for comparison rows: equal, different, left-only, right-only, and an unrecognised fallback.
-/// <para>对比行的状态配色：相同、不同、仅左、仅右以及未知状态的兜底颜色。</para>
-/// </summary>
 internal static class CompareStatusBrushes
 {
     /// <summary>

@@ -7,100 +7,30 @@ using UotanStudio.Firmware.Formats.Gpt;
 
 namespace UotanStudio.Services.Flash;
 
-/// <summary>
-/// The geometry a generated EDL XML package is built from: sector size, the primary and backup GPT blob spans and
-/// the disk-relative offsets of one validated table.
-/// <para>生成 EDL XML 包所用的几何：扇区大小、主备两份 GPT 镜像的跨度以及一张已校验表的磁盘相对偏移。</para>
-/// </summary>
-/// <param name="Lun">Physical partition number the package addresses. <para>包所寻址的物理分区号。</para></param>
-/// <param name="SectorSize">Logical sector size in bytes. <para>逻辑扇区字节数。</para></param>
-/// <param name="DiskSectors">Total sector count of the region; zero when the source carries no disk-size field
-/// (file-parsed tables whose header was stripped). <para>该区域的总扇区数；来源不含盘尺寸字段（头被剥离的文件解析表）时为零。</para></param>
-/// <param name="PrimaryBlobSectors">Sector count the primary GPT blob spans, from LBA zero.
-/// <para>主 GPT 镜像自 LBA 零起算的扇区数。</para></param>
-/// <param name="BackupBlobSectors">Sector count the backup GPT blob spans back from the last sector.
-/// <para>备份 GPT 镜像从最后一个扇区往回计的扇区数。</para></param>
-/// <param name="LastUsableOffset">Disk-relative offset of the last usable LBA, i.e. <c>DiskSectors - LastUsableLba</c>
-/// for a live table or the primary blob span for a stripped one.
-/// <para>最后可用 LBA 的磁盘相对偏移：活动表为 <c>DiskSectors - LastUsableLba</c>，被剥离的表取主镜像跨度。</para></param>
-/// <param name="EntryCount">Declared entry-array capacity. <para>声明的条目数组容量。</para></param>
-/// <param name="EntrySize">Declared size of one entry. <para>声明的单条目字节数。</para></param>
-/// <param name="PrimaryArrayLba">LBA of the primary entry array. <para>主条目数组的 LBA。</para></param>
-/// <param name="BackupArrayLba">LBA of the backup entry array; zero when unknown. <para>备份条目数组的 LBA；未知时为零。</para></param>
-/// <param name="Partitions">The table's non-empty entries. <para>表中的非空条目。</para></param>
 internal sealed record EdlGptXmlLayout(int Lun, long SectorSize, long DiskSectors, long PrimaryBlobSectors,
     long BackupBlobSectors, long LastUsableOffset, uint EntryCount, uint EntrySize, long PrimaryArrayLba,
     long BackupArrayLba, IReadOnlyList<GptPartition> Partitions)
 {
-    /// <summary>Gets the byte length of the entry array. <para>获取条目数组的字节长度。</para></summary>
-    /// <value>Entry count multiplied by entry size. <para>条目数量乘以条目字节数。</para></value>
     internal long ArrayBytes => (long)EntryCount * EntrySize;
 
-    /// <summary>Gets the sector count the primary array occupies. <para>获取主条目数组占用的扇区数。</para></summary>
-    /// <value>Array bytes rounded up to whole sectors. <para>数组字节数向上取整到整扇区。</para></value>
     internal long ArraySectors => (ArrayBytes + SectorSize - 1) / SectorSize;
 }
 
-/// <summary>
-/// One generated XML package: the directory and the five files written into it.
-/// <para>一个生成的 XML 包：目录以及写入其中的五个文件。</para>
-/// </summary>
-/// <param name="DirectoryPath">Directory holding every file. <para>存放全部文件的目录。</para></param>
-/// <param name="RawProgramPath">Generated rawprogram manifest. <para>生成的 rawprogram 清单。</para></param>
-/// <param name="PatchPath">Generated patch manifest. <para>生成的 patch 清单。</para></param>
-/// <param name="PartitionPath">Generated partition description. <para>生成的分区描述。</para></param>
-/// <param name="PrimaryGptPath">Primary GPT blob read from the device. <para>从设备读到的主 GPT 镜像。</para></param>
-/// <param name="BackupGptPath">Backup GPT blob read from the device. <para>从设备读到的备份 GPT 镜像。</para></param>
-/// <param name="Layout">Geometry the package was built from. <para>生成该包所用的几何。</para></param>
 internal sealed record EdlGptXmlPackage(string DirectoryPath, string RawProgramPath, string PatchPath,
     string PartitionPath, string PrimaryGptPath, string BackupGptPath, EdlGptXmlLayout Layout);
 
-/// <summary>
-/// A generated multi-region XML package: one directory holding every region's (LUN's) files, one package per
-/// readable LUN.
-/// <para>生成的多区域 XML 包：一个目录容纳每个区域（LUN）的文件，每个可读 LUN 一份包。</para>
-/// </summary>
-/// <param name="DirectoryPath">Directory holding every region's files. <para>存放全部区域文件的目录。</para></param>
-/// <param name="Packages">One package per readable LUN, ordered by LUN. <para>每个可读 LUN 一份包，按 LUN 排序。</para></param>
 internal sealed record EdlGptXmlPackageSet(string DirectoryPath, IReadOnlyList<EdlGptXmlPackage> Packages);
 
-/// <summary>
-/// Writes a device partition table as an EDL XML package layout: the two GPT blobs read back from the region plus
-/// rawprogram, patch and partition XML documents that describe and restore it.
-/// <para>把设备分区表写成 EDL XML 包布局：从该区域读回的两份 GPT 镜像，以及描述并恢复它的 rawprogram、patch 与
-/// partition XML。</para>
-/// </summary>
-/// <remarks>
-/// The rawprogram rows list one program row per table entry in table order —
-/// including a zero-length grow placeholder — then the PrimaryGPT and BackupGPT rows, with an empty file name when no
-/// image exists for a partition. The patch rows cover the last-partition grow fix, last usable
-/// LBA, backup header location, array location, array and header CRC, expressed against <c>NUM_DISK_SECTORS</c>, and
-/// target each GPT blob file as well as the raw <c>DISK</c>: the file rows fix the blob before it is programmed and the
-/// disk rows fix the header of what was just written. The partition document uses the <c>configuration</c> shape with
-/// the generated parser instructions.
-/// <para>rawprogram 条目按表顺序为每条表条目生成一条 program 条目（包含零长度的 grow 占位），
-/// 随后是 PrimaryGPT 与 BackupGPT 条目；分区没有镜像时文件名为空。patch 条目覆盖最后一分区
-/// grow 修正、最后可用 LBA、备份头位置、数组位置、数组与头部 CRC，均以 <c>NUM_DISK_SECTORS</c> 相对值表达，并同时
-/// 指向两份 GPT 镜像与裸盘 <c>DISK</c>：镜像行在编程前修正镜像，裸盘行修正刚写下的头部。分区文档采用
-/// <c>configuration</c> 形状，并带上生成的解析指令。</para>
-/// </remarks>
 internal static class EdlGptXmlPackageWriter
 {
-    /// <summary>The rawprogram manifest file name the bundle runner selects.
-    /// <para>包执行器会选中的 rawprogram 清单文件名。</para></summary>
     internal const string RawProgramFileName = "rawprogram.xml";
 
-    /// <summary>The patch manifest file name the bundle runner pairs with the rawprogram one.
-    /// <para>包执行器与 rawprogram 清单配对使用的 patch 清单文件名。</para></summary>
     internal const string PatchFileName = "patch.xml";
 
-    /// <summary>The partition description file name. <para>分区描述文件名。</para></summary>
     internal const string PartitionFileName = "partition.xml";
 
-    /// <summary>The primary GPT blob file name. <para>主 GPT 镜像文件名。</para></summary>
     internal const string PrimaryGptFileName = "gpt_main.bin";
 
-    /// <summary>The backup GPT blob file name. <para>备份 GPT 镜像文件名。</para></summary>
     internal const string BackupGptFileName = "gpt_backup.bin";
 
     /// <summary>
@@ -557,8 +487,6 @@ internal static class EdlGptXmlPackageWriter
         return Document(root);
     }
 
-    /// <summary>The patch target that addresses the just-programmed raw disk.
-    /// <para>寻址刚完成编程的裸盘的 patch 目标。</para></summary>
     private const string DiskPatchTarget = "DISK";
 
     private static void AddPatch(XElement root, EdlGptXmlLayout layout, string filename, string startSector,

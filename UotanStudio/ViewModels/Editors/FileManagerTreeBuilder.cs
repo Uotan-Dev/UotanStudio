@@ -3,12 +3,6 @@ using UotanStudio.Services.FileManagement;
 
 namespace UotanStudio.ViewModels.Editors;
 
-/// <summary>
-/// Flat path-list → tree builder: groups by '/', synthesizes missing intermediate directories, and
-/// sorts each folder with directories first and names in ordinal order.
-/// <para>扁平路径列表 → 目录树构建器：按 '/' 分组成树，缺失的中间目录自动合成，
-/// 每个文件夹内目录优先、按名称排序。</para>
-/// </summary>
 internal static class FileManagerTreeBuilder
 {
     /// <summary>

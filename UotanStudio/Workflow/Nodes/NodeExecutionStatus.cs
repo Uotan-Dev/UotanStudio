@@ -15,7 +15,7 @@ public enum NodeExecutionStatus
     /// <summary>Running. <para>正在执行。</para></summary>
     Running,
 
-    /// <summary>Awaiting user input from the host.</summary>
+    /// <summary>Awaiting user input from the host. <para>等待用户通过宿主输入。</para></summary>
     WaitingForInput,
 
     /// <summary>Succeeded. <para>执行成功。</para></summary>

@@ -2,11 +2,6 @@ using AvaloniaEdit;
 
 namespace UotanStudio.Services.Workspace;
 
-/// <summary>
-/// The searchable-document contract recognized by workspace find/replace: text carriers expose a
-/// text snapshot and accept replacement write-back; read-only structured documents decline it.
-/// <para>工作区查找/替换识别的可搜索文档契约：文本载体暴露文本快照并接受替换写回，只读结构化文档拒绝替换。</para>
-/// </summary>
 internal interface ISearchableDocument
 {
     /// <summary>

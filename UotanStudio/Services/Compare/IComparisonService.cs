@@ -1,9 +1,5 @@
 namespace UotanStudio.Services.Compare;
 
-/// <summary>
-/// File operations and comparison data, independent of document state and display rows.
-/// <para>文件操作与比对数据契约，与文档状态和展示行相互独立。</para>
-/// </summary>
 internal interface IComparisonService
 {
     /// <summary>

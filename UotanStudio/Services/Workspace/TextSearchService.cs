@@ -2,63 +2,11 @@ using System.Text.RegularExpressions;
 
 namespace UotanStudio.Services.Workspace;
 
-/// <summary>
-/// Options shared by document and project searches.
-/// <para>文档与项目搜索共用选项。</para>
-/// </summary>
-/// <param name="Pattern">
-/// Text or expression to locate.
-/// <para>要定位的文本或表达式。</para>
-/// </param>
-/// <param name="Replacement">
-/// Replacement text, supporting capture references when regex mode is on.
-/// <para>替换文本；正则模式下可引用捕获组。</para>
-/// </param>
-/// <param name="MatchCase">
-/// Whether matching distinguishes letter case.
-/// <para>匹配是否区分大小写。</para>
-/// </param>
-/// <param name="WholeWord">
-/// Whether matches must form whole words.
-/// <para>匹配是否必须为整词。</para>
-/// </param>
-/// <param name="UseRegex">
-/// Whether the pattern is treated as a regular expression.
-/// <para>是否把模式当作正则表达式处理。</para>
-/// </param>
-/// <param name="PreserveCase">
-/// Whether replacements adopt the case style of each match.
-/// <para>替换结果是否沿用每次匹配的大小写风格。</para>
-/// </param>
 internal sealed record TextSearchOptions(string Pattern, string Replacement = "", bool MatchCase = false,
     bool WholeWord = false, bool UseRegex = false, bool PreserveCase = false);
 
-/// <summary>
-/// A replacement against an immutable text snapshot.
-/// <para>针对不可变文本快照的替换。</para>
-/// </summary>
-/// <param name="Offset">
-/// Zero-based offset of the matched span.
-/// <para>匹配片段的零基偏移。</para>
-/// </param>
-/// <param name="Length">
-/// Length in characters of the matched span.
-/// <para>匹配片段的字符长度。</para>
-/// </param>
-/// <param name="Value">
-/// Matched text, verified before applying.
-/// <para>匹配到的文本，应用前会再次校验。</para>
-/// </param>
-/// <param name="Replacement">
-/// Text written in place of the matched span.
-/// <para>写入以取代匹配片段的文本。</para>
-/// </param>
 internal sealed record TextSearchMatch(int Offset, int Length, string Value, string Replacement);
 
-/// <summary>
-/// Cancellable text matching without UI dependencies and without artificial size or match-count caps.
-/// <para>可取消的文本匹配，不依赖 UI，也不设置人为的文本大小或匹配数量上限。</para>
-/// </summary>
 internal static class TextSearchService
 {
     private static CompiledSearch? _cachedSearch;

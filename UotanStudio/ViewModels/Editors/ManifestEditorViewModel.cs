@@ -62,22 +62,10 @@ public partial class ManifestEditorViewModel : Document, ITool, ICommandSaveable
     /// </summary>
     [ObservableProperty] private string _source = string.Empty;
 
-    /// <summary>
-    /// Whether the XML text was modified by the editor (decides whether save must recompile).
-    /// <para>XML 文本是否被编辑器修改过（决定保存时是否需要重编译）。</para>
-    /// </summary>
     private bool _sourceEdited;
 
-    /// <summary>
-    /// Suppresses the text-change dirty flag (during load, cleanup and model write-back).
-    /// <para>抑制文本变更脏标记（加载、清理与模型回写期间）。</para>
-    /// </summary>
     private bool _suppressSourceEdit;
 
-    /// <summary>
-    /// Active XML preview editor for workspace actions.
-    /// <para>供工作区操作使用的 XML 预览编辑器。</para>
-    /// </summary>
     internal AvaloniaEdit.TextEditor? Editor { get; set; }
 
     partial void OnSourceChanged(string value)
@@ -144,10 +132,6 @@ public partial class ManifestEditorViewModel : Document, ITool, ICommandSaveable
     /// </summary>
     public ObservableCollection<ManifestAttributeRow> Attributes { get; } = [];
 
-    /// <summary>
-    /// The parsed AXML document (used for rebuild).
-    /// <para>解析后的 AXML 文档（用于重建）。</para>
-    /// </summary>
     private AXmlDocument? _doc;
 
     /// <summary>
@@ -181,7 +165,7 @@ public partial class ManifestEditorViewModel : Document, ITool, ICommandSaveable
     /// Asynchronously loads an AXML file: read bytes, parse, and build the tree and XML text.
     /// <para>异步加载 AXML 文件：读取字节 → 解析 → 构建结构树与 XML 文本。</para>
     /// </summary>
-    /// <param name="path">AXML 文件路径。<para>AXML file path.</para></param>
+    /// <param name="path">AXML file path. <para>AXML 文件路径。</para></param>
     public async Task LoadAsync(string path)
     {
         if (string.IsNullOrWhiteSpace(path))
@@ -412,9 +396,9 @@ public partial class ManifestAttributeRow : ObservableObject
     /// Creates an attribute row.
     /// <para>创建属性行。</para>
     /// </summary>
-    /// <param name="attribute">对应的 AXML 属性。<para>The backing AXML attribute.</para></param>
-    /// <param name="stringPool">字符串池（值格式化用）。<para>The string pool (for value formatting).</para></param>
-    /// <param name="onChanged">值变更时的回调（标记文档为脏）。<para>Callback invoked on value change (marks document dirty).</para></param>
+    /// <param name="attribute">The backing AXML attribute. <para>对应的 AXML 属性。</para></param>
+    /// <param name="stringPool">The string pool (for value formatting). <para>字符串池（值格式化用）。</para></param>
+    /// <param name="onChanged">Callback invoked on value change (marks document dirty). <para>值变更时的回调（标记文档为脏）。</para></param>
     public ManifestAttributeRow(AXmlAttribute attribute, AXmlStringPool? stringPool, Action? onChanged = null)
     {
         _attribute = attribute;
@@ -424,7 +408,7 @@ public partial class ManifestAttributeRow : ObservableObject
         Value = attribute.FormatValue(stringPool);
     }
 
-    /// <summary>属性名称。<para>Attribute name.</para></summary>
+    /// <summary>Attribute name. <para>属性名称。</para></summary>
     public string Name { get; }
 
     /// <summary>

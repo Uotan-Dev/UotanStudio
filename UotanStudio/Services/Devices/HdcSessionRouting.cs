@@ -1,7 +1,5 @@
 namespace UotanStudio.Services.Devices;
 
-/// <summary>Session route an HDC operation opens for one target.
-/// <para>针对单个目标的 HDC 操作所打开的会话路由。</para></summary>
 internal enum HdcSessionRoute
 {
     /// <summary>Open the target's exact USB or TCP endpoint without the local server.
@@ -13,11 +11,6 @@ internal enum HdcSessionRoute
     Server,
 }
 
-/// <summary>
-/// Decides the HDC session route from already observed route state, so mirroring, shell and file work share
-/// one rule without probing a server or opening a device.
-/// <para>按已观测到的路由状态决定 HDC 会话路由，使投屏、shell 与文件操作共用同一规则，且不探测 server、不打开设备。</para>
-/// </summary>
 internal static class HdcSessionRouting
 {
     /// <summary>

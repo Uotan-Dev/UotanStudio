@@ -20,11 +20,6 @@ public sealed class HdcSessionHandle : IDisposable, IAsyncDisposable
         SharesConnection = sharesConnection;
     }
 
-    /// <summary>
-    /// Gets whether the session behind this handle is shared with other operations, so a consumer must take a
-    /// non-owning view before handing it to a component that disposes its session.
-    /// <para>获取本句柄背后的会话是否与其他操作共享；共享时，消费方必须先取非拥有式视图，再交给会释放会话的组件。</para>
-    /// </summary>
     internal bool SharesConnection { get; }
 
     /// <summary>

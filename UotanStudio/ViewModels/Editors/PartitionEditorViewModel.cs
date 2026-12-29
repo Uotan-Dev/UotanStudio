@@ -332,7 +332,7 @@ public partial class PartitionEditorViewModel : Document, ITool, ICommandSaveabl
     /// <para>异步加载分区表：先尝试 LP super 元数据，失败后回落到 Rockchip parameter 文本，
     /// 两者都失败则视为不支持。</para>
     /// </summary>
-    /// <param name="path">分区表文件路径。<para>The partition-table file path.</para></param>
+    /// <param name="path">The partition-table file path. <para>分区表文件路径。</para></param>
     public async Task LoadAsync(string path)
     {
         if (string.IsNullOrWhiteSpace(path))
@@ -1416,13 +1416,13 @@ public sealed partial class PartitionSegmentViewModel : ObservableObject, IBandS
     /// Creates a band segment view model.
     /// <para>创建分区段视图模型。</para>
     /// </summary>
-    /// <param name="item">对应的分区条目；间隙段为 <c>null</c>。 The owning partition entry; <c>null</c> for gaps.</param>
-    /// <param name="text">条内显示的文本。 The text shown inside the bar segment.</param>
-    /// <param name="labelText">标签行显示的文本。 The text shown in the label row.</param>
-    /// <param name="offsetText">标签行中的偏移文本。 The offset text in the label row.</param>
-    /// <param name="tooltip">悬停提示文本。 The tooltip text.</param>
-    /// <param name="fill">段填充画刷。 The segment fill brush.</param>
-    /// <param name="bandWidthRatio">段宽度占比（0..1）。 The segment width ratio (0..1).</param>
+    /// <param name="item">The owning partition entry; <c>null</c> for gaps. <para>对应的分区条目；间隙段为 <c>null</c>。</para></param>
+    /// <param name="text">The text shown inside the bar segment. <para>条内显示的文本。</para></param>
+    /// <param name="labelText">The text shown in the label row. <para>标签行显示的文本。</para></param>
+    /// <param name="offsetText">The offset text in the label row. <para>标签行中的偏移文本。</para></param>
+    /// <param name="tooltip">The tooltip text. <para>悬停提示文本。</para></param>
+    /// <param name="fill">The segment fill brush. <para>段填充画刷。</para></param>
+    /// <param name="bandWidthRatio">The segment width ratio (0..1). <para>段宽度占比（0..1）。</para></param>
     public PartitionSegmentViewModel(PartitionItemViewModel? item, string text, string labelText, string offsetText, string tooltip, IBrush fill, double bandWidthRatio)
     {
         Item = item;
@@ -1521,11 +1521,11 @@ public partial class PartitionItemViewModel : ObservableObject
     /// Creates a partition-entry view model.
     /// <para>创建分区条目视图模型。</para>
     /// </summary>
-    /// <param name="entry">条目数据。 The entry data.</param>
-    /// <param name="index">条目在原表中的索引；会话内新增的条目为 <c>-1</c>。 The entry index in the original table; <c>-1</c> for entries added in this session.</param>
-    /// <param name="group">条目所属组（LP；Rockchip 为 <c>null</c>）。 The owning group (LP; <c>null</c> for Rockchip).</param>
-    /// <param name="onChanged">属性变更时的回调（标记文档为脏并刷新分区段布局）。 Callback invoked on property change (marks document dirty and refreshes the band).
-    /// </param>
+    /// <param name="entry">The entry data. <para>条目数据。</para></param>
+    /// <param name="index">The entry index in the original table; <c>-1</c> for entries added in this session.
+    /// <para>条目在原表中的索引；会话内新增的条目为 <c>-1</c>。</para></param>
+    /// <param name="group">The owning group (LP; <c>null</c> for Rockchip). <para>条目所属组（LP；Rockchip 为 <c>null</c>）。</para></param>
+    /// <param name="onChanged">Callback invoked on property change (marks document dirty and refreshes the band). <para>属性变更时的回调（标记文档为脏并刷新分区段布局）。</para></param>
     public PartitionItemViewModel(PartitionEntry entry, int index, string? group, Action? onChanged = null)
     {
         _entry = entry;
@@ -1722,7 +1722,7 @@ public partial class PartitionItemViewModel : ObservableObject
     /// error message when a value is invalid.
     /// <para>校验并应用当前编辑值到条目数据；失败时输出错误文本并返回 <c>false</c>。</para>
     /// </summary>
-    /// <param name="error">校验错误文本；成功时为 <c>null</c>。 The validation error message; <c>null</c> on success.</param>
+    /// <param name="error">The validation error message; <c>null</c> on success. <para>校验错误文本；成功时为 <c>null</c>。</para></param>
     public bool TryApply(out string? error)
     {
         error = null;

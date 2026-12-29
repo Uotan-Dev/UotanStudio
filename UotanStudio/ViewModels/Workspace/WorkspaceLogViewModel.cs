@@ -8,12 +8,6 @@ using UotanStudio.Services.Logging;
 
 namespace UotanStudio.ViewModels.Workspace;
 
-/// <summary>
-/// Workspace log panel view model, subscribing to the unified log service and filtering for
-/// Firmware and Flash channel log entries for firmware processing and device flashing.
-/// <para>工作区输出面板视图模型，仅订阅显示固件（Firmware）与烧录（Flash）通道的日志条目。
-/// 专用于固件处理与设备烧录日志的实时展示。</para>
-/// </summary>
 internal partial class WorkspaceLogViewModel : Tool, IDisposable
 {
     /// <summary>
@@ -22,16 +16,16 @@ internal partial class WorkspaceLogViewModel : Tool, IDisposable
     /// </summary>
     public sealed partial class LogEntryViewModel : ObservableObject
     {
-        /// <summary><para>本地时间戳文本（HH:mm:ss）。Local timestamp text (HH:mm:ss).</para></summary>
+        /// <summary>Local timestamp text (HH:mm:ss). <para>本地时间戳文本（HH:mm:ss）。</para></summary>
         [ObservableProperty] private string _timestamp = string.Empty;
 
-        /// <summary><para>日志级别。Log level.</para></summary>
+        /// <summary>Log level. <para>日志级别。</para></summary>
         [ObservableProperty] private LogLevel _level = LogLevel.Info;
 
-        /// <summary><para>日志来源。Log source.</para></summary>
+        /// <summary>Log source. <para>日志来源。</para></summary>
         [ObservableProperty] private string _source = string.Empty;
 
-        /// <summary><para>日志文本。Log text.</para></summary>
+        /// <summary>Log text. <para>日志文本。</para></summary>
         [ObservableProperty] private string _message = string.Empty;
 
         /// <summary>
@@ -51,7 +45,7 @@ internal partial class WorkspaceLogViewModel : Tool, IDisposable
         }
     }
 
-    /// <summary><para>当前展示的日志条目集合（已按级别与来源筛选）。Collection of displayed log entries (filtered).</para></summary>
+    /// <summary>Collection of displayed log entries (filtered). <para>当前展示的日志条目集合（已按级别与来源筛选）。</para></summary>
     public LogEntryCollection<LogEntryViewModel> Entries { get; } = [];
 
     private readonly List<LogEntryViewModel> _allEntries = [];
@@ -63,23 +57,21 @@ internal partial class WorkspaceLogViewModel : Tool, IDisposable
     private Action? _unsubscribe;
     private bool _disposed;
 
-    /// <summary><para>待刷新日志队列锁。</para>Gate for the pending log backlog.</summary>
     private readonly Lock _pendingGate = new();
     private readonly Queue<LogEntry> _pendingEntries = new();
     private long _pendingCharacters;
     private readonly Dictionary<string, int> _sourceCounts = new(StringComparer.Ordinal);
 
-    /// <summary><para>100ms 批量刷新定时器，与全局日志面板共用同一批量约定。</para>100 ms flush timer, sharing the batched convention with the global log panel.</summary>
     private readonly DispatcherTimer _flushTimer = new() { Interval = TimeSpan.FromMilliseconds(100) };
     private UiDebounce? _searchDebounce;
 
-    /// <summary><para>是否自动滚动至最新条目。Whether to auto-scroll to the latest entry.</para></summary>
+    /// <summary>Whether to auto-scroll to the latest entry. <para>是否自动滚动至最新条目。</para></summary>
     [ObservableProperty] private bool _autoScroll = true;
 
-    /// <summary><para>级别筛选。<c>null</c> 表示全部级别。Level filter; <c>null</c> means all levels.</para></summary>
+    /// <summary>Level filter; <c>null</c> means all levels. <para>级别筛选。<c>null</c> 表示全部级别。</para></summary>
     [ObservableProperty] private LogLevel? _levelFilter;
 
-    /// <summary><para>来源筛选。空字符串表示全部。Source filter; empty means all.</para></summary>
+    /// <summary>Source filter; empty means all. <para>来源筛选。空字符串表示全部。</para></summary>
     [ObservableProperty] private string _sourceFilter = string.Empty;
 
     /// <summary>Case-insensitive full-line search; empty means all. <para>忽略大小写的完整日志行搜索，空字符串表示全部。</para></summary>
@@ -93,10 +85,10 @@ internal partial class WorkspaceLogViewModel : Tool, IDisposable
     [RelayCommand]
     private void ClearSearch() => SearchText = string.Empty;
 
-    /// <summary><para>全部级别选项。All level options.</para></summary>
+    /// <summary>All level options. <para>全部级别选项。</para></summary>
     public IReadOnlyList<LogLevel?> Levels { get; } = [null, LogLevel.Trace, LogLevel.Debug, LogLevel.Info, LogLevel.Warn, LogLevel.Error, LogLevel.Fatal];
 
-    /// <summary><para>全部来源名称（去重）。All source names (deduplicated).</para></summary>
+    /// <summary>All source names (deduplicated). <para>全部来源名称（去重）。</para></summary>
     public ObservableCollection<string> Sources { get; } = [string.Empty];
 
     partial void OnLevelFilterChanged(LogLevel? value) => ReapplyFilter();
@@ -281,7 +273,7 @@ internal partial class WorkspaceLogViewModel : Tool, IDisposable
         Entries.Replace(hits);
     }
 
-    /// <summary><para>清空全部日志条目。Clears all log entries.</para></summary>
+    /// <summary>Clears all log entries. <para>清空全部日志条目。</para></summary>
     public void Clear()
     {
         lock (_pendingGate)

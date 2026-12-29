@@ -5,26 +5,12 @@ using UotanStudio.Comm.Routing;
 
 namespace UotanStudio.Services.Devices;
 
-/// <summary>
-/// Shares one authenticated direct HDC session per endpoint. A WinUSB-bound HDC interface accepts a single
-/// open handle: the second open fails with <c>ERROR_ACCESS_DENIED</c>. The HDC protocol multiplexes
-/// channels over one connection, so consumers lease the shared session and open their own channel instead
-/// of opening the interface per operation.
-/// <para>按端点共享同一条已认证直连 HDC 会话。绑定 WinUSB 的 HDC 接口只接受一个句柄，第二次打开会以
-/// <c>ERROR_ACCESS_DENIED</c> 失败。HDC 协议本就在一条连接上复用多个通道，因此消费方租用共享会话并
-/// 各自打开通道，而不是每次操作都打开接口。</para>
-/// </summary>
 internal static class HdcDirectSessionPool
 {
     private static readonly Lock Gate = new();
     private static readonly Dictionary<string, Entry> Sessions = new(StringComparer.Ordinal);
     private static readonly Dictionary<string, object> OpenGates = new(StringComparer.Ordinal);
 
-    /// <summary>
-    /// One live direct session and the number of operations currently leasing it. A session that is no
-    /// longer connected is replaced on the next acquire instead of reused.
-    /// <para>一条活动直连会话及其当前租用它的操作数。不再处于连接状态的会话会在下次获取时被替换，而不是复用。</para>
-    /// </summary>
     private sealed class Entry(string key, DeviceEndpointId settled, HdcSession session,
         DeviceController controller)
     {

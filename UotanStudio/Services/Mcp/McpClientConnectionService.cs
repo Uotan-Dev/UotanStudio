@@ -2,11 +2,6 @@ using UotanStudio.Mcp;
 
 namespace UotanStudio.Services.Mcp;
 
-/// <summary>
-/// Owns the MCP client configuration: pushing a server list replaces the active configs and drops cached
-/// connections, and failures are reported through the log only.
-/// <para>管理 MCP 客户端配置：推送服务器列表会替换生效配置并清空缓存连接，失败只记录日志。</para>
-/// </summary>
 internal sealed class McpClientConnectionService
 {
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -15,8 +10,6 @@ internal sealed class McpClientConnectionService
     {
     }
 
-    /// <summary>The global singleton. <para>全局单例。</para></summary>
-    /// <value>The shared connection service instance. <para>共享的连接服务实例。</para></value>
     internal static McpClientConnectionService Instance { get; } = new();
 
     /// <summary>

@@ -8,9 +8,6 @@ namespace UotanStudio.ViewModels.Flash;
 
 public sealed partial class FlashViewModel
 {
-    /// <summary>Index of the custom-file source in <see cref="RootPatchSources"/>'s presentation list.
-    /// <para>来源列表中「自选文件」的索引。</para>
-    /// </summary>
     private const int RootCustomFileIndex = 5;
 
     private readonly RootPatchPackageService _rootPackageService = RootPatchPackageService.Shared;

@@ -2,9 +2,6 @@ using System.Text.Json.Nodes;
 
 namespace UotanStudio.Services;
 
-/// <summary>AOT-safe append extension for <see cref="JsonArray"/> that routes through the non-generic
-/// <c>IList&lt;JsonNode?&gt;</c> to avoid trimming warnings.
-/// <para>AOT 安全的 <see cref="JsonArray"/> 追加扩展，经由非泛型 <c>IList&lt;JsonNode?&gt;</c> 以避免裁剪警告。</para></summary>
 internal static class JsonArrayAotExtensions
 {
     extension(JsonArray array)

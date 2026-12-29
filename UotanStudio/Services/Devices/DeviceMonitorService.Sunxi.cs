@@ -4,16 +4,6 @@ using UotanStudio.Comm.Protocols.Sunxi;
 
 namespace UotanStudio.Services.Devices;
 
-/// <summary>
-/// One partition a FES read-back pulls: its name, first 512-byte sector, byte count (a sector multiple) and the
-/// destination file the bytes land in.
-/// <para>FES 回读拉取的一个分区：名称、首个 512 字节扇区、字节数（扇区的倍数）与字节落盘的目标文件。</para>
-/// </summary>
-/// <param name="Name">Partition name the progress reports carry. <para>进度上报携带的分区名。</para></param>
-/// <param name="FirstSector">First 512-byte sector of the range. <para>区间的首个 512 字节扇区。</para></param>
-/// <param name="ByteCount">Byte count to read; a multiple of the sector size.
-/// <para>要读取的字节数；为扇区大小的倍数。</para></param>
-/// <param name="DestinationPath">File the read bytes are moved into. <para>读取字节最终移动到的文件。</para></param>
 internal sealed record SunxiPartitionReadRequest(string Name, uint FirstSector, long ByteCount,
     string DestinationPath);
 
@@ -49,20 +39,12 @@ public sealed record SunxiDeviceStatus(SunxiDeviceIdentity Identity, uint? Stora
 
 public sealed partial class DeviceMonitorService
 {
-    /// <summary>Cooperative bound for one Sunxi status query, so a silent endpoint never holds the page.
-    /// <para>单次全志状态查询的协作式时限，使无应答端点无法拖住页面。</para></summary>
     private const int SunxiStatusTimeoutMs = 5000;
 
-    /// <summary>How long the service switch waits for the re-enumerated device to answer the FES handshake.
-    /// <para>服务切换等待重枚举设备应答 FES 握手的时长。</para></summary>
     private const int SunxiServiceReconnectTimeoutMs = 60_000;
 
-    /// <summary>Delay between two reconnect attempts while the device leaves FEL and comes back as FES.
-    /// <para>设备离开 FEL 并以 FES 返回期间两次重连尝试之间的等待。</para></summary>
     private const int SunxiServiceReconnectIntervalMs = 500;
 
-    /// <summary>Reconnect attempts the handoff makes before it reports the service never came up.
-    /// <para>切换在报告服务未启动之前进行的重连尝试次数。</para></summary>
     private const int SunxiServiceAttempts = 20;
 
     /// <summary>

@@ -1,23 +1,7 @@
 namespace UotanStudio.Workflow.Nodes;
 
-/// <summary>
-/// Decides which input endpoints a node card exposes on the canvas. Flow ports always stay visible, configuration
-/// ports stay hidden, resource-shaped and interaction component ports stay visible, and scalar (text, number, boolean) ports
-/// stay hidden as property fields unless the node declares them as genuine upstream data inputs.
-/// <para>决定节点卡片在画布上暴露哪些输入端点。流程端口始终显示，配置端口保持隐藏，资源形态与交互组件端口保持显示，
-/// 文本、数值、布尔标量端口默认作为属性字段隐藏，只有节点声明为真实上游数据输入时才保留。</para>
-/// </summary>
 internal static class NodeEndpointPolicy
 {
-    /// <summary>
-    /// Scalar ports that carry upstream data rather than node configuration. Each entry is keyed by the stable node type
-    /// key and lists the input titles that stay on the canvas; the table is data-driven so the hidden defaults cannot
-    /// drift per node. Operation, mode, target, protocol, encoding, algorithm, switch and path-selector scalars are
-    /// deliberately absent and remain editable from the properties panel and readable by execution.
-    /// <para>承载上游数据而非节点配置的标量端口。每项以稳定节点类型键为键，列出保留在画布上的输入标题；该表是数据驱动的，
-    /// 因此隐藏规则不会按节点发生漂移。操作、模式、目标、协议、编码、算法、开关与路径选择符类标量刻意不列入白名单，
-    /// 它们仍在属性面板可编辑，并由执行逻辑照常读取。</para>
-    /// </summary>
     private static readonly IReadOnlyDictionary<string, IReadOnlySet<string>> ScalarDataInputs =
         new Dictionary<string, IReadOnlySet<string>>(StringComparer.Ordinal)
         {

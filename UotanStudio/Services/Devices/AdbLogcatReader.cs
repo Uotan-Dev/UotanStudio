@@ -8,15 +8,6 @@ internal sealed class AdbLogcatReader(Func<string, Action<string>, CancellationT
     internal const string LegacyLogcatCommand = "logcat -b all -v threadtime '*:V'";
     internal const string DefaultBucketLogcatCommand = "logcat -v threadtime '*:V'";
 
-    /// <summary>
-    /// The logcat invocations tried in order: the newest format first, then without the year format, and
-    /// finally without an explicit bucket list. Android 4.4 exposes only main/system/radio/events ring
-    /// buffers, so <c>-b all</c> fails there ("Unable to open log device '/dev/log/all'") while the
-    /// default bucket selection the platform applies still streams logs.
-    /// <para>依次尝试的 logcat 调用：先进格式，其次去掉 year 格式，最后去掉显式缓冲区列表。
-    /// Android 4.4 只有 main/system/radio/events 环形缓冲区，因此 <c>-b all</c> 在那里失败
-    /// （“Unable to open log device '/dev/log/all'”），而平台默认的缓冲区选择仍然能输出日志。</para>
-    /// </summary>
     internal static readonly IReadOnlyList<string> CommandLadder =
         [LogcatCommand, LegacyLogcatCommand, DefaultBucketLogcatCommand];
 
@@ -61,13 +52,6 @@ internal sealed class AdbLogcatReader(Func<string, Action<string>, CancellationT
         }
     }
 
-    /// <summary>
-    /// Tracks one logcat invocation. A device that refuses it prints an error and its usage banner and
-    /// then exits, so those lines are swallowed and the caller advances along <see cref="CommandLadder"/>;
-    /// once ordinary output arrives the attempt is no longer treated as a refusal.
-    /// <para>跟踪一次 logcat 调用。设备拒绝时会打印错误和用法横幅后退出，这些行被吞掉，调用方继续
-    /// 沿 <see cref="CommandLadder"/> 前进；一旦收到普通输出，本次尝试便不再视为拒绝。</para>
-    /// </summary>
     private sealed class StreamAttempt(AdbLogcatReader owner)
     {
         private bool _streaming;

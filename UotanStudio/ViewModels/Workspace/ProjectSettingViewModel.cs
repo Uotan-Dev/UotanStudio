@@ -9,14 +9,6 @@ using UotanStudio.Services.Projects;
 
 namespace UotanStudio.ViewModels.Workspace;
 
-/// <summary>
-/// Packing settings panel view model (singleton), holding image type, format, compression, super and
-/// DAT options, mapping bidirectionally with <see cref="ProjectSettingsDto"/> to support project
-/// snapshot save/restore. Automatically loads settings when the active sub-project changes.
-/// <para>打包设置面板视图模型（单例），承载镜像类型、格式、压缩、super 与 DAT 等打包选项，并负责
-/// 与 <see cref="ProjectSettingsDto"/> 双向映射以支持工程快照的保存与恢复。切换活动子项目时
-/// 自动加载对应设置。</para>
-/// </summary>
 internal partial class ProjectSettingViewModel : Tool
 {
     /// <summary>
@@ -69,14 +61,11 @@ internal partial class ProjectSettingViewModel : Tool
     /// </summary>
     public IReadOnlyList<string> F2fsCompressionAlgorithmOptions { get; } = Enum.GetNames<CompressionAlgorithm>();
 
-    /// <summary>Whether the F2FS compression values are an explicit user override.</summary>
     internal bool HasF2fsCompressionOverride { get; private set; }
     internal bool HasF2fsAndroidProfileOverride { get; private set; }
 
-    /// <summary>Whether an EROFS feature declaration edit should override the preserved source words.</summary>
     internal bool HasErofsFeatureOverride { get; private set; }
 
-    /// <summary>Whether RAW/Android Sparse output was explicitly selected.</summary>
     internal bool HasImageFormatOverride { get; private set; }
 
     private bool _applyingDto;

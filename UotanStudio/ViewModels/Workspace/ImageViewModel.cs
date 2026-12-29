@@ -16,21 +16,10 @@ using UotanStudio.ViewModels.Shell.Devices;
 
 namespace UotanStudio.ViewModels.Workspace;
 
-/// <summary>
-/// Image panel view model (singleton), holding the project image list and implementing real unpack/pack,
-/// import and export logic. Like the device panel, the workspace dock and the top file menu share the
-/// same instance to avoid duplicate instances and duplicate subscriptions.
-/// <para>镜像面板视图模型（单例），承载项目内镜像清单并实现分解、合成、导入、导出等真实打包解包逻辑。
-/// 与设备面板类似，工作区停靠面板与顶部文件菜单共享同一实例，避免双实例双订阅。</para>
-/// </summary>
 internal partial class ImageViewModel : Tool
 {
     private static readonly Lazy<ImageViewModel> _lazyInstance = new(() => new ImageViewModel());
 
-    /// <summary>
-    /// Gets the active image panel singleton, shared by the workspace dock and the top file menu.
-    /// <para>获取当前镜像面板单例实例，供主窗口与工作区停靠面板共享。</para>
-    /// </summary>
     internal static ImageViewModel Instance => _lazyInstance.Value;
 
     /// <summary>
@@ -65,8 +54,8 @@ internal partial class ImageViewModel : Tool
     /// <para>打包写入前检查同名输出文件：存在时询问是否覆盖，取消则跳过该条目。无冲突直接返回 <c>true</c>。</para>
     /// </summary>
     /// <param name="existing">Absolute paths of the targets that already exist. <para>已存在的目标文件绝对路径。</para></param>
-    /// <returns><para>可以继续写入时为 <c>true</c>；用户取消或无可询问窗口时为 <c>false</c>。</para>
-    /// <c>true</c> when the write may proceed; <c>false</c> when the user declines or no owner window is available.</returns>
+    /// <returns><c>true</c> when the write may proceed; <c>false</c> when the user declines or no owner window is available.
+    /// <para>可以继续写入时为 <c>true</c>；用户取消或无可询问窗口时为 <c>false</c>。</para></returns>
     private static async Task<bool> ConfirmPackOverwriteAsync(IReadOnlyList<string> existing)
     {
         if (existing.Count == 0) return true;
@@ -254,12 +243,6 @@ internal partial class ImageViewModel : Tool
         await RefreshProjectImagesAsync();
     }
 
-    /// <summary>
-    /// Reserved directory names excluded in pack mode (case-insensitive): <c>delivery/</c> is a delivery
-    /// output directory and, like the other reserved names, is not a packable extraction result.
-    /// <para>打包模式下排除的保留目录名集合（不区分大小写）：<c>delivery/</c> 是交付输出目录，
-    /// 与其他保留目录一样不是可打包的解包产物。</para>
-    /// </summary>
     private static readonly FrozenSet<string> ReservedDirNames =
         [with(StringComparer.OrdinalIgnoreCase), "images", "output", "delivery", ".deleted", ".uotan"];
 
@@ -421,6 +404,7 @@ internal partial class ImageViewModel : Tool
         }
     }
 
+    /// <summary>
     /// Pack mode: scans first-level sub-directories of the sub-project root (excluding reserved ones),
     /// registering them as packable entries.
     /// <para>打包模式：扫描子项目根目录下的一级子目录（排除保留目录），注册为可打包条目。</para>

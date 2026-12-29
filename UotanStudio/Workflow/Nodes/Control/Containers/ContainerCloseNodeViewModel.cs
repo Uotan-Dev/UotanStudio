@@ -278,10 +278,5 @@ public sealed class ContainerCloseNodeViewModel : ContainerNodeViewModel
         return partitions;
     }
 
-    /// <summary>Geometry of a source super image, reused by the synthesize path.<para>源 super 镜像的几何参数，由合成路径复用。</para></summary>
-    /// <param name="DeviceSize">Total device size in bytes.<para>设备总大小（字节）。</para></param>
-    /// <param name="BlockSize">Logical block size in bytes.<para>逻辑块大小（字节）。</para></param>
-    /// <param name="Slots">Metadata slot count.<para>元数据槽位数量。</para></param>
-    /// <param name="MetadataSize">Metadata area size in bytes.<para>元数据区大小（字节）。</para></param>
     private sealed record SuperGeometry(ulong DeviceSize, uint BlockSize, uint Slots, uint MetadataSize);
 }

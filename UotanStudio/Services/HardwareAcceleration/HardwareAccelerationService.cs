@@ -3,18 +3,6 @@ using UotanStudio.Hash.Simd;
 
 namespace UotanStudio.Services.HardwareAcceleration;
 
-/// <summary>
-/// One selectable byte-block dispatch target of the running machine: an instruction family this processor can execute,
-/// or the scalar software loop that every processor can run.
-/// <para>当前机器可选的字节块分派目标之一：当前处理器可以执行的指令族，或任何处理器都能运行的标量软件循环。</para>
-/// </summary>
-/// <remarks>
-/// The entries come from <see cref="SimdCapabilities.SupportedIsas"/>, so the settings page only ever offers
-/// implementations the device actually has. External code outside this assembly observes the choice through the
-/// settings view model instead of constructing instances.
-/// <para>条目取自 <see cref="SimdCapabilities.SupportedIsas"/>，因此设置页只提供设备实际具备的实现。本程序集之外的
-/// 调用方经设置视图模型观察该选择，而不是自行构造实例。</para>
-/// </remarks>
 internal sealed record HardwareAccelerationTarget
 {
     /// <summary>Initializes one dispatch target.
@@ -32,50 +20,19 @@ internal sealed record HardwareAccelerationTarget
         WidthBytes = widthBytes;
     }
 
-    /// <summary>The instruction family.<para>指令族。</para></summary>
     internal SimdIsa Isa { get; }
 
-    /// <summary>The localized title key.<para>本地化标题键。</para></summary>
     internal string TitleKey { get; }
 
-    /// <summary>The localized description key.<para>本地化说明键。</para></summary>
     internal string DescriptionKey { get; }
 
-    /// <summary>Bytes one vector iteration of this family consumes; <c>1</c> for the scalar loop.
-    /// <para>该指令族一轮向量迭代消费的字节数；标量循环为 <c>1</c>。</para></summary>
     internal int WidthBytes { get; }
 }
 
-/// <summary>
-/// Reports the hardware acceleration targets of the running machine and the dispatch policy currently installed on the
-/// process.
-/// <para>报告当前机器的硬件加速目标，以及当前已安装到进程上的分派策略。</para>
-/// </summary>
-/// <remarks>
-/// The choice applies immediately: byte-block dispatch resolves the process ceiling on every call, so writing
-/// <see cref="SimdOps.ProcessIsaCeiling"/> switches the running session without a restart.
-/// <see cref="AppSettings.ApplyHardwareAccelerationPolicy"/> installs the persisted policy at load time, and the
-/// settings page republishes it the moment the user picks another target.
-/// <para>该选择立即生效：字节块分派在每次调用时解析进程上限，因此写入 <see cref="SimdOps.ProcessIsaCeiling"/>
-/// 即可切换当前会话，无需重启。<see cref="AppSettings.ApplyHardwareAccelerationPolicy"/> 在加载时安装持久化
-/// 策略，设置页在用户改选目标时重新发布它。</para>
-/// </remarks>
 internal static class HardwareAccelerationService
 {
-    /// <summary>
-    /// The locale key of the automatic entry, whose text combines "automatic" with the family the processor would
-    /// pick on its own.
-    /// <para>自动项的语言资源键，其文本把“自动”与处理器自行选择的指令族组合起来。</para>
-    /// </summary>
     internal const string AutoTitleKey = "Settings_HardwareAccelerationPathAuto";
 
-    /// <summary>
-    /// Gets the instruction family that acts as the upper bound for dispatch, or <see cref="SimdIsa.None"/> when the
-    /// processor's widest implementation is allowed.
-    /// <para>获取作为分派上限的指令族；允许处理器最宽实现时为 <see cref="SimdIsa.None"/>。</para>
-    /// </summary>
-    /// <value>The persisted ceiling as currently installed on the process.
-    /// <para>当前已安装到进程上的持久化上限。</para></value>
     internal static SimdIsa DowngradeTarget => SimdOps.ProcessIsaCeiling;
 
     /// <summary>
@@ -126,28 +83,10 @@ internal static class HardwareAccelerationService
         return familyIndex >= 0 && ceilingIndex >= 0 && familyIndex >= ceilingIndex;
     }
 
-    /// <summary>
-    /// Gets the instruction family the byte-block kernels dispatch to right now.
-    /// <para>获取字节块内核当前分派到的指令族。</para>
-    /// </summary>
-    /// <value>The effective family; <see cref="SimdIsa.Scalar"/> when dispatch is capped at the scalar loop.
-    /// <para>实际生效的指令族；分派被限制在标量循环时为 <see cref="SimdIsa.Scalar"/>。</para></value>
     internal static SimdIsa ActiveIsa => SimdCapabilities.EffectiveIsa;
 
-    /// <summary>
-    /// Gets the instruction family and block width the hardware would use without any ceiling.
-    /// <para>获取不设上限时硬件将会使用的指令族与块宽。</para>
-    /// </summary>
-    /// <value>The detected family; <see cref="SimdIsa.Scalar"/> on processors without vector support.
-    /// <para>检测到的指令族；没有向量支持的处理器上为 <see cref="SimdIsa.Scalar"/>。</para></value>
     internal static SimdIsa DetectedIsa => SimdCapabilities.ActiveIsa;
 
-    /// <summary>
-    /// Gets whether the running process has no vector implementation to dispatch to.
-    /// <para>获取当前进程是否有任何可分派的向量实现。</para>
-    /// </summary>
-    /// <value><see langword="true"/> when the processor reports no usable vector family.
-    /// <para>处理器没有报告任何可用向量指令族时为 <see langword="true"/>。</para></value>
     internal static bool LacksVectorSupport => !SimdCapabilities.HardwareAccelerated;
 
     /// <summary>
@@ -214,11 +153,6 @@ internal static class HardwareAccelerationService
     /// <para><see cref="SimdCapabilities.IsUsable"/> 接受该指令族时为 <see langword="true"/>。</para></returns>
     private static bool IsUsableTarget(SimdIsa isa) => SimdCapabilities.IsUsable(isa);
 
-    /// <summary>
-    /// Gets the architecture token shown next to the detected family.
-    /// <para>获取显示在检测到的指令族旁的架构标识。</para>
-    /// </summary>
-    /// <value>An architecture name such as <c>X64</c>.<para>形如 <c>X64</c> 的架构名称。</para></value>
     internal static string Architecture => RuntimeInformation.ProcessArchitecture switch
     {
         System.Runtime.InteropServices.Architecture.X64 => "x64",

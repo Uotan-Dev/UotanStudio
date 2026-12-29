@@ -7,13 +7,6 @@ namespace UotanStudio.Services.Devices;
 
 public sealed partial class DeviceMonitorService
 {
-    /// <summary>
-    /// One directly opened ADB session shared by every host consumer of the same physical device. An ADB
-    /// connection multiplexes streams, so log capture, shell commands, property queries, the root probe and the
-    /// mirror server must reuse one exclusive endpoint lease instead of opening a competing one.
-    /// <para>同一台物理设备的所有宿主消费方共享的一次直连 ADB 会话。ADB 连接复用多条流，因此日志抓取、
-    /// shell 命令、属性查询、root 探测与投屏服务端必须复用同一份独占端点租约，而不是各自再开一份。</para>
-    /// </summary>
     internal sealed class SharedAdbSession(DeviceController controller, DeviceEndpointId endpoint,
         IDeviceLoan loan, IAdbDeviceSession session)
     {
@@ -62,13 +55,6 @@ public sealed partial class DeviceMonitorService
         public void CompleteTeardown() => _teardownCompleted.TrySetResult();
     }
 
-    /// <summary>
-    /// A borrower of the shared session. Disposing it returns one reference and lets the last borrower release
-    /// the lease, the session and the endpoint reservation; the mirror hands it over as the lease that owns the
-    /// borrowed session.
-    /// <para>共享会话的借用方。释放时归还一次引用；最后一个借用方释放租约、会话与端点占用。投屏把它作为
-    /// 持有借用会话的租约接收。</para>
-    /// </summary>
     internal sealed class SharedAdbScope : IDisposable, IAsyncDisposable
     {
         private readonly DeviceMonitorService _owner;

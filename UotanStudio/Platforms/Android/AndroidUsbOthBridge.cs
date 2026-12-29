@@ -88,16 +88,8 @@ public sealed class AndroidUsbOthBridge : IAndroidUsbPermissionRequester, IDispo
         _filter.AddAction(UsbManager.ActionUsbDeviceDetached);
     }
 
-    /// <summary>
-    /// Gets the bridge the host installed most recently, or null before one is installed.
-    /// <para>获取宿主最近安装的桥接；安装之前为 null。</para>
-    /// </summary>
     internal static AndroidUsbOthBridge? Current => Volatile.Read(ref _current);
 
-    /// <summary>
-    /// Raised when <see cref="Current"/> changes, so a view can rebind without polling.
-    /// <para>当 <see cref="Current"/> 变化时触发，使视图无需轮询即可重新绑定。</para>
-    /// </summary>
     internal static event EventHandler? CurrentChanged;
 
     /// <summary>

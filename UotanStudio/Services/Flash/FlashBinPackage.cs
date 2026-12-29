@@ -93,12 +93,6 @@ public static class FlashBinPackage
     private static bool IsProgrammerManifest(IReadOnlyList<string> programmers)
         => programmers.Count > 0 && IsProgrammerManifestPath(programmers[0]);
 
-    /// <summary>
-    /// Gets the largest number of top-level <c>.xml</c> files one directory scan admits as manifest candidates;
-    /// the excess is ignored so an untrusted directory cannot inflate the read.
-    /// <para>单次目录扫描接纳为清单候选的顶层 <c>.xml</c> 文件数量上限；超出部分被忽略，使不可信目录无法
-    /// 拖垮读取。</para>
-    /// </summary>
     private const int MaximumManifestCandidates = 16;
 
     /// <summary>

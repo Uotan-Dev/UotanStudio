@@ -17,11 +17,8 @@ public sealed class ContainerInspectNodeViewModel : ContainerNodeViewModel
     /// <summary>Stable type key of the consolidated container inspect node.<para>收敛容器检查节点的稳定类型键。</para></summary>
     public const string InspectTypeKey = "Container.Inspect";
 
-    /// <summary>Bytes read from the source when probing for a partition-table layout; covers the GPT header, the
-    /// Amlogic magic and the MBR signature.<para>探测分区表布局时从源读取的字节数；覆盖 GPT 头部、Amlogic 魔数与 MBR 签名。</para></summary>
     private const int PartitionTableProbeBytes = 4096;
 
-    /// <summary>Record key under which the detected partition-table layout is reported.<para>检测到的分区表布局在摘要记录中使用的键。</para></summary>
     private const string PartitionTableKey = "Partition table";
 
     private ContainerInspectNodeViewModel() : base("Inspect Container", InspectTypeKey)

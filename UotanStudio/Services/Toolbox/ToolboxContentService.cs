@@ -6,10 +6,6 @@ using UotanStudio.Services.PatchPackages;
 
 namespace UotanStudio.Services.Toolbox;
 
-/// <summary>
-/// Kind of content the toolbox surfaces.
-/// <para>工具箱呈现的内容类别。</para>
-/// </summary>
 internal enum ToolboxContentKind
 {
     /// <summary>A bundle embedded in the product; its payload can be exported but never deleted.
@@ -29,12 +25,6 @@ internal enum ToolboxContentKind
     RootPatchPackage,
 }
 
-/// <summary>
-/// The special handling an embedded bundle needs when the settings page reports whether it is ready: the font faces
-/// never reach the disk cache, and the OpenHarmony runtime is reported as loaded once its cache exists.
-/// <para>内嵌资源包在设置页报告就绪状态时需要的特殊处理：字形从不出现在磁盘缓存中，鸿蒙设备运行时则在缓存存在
-/// 后报告为已加载。</para>
-/// </summary>
 internal enum ToolboxBundleRole
 {
     /// <summary>An ordinary bundle that only reports the bytes it occupies in the cache.
@@ -50,41 +40,6 @@ internal enum ToolboxBundleRole
     OhosDevice,
 }
 
-/// <summary>
-/// One toolbox row describing a single unit of embedded, downloaded or installable content.
-/// <para>描述单份内嵌、已下载或可安装内容的工具箱行。</para>
-/// </summary>
-/// <param name="Kind">The content category.<para>内容类别。</para></param>
-/// <param name="Id">Stable identifier; bundle rows carry the asset bundle key, cache rows the directory role and
-/// root patch rows the source project key.<para>稳定标识；资源包行携带资源包键，缓存行携带目录角色，补丁包行携带来源项目键。</para></param>
-/// <param name="TitleKey">Locale key of the display name; <see langword="null"/> when the row supplies
-/// <paramref name="LiteralTitle"/> instead.<para>显示名称的语言资源键；该行改用 <paramref name="LiteralTitle"/> 时为
-/// <see langword="null"/>。</para></param>
-/// <param name="LiteralTitle">A display name that is not translated, such as a source project name.
-/// <para>不参与翻译的显示名称，例如来源项目名。</para></param>
-/// <param name="DescriptionKey">Locale key of the description.<para>说明的语言资源键。</para></param>
-/// <param name="DeclaredBytes">Size declared by the manifest.<para>清单声明的体积。</para></param>
-/// <param name="PresentBytes">Size currently on disk; <c>0</c> when nothing is cached.
-/// <para>当前磁盘上的体积；没有缓存时为 <c>0</c>。</para></param>
-/// <param name="FileCount">Entries declared by the source; for caches the number of files on disk.
-/// <para>来源声明的条目数；缓存为磁盘上的文件数。</para></param>
-/// <param name="Locator">Absolute directory or cache path backing the row.
-/// <para>该行背后的绝对目录或缓存路径。</para></param>
-/// <param name="IsShipped">Whether this build actually carries the payload.
-/// <para>本次构建是否真的随包该负载。</para></param>
-/// <param name="CanPurge">Whether the derived cache of this row can be deleted.
-/// <para>该行的派生缓存是否可删除。</para></param>
-/// <param name="CanInstall">Whether the row offers an install/remove action.
-/// <para>该行是否提供安装/移除动作。</para></param>
-/// <param name="IsInstalled">Whether the udev rule is installed; always <see langword="false"/> for other rows.
-/// <para>udev 规则是否已安装；其它行始终为 <see langword="false"/>。</para></param>
-/// <param name="Entries">The individual downloaded artifacts behind a cache or patch row, each with its own path;
-/// <see langword="null"/> for rows that describe one indivisible payload.
-/// <para>缓存行或补丁行背后逐个下载下来的产物，每个都带自己的路径；描述单一不可分负载的行则为
-/// <see langword="null"/>。</para></param>
-/// <param name="BundleRole">The special readiness handling of an embedded bundle, or
-/// <see cref="ToolboxBundleRole.None"/> for every other row.
-/// <para>内嵌资源包特殊的就绪状态处理；其它行一律为 <see cref="ToolboxBundleRole.None"/>。</para></param>
 internal sealed record ToolboxContentRow(
     ToolboxContentKind Kind,
     string Id,
@@ -102,34 +57,10 @@ internal sealed record ToolboxContentRow(
     IReadOnlyList<ToolboxContentEntry>? Entries = null,
     ToolboxBundleRole BundleRole = ToolboxBundleRole.None);
 
-/// <summary>
-/// One downloaded artifact inside a cache or patch row, expanded on demand by the settings page.
-/// <para>缓存行或补丁行内部的一个下载产物，由设置页按需展开显示。</para>
-/// </summary>
-/// <param name="Name">The library or version directory name as it appears on disk.
-/// <para>在磁盘上出现的库名或版本目录名。</para></param>
-/// <param name="Path">Absolute path of the artifact.<para>该产物的绝对路径。</para></param>
-/// <param name="Bytes">Size of the artifact on disk.<para>该产物在磁盘上的体积。</para></param>
 internal sealed record ToolboxContentEntry(string Name, string Path, long Bytes);
 
-/// <summary>
-/// Enumerates everything the toolbox ships or has downloaded, and performs the derived-cache operations the settings
-/// page exposes: purging a rebuildable cache and exporting one embedded bundle to a directory the user picks.
-/// <para>枚举工具箱随包分发或已下载的全部内容，并执行设置页暴露的派生缓存操作：清除可重建缓存，以及把单个内嵌
-/// 资源包导出到用户选择的目录。</para>
-/// </summary>
-/// <remarks>
-/// Deleting a derived cache never touches an embedded payload: the frames live in the assembly, so the next use either
-/// re-materializes the bundle or re-downloads the archive. Locators are reported for display only; the view model
-/// decides whether revealing a directory is offered for that row.
-/// <para>删除派生缓存绝不触碰内嵌负载：帧位于程序集内，因此下次使用要么重新物化资源包，要么重新下载归档。路径只为
-/// 展示而报告；是否对某行提供“打开目录”由视图模型决定。</para>
-/// </remarks>
 internal static class ToolboxContentService
 {
-    /// <summary>The asset bundle keys whose payloads the toolbox exports as one selectable group.
-    /// <para>工具箱作为单个可选组导出的资源包键。</para>
-    /// </summary>
     private static readonly Dictionary<string, (string TitleKey, string DescriptionKey)> BundlePresentation =
         new(StringComparer.Ordinal)
         {

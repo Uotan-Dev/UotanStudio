@@ -20,9 +20,9 @@ public sealed class AddNodeCommand : IEditorCommand
     /// Creates an add-node command.
     /// <para>创建添加节点命令。</para>
     /// </summary>
-    /// <param name="nodes">画布节点集合。<para>Canvas node collection.</para></param>
-    /// <param name="connections">画布连接线集合。<para>Canvas connection collection.</para></param>
-    /// <param name="node">要添加的节点。<para>The node to add.</para></param>
+    /// <param name="nodes">Canvas node collection. <para>画布节点集合。</para></param>
+    /// <param name="connections">Canvas connection collection. <para>画布连接线集合。</para></param>
+    /// <param name="node">The node to add. <para>要添加的节点。</para></param>
     public AddNodeCommand(ObservableCollection<FlowNodeViewModel> nodes, ObservableCollection<NodeConnectionViewModel> connections, FlowNodeViewModel node)
     {
         _nodes = nodes;
@@ -69,9 +69,9 @@ public sealed class RemoveNodeCommand : IEditorCommand
     /// Creates a remove-node command.
     /// <para>创建移除节点命令。</para>
     /// </summary>
-    /// <param name="nodes">画布节点集合。<para>Canvas node collection.</para></param>
-    /// <param name="connections">画布连接线集合。<para>Canvas connection collection.</para></param>
-    /// <param name="node">要移除的节点。<para>The node to remove.</para></param>
+    /// <param name="nodes">Canvas node collection. <para>画布节点集合。</para></param>
+    /// <param name="connections">Canvas connection collection. <para>画布连接线集合。</para></param>
+    /// <param name="node">The node to remove. <para>要移除的节点。</para></param>
     public RemoveNodeCommand(ObservableCollection<FlowNodeViewModel> nodes, ObservableCollection<NodeConnectionViewModel> connections, FlowNodeViewModel node)
     {
         _nodes = nodes;
@@ -130,8 +130,8 @@ public sealed class MoveNodeCommand : IEditorCommand
     /// Adds a node to move along with its target position; whether it is a valid move is determined at command creation.
     /// <para>添加一个要移动的节点及其目标位置；是否为有效移动（位置有变化）将在地点创建时判定。</para>
     /// </summary>
-    /// <param name="node">要移动的节点。<para>The node to move.</para></param>
-    /// <param name="newLocation">目标位置。<para>The target position.</para></param>
+    /// <param name="node">The node to move. <para>要移动的节点。</para></param>
+    /// <param name="newLocation">The target position. <para>目标位置。</para></param>
     public void AddTarget(FlowNodeViewModel node, Point newLocation)
     {
         if (node == null || node.Location == newLocation)

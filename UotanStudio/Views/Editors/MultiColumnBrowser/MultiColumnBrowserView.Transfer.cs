@@ -25,7 +25,6 @@ public partial class MultiColumnBrowserView
 
 
 
-    /// <summary>按下时记录的拖拽候选（触发事件 + 行 + 起始点），移动超过阈值后才真正开始拖拽。</summary>
 
     private PointerPressedEventArgs? _dragTrigger;
 
@@ -41,19 +40,16 @@ public partial class MultiColumnBrowserView
 
 
 
-    /// <summary>正文拖拽的负载路径（拖到文件夹行时用它复制，避免依赖平台拖拽数据的格式差异）。</summary>
 
     private string? _draggingPath;
 
 
 
-    /// <summary>拖拽来源列：跨列复制的兜底目标需要排除它。</summary>
 
     private CompareColumnViewModel? _dragSourceColumn;
 
 
 
-    /// <summary>右键菜单当前作用的行与列（在行上收到 ContextRequested 时记录）。</summary>
 
     private CompareRowViewModel? _contextRow;
 
@@ -61,7 +57,7 @@ public partial class MultiColumnBrowserView
 
 
 
-    /// <summary>记录拖拽候选：只有文件/文件夹行（非文本编辑行）可以拖出。</summary>
+    /// <summary>Records a file or directory row as a drag candidate, excluding text rows. <para>记录拖拽候选：只有文件/文件夹行（非文本编辑行）可以拖出。</para></summary>
 
     private void OnPreviewPointerPressed(object? sender, PointerPressedEventArgs e)
     {
@@ -146,15 +142,10 @@ public partial class MultiColumnBrowserView
 
 
     /// <summary>
-
     /// Starts a drag once the pointer moved past the threshold: the row's full path becomes the drag payload (text format),
-
     /// and dropping it on another folder row copies it into that folder.
-
     /// <para>移动超过阈值时开始拖拽：把该行的完整路径放进拖拽数据（文本格式），
-
     /// 落到另一个文件夹行上即复制进该目录。</para>
-
     /// </summary>
 
     private async void OnPreviewPointerMoved(object? sender, PointerEventArgs e)
@@ -233,7 +224,7 @@ public partial class MultiColumnBrowserView
 
 
 
-    /// <summary>取行在列表中的索引（列表的 ItemsSource 就是文档的行列表）。</summary>
+    /// <summary>Gets the index of a row in the document list. <para>取行在列表中的索引（列表的 ItemsSource 就是文档的行列表）。</para></summary>
 
     private static int IndexOfRow(ListBox list, CompareRowViewModel row)
 
@@ -271,7 +262,7 @@ public partial class MultiColumnBrowserView
 
 
 
-    /// <summary>清空当前拖拽候选。</summary>
+    /// <summary>Clears the current drag candidate. <para>清空当前拖拽候选。</para></summary>
 
     private void ClearDragCandidate()
 
@@ -287,7 +278,7 @@ public partial class MultiColumnBrowserView
 
 
 
-    /// <summary>松开鼠标时清空拖拽候选。</summary>
+    /// <summary>Clears the drag candidate on pointer release. <para>松开鼠标时清空拖拽候选。</para></summary>
 
     private void OnPreviewPointerReleased(object? sender, PointerReleasedEventArgs e)
 
@@ -299,7 +290,8 @@ public partial class MultiColumnBrowserView
 
 
 
-    /// <summary>解析树行对应的绝对路径（浏览行自带路径，对比行用所在侧的根目录加相对路径）。</summary>
+    /// <summary>Resolves the absolute tree path from the browsing row or the comparison root and relative path.
+    /// <para>解析树行对应的绝对路径（浏览行自带路径，对比行用所在侧的根目录加相对路径）。</para></summary>
 
     private string? ResolveRowPath(CompareRowViewModel row, ListBox list)
 
@@ -348,13 +340,9 @@ public partial class MultiColumnBrowserView
 
 
     /// <summary>
-
     /// Text comparison: copies the selected rows' text to the same rows on the other side (the right template passes
-
     /// Tag=Right).
-
     /// <para>文本对比：把选中行的文本复制到同一行的另一侧（右侧模板传入 Tag=Right）。</para>
-
     /// </summary>
 
     private void OnCopyTextToOtherSide(object? sender, RoutedEventArgs e)
@@ -373,7 +361,7 @@ public partial class MultiColumnBrowserView
 
 
 
-    /// <summary>目录对比：把该行条目复制到另一边。</summary>
+    /// <summary>Copies the directory comparison entry to the other side. <para>目录对比：把该行条目复制到另一边。</para></summary>
 
     private async void OnCopyToOtherSide(object? sender, RoutedEventArgs e)
 
@@ -381,7 +369,7 @@ public partial class MultiColumnBrowserView
 
 
 
-    /// <summary>目录对比：把该行条目移动到另一边。</summary>
+    /// <summary>Moves the directory comparison entry to the other side. <para>目录对比：把该行条目移动到另一边。</para></summary>
 
     private async void OnMoveToOtherSide(object? sender, RoutedEventArgs e)
 
@@ -390,11 +378,8 @@ public partial class MultiColumnBrowserView
 
 
     /// <summary>
-
     /// Browsing: copies or moves the row's entry into the neighbouring column's folder (the tag gives the direction).
-
     /// <para>浏览状态：把该行条目复制/移动到相邻列的目录（Tag 给出方向）。</para>
-
     /// </summary>
 
     private async void OnCopyToNeighbourColumn(object? sender, RoutedEventArgs e)
@@ -403,7 +388,7 @@ public partial class MultiColumnBrowserView
 
 
 
-    /// <summary>浏览状态：把该行条目移动到相邻列的目录。</summary>
+    /// <summary>Moves the entry into the adjacent browsing column’s directory. <para>浏览状态：把该行条目移动到相邻列的目录。</para></summary>
 
     private async void OnMoveToNeighbourColumn(object? sender, RoutedEventArgs e)
 
@@ -411,7 +396,7 @@ public partial class MultiColumnBrowserView
 
 
 
-    /// <summary>删除该行条目（目录递归删除），确认后执行并刷新视图。</summary>
+    /// <summary>Confirms deletion, removes the entry recursively and refreshes the view. <para>删除该行条目（目录递归删除），确认后执行并刷新视图。</para></summary>
 
     private async void OnDeleteEntry(object? sender, RoutedEventArgs e)
 
@@ -557,7 +542,7 @@ public partial class MultiColumnBrowserView
 
 
 
-    /// <summary>重命名该行条目（文件或目录），成功后刷新视图。</summary>
+    /// <summary>Renames the entry and refreshes the view on success. <para>重命名该行条目（文件或目录），成功后刷新视图。</para></summary>
 
     private async void OnRenameEntry(object? sender, RoutedEventArgs e)
 
@@ -703,7 +688,8 @@ public partial class MultiColumnBrowserView
 
 
 
-    /// <summary>在该行所在目录（目录行则为它本身）新建文件夹，成功后刷新视图。</summary>
+    /// <summary>Creates a folder in the selected directory or the file’s parent and refreshes the view on success.
+    /// <para>在该行所在目录（目录行则为它本身）新建文件夹，成功后刷新视图。</para></summary>
 
     private async void OnCreateFolder(object? sender, RoutedEventArgs e)
 
@@ -841,7 +827,7 @@ public partial class MultiColumnBrowserView
 
 
 
-    /// <summary>复制该行条目的完整路径到剪贴板。</summary>
+    /// <summary>Copies the full entry path to the clipboard. <para>复制该行条目的完整路径到剪贴板。</para></summary>
 
     private async void OnCopyEntryPath(object? sender, RoutedEventArgs e)
 
@@ -873,14 +859,10 @@ public partial class MultiColumnBrowserView
 
 
 
-    /// <summary>在系统文件资源管理器中定位该行条目。</summary>
-
+    /// <summary>Locates the entry in the system file manager. <para>在系统文件资源管理器中定位该行条目。</para></summary>
     /// <summary>
-
     /// "Enter this folder" while browsing: re-roots the column at the chosen directory (the path box follows).
-
     /// <para>浏览状态下「进入此文件夹」：把该列重新根到双击的目录（路径框同步为新路径）。</para>
-
     /// </summary>
 
     private async void OnEnterFolder(object? sender, RoutedEventArgs e)
@@ -969,7 +951,7 @@ public partial class MultiColumnBrowserView
 
 
 
-    /// <summary>目录对比中把某侧条目复制/移动到另一侧（同一相对路径）。</summary>
+    /// <summary>Copies or moves an entry to the same relative path on the other side. <para>目录对比中把某侧条目复制/移动到另一侧（同一相对路径）。</para></summary>
 
     private async Task TransferComparedEntryAsync(object? sender, bool move)
 
@@ -1015,7 +997,7 @@ public partial class MultiColumnBrowserView
 
 
 
-    /// <summary>浏览状态中把条目复制/移动到相邻列的目录。</summary>
+    /// <summary>Copies or moves an entry into the adjacent browsing column’s directory. <para>浏览状态中把条目复制/移动到相邻列的目录。</para></summary>
 
     private async Task TransferToNeighbourAsync(object? sender, bool move)
     {
@@ -1253,7 +1235,7 @@ public partial class MultiColumnBrowserView
 
 
 
-    /// <summary>把操作失败写入对比视图的错误区（并留下日志）。</summary>
+    /// <summary>Displays the operation error in the comparison view and logs it. <para>把操作失败写入对比视图的错误区（并留下日志）。</para></summary>
 
     private void ReportOperationFailure(Exception ex)
 
@@ -1274,17 +1256,11 @@ public partial class MultiColumnBrowserView
 
 
     /// <summary>
-
     /// Resolves the entry behind a menu click or drop: absolute path, whether it is a directory and the owning column.
-
     /// A browsing row's node carries the absolute path; a compared row rebuilds it from the clicked side's comparison
-
     /// root plus the relative path.
-
     /// <para>解析菜单/拖拽目标对应的条目：返回绝对路径、是否为目录与所在列。
-
     /// 浏览行的节点自带绝对路径；对比行用点击那一侧的对比根目录加相对路径还原。</para>
-
     /// </summary>
 
     private (string? Path, bool IsDirectory, CompareColumnViewModel? Column) ResolveEntry(object? sender)
@@ -1357,7 +1333,7 @@ public partial class MultiColumnBrowserView
 
 
 
-    /// <summary>读取菜单项的 Tag 判断它是否来自右侧模板。</summary>
+    /// <summary>Checks the menu item tag for the right-hand template. <para>读取菜单项的 Tag 判断它是否来自右侧模板。</para></summary>
 
     private static bool IsRightTagged(object? sender)
 
@@ -1365,7 +1341,7 @@ public partial class MultiColumnBrowserView
 
 
 
-    /// <summary>判断右键目标是否位于右侧栏：优先用右键时记录的列，回退到菜单项 Tag。</summary>
+    /// <summary>Identifies the right column from the context click or the menu item tag. <para>判断右键目标是否位于右侧栏：优先用右键时记录的列，回退到菜单项 Tag。</para></summary>
 
     private bool ContextIsRightSide(object? sender)
 
@@ -1374,15 +1350,10 @@ public partial class MultiColumnBrowserView
 
 
     /// <summary>
-
     /// Context request: when the row offers no menu (hex/metadata rows and text rows while browsing) the request is
-
     /// swallowed so no empty popup appears; otherwise the row's <c>ContextMenu</c> opens as usual.
-
     /// <para>右键请求：行没有提供菜单（十六进制/元数据行、浏览状态下的文本行）时吞掉请求，
-
     /// 避免弹出空菜单；其余情况交给行上挂的 <c>ContextMenu</c>。</para>
-
     /// </summary>
 
     private void OnRowContextRequested(object? sender, ContextRequestedEventArgs e)
@@ -1416,27 +1387,16 @@ public partial class MultiColumnBrowserView
 
 
     /// <summary>
-
     /// Drag-over event: accepts copy drops of file/folder paths only (the current UI framework's
-
     /// <c>DataTransfer</c> payload with the <c>DataFormat.File</c> format).
-
     /// OS-originated drags (e.g. from Windows Explorer) may expose the file format as a
-
     /// platform instance that <c>Contains(DataFormat.File)</c> misses, so the handler also
-
     /// probes <c>TryGetFiles</c> directly, keeping the cursor in sync with what Drop consumes.
-
     /// <para>拖拽悬停事件：仅接受文件/文件夹路径的复制拖放（当前 UI 框架的
-
     /// <c>DataTransfer</c> 数据载体与 <c>DataFormat.File</c> 格式）。
-
     /// OS 拖拽（如 Windows 资源管理器）的文件格式可能以平台实例暴露，
-
     /// <c>Contains(DataFormat.File)</c> 不命中，故再以 <c>TryGetFiles</c> 直接探测，
-
     /// 保证光标与 Drop 的实际消费结果一致。</para>
-
     /// </summary>
 
     private void OnDragOver(object? sender, DragEventArgs e)
@@ -1452,17 +1412,11 @@ public partial class MultiColumnBrowserView
 
 
     /// <summary>
-
     /// Determines whether the drag payload carries file/folder paths: checks the universal file format
-
     /// first (in-process drags), then probes <c>TryGetFiles</c> directly (matching what Drop consumes),
-
     /// and finally scans the format list for the OS file-format name.
-
     /// <para>判定拖放数据是否携带文件/文件夹路径：先检查通用文件格式（应用内/进程内拖拽），
-
     /// 再以 <c>TryGetFiles</c> 直接探测（与 Drop 消费一致），最后扫描格式列表中的系统文件格式名。</para>
-
     /// </summary>
 
     private bool HasFilePayload(IDataTransfer transfer)
@@ -1476,21 +1430,13 @@ public partial class MultiColumnBrowserView
 
 
     /// <summary>
-
     /// Drop event: hands the dropped file/folder paths to the view model, where each path takes one file
-
     /// column (including platform-format extraction for OS drags). Marks <c>Handled</c> and consumes the
-
     /// payload immediately, then loads asynchronously — so an async failure cannot leave the drop
-
     /// unhandled.
-
     /// <para>拖放事件：把拖入的文件/文件夹路径交给视图模型，每个路径占用一个文件列
-
     /// （含 OS 拖拽的平台格式提取）。立即标记 <c>Handled</c> 并消费数据，再异步加载——避免异步
-
     /// 异常导致拖放状态丢失。</para>
-
     /// </summary>
 
     private async void OnDrop(object? sender, DragEventArgs e)
@@ -1894,7 +1840,8 @@ public partial class MultiColumnBrowserView
         return null;
     }
 
-    /// <summary>取指针所在（或最接近）的列（坐标相对于 ColumnGrid）。 Returns the column under the pointer in ColumnGrid coordinates, or the closest one.</summary>
+    /// <summary>Returns the column under the pointer in ColumnGrid coordinates, or the closest one.
+    /// <para>取指针所在（或最接近）的列（坐标相对于 ColumnGrid）。</para></summary>
     private CompareColumnViewModel? ResolveColumnAt(Point positionInColumnGrid)
     {
         CompareColumnViewModel? nearest = null;
@@ -1954,17 +1901,11 @@ public partial class MultiColumnBrowserView
 
 
     /// <summary>
-
     /// Extracts file/folder paths from the drag payload: first via the universal file format, then
-
     /// via the platform file format (<c>FileDrop</c>) reading the item data as an enumerable of
-
     /// <see cref="IStorageItem"/>.
-
     /// <para>从拖放数据提取文件/文件夹路径：先按通用文件格式取条目，失败时再按平台文件
-
     /// 格式（<c>FileDrop</c>）取条目数据（宽容枚举 <see cref="IStorageItem"/>）。</para>
-
     /// </summary>
 
     private static IReadOnlyList<string> TryExtractPaths(IDataTransfer transfer)
@@ -1974,15 +1915,10 @@ public partial class MultiColumnBrowserView
 
 
     /// <summary>
-
     /// Extracts paths from a drag payload: the platform file formats first (external drags such as Explorer), then the
-
     /// text format (an in-view row drag, which must name an existing path).
-
     /// <para>从拖放数据取路径：优先平台文件格式（资源管理器等外部拖拽），其次文本格式
-
     /// （视图内从行拖出的负载，必须是真实存在的路径）。</para>
-
     /// </summary>
 
     private IReadOnlyList<string> ExtractDropPaths(IDataTransfer transfer)
@@ -2027,7 +1963,7 @@ public partial class MultiColumnBrowserView
 
 
 
-    /// <summary>判断拖放数据是否是「视图内拖出的行路径」（用于拖拽光标反馈）。</summary>
+    /// <summary>Checks for an internal row path to provide drag cursor feedback. <para>判断拖放数据是否是「视图内拖出的行路径」（用于拖拽光标反馈）。</para></summary>
 
     private static bool LooksLikeExistingPath(IDataTransfer transfer)
 
@@ -2035,7 +1971,8 @@ public partial class MultiColumnBrowserView
 
 
 
-    /// <summary>读取拖放数据中的文本负载（内建拖拽用文本格式携带路径）；异常与空文本返回 <c>null</c>。</summary>
+    /// <summary>Reads the dragged text path, returning <c>null</c> on failure or empty input.
+    /// <para>读取拖放数据中的文本负载（内建拖拽用文本格式携带路径）；异常与空文本返回 <c>null</c>。</para></summary>
 
     private static string? TryGetDragText(IDataTransfer transfer)
 

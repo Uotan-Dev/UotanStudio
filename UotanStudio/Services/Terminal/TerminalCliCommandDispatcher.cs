@@ -8,12 +8,6 @@ using UotanStudio.Services.Devices;
 
 namespace UotanStudio.Services.Terminal;
 
-/// <summary>
-/// Device execution seam consumed by <see cref="TerminalCliCommandDispatcher"/> so command parsing
-/// and routing can be unit-tested without real USB or debug-bridge hardware.
-/// <para><see cref="TerminalCliCommandDispatcher"/> 消费的设备执行接缝，使命令解析与路由可在无真实
-/// USB 或调试桥硬件的情况下进行单元测试。</para>
-/// </summary>
 internal interface ITerminalDeviceGateway
 {
     IReadOnlyList<DetectedDevice> ScanDevices();
@@ -78,12 +72,6 @@ internal interface ITerminalDeviceGateway
     Task StopHdcServerAsync(CancellationToken cancellationToken);
 }
 
-/// <summary>
-/// Production gateway forwarding intercepted terminal commands to <see cref="DeviceMonitorService"/>
-/// and the native <c>UotanStudio.Comm</c> stack.
-/// <para>生产环境网关：把拦截到的终端命令转发至 <see cref="DeviceMonitorService"/> 与原生
-/// <c>UotanStudio.Comm</c> 通信栈。</para>
-/// </summary>
 internal sealed class HostTerminalDeviceGateway(DeviceMonitorService monitor) : ITerminalDeviceGateway
 {
     private const int AdbShellTimeoutMilliseconds = 120_000;
@@ -198,12 +186,6 @@ internal sealed class HostTerminalDeviceGateway(DeviceMonitorService monitor) : 
         => monitor.StopHdcServerAsync(cancellationToken);
 }
 
-/// <summary>
-/// Parses intercepted <c>adb</c>, <c>fastboot</c>, and <c>hdc</c> command lines and dispatches them
-/// to <see cref="ITerminalDeviceGateway"/>.
-/// <para>解析被拦截的 <c>adb</c>、<c>fastboot</c> 与 <c>hdc</c> 命令行并分发至
-/// <see cref="ITerminalDeviceGateway"/>。</para>
-/// </summary>
 internal static class TerminalCliCommandDispatcher
 {
     internal static Task<int> ExecuteAsync(

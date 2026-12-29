@@ -44,15 +44,10 @@ public partial class SettingsViewModel
     /// </summary>
     public ObservableCollection<ToolboxContentItem> DownloadedToolboxItems { get; } = [];
 
-    /// <summary>The selectable dispatch targets in dropdown order.<para>下拉框顺序中的可选派发目标。</para></summary>
     private HardwareAccelerationTarget[] _hardwareAccelerationTargets = [];
 
-    /// <summary>The index of the persisted choice inside <see cref="_hardwareAccelerationTargets"/>.
-    /// <para>持久化选择在 <see cref="_hardwareAccelerationTargets"/> 中的索引。</para></summary>
     private int _hardwareAccelerationIndex;
 
-    /// <summary>The dropdown entries; rebuilt whenever the target list changes.
-    /// <para>下拉条目；目标列表变化时重建。</para></summary>
     private LocalizedOptionSet _hardwareAccelerationOptions = LocalizedOptionSet.FromOptions([]);
 
 

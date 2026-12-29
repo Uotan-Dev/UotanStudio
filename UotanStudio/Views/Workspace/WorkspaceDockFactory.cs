@@ -1197,10 +1197,9 @@ public class WorkspaceDockFactory : Factory, IWorkspaceDockFactory, IDockSplitPo
     /// <inheritdoc/>
     /// <remarks>
     /// In the single-root mode the floating request is downgraded to a dock-into-main-container move: teardown of a
-    /// floating window and re-docking happen through the model, so no native window is ever shown. The desktop mode
-    /// keeps the original <c>base.SplitToWindow</c> path unchanged.
+    /// floating window and re-docking happen through the model, so no native window is ever shown. Desktop mode calls <c>base.SplitToWindow</c>.
     /// <para>单根模式下，浮动请求降级为停靠回主容器的移动：浮动窗口的拆解与重新停靠完全经模型完成，绝不显示原生窗口。
-    /// 桌面模式保持原有 <c>base.SplitToWindow</c> 路径不变。</para>
+    /// 桌面模式调用 <c>base.SplitToWindow</c>。</para>
     /// </remarks>
     public override void SplitToWindow(IDock dock, IDockable dockable, double x, double y, double width, double height, DockWindowOptions? options)
     {

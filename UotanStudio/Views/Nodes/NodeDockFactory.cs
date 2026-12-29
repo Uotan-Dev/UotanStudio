@@ -21,7 +21,7 @@ public class NodeDockFactory : Factory, IDockReturnFactory
     /// Creates the dock layout for the node editor.
     /// <para>创建节点编辑器的 Dock 布局。</para>
     /// </summary>
-    /// <returns>根 Dock 布局。</returns>
+    /// <returns>Root docking layout. <para>根 Dock 布局。</para></returns>
     public override IRootDock CreateLayout()
     {
         var nodeToolbox = new Tool
@@ -231,10 +231,9 @@ public class NodeDockFactory : Factory, IDockReturnFactory
     /// <inheritdoc/>
     /// <remarks>
     /// In the single-root mode the floating request is downgraded to a dock-into-main-container move, so no native
-    /// window is created; the pane returns to the node layout and becomes the active one. The desktop mode keeps the
-    /// original <c>base.SplitToWindow</c> path unchanged.
+    /// window is created; the pane returns to the node layout and becomes the active one. Desktop mode calls <c>base.SplitToWindow</c>.
     /// <para>单根模式下，浮动请求降级为停靠回主容器的移动，因此不创建原生窗口；面板回到节点布局并成为活动项。
-    /// 桌面模式保持原有 <c>base.SplitToWindow</c> 路径不变。</para>
+    /// 桌面模式调用 <c>base.SplitToWindow</c>。</para>
     /// </remarks>
     public override void SplitToWindow(IDock dock, IDockable dockable, double x, double y, double width, double height, DockWindowOptions? options)
     {

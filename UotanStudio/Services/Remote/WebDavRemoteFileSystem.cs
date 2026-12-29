@@ -7,19 +7,10 @@ using UotanStudio.Paths;
 
 namespace UotanStudio.Services.Remote;
 
-/// <summary>
-/// WebDAV remote file system implemented directly on <see cref="HttpClient"/>: PROPFIND lists a collection,
-/// GET streams a file down, PUT uploads one, DELETE/MOVE/MKCOL cover the file-management primitives. No
-/// third-party WebDAV package is used so the NativeAOT gate stays free of new trim or AOT warnings.
-/// <para>直接基于 <see cref="HttpClient"/> 实现的 WebDAV 远程文件系统：PROPFIND 列举集合、GET 流式下载、PUT 上传，"
-/// "DELETE/MOVE/MKCOL 覆盖文件管理原语。不引入第三方 WebDAV 包，使 NativeAOT 门禁不出现新的裁剪/AOT 警告。</para>
-/// </summary>
 internal sealed class WebDavRemoteFileSystem : IRemoteFileSystem
 {
-    /// <summary>The WebDAV namespace used by the well-known properties.<para>标准属性使用的 WebDAV 命名空间。</para></summary>
     private static readonly XNamespace Dav = "DAV:";
 
-    /// <summary>The PROPFIND request body returning names, sizes, timestamps and resource types.<para>PROPFIND 请求体：返回名称、大小、时间与资源类型。</para></summary>
     private static readonly string PropFindBody =
         "<?xml version=\"1.0\" encoding=\"utf-8\"?><d:propfind xmlns:d=\"DAV:\"><d:prop>"
         + "<d:displayname/><d:getcontentlength/><d:getlastmodified/><d:resourcetype/>"

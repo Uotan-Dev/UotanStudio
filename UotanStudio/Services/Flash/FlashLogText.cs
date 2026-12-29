@@ -2,15 +2,6 @@ using System.Globalization;
 
 namespace UotanStudio.Services.Flash;
 
-/// <summary>
-/// Renders the user-facing text the flash services report through <see cref="FlashResult.Summary"/>,
-/// <see cref="FlashProgress.Status"/> and <c>BackupProgress.Status</c>: every line goes through the
-/// bundled locale dictionaries, so a protocol-level result follows the interface language instead of
-/// carrying one fixed language for its whole lifetime.
-/// <para>渲染烧录服务经 <see cref="FlashResult.Summary"/>、<see cref="FlashProgress.Status"/> 与
-/// <c>BackupProgress.Status</c> 上报的面向用户文本：每一行都经过内置语言字典，使协议层结果跟随界面语言，
-/// 而不是在其整个生命周期里固定一种语言。</para>
-/// </summary>
 internal static class FlashLogText
 {
     /// <summary>

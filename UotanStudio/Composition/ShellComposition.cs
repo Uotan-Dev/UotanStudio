@@ -15,16 +15,11 @@ using UotanStudio.Views.Workspace;
 
 namespace UotanStudio.Composition;
 
-/// <summary>
-/// Assembles one shell explicitly around a supplied project operations service, preferring the
-/// composition-root singletons when the container is initialized.
-/// <para>围绕给定的工程操作服务显式装配一个 Shell；容器已初始化时优先使用组合根单例。</para>
-/// </summary>
 internal static class ShellComposition
 {
     /// <summary>
-    /// Compatibility entry: assembles the default shell around the shared project operations service.
-    /// <para>兼容入口：围绕共享的工程操作服务组装默认 Shell。</para>
+    /// Assembles the default shell around the shared project operations service.
+    /// <para>围绕共享的工程操作服务组装默认 Shell。</para>
     /// </summary>
     /// <returns>The assembled shell components. <para>装配得到的 Shell 组件。</para></returns>
     internal static ShellComponents Create() => Create(ProjectOperationsService.Instance);
@@ -157,11 +152,6 @@ internal static class ShellComposition
     }
 }
 
-/// <summary>
-/// Owns the shell-scoped objects; the project operations service and the application-scoped
-/// services outlive the shell and are not released here.
-/// <para>持有 Shell 作用域对象；工程操作服务与应用级服务的生命周期长于 Shell，不在此释放。</para>
-/// </summary>
 internal sealed class ShellComponents : IDisposable
 {
     private bool _disposed;

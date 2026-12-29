@@ -7,19 +7,8 @@ using UotanStudio.Services.Workspace.Documents;
 
 namespace UotanStudio.Services.Workspace;
 
-/// <summary>
-/// Text-ification of unopened project binary formats (DTB, ARSC, AXML, DEX/JAR) for project-scope
-/// text search; unrecognized files are skipped.
-/// <para>把项目内未打开的二进制格式（DTB、ARSC、AXML、DEX/JAR）文本化，用于项目范围的文本搜索；无法识别的文件按跳过处理。</para>
-/// </summary>
 internal static class FormatSearchText
 {
-    /// <summary>
-    /// Length of the single header read: the longest magic-check length (ARSC table type + header
-    /// size + file size); AXML (8) and DEX (8) checks reuse the same header.
-    /// <para>一次读取的文件头长度：取最长魔数判定的长度（ARSC 表头类型 + 头部大小 + 文件大小），
-    /// AXML（8）与 DEX（8）判定复用同一头部。</para>
-    /// </summary>
     private const int ArscHeaderLength = 12;
 
     /// <summary>

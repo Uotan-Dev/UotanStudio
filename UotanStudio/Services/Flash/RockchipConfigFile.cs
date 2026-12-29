@@ -306,11 +306,11 @@ public static class RockchipConfigFile
     /// <para>头部字节，通常来自 <see cref="Parse"/> 或 <see cref="CreateHeader"/>。</para></param>
     /// <param name="entries">Rows to store in the given order.<para>按给定顺序写入的行。</para></param>
     /// <returns>The complete file image.<para>完整的文件镜像。</para></returns>
-    /// <exception cref="ArgumentException">The header is not <see cref="HeaderLength"/> bytes long, a row holds
+    /// <exception cref="ArgumentException">The header is not <see cref="HeaderLength"/> bytes long, there are
     /// more than <c>255</c> rows, or a name or path does not fit its field.
     /// <para>头部长度不是 <see cref="HeaderLength"/> 字节、行数超过 <c>255</c>，或名称/路径放不进对应字段。</para></exception>
     /// <remarks>
-    /// <para>The row count, the repeated length and the header marker are rewritten from the arguments, because
+    /// The row count, the repeated length and the header marker are rewritten from the arguments, because
     /// they describe the file being produced; the date/time fields are kept verbatim from
     /// <paramref name="header"/>. A row's storage word is written from
     /// <see cref="RockchipConfigEntry.StorageWord"/> while that word still agrees with

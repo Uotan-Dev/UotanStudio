@@ -8,16 +8,11 @@ namespace UotanStudio.Themes;
 /// <summary>
 /// Mirrors accent keys into the current theme's own resource scope so its control themes resolve
 /// them, keeping one source for re-skinning. Values are written per theme variant.
-/// <para>把主题色键补进当前主题主题自身的作用域，使其控件主题解析这些键，保持单一换色来源。
+/// <para>把主题色键补进当前主题自身的作用域，使其控件主题解析这些键，保持单一换色来源。
 /// 写入按主题变体分别进行。</para>
 /// </summary>
 public static class AccentPalette
 {
-    /// <summary>
-    /// Keys copied into the current theme scope: palette keys plus the hover and selection keys
-    /// the current theme aliases separately. Values come from the accent dictionary.
-    /// <para>补进当前主题主题作用域的键：调色板键，以及当前主题另行引用的悬浮与选中状态键。取值来自主题色字典。</para>
-    /// </summary>
     private static readonly string[] SemiAccentKeys =
     [
         "SemiColorPrimary",

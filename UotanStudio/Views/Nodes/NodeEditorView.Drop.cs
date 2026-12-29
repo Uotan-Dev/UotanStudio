@@ -16,10 +16,8 @@ public partial class NodeEditorView
 {
     private const string DropLogSource = "NodeEditorView";
 
-    /// <summary>Upper bound of nodes one drop may create, so an accidental large folder cannot freeze the canvas.<para>单次拖放最多创建的节点数，避免误拖大目录卡住画布。</para></summary>
     private const int MaximumDropNodes = 256;
 
-    /// <summary>Columns of the drop grid when several files arrive at once.<para>一次拖入多个文件时的网格列数上限。</para></summary>
     private const int DropGridColumns = 4;
 
     private const double DropGridSpacingX = 260;

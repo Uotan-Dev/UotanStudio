@@ -4,10 +4,6 @@ using UotanStudio.Diagnostics;
 
 namespace UotanStudio.Services;
 
-/// <summary>
-/// Formats user-facing failures without changing exceptions or diagnostic log messages.
-/// <para>格式化面向用户的失败信息，不改动异常内容与诊断日志文本。</para>
-/// </summary>
 internal static class UserError
 {
     /// <summary>

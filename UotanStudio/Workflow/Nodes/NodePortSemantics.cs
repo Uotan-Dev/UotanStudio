@@ -1,7 +1,5 @@
 namespace UotanStudio.Workflow.Nodes;
 
-/// <summary>Resolves the wire contract independently of the editor used to display the value.
-/// <para>独立于编辑控件解析端口的连线契约。</para></summary>
 internal static class NodePortSemantics
 {
     internal static NodePortType Resolve(NodeConnectorViewModel port)

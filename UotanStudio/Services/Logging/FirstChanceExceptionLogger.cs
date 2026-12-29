@@ -23,7 +23,6 @@ public static class FirstChanceExceptionLogger
     private const int MaxStackFrames = ExceptionLogText.FirstChanceStackFrames;
     private const int MaxThrottledKeys = 256;
 
-    /// <summary>Capture coverage read once at install. <para>安装时读取一次的捕获范围。</para></summary>
     private enum CaptureMode
     {
         /// <summary>No entries are written. <para>不写出任何条目。</para></summary>

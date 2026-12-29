@@ -19,12 +19,6 @@ namespace UotanStudio.Services.Flash;
 public sealed record EdlPartitionDigest(string Partition, long StartSector, long SectorCount, int Lun,
     string? Sha256Hex);
 
-/// <summary>
-/// Runs the Firehose setbootablestoragedrive and getsha256digest verbs through Comm, which owns the programmer
-/// upload, the device-GPT resolution and the verbs themselves.
-/// <para>经 Comm 执行 Firehose 的 setbootablestoragedrive 与 getsha256digest 动词；programmer 上传、设备 GPT 解析
-/// 与动词本身都由 Comm 持有。</para>
-/// </summary>
 internal static class EdlStorageControlService
 {
     /// <summary>

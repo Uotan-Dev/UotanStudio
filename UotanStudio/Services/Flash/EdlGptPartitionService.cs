@@ -5,45 +5,19 @@ using UotanStudio.Services.Devices;
 
 namespace UotanStudio.Services.Flash;
 
-/// <summary>
-/// One LUN number the enumeration could not read, together with the failure that skipped it.
-/// <para>枚举读不出的一个 LUN 编号，以及跳过它的失败。</para>
-/// </summary>
-/// <param name="Lun">The skipped physical partition number. <para>被跳过的物理分区号。</para></param>
-/// <param name="Failure">The failure the single LUN read raised. <para>该 LUN 读取抛出的失败。</para></param>
 internal sealed record EdlSkippedLun(int Lun, Exception Failure);
 
-/// <summary>
-/// The result of one LUN enumeration: the readable regions and the ones the target would not report.
-/// <para>一次 LUN 枚举的结果：可读区域与目标拒绝上报的区域。</para>
-/// </summary>
-/// <param name="Snapshots">One validated table per readable LUN, ordered by LUN.
-/// <para>每个可读 LUN 一份已校验表，按 LUN 排序。</para></param>
-/// <param name="Skipped">The LUN numbers that failed, in scan order. <para>读取失败的 LUN 编号，按扫描顺序。</para></param>
 internal sealed record EdlLunScan(IReadOnlyList<FirehoseGptSnapshot> Snapshots, IReadOnlyList<EdlSkippedLun> Skipped)
 {
-    /// <summary>Gets whether not one LUN reported a table. <para>获取是否没有任何 LUN 上报分区表。</para></summary>
-    /// <value><see langword="true"/> when <see cref="Snapshots"/> is empty. <para><see cref="Snapshots"/> 为空时为 <see langword="true"/>。</para></value>
     internal bool IsEmpty => Snapshots.Count == 0;
 }
 
-/// <summary>
-/// Runs named-partition EDL program, erase and backup against the device's own GPT without any
-/// rawprogram manifest.
-/// <para>按分区名直接对设备自身的 GPT 执行 EDL 刷写、擦除与备份；不依赖 rawprogram 清单。</para>
-/// </summary>
 internal static class EdlGptPartitionService
 {
-    /// <summary>The DIAG read address of the streaming backend's on-device partition table, read from offset 0.
-    /// <para>流式后端设备分区表的 DIAG 读取地址，从偏移 0 起读取。</para></summary>
     private const uint StreamingPartitionTableAddress = 0u;
 
-    /// <summary>The amount of LUN numbers one enumeration probes, covering LUNs zero through seven.
-    /// <para>一次枚举探测的 LUN 编号数量，覆盖 0 至 7 号 LUN。</para></summary>
     internal const int ScannedLunCount = 8;
 
-    /// <summary>The highest LUN number one enumeration probes; LUNs above it are never addressed.
-    /// <para>一次枚举探测的最高 LUN 编号；高于它的 LUN 绝不会被寻址。</para></summary>
     internal const int MaxScannedLun = ScannedLunCount - 1;
 
     /// <summary>
@@ -324,10 +298,6 @@ internal static class EdlGptPartitionService
     }
 }
 
-/// <summary>
-/// Bridges the host's flash progress reporter onto the Comm maintenance progress type on the reporting thread.
-/// <para>在触发上报的线程上把宿主的刷写进度报告器桥接到 Comm 的维护进度类型。</para>
-/// </summary>
 internal static class EdlMaintenanceProgressBridge
 {
     /// <summary>

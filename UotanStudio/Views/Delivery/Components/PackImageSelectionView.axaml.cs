@@ -402,8 +402,8 @@ public partial class PackImageSelectionView : UserControl
         SetAssignedPaths(paths, readOnlyPaths);
     }
 
-    /// <summary><para>移除上一次交付生成镜像分组，随后把本次导出的镜像作为独立分组加入。</para>
-    /// Removes the previous delivery-outputs group, then adds this export's images as its own group.</summary>
+    /// <summary>Removes the previous delivery-outputs group, then adds this export's images as its own group.
+    /// <para>移除上一次交付生成镜像分组，随后把本次导出的镜像作为独立分组加入。</para></summary>
     internal void AddDeliveryOutputs(IEnumerable<string> filePaths)
     {
         var outputImages = filePaths.Where(IsSupportedImagePath).Distinct(PathComparer).ToArray();
@@ -442,8 +442,8 @@ public partial class PackImageSelectionView : UserControl
         RenderGroups();
     }
 
-    /// <summary><para>按登记路径整体重建节点工作流产物分组；路径为空时移除该分组。</para>
-    /// Rebuilds the node-outputs group from the recorded paths; removes the group when the list is empty.</summary>
+    /// <summary>Rebuilds the node-outputs group from the recorded paths; removes the group when the list is empty.
+    /// <para>按登记路径整体重建节点工作流产物分组；路径为空时移除该分组。</para></summary>
     internal void AddNodeArtifacts(IEnumerable<string> filePaths)
     {
         var previous = _groups.FirstOrDefault(group => group.IsNodeOutputs);

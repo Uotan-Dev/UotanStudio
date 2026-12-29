@@ -29,13 +29,6 @@ public sealed class InteractionElementDescriptor
     public required Func<InteractionNodeViewModel, INodeExecutionContext, Task> Execute { get; init; }
 }
 
-/// <summary>
-/// Registry of all <c>UI.*</c> element descriptors. Element families that differ only in one discriminator value
-/// are served by a single node carrying that value on a <c>Kind</c> or <c>Mode</c> input port, so the toolbox exposes
-/// one builder per element family rather than one per variant.
-/// <para>全部 <c>UI.*</c> 元素描述符的注册表。仅靠单一判别取值区分的元素家族由一个节点承载，判别值写在 <c>Kind</c> 或 <c>Mode</c>
-/// 输入端口上，因此工具箱按元素家族给出一个构造器，而不是按变体各给一个。</para>
-/// </summary>
 internal static class InteractionElements
 {
     private static readonly InteractionElementDescriptor[] Ordered =

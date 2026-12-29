@@ -1,15 +1,5 @@
 namespace UotanStudio.Services.Flash;
 
-/// <summary>
-/// Decides which progress status texts a page log emits: the first report of every distinct text per partition is
-/// logged and later repeats of that same text are dropped.
-/// <para>决定页面日志输出哪些进度状态文本：每个分区每种不同文本的首次上报会写入日志，之后同一文本的重复上报被丢弃。</para>
-/// </summary>
-/// A flash reports one status per phase (session opened, sparse conversion, chunk re-cut) and the same status again
-/// for every wire chunk of the transfer, so gating on percentages alone hides whole phases and repeats the chunk it
-/// does show. Keying on the text keeps one line per phase in the order the phases run.
-/// <para>一次刷写按阶段上报状态（打开会话、转换为稀疏、重新切割），同一次传输的每个线上分块还会重复同一状态；
-/// 只按百分比门控会隐藏整个阶段并重复它显示出的那个分块。按文本去重使每个阶段恰好一行，并保持阶段顺序。</para>
 internal sealed class PartitionStatusLog
 {
     private readonly Dictionary<string, string> _lastStatusByKey = new(StringComparer.OrdinalIgnoreCase);

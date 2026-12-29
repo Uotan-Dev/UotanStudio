@@ -15,11 +15,6 @@ using UotanStudio.Media.Decoding.VideoToolbox;
 
 namespace UotanStudio.Views.Shell.ScreenMirror;
 
-/// <summary>
-/// Uploads compact video planes to the existing Skia GPU context and imports shared surfaces
-/// through a composition drawing surface.
-/// <para>把紧凑视频平面上传到既有 Skia GPU 上下文，并经合成绘图表面导入共享表面。</para>
-/// </summary>
 internal sealed class ScreenMirrorGpuPresenter : IDisposable
 {
     private readonly Lock _gate = new();
@@ -49,16 +44,6 @@ internal sealed class ScreenMirrorGpuPresenter : IDisposable
     private readonly Dictionary<nint, CompositionImport> _imports = new();
     internal bool IsAvailable => _available;
 
-    /// <summary>
-    /// Whether the Skia GPU fallback can still draw published frames; false once the presenter is closed or a
-    /// frame upload failed, so the caller must keep the bitmap fallback.
-    /// <para>Skia GPU 回退是否仍能绘制已发布的帧；呈现器关闭或帧上传失败后为 false，此时调用方必须保留
-    /// 位图回退。</para>
-    /// </summary>
-    /// <value>
-    /// True while the GPU fallback path is healthy.
-    /// <para>GPU 回退路径健康时为真。</para>
-    /// </value>
     internal bool CanPresentFallback => _available && !_failed && !_closed;
     internal long Draws => Interlocked.Read(ref _draws);
     internal long Skipped => Interlocked.Read(ref _skipped);
@@ -78,46 +63,14 @@ internal sealed class ScreenMirrorGpuPresenter : IDisposable
     internal string? Failure { get; private set; }
     internal string Backend { get; private set; } = "Uninitialized";
 
-    /// <summary>
-    /// Snapshot of the compositor's external-image import capability taken when the video control attached;
-    /// <see langword="null"/> before the first attach or when the compositor exposes no interop.
-    /// <para>视频控件挂载时采样的合成器外部图像导入能力快照；首次挂载前或合成器无互操作时为
-    /// <see langword="null"/>。</para>
-    /// </summary>
-    /// <value>
-    /// The captured capability snapshot or <see langword="null"/>.
-    /// <para>已采集的能力快照或 <see langword="null"/>。</para>
-    /// </value>
     internal CompositionInterop? Composition { get; private set; }
 
-    /// <summary>Raised after the composition presentation path failed; the session should disable GPU export.<para>合成呈现路径失败后触发；会话应禁用 GPU 导出。</para></summary>
     internal event EventHandler? CompositionFailed;
 
-    /// <summary>
-    /// Raised after a composition surface is installed again on a visual whose earlier surface was
-    /// detached by a dock float or drag; the session requests a fresh key frame from the device.
-    /// <para>在曾因停靠浮动或拖拽分离过表面的可视对象上重新安装合成表面后触发；会话据此向设备请求
-    /// 新的关键帧。</para>
-    /// </summary>
     internal event EventHandler? CompositionRestored;
 
-    /// <summary>
-    /// Whether the composition interop probe has completed at least once (with or without capability);
-    /// decode loops wait for it before choosing export options.
-    /// <para>合成互操作探测是否已完成过一次（无论有无能力）；解码循环在选择导出选项前等待它。</para>
-    /// </summary>
-    /// <value>
-    /// True once at least one probe has finished.
-    /// <para>至少一次探测完成后的取值。</para>
-    /// </value>
     internal bool CompositionProbeCompleted => Volatile.Read(ref _compositionProbeCompleted) != 0;
 
-    /// <summary>
-    /// Completes once the composition interop probe has finished at least once; waiters block on this task
-    /// instead of polling <see cref="CompositionProbeCompleted"/>.
-    /// <para>合成互操作探测至少完成一次后完成的任务；等待方阻塞在该任务上，而不是轮询
-    /// <see cref="CompositionProbeCompleted"/>。</para>
-    /// </summary>
     internal Task CompositionProbeCompletion => _compositionProbeSignal.Task;
 
     /// <summary>Marks the composition probe as completed and releases waiters blocked on
@@ -129,25 +82,9 @@ internal sealed class ScreenMirrorGpuPresenter : IDisposable
         _compositionProbeSignal.TrySetResult();
     }
 
-    /// <summary>
-    /// Human-readable presentation path for diagnostics: composition, Skia GPU or bitmap.
-    /// <para>用于诊断的呈现路径可读名称：合成、Skia GPU 或位图。</para>
-    /// </summary>
-    /// <value>
-    /// The name of the active presentation path.
-    /// <para>当前呈现路径的名称。</para>
-    /// </value>
     internal string PresentationPath => CompositionCoversVideo ? "Composition (GPU zero-copy)"
         : _available ? Backend : "Bitmap";
 
-    /// <summary>
-    /// Whether composition-owned frames currently cover the video area.
-    /// <para>当前是否由合成器持有的帧覆盖视频区域。</para>
-    /// </summary>
-    /// <value>
-    /// True while a healthy composition surface is held.
-    /// <para>持有健康的合成表面时为真。</para>
-    /// </value>
     internal bool UsesCompositionSurface
     {
         get { lock (_gate) return _surface is not null && !_closed && !_recovery.Failed; }
@@ -840,22 +777,6 @@ internal sealed class ScreenMirrorGpuPresenter : IDisposable
         public Task Update { get; set; } = Task.CompletedTask;
     }
 
-    /// <summary>
-    /// Snapshot of the compositor's external-image import capability.
-    /// <para>合成器外部图像导入能力的快照。</para>
-    /// </summary>
-    /// <param name="WindowsKeyedMutex">
-    /// The compositor imports global D3D11 shared textures synchronized by keyed mutex.
-    /// <para>合成器可导入以键互锁同步的全局 D3D11 共享纹理。</para>
-    /// </param>
-    /// <param name="MacIosurface">
-    /// The compositor imports IOSurfaces with automatic synchronization.
-    /// <para>合成器可导入自动同步的 IOSurface。</para>
-    /// </param>
-    /// <param name="AdapterLuid">
-    /// The compositor's 8-byte DXGI adapter LUID, when exposed.
-    /// <para>合成器的 8 字节 DXGI 适配器 LUID（如暴露）。</para>
-    /// </param>
     internal sealed record CompositionInterop(bool WindowsKeyedMutex, bool MacIosurface, byte[]? AdapterLuid);
 
     private sealed class DrawOperation(ScreenMirrorGpuPresenter owner, PresentedImage? frame, Rect bounds) : ICustomDrawOperation
@@ -905,22 +826,6 @@ internal sealed class ScreenMirrorGpuPresenter : IDisposable
         }
     }
 
-    /// <summary>
-    /// One ref-counted presentable frame; Release hands native resources back on the render thread.
-    /// <para>一个引用计数的可呈现帧；Release 在渲染线程归还原生资源。</para>
-    /// </summary>
-    /// <param name="width">
-    /// Frame width in pixels.
-    /// <para>以像素计的帧宽。</para>
-    /// </param>
-    /// <param name="height">
-    /// Frame height in pixels.
-    /// <para>以像素计的帧高。</para>
-    /// </param>
-    /// <param name="sequence">
-    /// Monotonic sequence number identifying the frame.
-    /// <para>标识该帧的单调序列号。</para>
-    /// </param>
     internal abstract class PresentedImage(int width, int height, long sequence)
     {
         private int _references = 1;
@@ -937,10 +842,6 @@ internal sealed class ScreenMirrorGpuPresenter : IDisposable
         public abstract void Draw(SKCanvas canvas, Rect bounds, double opacity, GRContext? gpu);
     }
 
-    /// <summary>
-    /// One ref-counted immutable copy of BGRA or NV12 planes. No full-size BGRA conversion for NV12.
-    /// <para>BGRA 或 NV12 平面的一个引用计数不可变副本；NV12 不做全尺寸 BGRA 转换。</para>
-    /// </summary>
     internal sealed class VideoImage : PresentedImage
     {
         internal static readonly Lazy<SKRuntimeEffect> Effect = new(() =>
@@ -1105,10 +1006,6 @@ internal sealed class ScreenMirrorGpuPresenter : IDisposable
         canvas.DrawRect(0, 0, width, height, paint);
     }
 
-    /// <summary>
-    /// Presents an exported VA surface without downloading it: layers are imported lazily on the render thread.
-    /// <para>呈现导出的 VA 表面而不下载它：各图层在渲染线程上惰性导入。</para>
-    /// </summary>
     [SupportedOSPlatform("linux")]
     private sealed class DmaBufVideoImage : PresentedImage
     {

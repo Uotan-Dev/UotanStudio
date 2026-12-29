@@ -84,11 +84,6 @@ public sealed class LogService : IUnifiedLog
     private static int _containerLookup;
     private static readonly ConcurrentDictionary<string, LogChannel> ChannelCache = new();
 
-    /// <summary>
-    /// Retained entries in arrival order; the head is the oldest entry and is evicted once the entry or
-    /// character budget is exceeded.
-    /// <para>按到达顺序保留的条目；队首是最旧条目，超出条目数或字符预算时被淘汰。</para>
-    /// </summary>
     private readonly Queue<LogEntry> _entries = new();
 
     private readonly Lock _subscribersLock = new();
@@ -135,12 +130,6 @@ public sealed class LogService : IUnifiedLog
         }
     }
 
-    /// <summary>
-    /// Gets the lazy default instance without resolving the container, so a registration factory can
-    /// return it without re-entering <c>Instance</c> or the service provider.
-    /// <para>获取不解析容器的惰性默认实例，使注册工厂返回它时不会重新进入 <c>Instance</c> 或服务提供程序。</para>
-    /// </summary>
-    /// <value>The shared default instance. <para>共享的默认实例。</para></value>
     internal static LogService Default => LazyInstance.Value;
 
     internal LogService()

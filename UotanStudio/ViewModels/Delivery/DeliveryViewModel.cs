@@ -8,7 +8,6 @@ using UotanStudio.Services.Firmware;
 
 namespace UotanStudio.ViewModels.Delivery;
 
-/// <summary>A source-backed partition or a generated container in the delivery editor.</summary>
 internal sealed partial class DeliveryImage : ObservableObject
 {
     internal DeliveryImage(DeliveryFile file)
@@ -104,7 +103,6 @@ internal sealed partial class DeliveryImage : ObservableObject
     };
 }
 
-/// <summary>Owns delivery membership and stage transitions, independent of visual enabled states.</summary>
 internal sealed partial class DeliveryViewModel : ObservableObject
 {
     internal ObservableCollection<DeliveryImage> Container { get; } = [];
@@ -306,8 +304,8 @@ internal sealed partial class DeliveryViewModel : ObservableObject
         Changed?.Invoke(this, EventArgs.Empty);
     }
 
-    /// <summary><para>按自动零分区开关物化 VAB B 槽伴随条目；关闭时移除自动生成条目，文件驱动的 0 字节 _b 行派生只读状态。</para>
-    /// Materializes VAB B-slot zero-size companions per the auto-zero toggle; removes generated rows when off and derives read-only state for file-backed empty _b rows.</summary>
+    /// <summary>Materializes VAB B-slot zero-size companions per the auto-zero toggle; removes generated rows when off and derives read-only state for file-backed empty _b rows.
+    /// <para>按自动零分区开关物化 VAB B 槽伴随条目；关闭时移除自动生成条目，文件驱动的 0 字节 _b 行派生只读状态。</para></summary>
     internal void RefreshAutoZero()
     {
         if (IsRunning) return;

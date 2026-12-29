@@ -14,11 +14,6 @@ public sealed partial class DeviceMonitorService
 {
     private const int UsbInventoryCacheMilliseconds = 500;
 
-    /// <summary>
-    /// How long a Fastboot operation waits for another host-side reader (for example the device-info getvar
-    /// batch) to release the exclusive USB endpoint before reporting a busy error.
-    /// <para>Fastboot 操作在报告端点占用前等待其它宿主侧读取（如设备信息 getvar 批次）释放独占 USB 端点的时长。</para>
-    /// </summary>
     private static readonly TimeSpan FastbootFlashLeaseWaitTimeout = TimeSpan.FromSeconds(5);
 
     private readonly Lock _usbInventoryLock = new();

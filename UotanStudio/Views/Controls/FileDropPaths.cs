@@ -4,7 +4,6 @@ using UotanStudio.Services;
 
 namespace UotanStudio.Views.Controls;
 
-/// <summary>Reads a local drag payload synchronously before an asynchronous operation consumes its paths.<para>在异步操作消费路径之前同步读取本地拖放载荷。</para></summary>
 internal static class FileDropPaths
 {
     /// <summary>Preserves universal and platform file-drop format handling.<para>保留通用与平台两种文件拖放格式的处理。</para></summary>

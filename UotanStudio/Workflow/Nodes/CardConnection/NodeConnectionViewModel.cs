@@ -41,8 +41,8 @@ public partial class NodeConnectionViewModel : ViewModelBase
     /// Creates a connection view model.
     /// <para>创建连接线视图模型。</para>
     /// </summary>
-    /// <param name="source">源连接器（输出端口）。</param>
-    /// <param name="target">目标连接器（输入端口）。</param>
+    /// <param name="source">Source connector (output port). <para>源连接器（输出端口）。</para></param>
+    /// <param name="target">Target connector (input port). <para>目标连接器（输入端口）。</para></param>
     public NodeConnectionViewModel(NodeConnectorViewModel source, NodeConnectorViewModel target)
     {
         Source = source;

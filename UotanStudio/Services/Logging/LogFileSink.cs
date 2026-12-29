@@ -4,12 +4,6 @@ using System.Text;
 
 namespace UotanStudio.Services.Logging;
 
-/// <summary>
-/// Session log sink: appends every written entry as a JSON Lines record to one session file that grows without
-/// rolling, so a run leaves a complete, openable trail on disk.
-/// <para>会话日志接收端：把每条写入的条目按 JSON Lines 追加到单个会话文件，文件不滚动，使一次运行在磁盘上留下完整、
-/// 可直接打开的踪迹。</para>
-/// </summary>
 internal sealed class LogFileSink : IDisposable
 {
     private const int FlushThresholdBytes = 64 * 1024;

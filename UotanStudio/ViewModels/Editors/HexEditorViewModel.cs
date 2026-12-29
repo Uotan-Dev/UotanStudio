@@ -18,10 +18,6 @@ namespace UotanStudio.ViewModels.Editors;
 /// </summary>
 public partial class HexEditorViewModel : Document, ITool, ICommandSaveableDocument, ISearchableDocument, IHexSearchMatchLocator
 {
-    /// <summary>
-    /// Upper bound for a file kept in the in-memory byte array; larger files are reported as load failures.
-    /// <para>内存字节数组保存的文件大小上限；更大的文件按加载失败上报。</para>
-    /// </summary>
     private const long MaximumFileBytes = 256L * 1024 * 1024;
 
     /// <summary>
@@ -129,7 +125,7 @@ public partial class HexEditorViewModel : Document, ITool, ICommandSaveableDocum
     /// in-memory limit report a load failure instead of being read.
     /// <para>异步加载二进制文件：读取字节数组并记录大小统计；超过内存上限的文件按加载失败上报而不读取。</para>
     /// </summary>
-    /// <param name="path">二进制文件路径。<para>Binary file path.</para></param>
+    /// <param name="path">Binary file path. <para>二进制文件路径。</para></param>
     public async Task LoadAsync(string path)
     {
         if (string.IsNullOrWhiteSpace(path))

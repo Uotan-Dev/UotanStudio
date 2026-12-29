@@ -5,18 +5,8 @@ using UotanStudio.Services.Devices;
 
 namespace UotanStudio.Services.Flash;
 
-/// <summary>
-/// Drives the Streaming DLOAD NAND device entries: each opens a session, completes the handshake, takes the
-/// streaming protocol and runs only protocol-level NAND operations.
-/// <para>驱动 Streaming DLOAD NAND 的设备入口：每个入口打开会话、完成握手、取回流式协议，之后只执行协议级
-/// NAND 操作。</para>
-/// </summary>
 internal static class EdlStreamingNandService
 {
-    /// <summary>
-    /// The DIAG read address of the streaming backend's on-device partition table, read from offset 0.
-    /// <para>流式后端设备分区表的 DIAG 读取地址，从偏移 0 起读取分区表。</para>
-    /// </summary>
     private const uint StreamingPartitionTableAddress = 0u;
 
     /// <summary>

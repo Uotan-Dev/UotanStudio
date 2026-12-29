@@ -3,11 +3,6 @@ using UotanStudio.Mirroring;
 
 namespace UotanStudio.Services.Mirroring;
 
-/// <summary>
-/// Registry letting the mirroring Start and Stop graph nodes share one session by id and
-/// dispose still-active sessions during shutdown.
-/// <para>注册表：让投屏开始与停止图节点按 id 共享同一会话，并在关闭时释放仍处于活动状态的会话。</para>
-/// </summary>
 internal static class MirroringSessionRegistry
 {
     private static readonly ConcurrentDictionary<string, ManagedMirrorSession> Sessions = new(StringComparer.Ordinal);

@@ -23,20 +23,6 @@ namespace UotanStudio.Services.Harmony;
 /// <param name="BundleName">Application bundle name. <para>应用包名。</para></param>
 public sealed record HapSigningOutcome(string PackagePath, bool SignedNow, string BundleName);
 
-/// <summary>
-/// Orchestrates automatic signing for a HAP package: the offline material checks run first, then the
-/// AGC flow provisions whatever is missing (login, team, device registration, keystore, certificate, profile), and
-/// finally the package is signed locally and handed back for installation.
-/// <para>编排  HAP 自动签名：先跑离线材料检查，再经 AGC 流程补齐缺口（登录、团队、设备注册、
-/// keystore、证书、Profile），最后本地签名并交回安装。</para>
-/// </summary>
-/// <remarks>
-/// Materials live under <c>&lt;data root&gt;/harmony/hap-signing/&lt;bundle&gt;/</c>. The private key is generated
-/// locally and only its CSR travels to AGC; the certificate chain and profile come back as files. Repeated runs with
-/// valid materials never touch the network.
-/// <para>材料位于 <c>&lt;数据根&gt;/harmony/hap-signing/&lt;包名&gt;/</c>。私钥本地生成、只有 CSR 上送 AGC；
-/// 证书链与 Profile 以文件形式返回。材料有效时重复运行不会访问网络。</para>
-/// </remarks>
 internal sealed partial class HapSigningService
 {
     [GeneratedRegex("[0-9A-Fa-f]{32,}", RegexOptions.CultureInvariant)]
@@ -518,8 +504,6 @@ internal sealed partial class HapSigningService
     }
 }
 
-/// <summary>Generates the keystore password file content for the automatic flow.
-/// <para>为自动流程生成 keystore 口令文件内容。</para></summary>
 internal static class HapPassword
 {
     /// <summary>Generates a random alphanumeric password.

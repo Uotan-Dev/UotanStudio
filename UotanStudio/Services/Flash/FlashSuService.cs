@@ -11,16 +11,8 @@ public static class FlashSuService
 {
     /// <summary>Checks whether the selected ADB target can execute a noninteractive root shell.
     /// <para>检查所选 ADB 目标能否执行非交互式 root shell。</para></summary>
-    /// <remarks>
-    /// <para>直接 shell 已为 uid 0（adbd 以 root 运行）或 <c>su</c> 能非交互提升都算可用；
-    /// 每次探测读取都有期限，授权弹窗不会长时间占住设备扫描。探测不会自行发送 <c>root:</c>
-    /// 服务，因为重启 adbd 会让直连 USB 租约失效；adbd 已提权时直接识别并复用。</para>
-    /// A direct shell that is already uid 0 (adbd running as root) and a noninteractive <c>su</c>
-    /// elevation both count as available; every probe read is bounded so a consent prompt cannot
-    /// hold a device scan for long. The probe never sends the <c>root:</c> service itself, because
-    /// restarting adbd would invalidate a direct-USB lease; an already elevated adbd is detected
-    /// and reused instead.
-    /// </remarks>
+    /// <remarks>A direct shell that is already uid 0 (adbd running as root) and a noninteractive <c>su</c> elevation both count as available; every probe read is bounded so a consent prompt cannot hold a device scan for long. The probe never sends the <c>root:</c> service itself, because restarting adbd would invalidate a direct-USB lease; an already elevated adbd is detected and reused instead.
+    /// <para>直接 shell 已为 uid 0（adbd 以 root 运行）或 <c>su</c> 能非交互提升都算可用； 每次探测读取都有期限，授权弹窗不会长时间占住设备扫描。探测不会自行发送 <c>root:</c> 服务，因为重启 adbd 会让直连 USB 租约失效；adbd 已提权时直接识别并复用。</para></remarks>
     /// <param name="device">The ADB target to probe. <para>要探测的 ADB 目标。</para></param>
     /// <param name="ct">Cancellation for the probe. <para>探测过程的取消令牌。</para></param>
     /// <returns>True when a noninteractive root shell succeeds; false otherwise.

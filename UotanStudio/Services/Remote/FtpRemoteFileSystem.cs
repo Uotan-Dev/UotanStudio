@@ -4,18 +4,10 @@ using UotanStudio.Paths;
 
 namespace UotanStudio.Services.Remote;
 
-/// <summary>
-/// FTP/FTPS remote file system backed by the FTP client backend: the profile's encryption mode selects plain FTP,
-/// explicit FTPS or implicit FTPS; operations are serialized because one client serves one session.
-/// <para>基于 FTP 客户端后端的 FTP/FTPS 远程文件系统：配置档案的加密模式决定明文 FTP、显式 FTPS 或隐式 FTPS；
-/// "由于一个客户端同一时间只服务一个会话，操作会串行执行。</para>
-/// </summary>
 internal sealed class FtpRemoteFileSystem : IRemoteFileSystem
 {
     private readonly RemoteConnectionProfile _profile;
 
-    /// <summary>Serializes connect and data operations; the client is not safe for concurrent use.</summary>
-    /// <para>串行化连接与数据操作；客户端不支持并发使用。</para>
     private readonly SemaphoreSlim _operationLock = new(1, 1);
 
     private AsyncFtpClient? _client;

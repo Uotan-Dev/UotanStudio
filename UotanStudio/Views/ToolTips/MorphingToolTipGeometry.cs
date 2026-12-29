@@ -1,4 +1,3 @@
-// Ported from ShadUI (https://github.com/Sylinko/shad-ui), commit 25e463bfe921ac9c41e2f99c60bd6d50e79ff267.
 // Copyright (c) 2025 Accountech Business Management Services. MIT License.
 
 using Avalonia;
@@ -19,9 +18,6 @@ internal readonly record struct MorphingToolTipPlacementResult(
     Point VisualTopLeft,
     MorphingToolTipEdge Edge);
 
-/// <summary>
-/// Pure placement, flip/clamp, and glide geometry helpers for <see cref="MorphingToolTipService"/>.
-/// </summary>
 internal static class MorphingToolTipGeometry
 {
     public const double DefaultGap = 6.0;

@@ -546,10 +546,6 @@ public static class DocumentFormatPolicy
         return FormatDetector.HasMagic(data, AvbFooter.ExpectedMagic);
     }
 
-    /// <summary>
-    /// Huawei update.app container marker, kept as a host-side fallback because the firmware processor is internal.
-    /// <para>华为 update.app 容器标记；因固件处理器为 internal，此处保留宿主侧回退标记。</para>
-    /// </summary>
     private static ReadOnlySpan<byte> UpdateAppMagic => [0x55, 0xAA, 0x5A, 0xA5];
 
     /// <summary>
@@ -655,23 +651,10 @@ public static class DocumentFormatPolicy
         }
     }
 
-    /// <summary>
-    /// Header length read for filesystem magic detection (covers past the ext4 magic tail).
-    /// <para>文件系统魔数判定所需的头部读取长度（覆盖至 ext4 魔数尾部）。</para>
-    /// </summary>
     private const int FilesystemHeaderLength = 1082;
 
-    /// <summary>
-    /// Header length read for LP super metadata magic detection (geometry magic after the reserved bytes).
-    /// <para>LP super 元数据魔数判定所需的头部读取长度（保留区之后的几何魔数）。</para>
-    /// </summary>
     private const int LpMetadataHeaderLength = MetadataFormat.LP_PARTITION_RESERVED_BYTES + sizeof(uint);
 
-    /// <summary>
-    /// Header length read for Rockchip parameter text detection (the CMDLINE line usually sits within
-    /// the first 512 bytes).
-    /// <para>Rockchip parameter 文本探测读取的头部长度（CMDLINE 行通常位于前 512 字节内）。</para>
-    /// </summary>
     private const int RockchipParameterHeaderLength = 512;
 
     /// <summary>
@@ -778,13 +761,6 @@ public static class DocumentFormatPolicy
         }
     }
 
-    /// <summary>
-    /// Header length read for partition-table content detection: one mebibyte, which covers GPT headers that
-    /// EDL combined images, storage-head dumps and table-only images place away from LBA 1, plus the MBR
-    /// signature.
-    /// <para>分区表内容探测所需的头部读取长度：1 MiB，覆盖 EDL 合并镜像、storage head 转储与仅含分区表
-    /// 的镜像里远离 LBA 1 的 GPT 头部，以及 MBR 签名。</para>
-    /// </summary>
     private const int PartitionHeaderLength = 1024 * 1024;
 
     /// <summary>
@@ -883,24 +859,11 @@ public static class DocumentFormatPolicy
         return _residualBinaryExtensions.Contains(ext.ToLowerInvariant());
     }
 
-    /// <summary>
-    /// Residual extensions not covered by the format-handler registry yet still strongly binary (kept on Hex).
-    /// <para>格式处理器注册表未覆盖但仍属强二进制的残留扩展名（保持 Hex 打开）。</para>
-    /// </summary>
     private static readonly FrozenSet<string> _residualBinaryExtensions =
         [with(StringComparer.OrdinalIgnoreCase), ".dat", ".tgz", ".zip", ".el", ".elf", ".so"];
 
-    /// <summary>
-    /// Static cache of firmware extensions, built on first access by idempotently registering every
-    /// format handler and aggregating their extensions.
-    /// <para>固件扩展名静态缓存：首次访问时幂等注册全部格式处理器并聚合其扩展名。</para>
-    /// </summary>
     private static readonly Lazy<HashSet<string>> _firmwareExtensions = new(LoadFirmwareExtensions);
 
-    /// <summary>
-    /// One-time idempotent registration of the firmware format handlers used by probe-hint lookups.
-    /// <para>为探测提示查找执行一次幂等的固件格式处理器注册。</para>
-    /// </summary>
     private static readonly Lazy<bool> _formatRegistry = new(RegisterFormatHandlers);
 
     private static bool RegisterFormatHandlers()
@@ -953,10 +916,6 @@ public static class DocumentFormatPolicy
         return _textCodeExtensions.Contains(withDot);
     }
 
-    /// <summary>
-    /// Text and source-code extensions without a registered syntax grammar that still open in the text editor.
-    /// <para>没有注册语法高亮、但仍应以文本编辑器打开的文本与源码扩展名。</para>
-    /// </summary>
     private static readonly FrozenSet<string> _textCodeExtensions =
         [with(StringComparer.OrdinalIgnoreCase),
          ".txt", ".log", ".cfg", ".conf", ".dts", ".dtsi", ".dtso",

@@ -3,10 +3,6 @@ using UotanStudio.Services.Compare;
 
 namespace UotanStudio.ViewModels.Editors.MultiColumnBrowser;
 
-/// <summary>
-/// Holds bounded editable bytes and updates difference counts only around changed bytes.
-/// <para>保存有界可编辑字节，仅在修改范围附近更新差异计数。</para>
-/// </summary>
 internal sealed class CompareHexEditSession
 {
     internal const long MaximumTotalBytes = HexFileEditService.MaximumBytes;

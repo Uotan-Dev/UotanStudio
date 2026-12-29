@@ -3,16 +3,6 @@ using UotanStudio.Workflow.Execution;
 
 namespace UotanStudio.Workflow.Nodes;
 
-/// <summary>
-/// Streaming output endpoint convention for the data-domain nodes. A payload that must not be materialized is written
-/// to a staging file under the host temporary root and published as a <see cref="StreamArtifact"/>: the execution
-/// context owns it through <see cref="INodeExecutionContext.RegisterResource"/>, deletes the staging file when the run
-/// ends or restarts, and downstream nodes open it through <see cref="NodeDataUtil.OpenRead"/> instead of holding bytes.
-/// A node never returns a bare <c>byte[]</c> for a payload it chose to stream.
-/// <para>数据域节点的流式输出端点约定。不得整体物化的载荷写入主机临时根下的暂存文件，并以 <see cref="StreamArtifact"/>
-/// 的形式发布：执行上下文通过 <see cref="INodeExecutionContext.RegisterResource"/> 持有它，在运行结束或重跑时删除暂存文件，
-/// 下游节点经 <see cref="NodeDataUtil.OpenRead"/> 打开它而不是持有字节。节点对自己选择流式处理的载荷绝不返回裸 <c>byte[]</c>。</para>
-/// </summary>
 internal static class StreamOutputPump
 {
     /// <summary>

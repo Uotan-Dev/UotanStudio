@@ -59,11 +59,6 @@ public sealed class ToolDockMenuItem : MenuItem
     private ContextMenu? _hostContextMenu;
     private IDockable? _explicitDockable;
 
-    /// <summary>
-    /// Optional <see cref="MenuFlyout"/> hosting this item so the popup can finish closing before a
-    /// floating parent window is destroyed on Wayland.
-    /// <para>承载本菜单项的可选 <see cref="MenuFlyout"/>，用于在 Wayland 下等待弹出层完全关闭后再销毁父级浮动窗口。</para>
-    /// </summary>
     internal MenuFlyout? HostFlyout { get; set; }
 
     /// <summary>Uses the standard menu-item theme.<para>使用标准菜单项主题。</para></summary>

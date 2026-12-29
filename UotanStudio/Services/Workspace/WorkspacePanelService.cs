@@ -49,11 +49,6 @@ public sealed partial class WorkspacePanelService : ObservableObject
     /// <summary>Terminal panel key.<para>终端停靠项键。</para></summary>
     public const string Terminal = "Terminal";
 
-    /// <summary>
-    /// Locale resource key per panel key: the single source for every workspace dock title. Titles
-    /// are applied on registration and re-applied whenever the application language changes.
-    /// <para>每个停靠项键对应的语言资源键：所有工作区停靠项标题的唯一来源。注册时应用标题，应用语言切换时重新应用。</para>
-    /// </summary>
     private static readonly Dictionary<string, string> PanelTitleKeys = new(StringComparer.Ordinal)
     {
         [ProjectExplorer] = "Dock_ProjectExplorer",

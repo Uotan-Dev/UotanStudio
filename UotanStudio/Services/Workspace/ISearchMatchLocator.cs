@@ -1,10 +1,5 @@
 namespace UotanStudio.Services.Workspace;
 
-/// <summary>
-/// Contract for documents that locate a structured node from a text offset instead of matching
-/// inside text, as the ARSC resource tree does.
-/// <para>以文本偏移定位结构化节点、而非文内命中的文档契约，如 ARSC 资源树。</para>
-/// </summary>
 internal interface ISearchMatchLocator
 {
     /// <summary>

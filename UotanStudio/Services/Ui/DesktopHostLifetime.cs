@@ -147,11 +147,6 @@ public static class HostLifetimeProvider
     };
 }
 
-/// <summary>
-/// Posts work to the host's UI thread once, so both lifetimes degrade the same way when the dispatcher
-/// is shutting down.
-/// <para>把工作投递到宿主 UI 线程的统一入口，使两种生命周期在调度器关闭时具有相同的降级行为。</para>
-/// </summary>
 internal static class HostThreadPost
 {
     private static int _shutdownStarted;

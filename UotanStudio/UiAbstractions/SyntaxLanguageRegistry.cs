@@ -1,10 +1,10 @@
 namespace UotanStudio.UiAbstractions;
 
 /// <summary>
-/// Syntax language registry, resolving TextMate syntax language ids by file extension for the document
-/// editor. The ids are the TextMate language ids that the syntax coloring engine in <c>TintSyntaxColorizer</c> keys on.
-/// <para>语法语言注册表，按文件扩展名解析 TextMate 语法语言标识，供文档编辑器选择语法高亮。标识为
-/// TextMate 语言标识，<c>TintSyntaxColorizer</c> 中的语法着色引擎也按这些标识索引。</para>
+/// Syntax language registry, resolving syntax language ids by file extension for the document
+/// editor. The ids are the grammar language ids that the syntax coloring engine in <c>TintSyntaxColorizer</c> keys on.
+/// <para>语法语言注册表，按文件扩展名解析 语法语言标识，供文档编辑器选择语法高亮。标识为
+/// 语法语言标识，<c>TintSyntaxColorizer</c> 中的语法着色引擎也按这些标识索引。</para>
 /// </summary>
 public static class SyntaxLanguageRegistry
 {
@@ -15,11 +15,6 @@ public static class SyntaxLanguageRegistry
     /// </summary>
     public const string AutoDetectId = "";
 
-    /// <summary>
-    /// All registered syntax languages, each carrying a TextMate language id and a friendly display
-    /// name, for use by the UI dropdown.
-    /// <para>所有已注册的语法语言列表，每项包含 TextMate 语言标识与友好显示名称，供 UI 下拉栏使用。</para>
-    /// </summary>
     private static readonly IReadOnlyList<(string Id, string DisplayName)> s_allLanguages =
     [
         ("ini", "INI"),
@@ -60,11 +55,11 @@ public static class SyntaxLanguageRegistry
     /// </summary>
     public static IReadOnlyList<(string Id, string DisplayName)> GetAllLanguages() => s_allLanguages;
 
-    /// <summary>Returns the TextMate syntax language id by file extension (case-insensitive); returns <c>null</c> for unsupported extensions so no syntax highlighting is installed.
-    /// <para>按扩展名（不区分大小写）返回 TextMate 语法语言标识；不支持的扩展名返回 <c>null</c>，不安装语法高亮。</para></summary>
+    /// <summary>Returns the syntax language id by file extension (case-insensitive); returns <c>null</c> for unsupported extensions so no syntax highlighting is installed.
+    /// <para>按扩展名（不区分大小写）返回 语法语言标识；不支持的扩展名返回 <c>null</c>，不安装语法高亮。</para></summary>
     /// <param name="fileNameOrPath">A file name or a full path.<para>文件名或完整路径。</para></param>
-    /// <returns>The TextMate syntax language id (e.g. <c>ini</c>, <c>xml</c>); <c>null</c> for unknown extensions.
-    /// <para>TextMate 语法语言标识（如 <c>ini</c>、<c>xml</c>）；未知扩展名为 <c>null</c>。</para></returns>
+    /// <returns>The syntax language id (e.g. <c>ini</c>, <c>xml</c>); <c>null</c> for unknown extensions.
+    /// <para>语法语言标识（如 <c>ini</c>、<c>xml</c>）；未知扩展名为 <c>null</c>。</para></returns>
     public static string? GetLanguageId(string fileNameOrPath)
     {
         if (string.IsNullOrWhiteSpace(fileNameOrPath))

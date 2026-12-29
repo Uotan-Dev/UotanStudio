@@ -19,24 +19,12 @@ using UotanStudio.Services.Devices;
 namespace UotanStudio.ViewModels.Shell.ScreenMirror;
 
 /// <summary>
-/// scrcpy screen-mirror document: deploys the server, decodes the H.264/H.265
+/// Screen-mirror document: deploys the server, decodes the H.264/H.265
 /// video stream and hands frames to GPU presentation or the bitmap fallback.
-/// <para>scrcpy 投屏文档：部署服务端、解码视频流，并交接到 GPU 呈现器或位图回退。</para>
+/// <para>投屏文档：部署服务端、解码视频流，并交接到 GPU 呈现器或位图回退。</para>
 /// </summary>
-/// <remarks>
-/// <para>
-/// 解码循环运行在专用线程：scrcpy 帧解包 → <see cref="IVideoDecoder"/> 平台解码 →
-/// 紧凑平面交接 → GPU 颜色转换与显示；无 GPU 呈现器时回退到 CPU 转换与位图写入。
-/// 回调契约要求在解码回调内完成复制（帧随后被解码器释放）。
-/// </para>
-/// <para>
-/// The decode loop runs on a dedicated thread: scrcpy frame demux →
-/// <see cref="IVideoDecoder"/> platform decode → compact plane handoff → GPU
-/// presentation, or CPU conversion and a bitmap fallback. The decoder
-/// callback contract requires the copy to happen inside the callback
-/// (the frame is disposed right after it returns).
-/// </para>
-/// </remarks>
+/// <remarks>The decode loop runs on a dedicated thread: video frame demux → <see cref="IVideoDecoder"/> platform decode → compact plane handoff → GPU presentation, or CPU conversion and a bitmap fallback. The decoder callback contract requires the copy to happen inside the callback (the frame is disposed right after it returns).
+/// <para>解码循环运行在专用线程：视频帧解包 → <see cref="IVideoDecoder"/> 平台解码 → 紧凑平面交接 → GPU 颜色转换与显示；无 GPU 呈现器时回退到 CPU 转换与位图写入。 回调契约要求在解码回调内完成复制（帧随后被解码器释放）。</para></remarks>
 public partial class ScreenMirrorViewModel : Document, ITool
 {
     private const int KeyFrameMinimumIntervalMilliseconds = 750;
@@ -68,11 +56,6 @@ public partial class ScreenMirrorViewModel : Document, ITool
     internal PixelSize VideoPixelSize => GpuPresenter.IsAvailable && GpuPresenter.PixelSize is { Width: > 0 } size ? size : Frame?.PixelSize ?? default;
     internal PixelSize InjectionVideoSize => Views.Shell.ScreenMirror.ScreenMirrorCoordinates.ResolveInjectionSize(StreamMetadata, VideoPixelSize);
 
-    /// <summary>
-    /// Whether any video output has arrived, including a GPU-composited frame that never materializes
-    /// as a bitmap; the waiting overlay is hidden once this becomes true.
-    /// <para>是否已收到任何视频输出，包括不会生成位图的 GPU 合成帧；一旦为真即隐藏等待覆盖文字。</para>
-    /// </summary>
     internal bool HasPresentedVideo => StreamMetadata is not null || Frame is not null ||
         GpuPresenter.Draws > 0 || GpuPresenter.CompositedFrames > 0;
 
@@ -131,27 +114,17 @@ public partial class ScreenMirrorViewModel : Document, ITool
     private int _audioSampleRate, _audioChannels;
     private string _decoderBackend = string.Empty;
     private ScrcpyServerOptions? _streamOptions;
-    /// <summary>Session parameters and counters; frame rates are calculated from counter deltas.</summary>
+    /// <summary>Session parameters and counters; frame rates are calculated from counter deltas. <para>会话参数和计数器；按计数器差值计算帧率。</para></summary>
     internal (long Received, long Decoded, long Uploaded, long Bytes) ReadCounters()
         => (Interlocked.Read(ref _receivedFrames), Interlocked.Read(ref _decodedFrames),
             Interlocked.Read(ref _uploadedFrames) + GpuPresenter.Draws, Interlocked.Read(ref _receivedBytes));
     internal string DecoderBackend => _decoderBackend;
     private IVideoDecoder? _pixelFormatDecoder;
 
-    /// <summary>
-    /// Gets the pixel layout the active decoder delivers right now, taken from the decoder instead of
-    /// inferred from its display name; it flips when a GPU export fails mid-session.
-    /// <para>获取当前激活解码器正在交付的像素布局，取自解码器本身而非其显示名称；会话中途 GPU 导出失败时该值随之改变。</para>
-    /// </summary>
     internal VideoPixelFormat MirrorFrameFormat => _pixelFormatDecoder is { } decoder
         ? VideoDecoderFactory.GetFramePixelFormat(decoder)
         : VideoPixelFormat.Nv12;
 
-    /// <summary>
-    /// Gets the conversion descriptor for the properties panel, or an empty string when the localized
-    /// software-conversion default applies.
-    /// <para>获取属性面板使用的转换描述；适用本地化的软件转换默认值时返回空字符串。</para>
-    /// </summary>
     internal string MirrorConversion
     {
         get
@@ -191,9 +164,9 @@ public partial class ScreenMirrorViewModel : Document, ITool
     private bool _inputInjectionBlocked;
 
     /// <summary>
-    /// Whether the clipboard push and pull buttons apply to the active device. HDC/ohscrcpy sessions do not expose
+    /// Whether the clipboard push and pull buttons apply to the active device. HDC sessions do not expose
     /// a reliable system clipboard path, so both buttons stay disabled while such a session is active.
-    /// <para>当前设备是否适用剪贴板发送与拉取按钮。HDC/ohscrcpy 会话没有可靠的系统剪贴板通路，因此此类会话期间
+    /// <para>当前设备是否适用剪贴板发送与拉取按钮。HDC 会话没有可靠的系统剪贴板通路，因此此类会话期间
     /// 两个按钮保持禁用。</para>
     /// </summary>
     [ObservableProperty]
@@ -668,8 +641,8 @@ public partial class ScreenMirrorViewModel : Document, ITool
     }
 
     /// <summary>
-    /// Stops the current session and reports that the selected protocol cannot use scrcpy mirroring.
-    /// <para>停止当前会话，并报告所选协议无法使用 scrcpy 投屏。</para>
+    /// Stops the current session and reports that the selected protocol cannot use screen mirroring.
+    /// <para>停止当前会话，并报告所选协议无法使用 投屏。</para>
     /// </summary>
     /// <param name="resourceKey">Localized notice key for the selected protocol.
     /// <para>所选协议对应的本地化提示键。</para></param>
@@ -698,7 +671,7 @@ public partial class ScreenMirrorViewModel : Document, ITool
     /// <param name="width">Decoded frame width. <para>解码帧宽度。</para></param>
     /// <param name="height">Decoded frame height. <para>解码帧高度。</para></param>
     /// <param name="buttons">Current button state mask. <para>当前按键状态掩码。</para></param>
-    /// <param name="actionButton">Button that changed on press/release; zero for movement or cancellation.</param>
+    /// <param name="actionButton">Button that changed on press/release; zero for movement or cancellation. <para>按下或松开时发生变化的按钮；移动或取消时为零。</para></param>
     public void InjectTouch(byte action, long pointerId, int x, int y, int width, int height, uint buttons, uint actionButton = 0)
     {
         RecheckInputInjection();
@@ -759,9 +732,9 @@ public partial class ScreenMirrorViewModel : Document, ITool
     /// <summary>
     /// Asks the device for an immediate key frame after a composition surface was rebuilt, the host became visible
     /// again or the video stream stayed silent, so presentation does not wait for the next natural key frame; the
-    /// ohscrcpy adapter maps the scrcpy reset-video control message to a request-key-frame action.
+    /// HDC adapter maps the mirroring reset-video control message to a request-key-frame action.
     /// <para>合成表面重建、宿主重新可见或视频流静默后请求设备立即发送关键帧，使呈现不必等待下一个自然关键帧；
-    /// ohscrcpy 适配器会把 scrcpy 的重置视频控制消息映射为请求关键帧动作。</para>
+    /// HDC 适配器会把 投屏协议的重置视频控制消息映射为请求关键帧动作。</para>
     /// </summary>
     /// <returns>
     /// <see langword="true"/> when the request was written to the control channel; <see langword="false"/> when the
@@ -1383,14 +1356,14 @@ public partial class ScreenMirrorViewModel : Document, ITool
 
     /// <summary>
     /// Builds server options from the persisted app settings and the resolved jar version. Audio is
-    /// dropped for devices older than Android 11 because the scrcpy server refuses to start its audio
+    /// dropped for devices older than Android 11 because the mirroring server refuses to start its audio
     /// capture there and the whole mirror would fail with a missing abstract socket.
     /// <para>按持久化应用设置与已解析的 jar 版本构建服务端选项。Android 11 之前的设备会关闭音频，
-    /// 因为 scrcpy 服务端在这些设备上拒绝启动音频采集，否则整个投屏会因抽象套接字缺失而失败。</para>
+    /// 因为 投屏服务端在这些设备上拒绝启动音频采集，否则整个投屏会因抽象套接字缺失而失败。</para>
     /// </summary>
     /// <param name="serverVersion">Version string pushed with the jar. <para>随 jar 推送的版本串。</para></param>
-    /// <param name="allowAudio">Whether the device supports scrcpy audio capture.
-    /// <para>设备是否支持 scrcpy 音频采集。</para></param>
+    /// <param name="allowAudio">Whether the device supports mirroring audio capture.
+    /// <para>设备是否支持 投屏音频采集。</para></param>
     private ScrcpyServerOptions CreateOptionsFromSettings(string serverVersion, bool allowAudio)
     {
         _activeSettings = PendingSettings.Copy();

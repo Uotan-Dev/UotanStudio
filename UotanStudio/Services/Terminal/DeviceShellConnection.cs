@@ -3,13 +3,6 @@ using Porta.Pty;
 
 namespace UotanStudio.Services.Terminal;
 
-/// <summary>
-/// Presents an in-process device shell relay as a PTY connection, so the terminal view consumes it
-/// like any spawned shell while the host keeps its single ADB/HDC transport and no process opens a
-/// competing one.
-/// <para>把进程内的设备 shell 转发以 PTY 连接的形式提供给终端视图：终端照常消费它，设备 shell 终端
-/// 复用本进程内的这条 ADB/HDC 传输，不另起进程。</para>
-/// </summary>
 internal sealed class DeviceShellConnection : IPtyConnection
 {
     private readonly ShellByteChannel _toShell = new();
@@ -55,12 +48,6 @@ internal sealed class DeviceShellConnection : IPtyConnection
     /// <summary>The relay exit code, 0 while it is still running.<para>转发退出码；仍在运行时为 0。</para></summary>
     public int ExitCode => Volatile.Read(ref _exitCode);
 
-    /// <summary>
-    /// Raised once the relay ends, carrying the exit code; the terminal session uses this because
-    /// the terminal native bridge keeps the only constructor of <see cref="PtyExitedEventArgs"/> internal.
-    /// <para>转发结束时触发并携带退出码；由于终端原生桥把 <see cref="PtyExitedEventArgs"/> 的唯一
-    /// 构造函数设为 internal，终端会话改用本事件。</para>
-    /// </summary>
     internal event EventHandler<int>? Exited;
 
     /// <summary>
@@ -134,13 +121,6 @@ internal sealed class DeviceShellConnection : IPtyConnection
 
 }
 
-/// <summary>
-/// One direction of a byte stream with backpressure: the write side feeds chunks into a bounded
-/// channel and the read side hands them to the consumer in order, reporting end of stream once the
-/// channel is completed.
-/// <para>字节流的单向管道（带背压）：写入端把分块送入有界通道，读取端按顺序交给消费方，通道完成后
-/// 报告流结束。</para>
-/// </summary>
 internal sealed class ShellByteChannel
 {
     private readonly Channel<byte[]> _chunks = Channel.CreateBounded<byte[]>(
@@ -160,11 +140,8 @@ internal sealed class ShellByteChannel
         Output = new ReadSide(this);
     }
 
-    /// <summary>Gets the stream the producer writes to.<para>获取生产者写入的流。</para></summary>
     internal Stream Input { get; }
 
-    /// <summary>Gets the stream the consumer reads from, ending at end of stream.
-    /// <para>获取消费方读取的流，结束时返回流结束。</para></summary>
     internal Stream Output { get; }
 
     /// <summary>Marks the direction complete so the reader observes end of stream.

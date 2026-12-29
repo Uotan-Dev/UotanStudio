@@ -9,11 +9,6 @@ namespace UotanStudio.ViewModels.Shell.Devices;
 
 public partial class DeviceViewModel
 {
-    /// <summary>
-    /// Per-variable bound for the optional fastboot info readout so an ignored variable cannot block
-    /// the command for the session's full response timeout.
-    /// <para>可选 fastboot 信息读取的单变量时限，使被忽略的变量无法让命令阻塞整个会话响应超时。</para>
-    /// </summary>
     private const int FastbootVariableQueryTimeoutMs = 1000;
 
     /// <summary>
@@ -44,10 +39,8 @@ public partial class DeviceViewModel
     /// </summary>
     public bool CanBackupRestore => SelectedDevice?.Protocol is DeviceProtocolKind.Fastboot or DeviceProtocolKind.Edl;
 
-    /// <summary>
-    /// Whether scrcpy mirroring can start for the selected device (requires the ADB protocol).
-    /// <para>是否可对选中设备开启 scrcpy 投屏（需要 ADB 协议设备）。</para>
-    /// </summary>
+    /// <summary>Whether the selected device supports mirroring over ADB or HDC.
+    /// <para>所选设备是否支持通过 ADB 或 HDC 投屏。</para></summary>
     public bool CanScreenMirror => SelectedDevice?.Protocol is DeviceProtocolKind.Adb or DeviceProtocolKind.Hdc;
 
     /// <summary>
@@ -57,11 +50,8 @@ public partial class DeviceViewModel
     public bool CanOpenDeviceFiles => SelectedDevice?.Protocol is DeviceProtocolKind.Adb or DeviceProtocolKind.Hdc;
 
 
-    /// <summary>
-    /// Starts mirroring for the selected device: scrcpy for ADB, ohscrcpy for HDC. Opens the
-    /// workspace mirror document and sends the request message.
-    /// <para>对选中的设备开启投屏：ADB 经 scrcpy，HDC 经 ohscrcpy。打开工作区投屏文档并发送请求消息。</para>
-    /// </summary>
+    /// <summary>Opens the workspace mirror document and requests mirroring over ADB or HDC.
+    /// <para>打开工作区投屏文档，并通过 ADB 或 HDC 请求投屏。</para></summary>
     [RelayCommand(CanExecute = nameof(CanScreenMirror))]
     private void ScreenMirror()
     {
@@ -94,9 +84,7 @@ public partial class DeviceViewModel
     }
 
 
-    /// <summary>
-    /// Opens the selected device's interactive shell in the managed terminal dock.
-    /// </summary>
+    /// <summary>Opens the selected device's interactive shell in the managed terminal dock. <para>在托管终端面板中打开所选设备的交互式 Shell。</para></summary>
     [RelayCommand(CanExecute = nameof(CanOpenAdbShell))]
     private async Task OpenAdbShellAsync()
     {

@@ -35,11 +35,6 @@ namespace UotanStudio.Views.Behaviors;
 /// </remarks>
 public static class WindowTitleBarBehavior
 {
-    /// <summary>
-    /// How far the pointer must travel before a press turns into a window drag, in device-independent pixels.
-    /// Keeps a shaky double-click from being swallowed by the drag path.
-    /// <para>按下后指针需移动多远才转为拖动窗口（设备无关像素），避免手抖把双击误判成拖动。</para>
-    /// </summary>
     private const double DragThreshold = 5;
 
     private static readonly ConditionalWeakTable<Control, Tracker> Trackers = new();

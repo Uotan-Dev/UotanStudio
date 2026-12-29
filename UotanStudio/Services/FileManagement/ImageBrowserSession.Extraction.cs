@@ -47,8 +47,8 @@ internal sealed partial class ImageBrowserSession
     }
 
     /// <summary>
-    /// Extracts an EXT4 or F2FS selection using its parser-owned file reader.
-    /// <para>用解析器自带的文件读取方法提取 EXT4 或 F2FS 中的选中内容。</para>
+    /// Extracts EXT4, F2FS, FAT or exFAT entries using the parser’s file reader.
+    /// <para>使用解析器的文件读取方法提取 EXT4、F2FS、FAT 或 exFAT 条目。</para>
     /// </summary>
     /// <param name="relativePath">Path of the selected entry inside the image.<para>选中条目在镜像内的相对路径。</para></param>
     /// <param name="targetDirectory">Directory the entries are written into.<para>写入这些条目的目标目录。</para></param>

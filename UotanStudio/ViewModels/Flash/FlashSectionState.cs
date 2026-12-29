@@ -1,34 +1,21 @@
 namespace UotanStudio.ViewModels.Flash;
 
-/// <summary>
-/// Identifiers of the flash page's side sections and the conversion between the expander flags and the
-/// identifiers persisted in the application settings.
-/// <para>烧录页面侧边分类的标识，以及展开开关与设置中持久化标识之间的转换。</para>
-/// </summary>
 internal static class FlashSectionState
 {
-    /// <summary>Identifier of the Qualcomm EDL section. <para>高通 EDL 分类的标识。</para></summary>
     internal const string Edl = "edl";
 
-    /// <summary>Identifier of the MediaTek section. <para>联发科分类的标识。</para></summary>
     internal const string Mtk = "mtk";
 
-    /// <summary>Identifier of the Rockchip section. <para>瑞芯微分类的标识。</para></summary>
     internal const string Rockchip = "rockchip";
 
-    /// <summary>Identifier of the Sunxi section. <para>全志分类的标识。</para></summary>
     internal const string Sunxi = "sunxi";
 
-    /// <summary>Identifier of the UNISOC section. <para>紫光展锐分类的标识。</para></summary>
     internal const string Unisoc = "unisoc";
 
-    /// <summary>Identifier of the NVIDIA Tegra section. <para>NVIDIA Tegra 分类的标识。</para></summary>
     internal const string Nvidia = "nvidia";
 
-    /// <summary>Identifier of the AMLogic Amlogic section. <para>晶晨 Amlogic 分类的标识。</para></summary>
     internal const string Amlogic = "amlogic";
 
-    /// <summary>Identifier of the image operations section. <para>镜像操作分类的标识。</para></summary>
     internal const string Image = "image";
 
     /// <summary>

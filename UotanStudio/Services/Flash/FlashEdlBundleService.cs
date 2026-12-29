@@ -6,7 +6,6 @@ using UotanStudio.Services.Devices;
 
 namespace UotanStudio.Services.Flash;
 
-/// <summary>Runs every numbered rawprogram and matching patch through one EDL session.<para>把每个带编号的 rawprogram 及其配套 patch 在同一个 EDL 会话中执行。</para></summary>
 internal static class FlashEdlBundleService
 {
     /// <summary>Inspects all bundle members before opening a device, then flashes them in manifest order.

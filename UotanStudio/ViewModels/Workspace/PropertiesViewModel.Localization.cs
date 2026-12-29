@@ -259,16 +259,10 @@ internal partial class PropertiesViewModel
 
     public sealed partial class PropertyRow
     {
-        /// <summary>Resource key used to render this fixed property label.<para>渲染此固定属性标签所用的资源键。</para></summary>
-        /// <value>The label's resource key, or null for dynamic labels.<para>标签的资源键；动态标签为 null。</para></value>
         internal string? NameResourceKey { get; init; }
 
-        /// <summary>Original format-handler or analysis key for a dynamic property label.<para>动态属性标签的原始格式处理或分析键。</para></summary>
-        /// <value>The source key, or null for fixed labels.<para>源键；固定标签为 null。</para></value>
         internal string? SourceName { get; init; }
 
-        /// <summary>Readable fallback used when a custom locale omits the resource key.<para>自定义语言缺少资源键时使用的可读回退值。</para></summary>
-        /// <value>The fallback display name.<para>回退显示名称。</para></value>
         internal string? FallbackName { get; init; }
 
         internal void RefreshLocalizedName()

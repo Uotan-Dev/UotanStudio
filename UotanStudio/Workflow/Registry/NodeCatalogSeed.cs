@@ -2,7 +2,6 @@ using UotanStudio.Workflow.Nodes;
 
 namespace UotanStudio.Workflow.Registry;
 
-/// <summary>Built-in catalog in toolbox order. Each category appears at its first registration.<para>按工具箱顺序声明内置目录，分类按首次注册顺序排列。</para></summary>
 internal static partial class NodeCatalogSeed
 {
     internal static IReadOnlyList<NodeDescriptor> CreateDescriptors() =>

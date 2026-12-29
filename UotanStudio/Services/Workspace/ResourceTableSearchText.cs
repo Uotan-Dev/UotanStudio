@@ -3,30 +3,8 @@ using UotanStudio.Firmware.Formats.Arsc;
 
 namespace UotanStudio.Services.Workspace;
 
-/// <summary>
-/// The structural location anchor of an ARSC resource-table search-text line: the owning
-/// package/type/entry models of that line.
-/// <para>ARSC 资源表的结构化搜索文本定位锚点：按行记录所属的包/类型/条目模型。</para>
-/// </summary>
-/// <param name="Package">
-/// The owning package.
-/// <para>所属包。</para>
-/// </param>
-/// <param name="Type">
-/// The owning type table; <c>null</c> for package lines.
-/// <para>所属类型表；包级行为 <c>null</c>。</para>
-/// </param>
-/// <param name="Entry">
-/// The owning entry; <c>null</c> for package or type lines.
-/// <para>所属条目；包或类型级行为 <c>null</c>。</para>
-/// </param>
 internal sealed record ResSearchAnchor(ResPackage Package, ResType? Type, ResEntry? Entry);
 
-/// <summary>
-/// Serializes an ARSC resource table into line-based search text (package → type → configuration →
-/// entry), always yielding identical text for the same table.
-/// <para>把 ARSC 资源表序列化为行式搜索文本（包 → 类型 → 配置 → 条目），同一张表始终产出一致的文本。</para>
-/// </summary>
 internal static class ResourceTableSearchText
 {
     /// <summary>

@@ -75,7 +75,7 @@ public partial class DtbEditorViewModel : Document, ITool, IEditable, ICommandSa
     /// </summary>
     [ObservableProperty] private byte[]? _rawBytes;
 
-    /// <summary>Whether the source is a DTBO table containing one or more overlay blobs.</summary>
+    /// <summary>Whether the source is a DTBO table containing one or more overlay blobs. <para>源文件是否为包含至少一个覆盖数据块的 DTBO 表。</para></summary>
     [ObservableProperty] private bool _isDtboContainer;
 
     /// <summary>
@@ -246,20 +246,6 @@ public partial class DtbEditorViewModel : Document, ITool, IEditable, ICommandSa
         OnPropertyChanged(nameof(SelectedNodeChildCount));
     }
 
-    /// <summary>Background load result applied to the UI thread in one pass.
-    /// <para>后台加载结果，在 UI 线程一次性应用。</para></summary>
-    /// <param name="Error">Parse error text; non-null means the load failed.
-    /// <para>解析错误文本；非空表示加载失败。</para></param>
-    /// <param name="IsDtboContainer">Whether the source is a DTBO container.
-    /// <para>源是否为 DTBO 容器。</para></param>
-    /// <param name="Root">Built root node view model. <para>构建完成的根节点视图模型。</para></param>
-    /// <param name="LineMap">DTS node line map. <para>DTS 节点行映射。</para></param>
-    /// <param name="Source">Generated DTS text. <para>生成的 DTS 文本。</para></param>
-    /// <param name="NodeCount">Total node count. <para>节点总数。</para></param>
-    /// <param name="RootCompatible">Root compatible property. <para>根节点 compatible 属性。</para></param>
-    /// <param name="RootAddressCells">Root #address-cells property. <para>根节点 #address-cells 属性。</para></param>
-    /// <param name="RootSizeCells">Root #size-cells property. <para>根节点 #size-cells 属性。</para></param>
-    /// <param name="MemoryReservationCount">Memory reservation entry count. <para>内存保留条目数。</para></param>
     private sealed record DtbLoadResult(
         string? Error,
         bool IsDtboContainer = false,
@@ -272,10 +258,6 @@ public partial class DtbEditorViewModel : Document, ITool, IEditable, ICommandSa
         string? RootSizeCells = null,
         int MemoryReservationCount = 0);
 
-    /// <summary>
-    /// Active source editor for workspace actions.
-    /// <para>供工作区操作使用的源码编辑器。</para>
-    /// </summary>
     internal AvaloniaEdit.TextEditor? Editor { get; set; }
 
     /// <inheritdoc/>

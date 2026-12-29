@@ -50,8 +50,8 @@ public sealed record RootPatchPackageArtifact(string Path, Uri Source, bool From
 public sealed record RootPatchPackageValidation(string Path, BootPatchDetection? Detection, bool IsSupported, string? Problem);
 
 /// <summary>
-/// Lists, downloads and validates root patch packages, storing them beside the scrcpy server store.
-/// <para>列出、下载并校验根补丁包，把它们与 scrcpy 服务端存储并排存放。</para>
+/// Lists, downloads and validates root patch packages, storing them beside the mirroring server store.
+/// <para>列出、下载并校验根补丁包，把它们与 投屏服务端存储并排存放。</para>
 /// </summary>
 /// <remarks>
 /// Release metadata, including the published length and digest, is read from the origin only, so those values stay
@@ -110,8 +110,8 @@ public sealed class RootPatchPackageService
     /// <summary>Shared download resource directory that holds one folder per command.
     /// <para>共享的下载资源目录，其中每个命令一个文件夹。</para></summary>
     /// <value>Absolute directory path: the constructor override, then the persisted setting, then the parent of the
-    /// configured scrcpy server store, then <c>%APPDATA%/UotanStudio</c>.
-    /// <para>绝对目录路径：优先构造函数覆盖值，其次是持久化设置，再其次是已配置 scrcpy 服务端存储的父目录，
+    /// configured mirroring server store, then <c>%APPDATA%/UotanStudio</c>.
+    /// <para>绝对目录路径：优先构造函数覆盖值，其次是持久化设置，再其次是已配置 投屏服务端存储的父目录，
     /// 最后是 <c>%APPDATA%/UotanStudio</c>。</para></value>
     public string ResourceRoot { get; }
 
@@ -121,8 +121,8 @@ public sealed class RootPatchPackageService
     /// <para>源站或镜像的 <c>scheme://host[:port]</c>；尚未排序时为 <see langword="null"/>。</para></value>
     public string? PreferredSourceAuthority => _preferredSourceAuthority;
 
-    /// <summary>Speed-probes every candidate source of a GitHub URL and remembers the fastest one.
-    /// <para>对某个 GitHub 地址的全部候选源测速，并记住最快的一个。</para></summary>
+    /// <summary>Speed-probes every candidate source of a release URL and remembers the fastest one.
+    /// <para>对某个 发布地址的全部候选源测速，并记住最快的一个。</para></summary>
     /// <remarks>
     /// The probe measures the origin plus every enabled mirror with a bounded range request, and the winner
     /// is reused by later payload downloads, so the probe cost is paid once per panel instead of once per
@@ -131,8 +131,8 @@ public sealed class RootPatchPackageService
     /// <para>测速以有界范围请求测量源站与全部启用镜像，胜出的源被后续载荷下载复用，使每个面板只付一次测速成本。
     /// 清单读取保持在源站。无法代理被测地址的镜像会在测速中失败并保持源站兜底的顺序。</para>
     /// </remarks>
-    /// <param name="url">GitHub URL whose sources are ranked, the release API at panel warm-up or a release asset.
-    /// <para>参与排序的 GitHub 地址；面板预热时为 Release API，其他场景为发布资产。</para></param>
+    /// <param name="url">release URL whose sources are ranked, the release API at panel warm-up or a release asset.
+    /// <para>参与排序的 发布地址；面板预热时为 Release API，其他场景为发布资产。</para></param>
     /// <param name="cancellationToken">Cancels probing; the remembered source is left unchanged.
     /// <para>取消测速；已记住的源保持不变。</para></param>
     /// <returns>The winning authority, or <see langword="null"/> when no source answered.
@@ -666,8 +666,8 @@ public sealed class RootPatchPackageService
     /// <para>解析存放按来源划分的下载目录的根目录，使其他读取方（工具箱卡片）能够枚举已下载内容，而无需构造需要
     /// 网络客户端的服务。</para>
     /// </summary>
-    /// <returns>The configured download root, the parent of the scrcpy cache, or the application root.
-    /// <para>配置的下载根目录、scrcpy 缓存目录的父目录，或应用根目录。</para></returns>
+    /// <returns>The configured download root, the parent of the mirroring server cache, or the application root.
+    /// <para>配置的下载根目录、投屏服务端缓存目录的父目录，或应用根目录。</para></returns>
     internal static string DefaultResourceRoot()
     {
         var configured = RootPatchPackageSettingsStore.DownloadDir;
@@ -757,8 +757,8 @@ public sealed class RootPatchPackageService
 /// </summary>
 public static class RootPatchPackageSettingsStore
 {
-    /// <summary>Whether third-party GitHub mirrors may deliver payloads that publish a digest.
-    /// <para>是否允许第三方 GitHub 镜像交付已公布摘要的载荷。</para></summary>
+    /// <summary>Whether third-party download mirrors may deliver payloads that publish a digest.
+    /// <para>是否允许第三方 下载镜像交付已公布摘要的载荷。</para></summary>
     /// <value><see langword="true"/> unless persisted otherwise. <para>除非持久化设置了其他值，否则为 <see langword="true"/>。</para></value>
     public static bool UseMirrorList => ReadFlag("patchPackage.useMirrorList", true);
 

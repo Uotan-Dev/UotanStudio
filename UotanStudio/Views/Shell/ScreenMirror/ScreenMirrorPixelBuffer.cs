@@ -2,10 +2,6 @@ using UotanStudio.Media.Decoding;
 
 namespace UotanStudio.Views.Shell.ScreenMirror;
 
-/// <summary>
-/// Owns one reusable, tightly packed BGRA copy between decoder and UI updates.
-/// <para>持有解码与 UI 更新之间一份可复用的紧凑 BGRA 副本。</para>
-/// </summary>
 internal sealed class ScreenMirrorPixelBuffer
 {
     internal byte[] Pixels { get; private set; } = [];

@@ -4,8 +4,6 @@ using UotanStudio.Workflow.Registry;
 
 namespace UotanStudio.Services.Interactions;
 
-/// <summary>Checks the complete graph before any file or interaction effect is executed.
-/// <para>在执行任何文件或交互效果之前检查完整的图。</para></summary>
 internal static class WorkflowInteractionPreflight
 {
     internal static string? Validate(IReadOnlyList<FlowNodeViewModel> nodes, IWorkflowInteractionService host, bool supportsDocuments = false)

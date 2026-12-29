@@ -44,7 +44,6 @@ public partial class NewProjectWindow : Window, INewProjectDialog
     private string? _remoteUrl;
     private NewProjectImageEntry[]? _initialImages;
 
-    /// <summary>Queries available bytes; replaceable by window validation without filling a real disk.</summary>
     internal Func<string, long> AvailableSpace { get; set; } = DiskSpaceEstimator.GetFreeBytes;
 
     /// <summary>Runs creation while the modal form displays progress.
@@ -87,12 +86,8 @@ public partial class NewProjectWindow : Window, INewProjectDialog
         SetImages(entries);
     }
 
-    /// <summary><para>滑动窗口计量器：统计速度与剩余时间。</para>
-    /// Sliding-window meter for the speed and remaining-time statistics.</summary>
     private readonly ProgressMeter _meter = new();
 
-    /// <summary><para>转圈下方的分组负载：批次序号、阶段文本、速度与剩余时间。</para>
-    /// Grouped payload shown under the spinner: batch position, stage text, speed and remaining time.</summary>
     private readonly BusyMessageModel _busy = new();
 
     private int _progressGeneration;
@@ -196,8 +191,7 @@ public partial class NewProjectWindow : Window, INewProjectDialog
     /// <param name="baseDirectory">Default base directory; null uses the default projects root
     /// (<c>Services.AppPaths.DefaultProjectsRoot</c>, under the user's Documents folder).
     /// <para>默认基础目录；null 时使用默认项目根目录（<c>Services.AppPaths.DefaultProjectsRoot</c>，位于用户文档目录下）。</para></param>
-    /// <param name="reservedNames"> <para>额外视为占用的名称（如现有子项目名）。</para>Additional taken names (e.g.
-    /// existing sub-projects). </param>
+    /// <param name="reservedNames">Additional taken names (e.g. existing sub-projects). <para>额外视为占用的名称（如现有子项目名）。</para></param>
     public NewProjectWindow(
         NewProjectWindowMode mode,
         string? baseDirectory,
@@ -244,7 +238,6 @@ public partial class NewProjectWindow : Window, INewProjectDialog
     /// <summary>Semantic mode of the form. <para>表单语义模式。</para></summary>
     public NewProjectWindowMode Mode { get; }
 
-    /// <summary>Names treated as taken when probing the default name. <para>默认名探测时额外视为占用的名称。</para></summary>
     private string[] ReservedNames { get; }
 
     private async void OnBrowseLocationClick(object? sender, RoutedEventArgs e)
@@ -842,10 +835,6 @@ public partial class NewProjectWindow : Window, INewProjectDialog
     }
 }
 
-/// <summary>
-/// New-project list entry: a plain image file, a container inner entry, or a group header.
-/// <para>新建项目列表条目：普通镜像文件、容器内部条目或分组头。</para>
-/// </summary>
 internal sealed partial class NewProjectImageEntry : ObservableObject
 {
     /// <summary>Group-header row (not selectable). <para>分组头行（不可勾选）。</para></summary>

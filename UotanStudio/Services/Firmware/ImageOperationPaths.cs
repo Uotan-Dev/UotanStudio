@@ -2,11 +2,6 @@ using System.Collections.Frozen;
 
 namespace UotanStudio.Services.Firmware;
 
-/// <summary>Captures paths before an asynchronous image operation.<para>在异步镜像操作前固定路径。</para></summary>
-/// <param name="Source">Source file or directory path.<para>源文件或目录路径。</para></param>
-/// <param name="IsDirectory">Whether the source is a directory.<para>源是否为目录。</para></param>
-/// <param name="Root">Sub-project root path.<para>子项目根路径。</para></param>
-/// <param name="OutputRoot">Output root path.<para>输出根路径。</para></param>
 internal sealed record ImageOperationPaths(string Source, bool IsDirectory, string Root, string OutputRoot)
 {
     private static readonly FrozenSet<string> ReservedNames =

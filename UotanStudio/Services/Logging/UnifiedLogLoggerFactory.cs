@@ -5,33 +5,10 @@ using MelLogLevel = Microsoft.Extensions.Logging.LogLevel;
 
 namespace UotanStudio.Services.Logging;
 
-/// <summary>
-/// Routes <see cref="Microsoft.Extensions.Logging"/> producers into the unified log store, so components that
-/// only speak <see cref="ILogger"/> — the Model Context Protocol SDK — land in the same window instead of a
-/// null logger that discards everything.
-/// <para>将 <see cref="Microsoft.Extensions.Logging"/> 生产者路由到统一日志存储，使只使用
-/// <see cref="ILogger"/> 的组件（Model Context Protocol SDK）进入同一个日志窗口，而不是丢弃全部内容的空 logger。</para>
-/// </summary>
-/// <remarks>
-/// The bridge is one-way on purpose: the application-facing API stays <see cref="IUnifiedLog"/>, filtering
-/// reuses <see cref="LogService"/>'s destinations and therefore follows the debug-mode switch, and the structured
-/// values MEL attaches to an entry are forwarded as <see cref="LogField"/> items while MEL scopes are not captured
-/// because the bridge keeps no ambient scope stack. No <see cref="ILoggerProvider"/> pipeline is consulted, so
-/// <see cref="AddProvider"/> is a no-op and neither <c>Microsoft.Extensions.Logging</c> nor the options package is
-/// pulled into the host.
-/// <para>桥接刻意只做成单向：面向应用的 API 仍是 <see cref="IUnifiedLog"/>，过滤沿用 <see cref="LogService"/>
-/// 的目标（因此跟随调试模式开关），且 MEL 附着在条目上的结构化取值会作为 <see cref="LogField"/> 转发；由于桥接不
-/// 维护环境作用域栈，MEL 作用域不会被捕获。这里不查询任何 <see cref="ILoggerProvider"/> 管道，所以
-/// <see cref="AddProvider"/> 是空操作，宿主也不会因此引入 <c>Microsoft.Extensions.Logging</c> 或选项包。</para>
-/// </remarks>
 internal sealed class UnifiedLogLoggerFactory : ILoggerFactory
 {
-    /// <summary>Factory writing into the process-wide <see cref="LogService.Instance"/> singleton.
-    /// <para>写入进程级 <see cref="LogService.Instance"/> 单例的工厂。</para></summary>
     internal static ILoggerFactory Shared { get; } = new UnifiedLogLoggerFactory(LogService.Instance);
 
-    /// <summary>Source recorded when a producer supplies a blank category.
-    /// <para>生产者给出空分类名时记录的来源。</para></summary>
     internal const string DefaultSource = "Microsoft.Extensions.Logging";
 
     private readonly ConcurrentDictionary<string, ILogger> _loggers = new(StringComparer.Ordinal);
@@ -44,8 +21,6 @@ internal sealed class UnifiedLogLoggerFactory : ILoggerFactory
         Log = log;
     }
 
-    /// <summary>Gets the store every logger created here writes through.
-    /// <para>获取此处创建的每个 logger 写入的目标存储。</para></summary>
     internal LogService Log { get; }
 
     /// <summary>Gets the logger for one MEL category; the category becomes the log entry's source.
@@ -82,6 +57,7 @@ internal sealed class UnifiedLogLoggerFactory : ILoggerFactory
             return mapped is not null && log.IsEnabled(mapped.Value);
         }
 
+        /// <summary>Forwards a formatted entry and its exception to the unified log. <para>把格式化条目和异常转发到统一日志。</para></summary>
         /// <remarks>
         /// MEL hands the exception to the sink separately: the formatter's text never carries it, so a bridge
         /// that ignores this argument silently drops every stack trace the producer reported.
@@ -114,8 +90,6 @@ internal sealed class UnifiedLogLoggerFactory : ILoggerFactory
             log.Write(mapped.Value, source, message, null, ExtractFields(state));
         }
 
-        /// <summary>Template key MEL adds to every formatted state; it repeats the message and is not a field.
-        /// <para>MEL 添加到每个格式化状态中的模板键；它重复消息内容，不属于字段。</para></summary>
         private const string OriginalFormatKey = "{OriginalFormat}";
 
         /// <summary>Collects the structured values MEL carries beside the rendered text.

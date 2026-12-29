@@ -39,9 +39,6 @@ public sealed partial class ToolboxContentItem : ObservableObject
 
     internal ToolboxContentRow Row => _row;
 
-    /// <summary>Gets the bundle key, cache role or root project key backing this row.
-    /// <para>获取该行背后的资源包键、缓存角色或 root 项目键。</para>
-    /// </summary>
     internal string Id => _row.Id;
 
     /// <summary>Gets the localized display name, or the literal source project name for root patch rows.
@@ -278,9 +275,6 @@ public sealed class ToolboxContentEntryItem
     /// </summary>
     public string Name => _entry.Name;
 
-    /// <summary>Gets the raw entry the toolbox service validates against when deleting this artifact.
-    /// <para>获取工具箱服务在删除该产物时用于校验的原始条目。</para>
-    /// </summary>
     internal ToolboxContentEntry Entry => _entry;
 
     /// <summary>Gets the absolute path of the downloaded artifact.

@@ -17,8 +17,8 @@ public sealed class AddConnectionCommand : IEditorCommand
     /// Creates an add-connection command.
     /// <para>创建添加连接命令。</para>
     /// </summary>
-    /// <param name="connections">画布连接线集合。<para>Canvas connection collection.</para></param>
-    /// <param name="connection">要建立的连接。<para>The connection to establish.</para></param>
+    /// <param name="connections">Canvas connection collection. <para>画布连接线集合。</para></param>
+    /// <param name="connection">The connection to establish. <para>要建立的连接。</para></param>
     public AddConnectionCommand(ObservableCollection<NodeConnectionViewModel> connections, NodeConnectionViewModel connection)
     {
         _connections = connections;
@@ -56,8 +56,8 @@ public sealed class RemoveConnectionCommand : IEditorCommand
     /// Creates a remove-connection command.
     /// <para>创建移除连接命令。</para>
     /// </summary>
-    /// <param name="connections">画布连接线集合。<para>Canvas connection collection.</para></param>
-    /// <param name="connection">要移除的连接。<para>The connection to remove.</para></param>
+    /// <param name="connections">Canvas connection collection. <para>画布连接线集合。</para></param>
+    /// <param name="connection">The connection to remove. <para>要移除的连接。</para></param>
     public RemoveConnectionCommand(ObservableCollection<NodeConnectionViewModel> connections, NodeConnectionViewModel connection)
     {
         _connections = connections;

@@ -12,18 +12,8 @@ namespace UotanStudio.ViewModels.Editors.MultiColumnBrowser;
 /// </summary>
 public sealed class CompareRowViewModel : ObservableObject
 {
-    /// <summary>
-    /// the syntax coloring engine brush for content that exists on the left only (orange, translucent so the theme shows through).
-    /// Static shared brushes use immutable types to avoid dispatcher thread affinity.
-    /// <para>仅左侧内容的淡色背景画刷（橙色调，半透明叠加可辨识）。静态共享画刷使用不可变类型以避免线程亲和性。</para>
-    /// </summary>
     internal static readonly IBrush LeftOnlyTintBrush = new ImmutableSolidColorBrush(Color.FromArgb(0x30, 0xE6, 0x7E, 0x22));
 
-    /// <summary>
-    /// the syntax coloring engine brush for content that exists on the right only (blue, translucent so the theme shows through).
-    /// Static shared brushes use immutable types to avoid dispatcher thread affinity.
-    /// <para>仅右侧内容的淡色背景画刷（蓝色调，半透明叠加可辨识）。静态共享画刷使用不可变类型以避免线程亲和性。</para>
-    /// </summary>
     internal static readonly IBrush RightOnlyTintBrush = new ImmutableSolidColorBrush(Color.FromArgb(0x30, 0x1E, 0x90, 0xFF));
 
     private readonly Action<CompareRowViewModel, bool>? _edited;
@@ -233,12 +223,6 @@ public sealed class CompareRowViewModel : ObservableObject
         internal set => SetProperty(ref field, value);
     }
 
-    /// <summary>
-    /// Whether single-side entries tint their own side.
-    /// <para>单侧条目是否按侧着色。</para>
-    /// </summary>
-    /// <value><c>true</c> for the entry rows of a folder comparison, where a single-side entry tints its own side.
-    /// <para>目录对比的条目行为 <c>true</c>，此时单侧条目按自己的那一侧着色。</para></value>
     internal bool TintSingleSide { get; }
 
     /// <summary>

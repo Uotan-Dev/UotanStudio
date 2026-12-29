@@ -1,10 +1,5 @@
 namespace UotanStudio.Services.FileManagement;
 
-/// <summary>
-/// Owns a parsed image, its entry index and any additional source stream. Closing the session
-/// prevents new operations; an already leased extraction finishes before resources are released.
-/// <para>拥有已解析镜像、其条目索引及额外的源流。关闭会话会阻止新操作；已获租约的解包在释放资源前完成。</para>
-/// </summary>
 internal sealed partial class ImageBrowserSession : IDisposable
 {
     private readonly IDisposable _parser;
@@ -15,14 +10,8 @@ internal sealed partial class ImageBrowserSession : IDisposable
     private int _leases;
     private bool _closed;
 
-    /// <summary>The detected format name.<para>检测到的格式名称。</para></summary>
-    /// <value>The format name for this session.<para>本会话的格式名称。</para></value>
     internal string FormatName { get; }
-    /// <summary>Logical size for sparse images; source file size otherwise.<para>稀疏镜像取逻辑大小，其余取源文件大小。</para></summary>
-    /// <value>The reported image size in bytes.<para>以字节计的上报镜像大小。</para></value>
     internal long ImageSize { get; }
-    /// <summary>Parsed entries with no navigation state retained.<para>已解析条目，不保留导航状态。</para></summary>
-    /// <value>The flat entry list for this session.<para>本会话的扁平条目列表。</para></value>
     internal IReadOnlyList<ImageBrowserEntry> Entries => _flatEntries;
 
     internal ImageBrowserSession(string formatName, long imageSize, IDisposable parser,

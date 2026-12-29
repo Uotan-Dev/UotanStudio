@@ -3,8 +3,6 @@ using UotanStudio.Comm.Protocols.Mtk.Security;
 
 namespace UotanStudio.Services.Flash;
 
-/// <summary>Read-only one-time-programmable access of the download agent, plus a preview that sends nothing.
-/// <para>下载代理的只读一次性可编程访问，以及一个不发送任何字节的预览。</para></summary>
 internal static class MtkOtpService
 {
     /// <summary>Describes an eFuse cell read without touching the session, the transport or the device.
@@ -80,27 +78,7 @@ internal static class MtkOtpService
     }
 }
 
-/// <summary>An eFuse read plan resolved without contacting the device.
-/// <para>无需接触设备即可完成解析的 eFuse 读取计划。</para></summary>
-/// <param name="HardwareCode">The hardware code whose table was consulted.
-/// <para>被查表的硬件代码。</para></param>
-/// <param name="EfuseBase">The base address the cells were resolved against.
-/// <para>解析单元所用的基址。</para></param>
-/// <param name="TableKnown">Whether a transcribed table covers the hardware code.
-/// <para>是否存在覆盖该硬件代码的转录表。</para></param>
-/// <param name="Cells">The resolved cells, in table order; empty when no table is known.
-/// <para>已解析单元，按表顺序排列；未知表时为空。</para></param>
-/// <param name="Refusal">Why the read would be refused, or <see langword="null"/> when it would proceed.
-/// <para>读取会被拒绝的原因；可以 proceed 时为 <see langword="null"/>。</para></param>
 internal sealed record MtkOtpReadPreview(ushort HardwareCode, uint EfuseBase, bool TableKnown,
     IReadOnlyList<MtkOtpCellPreview> Cells, string? Refusal);
 
-/// <summary>One resolved eFuse cell of a preview.
-/// <para>预览中一个已解析的 eFuse 单元。</para></summary>
-/// <param name="Index">The zero-based index in the per-chip table.
-/// <para>逐芯片表中从零开始的索引。</para></param>
-/// <param name="Address">The resolved address, or the reported value itself.
-/// <para>解析后的地址，或即为待上报的取值。</para></param>
-/// <param name="WouldReadFromTarget">Whether the documented reader reads at this address rather than
-/// reporting the value. <para>已记载的读取器是否在该地址读取，而不是直接上报取值。</para></param>
 internal sealed record MtkOtpCellPreview(int Index, uint Address, bool WouldReadFromTarget);

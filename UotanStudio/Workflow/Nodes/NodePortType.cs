@@ -28,22 +28,22 @@ public enum NodePortType
     /// <summary>Boolean value. <para>布尔值。</para></summary>
     Boolean,
 
-    /// <summary>Execution-owned patch directory and its staged file overlay.</summary>
+    /// <summary>Execution-owned patch directory and its staged file overlay. <para>当前执行持有的补丁目录及暂存文件覆盖层。</para></summary>
     PatchWorkspace,
 
-    /// <summary>Immutable package resource reference with verified consumption.</summary>
+    /// <summary>Immutable package resource reference with verified consumption. <para>使用时执行校验的不可变包资源引用。</para></summary>
     PatchAsset,
-    /// <summary>Immutable configuration edits for one image rebuild.</summary>
+    /// <summary>Immutable configuration edits for one image rebuild. <para>单次镜像重建的不可变配置修改集合。</para></summary>
     ImageEdits,
-    /// <summary>Declarative user-interface component, never a native control.</summary>
+    /// <summary>Declarative user-interface component, never a native control. <para>声明式界面组件，不包含原生控件。</para></summary>
     UiComponent,
-    /// <summary>Validated declarative form layout and field schema.</summary>
+    /// <summary>Validated declarative form layout and field schema. <para>已校验的声明式表单布局和字段架构。</para></summary>
     UiForm,
-    /// <summary>Named typed values returned by an operation.</summary>
+    /// <summary>Named typed values returned by an operation. <para>操作返回的带名称和类型的值。</para></summary>
     Record,
-    /// <summary>Ordered collection of values.</summary>
+    /// <summary>Ordered collection of values. <para>有序值集合。</para></summary>
     List,
-    /// <summary>File-backed artifact reference for bounded processing.</summary>
+    /// <summary>File-backed artifact reference for bounded processing. <para>支持有界处理的文件产物引用。</para></summary>
     Artifact,
     Document,
 

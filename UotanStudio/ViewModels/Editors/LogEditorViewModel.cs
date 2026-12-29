@@ -23,7 +23,6 @@ public partial class LogEditorViewModel : Document, ITool, ILogViewModel, ISearc
     Workspace.AdbLogViewModel? ILogViewModel.LiveModel => null;
     LogEditorViewModel? ILogViewModel.FileModel => this;
 
-    /// <summary>Active log editor for workspace find operations.<para>供工作区查找操作使用的日志编辑器。</para></summary>
     internal AvaloniaEdit.TextEditor? Editor { get; set; }
 
     /// <inheritdoc/>

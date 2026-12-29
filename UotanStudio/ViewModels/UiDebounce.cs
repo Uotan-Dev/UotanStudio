@@ -2,11 +2,6 @@ using Avalonia.Threading;
 
 namespace UotanStudio.ViewModels;
 
-/// <summary>
-/// Restartable UI debounce on a DispatcherTimer: the timer is created on first use and each Restart
-/// restarts the countdown, so only the latest change fires the callback.
-/// <para>基于 DispatcherTimer 的可重启 UI 防抖：第一次使用时创建定时器，之后每次 Restart 重新计时。</para>
-/// </summary>
 internal sealed class UiDebounce(Action callback, int intervalMs = 250)
 {
     private DispatcherTimer? _timer;

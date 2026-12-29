@@ -8,10 +8,6 @@ namespace UotanStudio.Services.Flash;
 /// </summary>
 public static class RecoveryCleanService
 {
-    /// <summary>Per-read wait for the wipe command. A recovery wipe stays silent for long stretches, so the budget
-    /// allows long silent reads instead of the thirty-second default.
-    /// <para>清除命令的单次读取等待。recovery 清除会在很长时间内没有输出，因此该预算允许长时间无输出读取，而不是
-    /// 三十秒的默认值。</para></summary>
     private const int CleanReadTimeoutMs = 600_000;
 
     /// <summary>Maps a clean mode to the recovery command and executes it, returning the recovery output.

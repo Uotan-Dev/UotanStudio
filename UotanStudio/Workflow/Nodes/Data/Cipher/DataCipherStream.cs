@@ -2,20 +2,6 @@ using System.Security.Cryptography;
 
 namespace UotanStudio.Workflow.Nodes;
 
-/// <summary>
-/// Block-wise cipher transforms shared by the encrypt and decrypt nodes. Each transform reads its input in
-/// <see cref="NodeDataUtil.StreamingBlockBytes"/> blocks and writes the result to the staging stream, so a payload
-/// larger than <see cref="NodeDataUtil.MaxInMemoryBytes"/> never has to be materialized.
-/// <para>加密与解密节点共用的分块密码变换。每个变换按 <see cref="NodeDataUtil.StreamingBlockBytes"/> 分块读取输入并把结果写入暂存流，
-/// 因此大于 <see cref="NodeDataUtil.MaxInMemoryBytes"/> 的载荷无需整体物化。</para>
-/// </summary>
-/// <remarks>
-/// AES runs in CBC mode with PKCS7 padding. Block alignment is maintained by <see cref="CryptoStream"/>, which buffers
-/// at most one block, so no algorithm offered by the cipher node needs a whole-payload buffer. The
-/// <c>IV || ciphertext</c> layout matches the in-memory implementation, so the two paths are interchangeable.
-/// <para>AES 使用 CBC 模式与 PKCS7 填充。块对齐由 <see cref="CryptoStream"/> 维护，它最多缓冲一个块，因此加密节点提供的
-/// 任何算法都不需要整载荷缓冲。<c>IV || 密文</c> 的布局与内存实现一致，两条路径可以互换。</para>
-/// </remarks>
 internal static class DataCipherStream
 {
     /// <summary>

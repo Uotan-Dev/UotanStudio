@@ -2,11 +2,6 @@ using UotanStudio.Core.Repacking;
 
 namespace UotanStudio.Services.Firmware;
 
-/// <summary>
-/// Planning logic for a new project's my-partition merge: partition-name derivation, merge applicability
-/// and discovery of the extracted system and my_* trees.
-/// <para>新建项目 my 分区合并的规划逻辑：分区名推导、合并适用性判断，以及解包出的 system 与 my_* 树的发现。</para>
-/// </summary>
 internal static class MyPartitionMergePlanner
 {
     private const string SystemPartitionName = "system";

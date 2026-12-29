@@ -48,10 +48,6 @@ public sealed class BinaryDiffService
 
     private const int BufferSize = 64 * 1024;
 
-    /// <summary>
-    /// Bytes per row covered by one bit of the row-diff bitmap (16 bytes/row).
-    /// <para>行差异位图每一位覆盖的行字节数（16 字节/行）。</para>
-    /// </summary>
     private const int BytesPerRow = 16;
 
     /// <summary>

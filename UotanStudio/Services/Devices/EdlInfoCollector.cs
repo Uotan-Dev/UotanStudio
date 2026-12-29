@@ -3,23 +3,6 @@ using UotanStudio.Comm.Protocols.Edl;
 
 namespace UotanStudio.Services.Devices;
 
-/// <summary>
-/// Collects the read-only information a connected EDL target reports, using whichever protocol stages
-/// the target actually reaches. Sahara contributes the bootrom HELLO facts and, when the bootrom answers
-/// the command-mode identity queries, the chip identity; Firehose contributes the negotiated capabilities
-/// and the storage geometry. Nothing here writes storage, erases, or changes the boot slot.
-/// <para>采集已连接 EDL 目标上报的只读信息，只使用目标实际抵达的协议阶段。Sahara 提供 bootrom 的
-/// HELLO 信息，并在 bootrom 应答命令模式身份查询时提供芯片身份；Firehose 提供协商得到的能与存储几何
-/// 信息。此处不做任何存储写入、擦除或启动槽位修改。</para>
-/// </summary>
-/// <remarks>
-/// A Firehose query needs a running programmer, so <see cref="CollectAsync"/> never uploads one on its own:
-/// the caller supplies the session the discovery layer already configured, exactly like every other region
-/// operation. A target that stops at Sahara therefore reports only the Sahara rows instead of failing the
-/// whole read.
-/// <para>Firehose 查询需要运行中的 programmer，因此 <see cref="CollectAsync"/> 从不自行上传一个：调用方传入
-/// 发现层已配置好的会话，与其它区域操作完全一致。停在 Sahara 的目标因此只报告 Sahara 行，而不是让整次读取失败。</para>
-/// </remarks>
 internal static class EdlInfoCollector
 {
     /// <summary>

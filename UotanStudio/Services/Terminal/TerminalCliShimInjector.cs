@@ -4,14 +4,6 @@ using UotanStudio.Core.IO;
 
 namespace UotanStudio.Services.Terminal;
 
-/// <summary>
-/// Prepares lightweight, zero-extra-binary shell shims under <see cref="AppPaths.TerminalShims"/>
-/// and produces the merged environment variables and shell arguments so integrated terminals route
-/// <c>adb</c>, <c>fastboot</c>, and <c>hdc</c> to <see cref="TerminalCliBridgeServer"/>.
-/// <para>在 <see cref="AppPaths.TerminalShims"/> 下准备免额外二进制的轻量 Shell 垫片，并生成合并后的环境变量
-/// 与启动参数，使集成终端把 <c>adb</c>、<c>fastboot</c> 与 <c>hdc</c> 路由至
-/// <see cref="TerminalCliBridgeServer"/>。</para>
-/// </summary>
 internal static class TerminalCliShimInjector
 {
     private static readonly string[] InterceptedTools = ["adb", "fastboot", "hdc"];

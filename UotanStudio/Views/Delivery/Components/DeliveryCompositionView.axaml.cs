@@ -19,13 +19,9 @@ public partial class DeliveryCompositionView : UserControl
     internal event EventHandler? Changed;
     internal event EventHandler? OutputRequested;
     internal event EventHandler<Exception>? OperationFailed;
-    /// <summary>Asks the host to confirm turning auto-zero off while a composition exists; null treats the change as confirmed.
-    /// <para>在已有编排内容时请求宿主确认关闭自动零分区；为 null 时视为直接确认。</para></summary>
     internal Func<Task<bool>>? AutoZeroDisableConfirm { get; set; }
     internal bool AutoZero { get => AutoZeroPartitionsBox.IsChecked == true; set => AutoZeroPartitionsBox.IsChecked = value; }
     private bool _isAOnly;
-    /// <summary><para>当前为 A-Only 设备类型时隐藏自动零分区选项；进入时移除已物化的自动 B 槽行，离开时按复选框勾选态恢复。</para>
-    /// Hides the auto-zero option for A-Only devices; entering clears materialized auto B-slot rows, leaving restores per the checkbox state.</summary>
     internal bool IsAOnly
     {
         get => _isAOnly;
@@ -37,8 +33,6 @@ public partial class DeliveryCompositionView : UserControl
             UpdateMode();
         }
     }
-    /// <summary><para>仅生成Super_Empty：输出设置禁用但开始输出按钮保持可用。</para>
-    /// Super_Empty only: output settings disabled while the start-output button stays available.</summary>
     internal bool SuperEmptyOnly
     {
         get;
@@ -54,8 +48,6 @@ public partial class DeliveryCompositionView : UserControl
     private bool _outputToDirectory = true;
     private bool _packImages;
     private bool _editorExternal;
-    /// <summary><para>当前正在编排容器镜像（Super 或 Payload）。</para>
-    /// True while composing a Super or Payload container.</summary>
     internal bool PackContainerMode => Model.PackSuper || Model.PackPayload;
     private ObservableCollection<DeliveryImageItem> ActiveImages => Model.Container;
     private static StringComparer PathComparer => OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
@@ -135,8 +127,6 @@ public partial class DeliveryCompositionView : UserControl
         return changed;
     }
 
-    /// <summary><para>宿主视图据此把左侧打包设置面板随确认态整体禁用或恢复。</para>
-    /// Host views use this to disable or restore the whole sidebar pack-settings panel on confirmation.</summary>
     internal bool IsCompositionConfirmed => _packImages && _outputToDirectory && Model.Confirmed && !IsSuperEmptyOnly;
 
     private void UpdateInteractionState()

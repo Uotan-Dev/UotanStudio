@@ -4,46 +4,20 @@ using UotanStudio.Workflow.Registry;
 
 namespace UotanStudio.Workflow.Nodes;
 
-/// <summary>
-/// Declarative port table for the consolidated container-domain nodes. Each merged node publishes one dispatch
-/// selector plus the union of the ports of the individual nodes it consolidates, so a port keeps its title, type and
-/// required flag. The format selector is generated from
-/// <see cref="FormatDetector.RegisteredHandlers"/>, therefore a newly registered format can never be missing from
-/// the offered choices. Ports whose relevance depends on the selector carry a
-/// <see cref="NodeInputDeclaration.VisibleWhen"/> rule composed from <see cref="NodePortVisibility"/>; ports
-/// carrying a value stay visible and are evaluated at execution time.
-/// <para>收敛后的容器域节点声明式端口表。每个合并节点只发布一个分派选择器，以及所合并的各节点已声明端口的并集，
-/// 使端口保留其标题、类型与必填标记。格式选择器由 <see cref="FormatDetector.RegisteredHandlers"/>
-/// 生成，因此新注册的格式不会从候选项中缺失。相关性取决于选择器的端口携带由 <see cref="NodePortVisibility"/>
-/// 组合出的 <see cref="NodeInputDeclaration.VisibleWhen"/> 规则；承载取值的端口保持可见，并在执行期求值。</para>
-/// </summary>
 internal static class ContainerNodePorts
 {
-    /// <summary>Title of the operation selector used by the close node.<para>关闭节点使用的操作选择器标题。</para></summary>
     internal const string OperationTitle = "Operation";
 
-    /// <summary>Operation value that repacks a directory into the format named by its repack metadata.
-    /// <para>把目录按重打包元数据记录的格式回打包的操作取值。</para></summary>
     internal const string RepackOperation = "Repack";
 
-    /// <summary>Operation value that synthesizes a super image from a partition list.
-    /// <para>由分区清单合成 super 镜像的操作取值。</para></summary>
     internal const string SynthesizeOperation = "Synthesize";
 
-    /// <summary>Format value that asks for automatic detection or inference.<para>请求自动探测或推断的格式取值。</para></summary>
     internal const string AutoFormat = "auto";
 
-    /// <summary>All close operations in dispatch order.<para>按分派顺序排列的全部关闭操作。</para></summary>
     internal static readonly string[] CloseOperations = [RepackOperation, SynthesizeOperation];
 
     private static readonly Lazy<string[]> RegisteredFormats = new(BuildFormatChoices);
 
-    /// <summary>
-    /// Gets the format choices rendered on the format selector: <c>auto</c> followed by every registered format name.
-    /// <para>获取格式选择器上呈现的候选项：<c>auto</c> 后跟全部已注册的格式名称。</para>
-    /// </summary>
-    /// <value>The stable, ordinal-sorted choice list; registration runs on first use.
-    /// <para>稳定的、按序数排序的候选列表；首次使用时完成注册。</para></value>
     internal static IReadOnlyList<string> FormatChoices => RegisteredFormats.Value;
 
     private static string[] BuildFormatChoices()

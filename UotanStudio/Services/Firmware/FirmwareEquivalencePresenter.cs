@@ -2,10 +2,6 @@ using UotanStudio.Firmware.Application.Equivalence;
 
 namespace UotanStudio.Services.Firmware;
 
-/// <summary>
-/// Renders the four-dimension equivalence report as one fixed-English log line joined by a separator.
-/// <para>把四维度等价报告渲染成以分隔符连接的单行固定英文日志。</para>
-/// </summary>
 internal static class FirmwareEquivalencePresenter
 {
     private const string Heading = "Equivalence of the built image";

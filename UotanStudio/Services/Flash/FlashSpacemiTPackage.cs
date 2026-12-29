@@ -145,8 +145,6 @@ public sealed record SpacemiTPackageContents(
 /// </summary>
 public static class FlashSpacemiTPackage
 {
-    /// <summary>Partition table file preferred as the primary layout when several tables ship in one package.
-    /// <para>包内存在多张分区表时优先作为主布局的分区表文件。</para></summary>
     private const string UniversalTable = "partition_universal.json";
 
     /// <summary>

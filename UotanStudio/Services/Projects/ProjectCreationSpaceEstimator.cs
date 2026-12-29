@@ -6,8 +6,6 @@ using UotanStudio.Pipeline.Delivery;
 
 namespace UotanStudio.Services.Projects;
 
-/// <summary>Read-only peak-space estimates for the selected creation stages, without extracting images.
-/// <para>对所选创建阶段做只读的峰值空间估算，不解压镜像。</para></summary>
 internal static class ProjectCreationSpaceEstimator
 {
     internal const long MetadataReserve = 16 * 1024 * 1024;
@@ -113,16 +111,6 @@ internal static class ProjectCreationSpaceEstimator
     internal static long Multiply(long size, long count) => count > 0 && size > long.MaxValue / count ? long.MaxValue : size * count;
 }
 
-/// <summary>Estimated peak demand; recursive unpacking is a heuristic rather than a size guarantee.
-/// <para>估算的峰值空间需求；递归解包只是启发式估计，不是容量保证。</para></summary>
-/// <param name="TargetBytes">Bytes required at the target location.<para>目标位置所需字节数。</para></param>
-/// <param name="TemporaryBytes">Bytes required in the temporary location.<para>临时位置所需字节数。</para></param>
-/// <param name="IsApproximate">Whether the estimate relies on heuristics.<para>估算是否依赖启发式。</para></param>
 internal sealed record CreationSpaceEstimate(long TargetBytes, long TemporaryBytes, bool IsApproximate);
 
-/// <summary>A destination with less available space than the estimated demand.
-/// <para>可用空间小于估算需求的目的地。</para></summary>
-/// <param name="Directory">The destination path with insufficient space.<para>空间不足的目的地路径。</para></param>
-/// <param name="RequiredBytes">Combined bytes demanded on the volume.<para>该卷上合并所需的字节数。</para></param>
-/// <param name="AvailableBytes">Bytes currently available.<para>当前可用字节数。</para></param>
 internal sealed record CreationSpaceShortage(string Directory, long RequiredBytes, long AvailableBytes);

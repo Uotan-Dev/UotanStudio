@@ -65,7 +65,7 @@ public sealed record LoongHongSynthesisOptions
 /// <para>LoongHong 镜像合成运行的进度事件。</para>
 /// </summary>
 /// <param name="Phase">Stage identifier: <c>layout</c>, <c>write-partition</c> or <c>done</c>.
-/// <para>阶段标识：<c>layout</c>、<c>write-partition</c> 或 <c>done</c>。</para>
+/// <para>阶段标识：<c>layout</c>、<c>write-partition</c> 或 <c>done</c>。</para></param>
 /// <param name="Partition">Partition the event belongs to; <see langword="null"/> for run-level events.
 /// <para>事件所属分区；运行级事件为 <see langword="null"/>。</para></param>
 /// <param name="BytesCompleted">Bytes processed so far, when byte accounting applies.
@@ -108,14 +108,8 @@ public sealed class LoongHongFlashPackage
     private const string UserDataPartitionName = "userdata";
     private const long MinimumUserDataBytes = 1L << 30;
 
-    /// <summary>Files copied into the EFI volume root after writing <c>efi.img</c>; grub's
-    /// generated <c>grub.cfg</c> loads <c>/vmlinux.efi</c> and <c>/ramdisk.img</c> from there.
-    /// <para>写入 <c>efi.img</c> 后复制到 EFI 卷根目录的文件；grub 生成的 <c>grub.cfg</c> 会从那里加载
-    /// <c>/vmlinux.efi</c> 与 <c>/ramdisk.img</c>。</para></summary>
     private static readonly string[] RequiredEfiBootFiles = ["ramdisk.img", "vmlinux.efi"];
 
-    /// <summary>Optional EFI volume payload copied when present.
-    /// <para>存在时一并复制的可选 EFI 卷负载。</para></summary>
     private static readonly string[] OptionalEfiBootFiles = ["updater.img"];
 
     private static readonly ZipContainerOptions PackageBounds = new(
@@ -123,9 +117,6 @@ public sealed class LoongHongFlashPackage
         MaxEntryBytes: 512L << 30,
         MaxTotalBytes: 16L << 40);
 
-    /// <summary>Upper bound for the assembled image, catching an absurd table before it asks the file system for
-    /// an exabyte-scale file. <para>组装镜像的上限，在向文件系统申请 EB 级文件之前拦截荒谬的分区表。</para>
-    /// </summary>
     private const long MaximumImageBytes = 16L << 40;
 
     private LoongHongFlashPackage(string packagePath, string configEntryName,

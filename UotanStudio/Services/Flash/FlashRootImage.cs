@@ -23,10 +23,10 @@ public static class FlashRootImage
     public static Task<string> PrepareAsync(string packagePath, string bootPath, CancellationToken ct)
         => PrepareAsync(packagePath, bootPath, superKey: null, ct);
 
-    /// <summary>Returns a temporary image, supplying the KernelPatch superkey for generic KernelPatch packages.<para>返回临时镜像，并为通用 KernelPatch 包提供超级密钥。</para></summary>
+    /// <summary>Returns a temporary image, supplying a superkey for packages that require one.<para>返回临时镜像，并为需要超级密钥的包提供该值。</para></summary>
     /// <param name="packagePath">Root package file supplying the patch.<para>提供修补内容的 Root 包文件。</para></param>
     /// <param name="bootPath">Boot image file to patch.<para>要修补的 boot 镜像文件。</para></param>
-    /// <param name="superKey">KernelPatch superkey; ignored by Magisk and KernelSU packages.<para>KernelPatch 超级密钥；Magisk 与 KernelSU 包会忽略该值。</para></param>
+    /// <param name="superKey">Optional superkey for kernel patching.<para>内核修补使用的可选超级密钥。</para></param>
     /// <param name="ct">Token cancelling the patch.<para>用于取消修补的令牌。</para></param>
     /// <returns>Path of the patched temporary image.<para>修补后的临时镜像路径。</para></returns>
     public static async Task<string> PrepareAsync(string packagePath, string bootPath, string? superKey,

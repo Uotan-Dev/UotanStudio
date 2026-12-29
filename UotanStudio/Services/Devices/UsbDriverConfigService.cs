@@ -156,8 +156,6 @@ public sealed class UsbDriverConfigService : IUsbDriverConfigService
 {
     private const int ErrorCancelled = 1223;
 
-    /// <summary>The longest the host waits for the elevated helper before it terminates it.
-    /// <para>宿主等待提权助手的最长时间，超时后终止该子进程。</para></summary>
     private static readonly TimeSpan ElevatedTimeout = TimeSpan.FromSeconds(180);
 
     private static WinUsbDriverInstaller? _installer;

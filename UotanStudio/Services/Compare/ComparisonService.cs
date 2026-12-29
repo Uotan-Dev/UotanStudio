@@ -5,16 +5,6 @@ using UotanStudio.Firmware.Application.Formats;
 
 namespace UotanStudio.Services.Compare;
 
-/// <summary>
-/// Reads comparison inputs and runs the diff algorithms over injected dependencies.
-/// <para>读取比对输入，基于注入的依赖运行差异比对算法。</para>
-/// </summary>
-/// <param name="binary">Single-pass binary comparison component. <para>单遍二进制比对组件。</para></param>
-/// <param name="text">Line-level text diff component. <para>行级文本差异组件。</para></param>
-/// <param name="folders">Directory tree comparison component. <para>目录树比对组件。</para></param>
-/// <param name="detectFormat">Resolver turning a path into its readonly format handler. <para>按路径解析只读格式处理器的委托。</para></param>
-/// <param name="registeredFormats">Provider of the registered readonly format handlers. <para>已注册只读格式处理器的提供者。</para></param>
-/// <param name="reportWarning">Sink receiving non-fatal warning text. <para>接收非致命警告文本的委托。</para></param>
 internal sealed class ComparisonService(
     BinaryDiffService binary,
     TextDiffService text,

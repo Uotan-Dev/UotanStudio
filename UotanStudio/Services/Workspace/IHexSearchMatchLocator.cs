@@ -1,10 +1,5 @@
 namespace UotanStudio.Services.Workspace;
 
-/// <summary>
-/// Contract for documents whose searchable text is a projection of raw bytes and whose matches must
-/// be revealed in a hex view rather than a text editor.
-/// <para>契约：文档的可搜索文本是原始字节的投影，匹配项需在十六进制视图而非文本编辑器中定位。</para>
-/// </summary>
 internal interface IHexSearchMatchLocator
 {
     /// <summary>

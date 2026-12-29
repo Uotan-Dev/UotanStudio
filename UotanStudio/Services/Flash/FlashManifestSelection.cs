@@ -2,11 +2,6 @@ using System.Text.RegularExpressions;
 
 namespace UotanStudio.Services.Flash;
 
-/// <summary>
-/// Selects the primary numbered rawprogram manifests of a flash folder so the provisioning manifests shipped next
-/// to them are never executed as ordinary bundle members.
-/// <para>选择刷机目录中的主编号 rawprogram 清单，使随附的配置类清单不会被当成普通包成员执行。</para>
-/// </summary>
 internal static partial class FlashManifestSelection
 {
     /// <summary>

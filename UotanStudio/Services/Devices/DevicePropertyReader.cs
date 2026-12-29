@@ -2,7 +2,6 @@ using System.Globalization;
 
 namespace UotanStudio.Services.Devices;
 
-/// <summary>Queries and parses device system properties using injected command execution and text lookup.<para>使用注入的命令执行与文本查询委托读取并解析设备系统属性。</para></summary>
 internal static class DevicePropertyReader
 {
     /// <summary>
@@ -76,23 +75,12 @@ internal static class DevicePropertyReader
         return bootHardware != "--" ? bootHardware : platform != "--" ? platform : hardware;
     }
 
-    /// <summary>
-    /// Sections that stay stable while the same physical device is connected. They are skipped on a refresh
-    /// whose device-wide static properties all came back from the cache, so a repeat detail pass only runs
-    /// the live queries.
-    /// <para>同一物理设备连接期间保持稳定的段。刷新时若整组静态属性都来自缓存，这些段就被跳过，
-    /// 使重复的详情拉取只执行实时查询。</para>
-    /// </summary>
     private static readonly (string Key, string Command)[] StaticSections =
     [
         ("K", "uname -r"),
         ("B", "cat /sys/devices/soc0/serial_number"),
     ];
 
-    /// <summary>
-    /// Sections whose values change while the device runs; every detail pass re-reads them.
-    /// <para>设备运行期间会变化的段；每次详情拉取都重新读取。</para>
-    /// </summary>
     private static readonly (string Key, string Command)[] DynamicSections =
     [
         ("R", "wm size"),
@@ -103,13 +91,6 @@ internal static class DevicePropertyReader
         ("F", "df -k /storage/emulated 2>/dev/null || df -k /data 2>/dev/null || df -k /sdcard 2>/dev/null"),
     ];
 
-    /// <summary>
-    /// Root identity sections folded into the same bundle as the detail queries. <c>id -u</c> recognizes an
-    /// already elevated adbd and <c>su -c id -u</c> recognizes a noninteractive su; device stderr is discarded so
-    /// a missing su or a consent prompt leaves an empty section instead of a failed shell.
-    /// <para>与详情查询同批执行的 root 身份段：<c>id -u</c> 识别已提权的 adbd，<c>su -c id -u</c> 识别非交互式
-    /// su；设备 stderr 被丢弃，缺失 su 或授权弹窗只会留下空段而不会让整条 shell 失败。</para>
-    /// </summary>
     private static readonly (string Key, string Command)[] RootSections =
     [
         ("U", "id -u"),
@@ -206,24 +187,14 @@ internal static class DevicePropertyReader
         return result;
     }
 
-    /// <summary>
-    /// Keys that stay stable while the same physical device is connected; a refresh whose cache holds every
-    /// one of them skips both <c>getprop</c> and the static bundle sections.
-    /// <para>同一物理设备连接期间保持稳定的键；缓存中这些键齐全时，刷新会跳过 <c>getprop</c> 与静态批量段。</para>
-    /// </summary>
     internal static readonly string[] StaticKeys =
     [
         "brand", "model", "systemversion", "sdk", "codename", "cpuabi", "cpucode", "kernel",
         "boardid", "slot", "compile", "vndk", "bl",
     ];
 
-    /// <summary>Keys every device answers; their error placeholders mark a pass that is not worth caching.
-    /// <para>每台设备都应答的键；它们仍为错误占位符说明本次拉取不值得缓存。</para>
-    /// </summary>
     private static readonly string[] RequiredStaticKeys = ["brand", "model", "codename", "kernel", "bl"];
 
-    /// <summary>Prefix that namespaces cached ADB properties, matching the <c>hdc:</c> namespace used by HDC.
-    /// <para>缓存 ADB 属性的命名空间前缀，与 HDC 使用的 <c>hdc:</c> 命名空间一致。</para></summary>
     private const string AdbCachePrefix = "adb:";
 
     private static string CachedKey(string key) => AdbCachePrefix + key;
@@ -442,8 +413,6 @@ internal static class DevicePropertyReader
         return table.Count == 0 ? null : table;
     }
 
-    /// <summary>Property names consumed by the detail map, used by the grouped-getprop fallback.
-    /// <para>详情映射用到的属性名，供分组 getprop 回退使用。</para></summary>
     private static readonly string[] PropertyNames =
     [
         "ro.product.brand", "ro.product.model", "ro.build.version.release", "ro.build.version.sdk",
@@ -883,14 +852,6 @@ internal static class DevicePropertyReader
         return (-1, "--");
     }
 
-    /// <summary>
-    /// HarmonyOS boot details resolved from a base-cluster dump.
-    /// <para>从基础信息转储解析出的 HarmonyOS 启动详情。</para>
-    /// </summary>
-    /// <param name="SocPlatform">SoC platform name.<para>SoC 平台名称。</para></param>
-    /// <param name="BoardId">Board identifier.<para>主板标识。</para></param>
-    /// <param name="LockState">Localized bootloader lock state.<para>本地化的 Bootloader 锁定状态。</para></param>
-    /// <param name="Slot">Current slot label; a single-slot device reports the A-Only label instead of A or B.<para>当前槽位标签；单槽设备报告 A-Only 标签而不是 A 或 B。</para></param>
     internal readonly record struct HarmonyBootDetails(string SocPlatform, string BoardId, string LockState,
         string Slot);
 

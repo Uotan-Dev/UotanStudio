@@ -21,12 +21,6 @@ public sealed class DockToMainWindowMenuItem : MenuItem
 {
     private ContextMenu? _hostContextMenu;
 
-    /// <summary>
-    /// Optional <see cref="MenuFlyout"/> hosting this item (e.g. a floating tool window header flyout),
-    /// used so the popup can finish closing before the parent floating window is destroyed on Wayland.
-    /// <para>承载本菜单项的可选 <see cref="MenuFlyout"/>（例如浮动工具窗口顶栏菜单），
-    /// 用于在 Wayland 下等待弹出层完全关闭后再销毁父级浮动窗口。</para>
-    /// </summary>
     internal MenuFlyout? HostFlyout { get; set; }
 
     /// <summary>Uses the standard menu-item theme.<para>使用标准菜单项主题。</para></summary>

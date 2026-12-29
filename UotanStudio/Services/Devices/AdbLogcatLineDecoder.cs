@@ -6,11 +6,6 @@ internal sealed class AdbLogcatLineDecoder(Action<string> onLine)
 {
     internal const int MaximumLineLength = 16384;
 
-    /// <summary>
-    /// Visible marker appended to a line that exceeds <see cref="MaximumLineLength"/>; it counts
-    /// against that bound, so an emitted line never exceeds the maximum length.
-    /// <para>追加到超过 <see cref="MaximumLineLength"/> 的行尾的可见标记；它计入该上限，因此输出行不会超过最大长度。</para>
-    /// </summary>
     internal const string TruncationMarker = " …[truncated]";
     private static readonly int ContentCapacity = MaximumLineLength - TruncationMarker.Length;
 

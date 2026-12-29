@@ -80,10 +80,6 @@ public sealed class OpenAsMenuItem : MenuItem
         }
     }
 
-    /// <summary>
-    /// Gets the node this entry was last prepared for; null after construction and for programmatic opens.
-    /// <para>获取本入口最后一次为之准备的节点；构造后与程序化打开时为 null。</para>
-    /// </summary>
     internal ExplorerNode? Node => _node;
 
     /// <summary>
@@ -133,10 +129,8 @@ public sealed class OpenAsMenuItem : MenuItem
         }
     }
 
-    /// <summary>The smallest height the submenu may shrink to on very small screens. <para>极小屏幕上子菜单允许收缩到的最小高度。</para></summary>
     private const double MinimumSubMenuHeight = 160;
 
-    /// <summary>Screen margin kept free around the submenu. <para>子菜单四周保留的屏幕边距。</para></summary>
     private const double SubMenuScreenMargin = 16;
 
     /// <summary>

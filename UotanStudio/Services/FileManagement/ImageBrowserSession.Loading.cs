@@ -17,10 +17,6 @@ internal sealed partial class ImageBrowserSession
 {
     private const int FilesystemHeaderLength = 1082;
 
-    /// <summary>
-    /// The filesystem format of the image.
-    /// <para>镜像内文件系统格式。</para>
-    /// </summary>
     private enum FilesystemKind
     {
         /// <summary>
@@ -31,19 +27,19 @@ internal sealed partial class ImageBrowserSession
 
         /// <summary>
         /// ext4.
-        /// <para>ext4。</para>
+        /// <para>ext4 文件系统。</para>
         /// </summary>
         Ext4,
 
         /// <summary>
         /// EROFS.
-        /// <para>EROFS。</para>
+        /// <para>EROFS 文件系统。</para>
         /// </summary>
         Erofs,
 
         /// <summary>
         /// F2FS.
-        /// <para>F2FS。</para>
+        /// <para>F2FS 文件系统。</para>
         /// </summary>
         F2fs,
 

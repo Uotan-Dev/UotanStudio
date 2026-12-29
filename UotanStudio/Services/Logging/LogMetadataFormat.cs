@@ -2,11 +2,6 @@ using System.Text;
 
 namespace UotanStudio.Services.Logging;
 
-/// <summary>
-/// Renders the optional scope and structured fields of an entry into one text shape, so the log window, exports
-/// and the session file never disagree about how metadata is displayed.
-/// <para>把条目的可选作用域与结构化字段渲染成统一的文本形态，使日志窗口、导出与会话文件对元数据的展示保持一致。</para>
-/// </summary>
 internal static class LogMetadataFormat
 {
     /// <summary>

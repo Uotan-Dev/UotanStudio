@@ -238,7 +238,8 @@ internal partial class ImageViewModel
             language.GetString("Image_ExtractSkip"));
     }
 
-    /// <summary>Maps item progress into a batch slice, preserving the dynamic queue's completion cap.</summary>
+    /// <summary>Maps item progress into a batch slice, preserving the dynamic queue's completion cap.
+    /// <para>把单项进度映射到批次区间，并遵守动态队列的完成进度上限。</para></summary>
     private IProgress<double> CreateItemProgress(int completed, int total, bool growingQueue = false)
     {
         var denominator = growingQueue ? Math.Max(1, total) : total;
@@ -265,9 +266,8 @@ internal partial class ImageViewModel
     /// <param name="itemProgress">Optional in-item progress (0-100); the caller scales it into overall progress. <para>条目内进度（0-100，可选），由调用方换算为总进度。</para></param>
     /// <param name="cancellationToken">Cancels extraction.<para>取消解包。</para></param>
     /// <param name="standalone">Allow archive fallback for a document outside a solution.<para>独立文档允许回退到归档解压。</para></param>
-    /// <returns>解包是否成功、是否被用户跳过，以及实际使用的解包目录（重名时已加后缀）。
-    /// Whether extraction succeeded, whether the user skipped it, and the directory actually used
-    /// (suffixed when a duplicate name was found).</returns>
+    /// <returns>Whether extraction succeeded, whether the user skipped it, and the directory actually used (suffixed when a duplicate name was found).
+    /// <para>解包是否成功、是否被用户跳过，以及实际使用的解包目录（重名时已加后缀）。</para></returns>
     private async Task<(bool Success, bool Skipped, string TargetDirectory)> ExtractEntryAsync(ImageEntryViewModel entry, ImageOperationPaths paths, IProgress<double>? itemProgress = null,
         CancellationToken cancellationToken = default, bool standalone = false)
     {

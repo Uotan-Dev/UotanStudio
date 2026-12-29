@@ -6,10 +6,6 @@ using UotanStudio.Services.Ui.Workspace;
 
 namespace UotanStudio.Services.Workspace;
 
-/// <summary>
-/// Tracks unsaved documents across dock collections.
-/// <para>跟踪停靠集合中的未保存文档。</para>
-/// </summary>
 internal sealed class WorkspaceModificationTracker : IDisposable
 {
     private readonly Func<IDockable?> _getLayout;

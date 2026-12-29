@@ -14,11 +14,6 @@ using UotanStudio.WindowsImage;
 
 namespace UotanStudio.Services.Ui.Workspace.Documents;
 
-/// <summary>
-/// Registry of document-open descriptors: the single source of truth for open dispatch, session
-/// restore, cleanup and the "Open As" menu, and the owner of the automatic-mode rule ordering.
-/// <para>文档打开描述符注册表：打开派发、会话恢复、清理与"打开方式"菜单的唯一数据源，并持有自动模式的规则次序。</para>
-/// </summary>
 internal static class DocumentOpenRegistry
 {
     private static readonly DocumentOpenDescriptor[] _descriptors =

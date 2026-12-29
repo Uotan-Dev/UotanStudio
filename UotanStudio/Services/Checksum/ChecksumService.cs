@@ -3,14 +3,6 @@ using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Services.Checksum;
 
-/// <summary>
-/// The algorithm selection for one verification run.
-/// <para>一次校验的算法勾选集合。</para>
-/// </summary>
-/// <param name="Md5">Whether to compute MD5. <para>是否计算 MD5。</para></param>
-/// <param name="Sha1">Whether to compute SHA1. <para>是否计算 SHA1。</para></param>
-/// <param name="Sha256">Whether to compute SHA256. <para>是否计算 SHA256。</para></param>
-/// <param name="Crc32">Whether to compute CRC-32. <para>是否计算 CRC-32。</para></param>
 internal readonly record struct ChecksumAlgorithms(bool Md5, bool Sha1, bool Sha256, bool Crc32)
 {
     /// <summary>Whether any algorithm is selected.<para>勾选了任一算法。</para></summary>
@@ -18,21 +10,8 @@ internal readonly record struct ChecksumAlgorithms(bool Md5, bool Sha1, bool Sha
     public bool Any => Md5 || Sha1 || Sha256 || Crc32;
 }
 
-/// <summary>
-/// The result of one verification run; algorithms that were not requested are empty strings.
-/// <para>一次校验的结果；未参与的算法为空字符串。</para>
-/// </summary>
-/// <param name="Md5">MD5 (lowercase hex). <para>MD5（小写十六进制）。</para></param>
-/// <param name="Sha1">SHA1 (lowercase hex). <para>SHA1（小写十六进制）。</para></param>
-/// <param name="Sha256">SHA256 (lowercase hex). <para>SHA256（小写十六进制）。</para></param>
-/// <param name="Crc32">CRC-32 (8-digit lowercase hex). <para>CRC-32（8 位小写十六进制）。</para></param>
 internal readonly record struct ChecksumResult(string Md5, string Sha1, string Sha256, string Crc32);
 
-/// <summary>
-/// File checksum backend: one streaming pass computes every selected algorithm without loading
-/// the whole file into memory.
-/// <para>文件校验后端：单次流式读取同时计算所有勾选算法，不把整个文件读入内存。</para>
-/// </summary>
 internal static class ChecksumService
 {
     private const int BufferLength = 1024 * 1024;

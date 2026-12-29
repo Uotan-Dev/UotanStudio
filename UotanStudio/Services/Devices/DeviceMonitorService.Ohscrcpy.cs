@@ -4,25 +4,19 @@ namespace UotanStudio.Services.Devices;
 
 public sealed partial class DeviceMonitorService
 {
-    /// <summary>Time another HDC mirror start for the same target may run before this one is rejected.
-    /// <para>同一目标的另一次 HDC 投屏启动可以占用多久，超过后本次启动被拒绝。</para></summary>
     private const int HdcStartGateWaitMilliseconds = 2_000;
 
-    /// <summary>Time a target may stay missing from the device list before the start is rejected.
-    /// <para>目标可以从设备列表消失多久，超过后启动被拒绝。</para></summary>
     private const int HdcTargetReadyBudgetMilliseconds = 3_000;
 
-    /// <summary>Delay between two device-list checks while waiting for the target to reappear.
-    /// <para>等待目标重新出现时两次设备列表检查之间的间隔。</para></summary>
     private const int HdcTargetReadyPollMilliseconds = 200;
 
     private static readonly Lock HdcStartGateLock = new();
     private static readonly Dictionary<string, SemaphoreSlim> HdcStartGates = new(StringComparer.Ordinal);
 
     /// <summary>
-    /// Launches an ohscrcpy mirror session on an HDC target. The facade probes the device UI Test capabilities,
+    /// Launches a mirror session on an HDC target. The facade probes the device UI Test capabilities,
     /// pushes the capture extension, starts the control and video daemons and returns the unconnected session.
-    /// <para>在 HDC 目标上启动 ohscrcpy 投屏会话。门面探测设备 UI Test 能力、推送采集扩展、启动控制与视频
+    /// <para>在 HDC 目标上启动 投屏会话。门面探测设备 UI Test 能力、推送采集扩展、启动控制与视频
     /// 守护进程，并返回尚未连接的会话。</para>
     /// </summary>
     /// <remarks>

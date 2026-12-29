@@ -4,11 +4,6 @@ using UotanStudio.Services.Devices;
 
 namespace UotanStudio.Services.Flash;
 
-/// <summary>
-/// Applies a UFS provisioning descriptor file to a device, writing descriptor slots only after explicit
-/// confirmation and reporting the LUN table it would send.
-/// <para>把一份 UFS provisioning 描述符文件落到设备，只在显式确认后写出描述符槽位，并报告将要发送的 LUN 表。</para>
-/// </summary>
 internal static class EdlUfsProvisionService
 {
     /// <summary>

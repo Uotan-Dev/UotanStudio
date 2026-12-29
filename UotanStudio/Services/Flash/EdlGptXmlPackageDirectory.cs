@@ -4,13 +4,6 @@ using UotanStudio.Paths;
 
 namespace UotanStudio.Services.Flash;
 
-/// <summary>
-/// Owns the temporary directory that receives one generated partition-table package: one directory per read under the
-/// host temporary path, the previous one removed when a new read starts, and every tracked directory removed when the
-/// process exits.
-/// <para>管理接收一次生成分区表包的临时目录：每次读取在主机临时路径下新建一个，新读取开始时删除上一个，进程退出时删除
-/// 全部已登记目录。</para>
-/// </summary>
 internal static class EdlGptXmlPackageDirectory
 {
     private static readonly Lock Gate = new();

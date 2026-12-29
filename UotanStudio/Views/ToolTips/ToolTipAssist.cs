@@ -1,6 +1,3 @@
-// Ported from ShadUI (https://github.com/Sylinko/shad-ui), commit 25e463bfe921ac9c41e2f99c60bd6d50e79ff267.
-// Tooltip smoothness updates adapted from OpenDevTools.Avalonia (https://github.com/Sylinko/OpenDevTools.Avalonia),
-// commit 093f2044d0295a7b4b17acff424343a7bb561d31.
 // Copyright (c) 2025 Accountech Business Management Services; Copyright (c) 2026 Sylinko; MIT License.
 
 using Avalonia;

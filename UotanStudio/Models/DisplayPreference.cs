@@ -23,7 +23,6 @@ public sealed class DisplayPreference
     };
 }
 
-/// <summary>Shared normalization for ordered, visibility-aware display preferences.<para>有序、带可见性的显示偏好共享规范化逻辑。</para></summary>
 internal static class DisplayPreferenceCatalog
 {
     internal static List<DisplayPreference> CreateDefault(IReadOnlyList<string> order) =>

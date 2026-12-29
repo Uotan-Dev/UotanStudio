@@ -5,10 +5,6 @@ using UotanStudio.Comm.Routing;
 
 namespace UotanStudio.Services.Devices;
 
-/// <summary>
-/// Explicit host-server shutdown. Success requires connection refusal, not just command completion.
-/// <para>显式关闭调试桥服务；成功以连接被拒绝为准，而非命令执行完成。</para>
-/// </summary>
 internal static class DebugBridgeServerControl
 {
     /// <summary>

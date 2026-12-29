@@ -4,10 +4,6 @@ using UotanStudio.Firmware.Formats.Dex.Smali;
 
 namespace UotanStudio.Services.Workspace;
 
-/// <summary>
-/// Generates the merged multi-DEX disassembly text for JAR/APK containers.
-/// <para>为 JAR/APK 容器生成多 DEX 的合并反汇编文本。</para>
-/// </summary>
 internal static class DexContainerSearchText
 {
     /// <summary>

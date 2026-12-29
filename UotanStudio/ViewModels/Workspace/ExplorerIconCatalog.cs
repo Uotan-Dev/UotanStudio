@@ -57,6 +57,6 @@ public static class ExplorerIconCatalog
 /// A glyph paired with its family colour, so the extension is not re-resolved on every property access.
 /// <para>图标与家族配色的组合，避免每次访问属性时重复解析扩展名。</para>
 /// </summary>
-/// <param name="Kind">The semantic 内置图标 icon. <para>内置图标语义图标。</para></param>
+/// <param name="Kind">The semantic icon. <para>图标语义标识。</para></param>
 /// <param name="Brush">The icon colour. <para>图标颜色。</para></param>
 public readonly record struct ExplorerIcon(AppIconKind Kind, IBrush Brush);

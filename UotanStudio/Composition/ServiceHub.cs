@@ -2,20 +2,10 @@ using Microsoft.Extensions.DependencyInjection;
 
 namespace UotanStudio.Composition;
 
-/// <summary>
-/// Holds the application service provider built by the composition root so static facades can
-/// prefer the container instance while falling back to their lazy defaults before initialization.
-/// <para>保存组合根构建的应用服务提供程序，使静态门面在初始化前回退惰性默认实例、初始化后优先使用容器实例。</para>
-/// </summary>
 internal static class ServiceHub
 {
     private static IServiceProvider? _services;
 
-    /// <summary>
-    /// Gets the current provider, or null when the composition root has not initialized the hub.
-    /// <para>获取当前提供程序；组合根尚未初始化时为 null。</para>
-    /// </summary>
-    /// <value>The composed provider, or null. <para>组合后的提供程序；未初始化时为 null。</para></value>
     internal static IServiceProvider? Services => Volatile.Read(ref _services);
 
     /// <summary>

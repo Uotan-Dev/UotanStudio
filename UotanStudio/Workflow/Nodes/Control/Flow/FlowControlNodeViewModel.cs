@@ -23,22 +23,17 @@ public class FlowControlNodeViewModel : FlowNodeViewModel
     {
     }
 
-    /// <summary>Operation selector of the consolidated execution node.<para>收敛执行节点的操作选择器。</para></summary>
     private static readonly NodeInputDeclaration ExecutionOperation = new("Operation", NodePortType.Text, "Delay")
     {
         Choices = ["Delay", "Terminate"],
         IsConfiguration = true
     };
 
-    /// <summary>Delay duration, relevant only while the operation pauses the flow.
-    /// <para>延迟时长，仅在操作暂停流程时相关。</para></summary>
     private static readonly NodeInputDeclaration ExecutionMilliseconds = new("Milliseconds", NodePortType.Number, 0d)
     {
         VisibleWhen = NodePortVisibility.MayEqualAny(ExecutionOperation, "Delay")
     };
 
-    /// <summary>Termination reason, relevant only while the operation terminates the run.
-    /// <para>终止原因，仅在操作终止整次运行时相关。</para></summary>
     private static readonly NodeInputDeclaration ExecutionReason = new("Reason", NodePortType.Text, string.Empty)
     {
         VisibleWhen = NodePortVisibility.MayEqualAny(ExecutionOperation, "Terminate")

@@ -6,25 +6,12 @@ using UotanStudio.Pipeline.Projects;
 
 namespace UotanStudio.Workflow.Nodes;
 
-/// <summary>
-/// Node data utility providing lenient conversion of port values to byte arrays, booleans, integers and floating-point numbers.
-/// <para>节点数据辅助工具，提供端口值到字节数组、布尔、整数与浮点数的宽松转换。</para>
-/// </summary>
 internal static class NodeDataUtil
 {
     internal const int MaxInMemoryBytes = 64 * 1024 * 1024;
 
-    /// <summary>
-    /// Block size used by every streaming copy, range extraction and staged write in the data-domain nodes.
-    /// <para>数据域节点的所有流式复制、区间截取与暂存写入所使用的块大小。</para>
-    /// </summary>
     internal const int StreamingBlockBytes = 128 * 1024;
 
-    /// <summary>
-    /// Upper bound on the payload one node may stage on disk. It guards the decompression path, where the produced
-    /// size cannot be derived from the input size.
-    /// <para>单个节点允许写入磁盘的载荷上限。它守护解压路径，因为该路径无法由输入大小推算产出大小。</para>
-    /// </summary>
     internal const long MaxStagedBytes = 16L * 1024 * 1024 * 1024;
 
     /// <summary>Checks the semantic types of an output and an input, independently of their editors.

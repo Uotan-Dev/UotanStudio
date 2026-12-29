@@ -20,7 +20,7 @@ internal sealed class DeliveryScriptDocument(string title)
     internal bool Modified => Baseline is not null && Baseline != Document.Text;
 }
 
-/// <summary>Delivery options, generated scripts and persistent drafts using the existing controls. <para>使用现有控件维护交付选项、生成文本和持久化草稿。</para></summary>
+/// <summary>Delivery options, generated scripts and persistent drafts in the delivery form. <para>维护交付选项、生成文本和持久化草稿。</para></summary>
 public partial class DeliveryOutputView : UserControl
 {
     private const double MinimumSettingsHeight = 340;
@@ -137,7 +137,7 @@ public partial class DeliveryOutputView : UserControl
         NotifyChanged();
     }
 
-    /// <summary>Disables the TXT manifest when an image requires ZST decompression.</summary>
+    /// <summary>Disables the TXT manifest when an image requires ZST decompression. <para>镜像需要 ZST 解压时禁用 TXT 清单。</para></summary>
     internal void SetTxtScriptBlockedByZstd(bool blocked)
     {
         var changed = _txtScriptBlockedByZstd != blocked;

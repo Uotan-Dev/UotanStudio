@@ -16,29 +16,10 @@ using UotanStudio.Views.Workspace;
 
 namespace UotanStudio;
 
-/// <summary>
-/// Single AOT-safe catalog of view-model-to-control factories with presentation metadata for
-/// <c>ViewLocator</c>, plus factories for the four on-demand top-level tabs.
-/// <para>唯一的 AOT 安全控件工厂目录：按数据模型类型登记工厂与呈现元数据以便 <c>ViewLocator</c> 查找，
-/// 并登记四个顶层页签的按需工厂。</para>
-/// </summary>
 internal static class ViewModelViewRegistry
 {
-    /// <summary>
-    /// A single registration entry: the control factory plus presentation metadata.
-    /// <para>单条登记条目：控件工厂与呈现元数据。</para>
-    /// </summary>
-    /// <param name="CreateView">The factory producing the control. <para>产出控件的工厂。</para></param>
-    /// <param name="IsDocumentStyle">
-    /// Whether this entry needs document-style chrome: a transparent background and a click-to-activate handler.
-    /// <para>该条目是否需要文档型外观：透明背景与点击激活上报。</para>
-    /// </param>
     internal readonly record struct Entry(Func<Control> CreateView, bool IsDocumentStyle = false);
 
-    /// <summary>
-    /// Map of VM type → view registration entry.
-    /// <para>VM 类型 → 视图登记条目 的映射表。</para>
-    /// </summary>
     private static readonly FrozenDictionary<Type, Entry> _registry = new Dictionary<Type, Entry>
     {
         [typeof(MultiColumnBrowserViewModel)] = new(() => new MultiColumnBrowserView()),
@@ -75,10 +56,6 @@ internal static class ViewModelViewRegistry
         [typeof(TerminalViewModel)] = new(() => new TerminalView()),
     }.ToFrozenDictionary();
 
-    /// <summary>
-    /// Top-level tab identifiers for the four pages the main window creates on demand.
-    /// <para>顶层页签枚举，标识主窗口底栏按需创建的四个页面。</para>
-    /// </summary>
     internal enum TopLevelPage
     {
         /// <summary>The flash tab.<para>烧录标签页。</para></summary>
@@ -91,10 +68,6 @@ internal static class ViewModelViewRegistry
         Settings,
     }
 
-    /// <summary>
-    /// Map of top-level tab → page factory.
-    /// <para>顶层页签 → 页面工厂 的映射表。</para>
-    /// </summary>
     private static readonly FrozenDictionary<TopLevelPage, Func<Control>> _topLevelPages =
         new Dictionary<TopLevelPage, Func<Control>>
         {

@@ -6,19 +6,10 @@ using UotanStudio.Paths;
 
 namespace UotanStudio.Services.Remote;
 
-/// <summary>
-/// SSH-backed remote file system for SFTP and SCP profiles. Browsing and transfer go through the SSH
-/// SFTP subsystem, which OpenSSH servers provide alongside the SCP command; operations are serialized
-/// because one <see cref="SftpClient"/> serves one session at a time.
-/// <para>基于 SSH 的远程文件系统，服务 SFTP 与 SCP 档案。浏览与传输经由 SSH SFTP 子系统完成（OpenSSH 服务器在提供 SCP 命令的同时也提供该子系统）；
-/// 由于一个 <see cref="SftpClient"/> 同一时间只服务一个会话，操作会串行执行。</para>
-/// </summary>
 internal sealed class SshRemoteFileSystem : IRemoteFileSystem
 {
     private readonly RemoteConnectionProfile _profile;
 
-    /// <summary>Serializes connect and data operations; <see cref="SftpClient"/> is not safe for concurrent use.</summary>
-    /// <para>串行化连接与数据操作；<see cref="SftpClient"/> 不支持并发使用。</para>
     private readonly SemaphoreSlim _operationLock = new(1, 1);
 
     private SshClient? _ssh;

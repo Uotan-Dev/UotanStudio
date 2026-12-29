@@ -7,10 +7,6 @@ using UotanStudio.Core.IO;
 
 namespace UotanStudio.Services.Devices;
 
-/// <summary>OpenHarmony device operations routed through an HDC host channel.
-/// <para>经由 HDC 主机通道转发的 OpenHarmony 设备操作。</para></summary>
-/// <param name="host">HDC server host address.<para>HDC 服务器主机地址。</para></param>
-/// <param name="port">HDC server port, or null for the default.<para>HDC 服务器端口，为空时使用默认值。</para></param>
 internal sealed class HdcDeviceService(string host = "127.0.0.1", int? port = null)
 {
     private readonly int _port = port ?? HdcServerClient.DefaultServerPort;

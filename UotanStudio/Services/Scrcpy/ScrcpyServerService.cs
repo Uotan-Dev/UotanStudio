@@ -12,7 +12,7 @@ namespace UotanStudio.Services.Scrcpy;
 /// <summary>Where a resolved server jar came from. <para>已解析的服务端 jar 来源。</para></summary>
 public enum ScrcpyServerSource
 {
-    /// <summary>Fetched from a GitHub release and digest-verified. <para>从 GitHub Release 获取并通过摘要校验。</para></summary>
+    /// <summary>Fetched from a release and digest-verified. <para>从 发布源 获取并通过摘要校验。</para></summary>
     Provisioned,
     /// <summary>The jar shipped with the application, taken from the asset bundle or from a copy next to the
     /// executable. <para>随应用发布的 jar，取自资源包或放在可执行文件旁的副本。</para></summary>
@@ -51,8 +51,8 @@ public sealed record ScrcpyServerProgress(
     long? TotalBytes,
     string Message);
 
-/// <summary>A resolved scrcpy server jar together with the protocol version it must be launched with.
-/// <para>已解析的 scrcpy 服务端 jar，以及必须用它对应的协议版本启动。</para></summary>
+/// <summary>A resolved mirroring server jar together with the protocol version it must be launched with.
+/// <para>已解析的 投屏服务端 jar，以及必须用它对应的协议版本启动。</para></summary>
 /// <param name="Path">Absolute jar path to push. <para>要推送的 jar 绝对路径。</para></param>
 /// <param name="Version">Version string to send as <c>args[0]</c>. <para>作为 <c>args[0]</c> 发送的版本串。</para></param>
 /// <param name="Sha256">Lowercase SHA-256 of the file at <paramref name="Path"/> when it is provisioned,
@@ -78,8 +78,8 @@ public sealed record ScrcpyServerInstall(
     long InstalledAtUnixSeconds);
 
 /// <summary>
-/// Resolves and refreshes the scrcpy server jar that the mirroring client talks to.
-/// <para>解析并更新投屏客户端所对接的 scrcpy 服务端 jar。</para>
+/// Resolves and refreshes the mirroring server jar that the mirroring client talks to.
+/// <para>解析并更新投屏客户端所对接的 投屏服务端 jar。</para>
 /// </summary>
 /// <remarks>
 /// The client protocol is pinned to the 5.x stream layout, and the server aborts when the version it
@@ -293,9 +293,9 @@ public sealed class ScrcpyServerService
 
     /// <summary>Downloads the newest release unless the cache already holds it. A missing local jar
     /// falls back to the online provisioning path: when neither the cache nor a bundled jar exists,
-    /// the latest GitHub release is fetched (through the built-in mirrors when enabled) and installed.
+    /// the latest release is fetched (through the built-in mirrors when enabled) and installed.
     /// <para>下载最新发布版本，除非缓存中已经有它。本地缺少 jar 时回退到在线供给：缓存与随包 jar 都不存在时，
-    /// 会拉取 GitHub 最新发布（启用时经内置镜像加速）并安装。</para></summary>
+    /// 会拉取 最新发布包（启用时经内置镜像加速）并安装。</para></summary>
     /// <param name="cancellationToken">Cancels the metadata read and the transfer. <para>取消元数据读取与传输。</para></param>
     /// <returns>The artifact to use: the newly provisioned release, an unchanged cache hit, or the bundled jar
     /// when the network is unavailable. <para>应使用的产物：新供给的版本、未变化的缓存命中，或网络不可用时的随包 jar。</para></returns>
@@ -555,8 +555,8 @@ public static class ScrcpyServerSettingsStore
     /// <value><see langword="true"/> unless persisted otherwise. <para>除非持久化设置了其他值，否则为 <see langword="true"/>。</para></value>
     public static bool AutoUpdate => ReadFlag("scrcpyServer.autoUpdate", true);
 
-    /// <summary>Whether third-party GitHub mirrors may deliver the payload.
-    /// <para>是否允许第三方 GitHub 镜像交付载荷。</para></summary>
+    /// <summary>Whether third-party download mirrors may deliver the payload.
+    /// <para>是否允许第三方 下载镜像交付载荷。</para></summary>
     /// <value><see langword="true"/> unless persisted otherwise. <para>除非持久化设置了其他值，否则为 <see langword="true"/>。</para></value>
     public static bool UseMirrorList => ReadFlag("scrcpyServer.useMirrorList", true);
 
@@ -586,10 +586,6 @@ public static class ScrcpyServerSettingsStore
     }
 }
 
-/// <summary>
-/// Source-generated JSON metadata for the installation manifest, so the cache read keeps working under NativeAOT.
-/// <para>安装清单的源生成 JSON 元数据，使缓存读取在 NativeAOT 下仍然可用。</para>
-/// </summary>
 [JsonSourceGenerationOptions(PropertyNamingPolicy = JsonKnownNamingPolicy.CamelCase)]
 [JsonSerializable(typeof(ScrcpyServerInstall))]
 internal sealed partial class ScrcpyServerJsonContext : JsonSerializerContext;

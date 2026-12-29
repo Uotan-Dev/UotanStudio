@@ -16,8 +16,8 @@ public static class NodeTypeRegistry
     /// Registers a node factory. Re-registering the same TypeKey overwrites the old factory.
     /// <para>注册节点工厂。重复注册同一 TypeKey 时覆盖旧工厂。</para>
     /// </summary>
-    /// <param name="typeKey">稳定的节点类型键。<para>Stable node type key.</para></param>
-    /// <param name="factory">创建节点实例的工厂方法。<para>Factory that creates a node instance.</para></param>
+    /// <param name="typeKey">Stable node type key. <para>稳定的节点类型键。</para></param>
+    /// <param name="factory">Factory that creates a node instance. <para>创建节点实例的工厂方法。</para></param>
     public static void Register(string typeKey, Func<FlowNodeViewModel> factory)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(typeKey);
@@ -39,8 +39,8 @@ public static class NodeTypeRegistry
     /// Creates a node instance by TypeKey; returns <c>null</c> when the key is not registered.
     /// <para>按 TypeKey 创建节点实例；未注册时返回 <c>null</c>。</para>
     /// </summary>
-    /// <param name="typeKey">节点类型键。<para>Node type key.</para></param>
-    /// <returns>节点实例；未注册返回 <c>null</c>。<para>The node instance; <c>null</c> when unregistered.</para></returns>
+    /// <param name="typeKey">Node type key. <para>节点类型键。</para></param>
+    /// <returns>The node instance; <c>null</c> when unregistered. <para>节点实例；未注册返回 <c>null</c>。</para></returns>
     public static FlowNodeViewModel? Create(string typeKey)
     {
         if (string.IsNullOrWhiteSpace(typeKey)) return null;
@@ -51,8 +51,8 @@ public static class NodeTypeRegistry
     /// Determines whether the specified TypeKey is registered.
     /// <para>判断指定 TypeKey 是否已注册。</para>
     /// </summary>
-    /// <param name="typeKey">节点类型键。<para>Node type key.</para></param>
-    /// <returns>已注册返回 <c>true</c>。<para><c>true</c> when registered.</para></returns>
+    /// <param name="typeKey">Node type key. <para>节点类型键。</para></param>
+    /// <returns><c>true</c> when registered. <para>已注册返回 <c>true</c>。</para></returns>
     public static bool Contains(string typeKey)
         => !string.IsNullOrWhiteSpace(typeKey) && _factories.ContainsKey(typeKey);
 

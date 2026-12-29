@@ -5,18 +5,10 @@ using UotanStudio.Core.Magic;
 
 namespace UotanStudio.Services.Images;
 
-/// <summary>
-/// Reads image attributes and builds a bounded preview: file size, codec header fields, compiled
-/// file(1) magic recognition and an 8-bit RGBA rendering encoded as PNG for the viewer.
-/// <para>读取图片属性并生成有界预览：文件大小、编解码头字段、编译型 file(1) 魔数识别，
-/// 以及供查看器显示、由 8 位 RGBA 栅格编码的 PNG。</para>
-/// </summary>
 internal static class ImageFileInspector
 {
-    /// <summary>Upper bound for a file loaded into memory.<para>载入内存的文件大小上限。</para></summary>
     private const long MaximumFileBytes = 256L * 1024 * 1024;
 
-    /// <summary>Upper bound for a decoded raster.<para>解码栅格的像素数上限。</para></summary>
     private const long MaximumPixels = 32L * 1024 * 1024;
 
     /// <summary>

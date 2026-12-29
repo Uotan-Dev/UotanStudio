@@ -1,25 +1,9 @@
 namespace UotanStudio.Services.Devices;
 
-/// <summary>
-/// Reads whether the device grants <c>android.permission.INJECT_EVENTS</c> to <c>com.android.shell</c>, which is
-/// the identity every ADB shell command and the deployed scrcpy server run as. Touch and key control cannot work
-/// without it, and some vendor ROMs gate the grant behind a developer option instead of including it in the shell
-/// package's install permissions.
-/// <para>读取设备是否把 <c>android.permission.INJECT_EVENTS</c> 授予 <c>com.android.shell</c>——所有 ADB shell
-/// 命令与部署的 scrcpy 服务端都以该身份运行。缺少该权限时触摸与按键控制无法工作，而部分厂商 ROM 会把它放到
-/// 开发者选项后面，而不是随 shell 包一起安装授予。</para>
-/// </summary>
 internal static class InputInjectionProbe
 {
-    /// <summary>
-    /// Shell command that prints the shell package header and every permission line mentioning the injection
-    /// permission; the device-side filter keeps the dump small without losing the header that proves the probe ran.
-    /// <para>打印 shell 包标题以及提及注入权限的每一行的 shell 命令；设备侧过滤保持转储较小，同时保留证明探测确实执行过的包标题。</para>
-    /// </summary>
     internal const string Command = "dumpsys package com.android.shell | grep -E 'Package \\[|INJECT_EVENTS'";
 
-    /// <summary>Deadline for the probe command; a slow package dump is treated as an unavailable probe.
-    /// <para>探测命令的期限；转储过慢按探测不可用处理。</para></summary>
     internal const int TimeoutMs = 5000;
 
     private const string PackageHeader = "Package [com.android.shell]";

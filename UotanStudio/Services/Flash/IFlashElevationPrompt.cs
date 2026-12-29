@@ -45,15 +45,8 @@ public interface IFlashElevationPrompt
     Task<bool> ConfirmElevationAsync(FlashElevationReason reason, string detail);
 }
 
-/// <summary>
-/// Fallback prompt used when no host shell is attached; it never grants elevation.
-/// <para>未附加宿主 Shell 时使用的回退提示；它从不授予提权。</para>
-/// </summary>
 internal sealed class NullFlashElevationPrompt : IFlashElevationPrompt
 {
-    /// <summary>
-    /// The shared no-op instance.<para>共享的空实现实例。</para>
-    /// </summary>
     internal static NullFlashElevationPrompt Instance { get; } = new();
 
     public Task<bool> ConfirmElevationAsync(FlashElevationReason reason, string detail) =>

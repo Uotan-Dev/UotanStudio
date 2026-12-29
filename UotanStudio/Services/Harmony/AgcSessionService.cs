@@ -15,19 +15,6 @@ namespace UotanStudio.Services.Harmony;
 /// <param name="CreatedAtUtc">Creation timestamp. <para>创建时间。</para></param>
 public sealed record AgcSessionState(string AccessToken, string UserId, string UserName, DateTimeOffset CreatedAtUtc, string? JwtToken = null);
 
-/// <summary>
-/// Manages the AGC login session: opens the browser login with a one-shot loopback callback, exchanges
-/// the returned <c>tempToken</c> for a long-lived JWT, and persists it under the application data root.
-/// <para>管理 AGC 登录会话：以设备工具链风格打开浏览器登录并用一次性回环回调接住结果，换取长效 JWT，
-/// 持久化到应用数据根之下。</para>
-/// </summary>
-/// <remarks>
-/// The listener accepts a single callback whose query must carry <c>tempToken</c> and <c>siteId=1</c> (mainland
-/// site). The session file holds only the JWT and identity — no account password is
-/// ever stored, and the token can be revoked from the Huawei account page.
-/// <para>监听器只接受一次回调，查询串必须携带 <c>tempToken</c> 与 <c>siteId=1</c>（大陆站点）。
-/// 会话文件只存 JWT 与身份——从不保存账号密码，令牌可在华为账号页注销。</para>
-/// </remarks>
 internal sealed class AgcSessionService
 {
     private static readonly string SessionPath =

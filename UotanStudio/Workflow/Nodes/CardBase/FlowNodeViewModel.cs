@@ -16,7 +16,6 @@ namespace UotanStudio.Workflow.Nodes;
 /// </summary>
 public partial class FlowNodeViewModel : ViewModelBase, INodePosition
 {
-    /// <summary>Prevents authoring changes while this node belongs to an executing editor.</summary>
     internal bool IsEditingLocked { get; set; }
 
     /// <summary>Last execution or validation error, without changing the execution result.
@@ -246,10 +245,6 @@ public partial class FlowNodeViewModel : ViewModelBase, INodePosition
     private static readonly IBrush FailureBorderBrush = new ImmutableSolidColorBrush(Color.Parse("#6B0000"));
     private static readonly IBrush MutedBorderBrush = new ImmutableSolidColorBrush(Colors.Gray);
 
-    /// <summary>
-    /// Resolves the accent-color brush from the current theme (approximating DynamicResource semantics); re-evaluated after a theme switch.
-    /// <para>从当前主题解析强调色画刷（近似 DynamicResource 语义），主题切换后重新求值。</para>
-    /// </summary>
     private static IBrush AccentBorderBrush
     {
         get

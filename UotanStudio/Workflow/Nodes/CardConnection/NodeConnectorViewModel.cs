@@ -15,7 +15,6 @@ public partial class NodeConnectorViewModel : ConnectorViewModelBase
 
     internal bool IsEditingLocked { get; set; }
 
-    /// <summary>Whether the current invocation obtains this input from a connection.</summary>
     internal bool HasRuntimeSource { get; set; }
 
     internal bool IsRuntimeSensitive
@@ -129,7 +128,6 @@ public partial class NodeConnectorViewModel : ConnectorViewModelBase
         }
     } = [];
 
-    /// <summary>Locale suffix used by every localized choice label.</summary>
     private const string DefaultChoiceResourcePrefix = "Node_Choice_";
 
     /// <summary>
@@ -145,7 +143,7 @@ public partial class NodeConnectorViewModel : ConnectorViewModelBase
         NodePortChoiceSource.Track(this);
     }
 
-    /// <summary>Receives a replacement of the process-level resource candidates.</summary>
+    /// <summary>Receives a replacement of the process-level resource candidates. <para>接收进程级资源候选项的替换通知。</para></summary>
     /// <param name="choices">The newly published candidates.
     /// <para>新发布的候选。</para></param>
     internal void ApplyTrackedChoices(IReadOnlyList<NodePortChoice> choices) => Choices = choices;
@@ -342,9 +340,6 @@ public partial class NodeConnectorViewModel : ConnectorViewModelBase
     /// </summary>
     public NodePortType SemanticType => SemanticTypeOverride ?? NodePortSemantics.Resolve(this);
 
-    /// <summary>Preserves a published port’s semantic type on a composite node.
-    /// <para>保留组合节点对外发布端口的原始业务类型。</para>
-    /// </summary>
     internal NodePortType? SemanticTypeOverride { get; init; }
 
     /// <summary>Schema-provided display label, independent of runtime endpoint identity.

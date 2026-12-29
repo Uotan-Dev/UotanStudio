@@ -72,6 +72,7 @@ public partial class KeyManagerWindow : Window
         if (Model.Status == "") ApplicationRestartService.RestartWithSolution();
     }
 
+    /// <summary>Generates a key using the selected export format. <para>按选定的导出格式生成密钥。</para></summary>
     /// <remarks>
     /// The pane's format selection is stored as the <see cref="ApkCertificateExportFormat"/> ordinal: an
     /// unprotected JKS or all-formats export requires a keystore password, and an unprotected PKCS#12 export
@@ -179,11 +180,6 @@ public partial class KeyManagerWindow : Window
     }
 }
 
-/// <summary>
-/// Shows the "in use" badge when the entry matches the current default signature list. A "Adb"/"Hdc"
-/// parameter additionally requires the kind to match, so each purpose shows its own badge.
-/// <para>当条目命中当前默认签名列表时显示“当前使用”徽标；参数为 "Adb"/"Hdc" 时额外要求用途匹配，使每种用途显示各自徽标。</para>
-/// </summary>
 internal class DefaultKeyBadgeConverter : IMultiValueConverter
 {
     public object? Convert(IList<object?> values, Type targetType, object? parameter, CultureInfo culture)

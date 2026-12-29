@@ -1,9 +1,5 @@
 namespace UotanStudio.ViewModels.Editors.MultiColumnBrowser;
 
-/// <summary>
-/// Structural editing of text rows: split at the caret, join with the next or previous row, and delete on one side.
-/// <para>文本行的结构编辑：按光标断行、与下一行或上一行合并，以及在某一侧删除所选行。</para>
-/// </summary>
 internal static class CompareTextRowEditor
 {
     /// <summary>
