@@ -27,18 +27,18 @@ public enum VideoDecoderBackend
     /// </summary>
     VideoToolbox,
     /// <summary>
-    /// the media pipeline hardware plugins (VA/NVDEC/VideoToolbox/D3D11).
+    /// Media pipeline hardware plugins (VA/NVDEC/VideoToolbox/D3D11).
     /// <para>多媒体管线硬件插件（VA/NVDEC/VideoToolbox/D3D11）。</para>
     /// </summary>
     GStreamerHardware,
     /// <summary>
-    /// Explicit the media pipeline software decoding.
+    /// Explicit software decoding through the media pipeline.
     /// <para>显式使用多媒体管线软件解码。</para>
     /// </summary>
     GStreamerSoftware,
     /// <summary>
-    /// Linux VA-API hardware via the native libavcodec bridge; no the media pipeline or software fallback.
-    /// <para>经原生 libavcodec 桥接的 Linux VA-API 硬件解码；不回退到多媒体管线或软件解码。</para>
+    /// Linux VA-API hardware via the native bridge, without media pipeline or software fallback.
+    /// <para>经原生桥接的 Linux VA-API 硬件解码；不回退到多媒体管线或软件解码。</para>
     /// </summary>
     VaApi,
 }

@@ -31,8 +31,8 @@ public sealed class AssetSourceOptions
 
     private const int MaximumVersionLength = 64;
 
-    /// <summary>GitHub owner or organization hosting the asset repository.
-    /// <para>托管资源仓库的 GitHub 用户或组织。</para>
+    /// <summary>User or organization hosting the asset repository.
+    /// <para>托管资源仓库的用户或组织。</para>
     /// </summary>
     public string Owner { get; set; } = "uotan-dev";
 

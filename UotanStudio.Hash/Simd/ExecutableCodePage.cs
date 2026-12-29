@@ -2,25 +2,6 @@ using System.Runtime.InteropServices;
 
 namespace UotanStudio.Hash.Simd;
 
-/// <summary>
-/// Allocates the executable page backing the runtime-emitted vector kernels on Linux.
-/// <para>在 Linux 上为运行时发射的向量内核分配可执行页。</para>
-/// </summary>
-/// <remarks>
-/// The page is a shared <c>memfd</c> mapping pair: the machine code is written through a writable alias that is
-/// released before the code executes, and executed through a separate read-execute alias, so no mapping is ever
-/// simultaneously writable and executable. A freshly mapped executable alias faults in on the first instruction
-/// fetch, which lets the kernel perform its instruction-cache maintenance before the emitted code runs; the kernels
-/// are emitted once and never modified afterwards, so the hot path needs no further flushing. RISC-V additionally
-/// issues the <c>riscv_flush_icache</c> syscall after the stores for spec-level coherence. Every method returns
-/// <see langword="false"/> off Linux or when the libc helpers are unavailable, and callers must then keep the
-/// scalar software kernels.
-/// <para>页由共享 memfd 的双别名映射构成：机器码经可写别名写入并在执行前释放该别名，经独立的读可执行别名执行，
-/// 因此不存在同时可写可执行的映射。新映射的可执行别名在首次取指时缺页，内核会在发射代码运行前完成指令缓存维护；
-/// 内核只发射一次且此后不再修改，热路径无需再刷缓存。RISC-V 额外在写入后发起 <c>riscv_flush_icache</c> 系统调用
-/// 以满足规范级一致性。所有方法在非 Linux 平台或 libc 辅助函数不可用时返回 <see langword="false"/>，
-/// 调用方此时必须保留标量软件内核。</para>
-/// </remarks>
 internal static unsafe partial class ExecutableCodePage
 {
     private const int ProtectionReadWrite = 0x3;
@@ -73,10 +54,6 @@ internal static unsafe partial class ExecutableCodePage
         }
     }
 
-    /// <summary>Gets why the last <see cref="TryAllocate"/> call failed, or <see langword="null"/> when
-    /// the last call succeeded or none ran yet.
-    /// <para>获取最近一次 <see cref="TryAllocate"/> 失败的原因；最近一次成功或尚未调用时为
-    /// <see langword="null"/>。</para></summary>
     internal static string? LastFailure { get; private set; }
 
     /// <summary>

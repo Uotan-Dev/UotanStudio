@@ -1,40 +1,13 @@
 namespace UotanStudio.Media.Decoding.MediaFoundation;
 
-/// <summary>
-/// One GPU presentation slot owned by the export ring: a shared keyed-mutex texture with its video
-/// processor output view and legacy shared handle.
-/// <para>导出环持有的一个 GPU 呈现槽位：带键互锁的共享纹理及其视频处理器输出视图与遗留共享句柄。</para>
-/// </summary>
 internal sealed class MediaFoundationExportSlot
 {
-    /// <summary>The shared BGRA texture; released with the slot. <para>共享 BGRA 纹理；随槽位释放。</para></summary>
     internal required nint Texture { get; init; }
-    /// <summary>The video processor output view targeting <see cref="Texture"/>. <para>指向 <see cref="Texture"/> 的视频处理器输出视图。</para></summary>
     internal required nint OutputView { get; init; }
-    /// <summary>The keyed mutex guarding cross-device access. <para>守护跨设备访问的键互锁。</para></summary>
     internal required nint KeyedMutex { get; init; }
-    /// <summary>The process-global shared handle consumed by the compositor. <para>供合成器消费的进程全局共享句柄。</para></summary>
     internal required nint SharedHandle { get; init; }
 }
 
-/// <summary>
-/// Tracks a fixed ring of presentation slots closed behind a double gate: the producer may rent a slot
-/// only when the consumer has reported the previous presentation complete (open gate) and a non-blocking
-/// keyed-mutex acquire succeeds. When every slot is gated the producer drops the frame instead of
-/// blocking, which matches the newest-frame semantics of live mirroring.
-/// <para>跟踪一组以双闸门把关的固定呈现槽位：仅当消费方报告上一次呈现完成（闸门打开）且非阻塞键互锁获取
-/// 成功时，生产方才能租用槽位。全部槽位被关闭时生产方丢帧而不阻塞，符合实时投屏的最新帧语义。</para>
-/// </summary>
-/// <remarks>
-/// The gate only schedules; the keyed mutex itself serializes actual GPU access. Renting, closing and
-/// opening the gate are safe from any thread. After <see cref="Dispose"/> the gate opens become no-ops,
-/// so a presentation completing during teardown cannot resurrect a slot. Opening a gate is idempotent:
-/// only the first report after a handoff reopens it.
-/// <para>闸门只负责调度；实际的 GPU 访问由键互锁串行化。租用、关闭与打开闸门均可在任意线程调用。
-/// <see cref="Dispose"/> 之后打开闸门变为空操作，销毁期间完成的呈现无法复活槽位。
-/// 打开闸门是幂等的：一次移交之后只有第一次报告会重新打开它。</para>
-/// </remarks>
-/// <typeparam name="TSlot">Caller-owned slot state. <para>调用方持有的槽位状态。</para></typeparam>
 internal sealed class ExportSlotRing<TSlot> : IDisposable where TSlot : class
 {
     private sealed class Entry(TSlot slot)

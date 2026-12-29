@@ -37,8 +37,6 @@ public sealed class ZopfliCompressor : ICompressionMethod, IByteArrayCompressor,
     /// <para>本编解码器接受的最低迭代次数；更低的请求会被提升到该值。</para></summary>
     public const int MinimumIterations = 1;
 
-    /// <summary>Growth soft limit for the pooled output buffer of the array-returning overloads.
-    /// <para>返回数组的重载所用池化输出缓冲的增长软上限。</para></summary>
     private const int ArrayOutputSoftLimit = 4 * 1024 * 1024;
 
     /// <inheritdoc/>

@@ -3,10 +3,6 @@ using System.Runtime.Versioning;
 
 namespace UotanStudio.Media.Decoding.MediaFoundation;
 
-/// <summary>
-/// MediaFoundation interop helpers: functions, GUIDs and error codes.
-/// <para>MediaFoundation 互操作辅助：函数、GUID 与错误码。</para>
-/// </summary>
 [SupportedOSPlatform("windows")]
 internal static partial class MfInterop
 {
@@ -14,13 +10,13 @@ internal static partial class MfInterop
 
     /// <summary>
     /// MF_VERSION for Windows 8+ (0x0002 &lt;&lt; 16 | 0x0070).
-    /// <para>MF_VERSION（Windows 8+，0x0002 &lt;&lt; 16 | 0x0070）。</para>
+    /// <para>媒体平台启动版本：MF_VERSION（Windows 8+，0x0002 &lt;&lt; 16 | 0x0070）。</para>
     /// </summary>
     public const uint MfVersion = 0x0002_0070;
 
     /// <summary>
     /// COINIT_MULTITHREADED.
-    /// <para>COINIT_MULTITHREADED。</para>
+    /// <para>多线程单元初始化标志：COINIT_MULTITHREADED。</para>
     /// </summary>
     public const uint CoInitMultithreaded = 0x0;
 
@@ -68,85 +64,85 @@ internal static partial class MfInterop
 
     /// <summary>
     /// MFMediaType_Video ('vids').
-    /// <para>MFMediaType_Video（'vids'）。</para>
+    /// <para>视频主类型：MFMediaType_Video（'vids'）。</para>
     /// </summary>
     public static readonly Guid MediaTypeVideo = new("73646976-0000-0010-8000-00AA00389B71");
 
     /// <summary>
     /// MFVideoFormat_H264 (FCC 'H264').
-    /// <para>MFVideoFormat_H264（FCC 'H264'）。</para>
+    /// <para>H.264 视频子类型：MFVideoFormat_H264（FCC 'H264'）。</para>
     /// </summary>
     public static readonly Guid VideoFormatH264 = new("34363248-0000-0010-8000-00AA00389B71");
 
     /// <summary>
     /// MFVideoFormat_HEVC (FCC 'HEVC').
-    /// <para>MFVideoFormat_HEVC（FCC 'HEVC'）。</para>
+    /// <para>HEVC 视频子类型：MFVideoFormat_HEVC（FCC 'HEVC'）。</para>
     /// </summary>
     public static readonly Guid VideoFormatHevc = new("43564548-0000-0010-8000-00AA00389B71");
 
     /// <summary>
     /// MFVideoFormat_NV12 (FCC 'NV12').
-    /// <para>MFVideoFormat_NV12（FCC 'NV12'）。</para>
+    /// <para>NV12 视频子类型：MFVideoFormat_NV12（FCC 'NV12'）。</para>
     /// </summary>
     public static readonly Guid VideoFormatNv12 = new("3231564E-0000-0010-8000-00AA00389B71");
 
     /// <summary>
     /// MFVideoFormat_ARGB32 (D3DFMT_A8R8G8B8 = 0x15).
-    /// <para>MFVideoFormat_ARGB32（D3DFMT_A8R8G8B8 = 0x15）。</para>
+    /// <para>ARGB32 视频子类型：MFVideoFormat_ARGB32（D3DFMT_A8R8G8B8 = 0x15）。</para>
     /// </summary>
     public static readonly Guid VideoFormatArgb32 = new("00000015-0000-0010-8000-00AA00389B71");
 
     /// <summary>
     /// MF_MT_MAJOR_TYPE.
-    /// <para>MF_MT_MAJOR_TYPE。</para>
+    /// <para>媒体主类型属性：MF_MT_MAJOR_TYPE。</para>
     /// </summary>
     public static readonly Guid MtMajorType = new("48eba18e-f8c9-4687-bf11-0a74c9f96a8f");
 
     /// <summary>
     /// MF_MT_SUBTYPE.
-    /// <para>MF_MT_SUBTYPE。</para>
+    /// <para>媒体子类型属性：MF_MT_SUBTYPE。</para>
     /// </summary>
     public static readonly Guid MtSubtype = new("f7e34c9a-42e8-4714-b74b-cb29d72c35e5");
 
     /// <summary>
     /// MF_MT_FRAME_SIZE.
-    /// <para>MF_MT_FRAME_SIZE。</para>
+    /// <para>帧尺寸属性：MF_MT_FRAME_SIZE。</para>
     /// </summary>
     public static readonly Guid MtFrameSize = new("1652c33d-d6b2-4012-b834-72030849a37d");
 
     /// <summary>
     /// MF_MT_DEFAULT_STRIDE.
-    /// <para>MF_MT_DEFAULT_STRIDE。</para>
+    /// <para>默认行距属性：MF_MT_DEFAULT_STRIDE。</para>
     /// </summary>
     public static readonly Guid MtDefaultStride = new("644b4c48-b489-4089-8cec-9f9e3caa1ee7");
 
     /// <summary>
     /// MF_MT_VIDEO_NOMINAL_RANGE (MFNominalRange: 1 = 0-255, 2 = 16-235).
-    /// <para>MF_MT_VIDEO_NOMINAL_RANGE（MFNominalRange：1 = 0-255，2 = 16-235）。</para>
+    /// <para>视频标称范围属性：MF_MT_VIDEO_NOMINAL_RANGE（MFNominalRange：1 = 0-255，2 = 16-235）。</para>
     /// </summary>
     public static readonly Guid MtVideoNominalRange = new("c21b8ee5-b956-4071-8daf-325edf5cab11");
 
     /// <summary>
     /// MF_MT_YUV_MATRIX (MFYUVMatrix: 1 = BT.709, 2 = BT.601).
-    /// <para>MF_MT_YUV_MATRIX（MFYUVMatrix：1 = BT.709，2 = BT.601）。</para>
+    /// <para>YUV 矩阵属性：MF_MT_YUV_MATRIX（MFYUVMatrix：1 = BT.709，2 = BT.601）。</para>
     /// </summary>
     public static readonly Guid MtYuvMatrix = new("3e23d450-2c75-4d25-a00e-b91670d12327");
 
     /// <summary>
     /// MFMediaType_Audio ('auds').
-    /// <para>MFMediaType_Audio（'auds'）。</para>
+    /// <para>音频主类型：MFMediaType_Audio（'auds'）。</para>
     /// </summary>
     public static readonly Guid MediaTypeAudio = new("73647561-0000-0010-8000-00AA00389B71");
 
     /// <summary>
     /// MFAudioFormat_AAC (0x1610).
-    /// <para>MFAudioFormat_AAC（0x1610）。</para>
+    /// <para>AAC 音频子类型：MFAudioFormat_AAC（0x1610）。</para>
     /// </summary>
     public static readonly Guid AudioFormatAac = new("00001610-0000-0010-8000-00AA00389B71");
 
     /// <summary>
     /// MFAudioFormat_PCM (0x0001).
-    /// <para>MFAudioFormat_PCM（0x0001）。</para>
+    /// <para>PCM 音频子类型：MFAudioFormat_PCM（0x0001）。</para>
     /// </summary>
     public static readonly Guid AudioFormatPcm = new("00000001-0000-0010-8000-00AA00389B71");
 
@@ -158,85 +154,85 @@ internal static partial class MfInterop
 
     /// <summary>
     /// MF_MT_AUDIO_NUM_CHANNELS.
-    /// <para>MF_MT_AUDIO_NUM_CHANNELS。</para>
+    /// <para>音频声道数属性：MF_MT_AUDIO_NUM_CHANNELS。</para>
     /// </summary>
     public static readonly Guid MtAudioNumChannels = new("37e48bf5-645e-4c5b-89de-ada9e29b696a");
 
     /// <summary>
     /// MF_MT_AUDIO_SAMPLES_PER_SECOND.
-    /// <para>MF_MT_AUDIO_SAMPLES_PER_SECOND。</para>
+    /// <para>音频采样率属性：MF_MT_AUDIO_SAMPLES_PER_SECOND。</para>
     /// </summary>
     public static readonly Guid MtAudioSamplesPerSecond = new("5faeeae7-0290-4c31-9e8a-c534f68d9dba");
 
     /// <summary>
     /// MF_MT_AUDIO_BITS_PER_SAMPLE.
-    /// <para>MF_MT_AUDIO_BITS_PER_SAMPLE。</para>
+    /// <para>每个采样的位数属性：MF_MT_AUDIO_BITS_PER_SAMPLE。</para>
     /// </summary>
     public static readonly Guid MtAudioBitsPerSample = new("f2deb57f-40fa-4764-aa33-ed4f2d1ff669");
 
     /// <summary>
     /// MFT_CATEGORY_AUDIO_DECODER.
-    /// <para>MFT_CATEGORY_AUDIO_DECODER。</para>
+    /// <para>音频解码器类别：MFT_CATEGORY_AUDIO_DECODER。</para>
     /// </summary>
     public static readonly Guid CategoryAudioDecoder = new("9ea73fb4-ef7a-4559-8d5d-719d8f0426c7");
 
     /// <summary>
     /// MFT_CATEGORY_VIDEO_DECODER.
-    /// <para>MFT_CATEGORY_VIDEO_DECODER。</para>
+    /// <para>视频解码器类别：MFT_CATEGORY_VIDEO_DECODER。</para>
     /// </summary>
     public static readonly Guid CategoryVideoDecoder = new("d6c02d4b-6833-45b4-971a-05a4b04bab91");
 
     /// <summary>
     /// CLSID_VideoProcessorMFT (msvproc.dll).
-    /// <para>CLSID_VideoProcessorMFT（msvproc.dll）。</para>
+    /// <para>视频处理转换器类标识：CLSID_VideoProcessorMFT（msvproc.dll）。</para>
     /// </summary>
     public static readonly Guid ClsidVideoProcessorMft = new("88753b26-5b24-49bd-b2e7-0c445c78c982");
 
     /// <summary>
     /// IID_IMFMediaEventGenerator.
-    /// <para>IID_IMFMediaEventGenerator。</para>
+    /// <para>媒体事件生成器接口标识：IID_IMFMediaEventGenerator。</para>
     /// </summary>
     public static readonly Guid IidImfMediaEventGenerator = new("2cd0bd52-bcd5-4b89-b62c-eadc0c031e7d");
 
     /// <summary>
     /// IID_IUnknown.
-    /// <para>IID_IUnknown。</para>
+    /// <para>基础 COM 接口标识：IID_IUnknown。</para>
     /// </summary>
     public static readonly Guid IidIUnknown = new("00000000-0000-0000-C000-000000000046");
 
     /// <summary>
     /// MF_TRANSFORM_ASYNC.
-    /// <para>MF_TRANSFORM_ASYNC。</para>
+    /// <para>异步转换属性：MF_TRANSFORM_ASYNC。</para>
     /// </summary>
     public static readonly Guid TransformAsync = new("f81a699a-649a-497d-8c73-29f8fed6ad7a");
 
     /// <summary>
     /// MF_TRANSFORM_ASYNC_UNLOCK.
-    /// <para>MF_TRANSFORM_ASYNC_UNLOCK。</para>
+    /// <para>异步转换解锁属性：MF_TRANSFORM_ASYNC_UNLOCK。</para>
     /// </summary>
     public static readonly Guid TransformAsyncUnlock = new("e5666d6b-3422-4eb6-a421-da7db1f8e207");
 
     /// <summary>
     /// MF_SA_D3D11_AWARE.
-    /// <para>MF_SA_D3D11_AWARE。</para>
+    /// <para>设备支持 D3D11 的属性：MF_SA_D3D11_AWARE。</para>
     /// </summary>
     public static readonly Guid SaD3D11Aware = new("206b4fc8-fcf9-4c51-afe3-9764369e33a0");
 
     /// <summary>
     /// IID_IMFDXGIDeviceManager.
-    /// <para>IID_IMFDXGIDeviceManager。</para>
+    /// <para>图形设备管理器接口标识：IID_IMFDXGIDeviceManager。</para>
     /// </summary>
     public static readonly Guid IidDxgiDeviceManager = new("eb533d5d-2db6-40f8-97a9-494692014f07");
 
     /// <summary>
     /// IID_IMFTransform.
-    /// <para>IID_IMFTransform。</para>
+    /// <para>媒体转换器接口标识：IID_IMFTransform。</para>
     /// </summary>
     public static readonly Guid IidImfTransform = new("bf94c121-5b05-4e6f-8000-ba598961414d");
 
     /// <summary>
     /// MFT_ENUM_FLAG_SYNCMFT | LOCALMFT | SORTANDFILTER.
-    /// <para>MFT_ENUM_FLAG_SYNCMFT | LOCALMFT | SORTANDFILTER。</para>
+    /// <para>转换器枚举标志组合：MFT_ENUM_FLAG_SYNCMFT | LOCALMFT | SORTANDFILTER。</para>
     /// </summary>
     public const uint MftEnumFlags = 0x01 | 0x10 | 0x40;
 
@@ -248,43 +244,43 @@ internal static partial class MfInterop
 
     /// <summary>
     /// MFT_OUTPUT_STREAM_PROVIDES_SAMPLES.
-    /// <para>MFT_OUTPUT_STREAM_PROVIDES_SAMPLES。</para>
+    /// <para>输出流自行提供样本的标志：MFT_OUTPUT_STREAM_PROVIDES_SAMPLES。</para>
     /// </summary>
     public const uint MftOutputStreamProvidesSamples = 0x100;
 
     /// <summary>
     /// MFT_OUTPUT_DATA_BUFFER_FORMAT_CHANGE.
-    /// <para>MFT_OUTPUT_DATA_BUFFER_FORMAT_CHANGE。</para>
+    /// <para>输出缓冲区格式变更标志：MFT_OUTPUT_DATA_BUFFER_FORMAT_CHANGE。</para>
     /// </summary>
     public const uint MftOutputDataBufferFormatChange = 0x100;
 
     /// <summary>
     /// MFT_MESSAGE_COMMAND_FLUSH.
-    /// <para>MFT_MESSAGE_COMMAND_FLUSH。</para>
+    /// <para>清空转换器缓冲区的命令：MFT_MESSAGE_COMMAND_FLUSH。</para>
     /// </summary>
     public const uint MftMessageFlush = 0;
 
     /// <summary>
     /// MFT_MESSAGE_NOTIFY_BEGIN_STREAMING.
-    /// <para>MFT_MESSAGE_NOTIFY_BEGIN_STREAMING。</para>
+    /// <para>开始流式处理的通知：MFT_MESSAGE_NOTIFY_BEGIN_STREAMING。</para>
     /// </summary>
     public const uint MftMessageBeginStreaming = 0x10000000;
 
     /// <summary>
     /// MFT_MESSAGE_NOTIFY_START_OF_STREAM.
-    /// <para>MFT_MESSAGE_NOTIFY_START_OF_STREAM。</para>
+    /// <para>输入流开始通知：MFT_MESSAGE_NOTIFY_START_OF_STREAM。</para>
     /// </summary>
     public const uint MftMessageStartOfStream = 0x10000003;
 
     /// <summary>
     /// MFT_MESSAGE_NOTIFY_END_OF_STREAM.
-    /// <para>MFT_MESSAGE_NOTIFY_END_OF_STREAM。</para>
+    /// <para>输入流结束通知：MFT_MESSAGE_NOTIFY_END_OF_STREAM。</para>
     /// </summary>
     public const uint MftMessageNotifyEndOfStream = 0x10000002;
 
     /// <summary>
     /// MFT_MESSAGE_COMMAND_DRAIN.
-    /// <para>MFT_MESSAGE_COMMAND_DRAIN。</para>
+    /// <para>排空转换器的命令：MFT_MESSAGE_COMMAND_DRAIN。</para>
     /// </summary>
     public const uint MftMessageCommandDrain = 0x1;
 
@@ -788,10 +784,6 @@ internal static unsafe class MfCom
         ((delegate* unmanaged[Stdcall]<nint, nint, uint, int, void>)Slot(videoContext, 37))(videoContext, processor, streamIndex, enable);
 }
 
-/// <summary>
-/// D3D11_VIDEO_PROCESSOR_CONTENT_DESC.
-/// <para>D3D11_VIDEO_PROCESSOR_CONTENT_DESC。</para>
-/// </summary>
 [StructLayout(LayoutKind.Sequential)]
 internal struct D3D11VideoProcessorContentDesc
 {
@@ -807,10 +799,6 @@ internal struct D3D11VideoProcessorContentDesc
     public uint Usage;
 }
 
-/// <summary>
-/// D3D11_VIDEO_PROCESSOR_COLOR_SPACE (d3d11.h bitfields, 4-byte layout).
-/// <para>D3D11_VIDEO_PROCESSOR_COLOR_SPACE（d3d11.h 位域，4 字节布局）。</para>
-/// </summary>
 [StructLayout(LayoutKind.Sequential)]
 internal struct D3D11VideoProcessorColorSpace
 {

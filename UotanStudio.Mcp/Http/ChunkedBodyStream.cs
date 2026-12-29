@@ -2,13 +2,6 @@ using System.Buffers;
 
 namespace UotanStudio.Mcp.Http;
 
-/// <summary>
-/// Frames every write as an HTTP/1.1 chunk so responses can stream (SSE) without knowing the total
-/// length in advance.
-/// <para>把每次写入编码为 HTTP/1.1 分块，使响应无需预知总长度即可流式输出（SSE）。</para>
-/// The wrapped stream stays owned by the connection; disposing this wrapper never disposes it.
-/// <para>被包装的流由连接持有；释放本包装不会释放底层流。</para>
-/// </summary>
 internal sealed class ChunkedBodyStream : Stream
 {
     private static readonly byte[] Terminator = "0\r\n\r\n"u8.ToArray();

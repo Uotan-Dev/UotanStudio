@@ -7,38 +7,18 @@ using UotanStudio.Net.Http;
 
 namespace UotanStudio.Pipeline.Delivery;
 
-/// <summary>Pinned tool artifact: a zip archive or a raw single-file binary. <para>钉住的工具发布产物：zip 归档或原始单文件二进制。</para></summary>
 internal sealed record DeliveryToolPackage(string Name, string Url, string Sha256, string Prefix, bool Raw = false, string? Member = null);
 
-/// <summary><para>把钉住的工具发布产物下载到可校验的归档缓存，并把选中的平台物化到 staging 目录。
-/// 关键工具的来源与 SHA-256 在下方静态字段逐一钉住；Windows 使用 win64 包，
-/// Linux/macOS 部分二进制使用 aspect-build 的 musl 静态链接单文件发布。</para>
-/// Downloads pinned tool releases into a verified archive cache and materializes the selected platforms into staging.
+/// <summary>Downloads pinned tool releases into a verified archive cache and materializes the selected platforms into staging.
 /// Pinned sources and SHA-256 checksums are declared per package below; Windows uses the win64 bundle, while
-/// some Linux/macOS binaries use aspect-build's musl static single-file releases.</summary>
+/// some Linux/macOS binaries use aspect-build's musl static single-file releases.
+/// <para>把钉住的工具发布产物下载到可校验的归档缓存，并把选中的平台物化到 staging 目录。
+/// 关键工具的来源与 SHA-256 在下方静态字段逐一钉住；Windows 使用 win64 包，
+/// Linux/macOS 部分二进制使用 aspect-build 的 musl 静态链接单文件发布。</para></summary>
 public sealed class DeliveryToolService(HttpClient client, string cacheDirectory) : IDeliveryTools
 {
-    /// <summary>
-    /// One download gate per pinned package name, held across the cache check, the source speed probe, the download,
-    /// the post-download digest check and the atomic publish so two builds racing for the same package never both
-    /// fetch and publish it. The dictionary is static because <see cref="DeliveryService"/> hands each build a fresh
-    /// <see cref="DeliveryToolService"/> over the same shared cache directory, and the pinned package set is finite,
-    /// so the key space stays bounded. Two instances pointing at different cache directories contend on one key only
-    /// because they name the same package, which costs an extra wait and never corrupts either cache.
-    /// <para>按钉住的包名各配一把下载门，并在缓存校验、源站测速、下载、下载后摘要校验与原子发布期间一直持有，
-    /// 因此两个并发构建不会重复下载并发布同一个包。字典是静态的，因为 <see cref="DeliveryService"/> 每次构建都会新建一个
-    /// 指向同一份共享缓存目录的 <see cref="DeliveryToolService"/>；包名集合有限，键空间不会无界增长。两个实例即便指向不同的
-    /// 缓存目录，也只因同名的包而共用一把门，代价只是多等一次，不会损坏任何一份缓存。</para>
-    /// </summary>
     private static readonly ConcurrentDictionary<string, SemaphoreSlim> CacheGates = new(StringComparer.Ordinal);
 
-    /// <summary>
-    /// Ceiling on how many platforms <see cref="PrepareAsync"/> stages at once. Two is enough to overlap one platform's
-    /// download with another platform's archive extraction while keeping the shared staging tree's disk access bounded;
-    /// each platform still extracts, prepares zstd and trims sequentially into its own <c>bin/&lt;name&gt;</c> directory.
-    /// <para><see cref="PrepareAsync"/> 同时暂存的平台数上限。取 2 足以让一个平台的下载与另一个平台的解压重叠，
-    /// 又能约束共享暂存树的磁盘访问；每个平台仍是顺序解压、准备 zstd 并裁剪，写入自己的 <c>bin/&lt;name&gt;</c> 目录。</para>
-    /// </summary>
     private const int MaximumConcurrentPlatforms = 2;
 
     internal static readonly DeliveryToolPackage Windows = new("platform-tools-36.0.2-win",
@@ -71,29 +51,14 @@ public sealed class DeliveryToolService(HttpClient client, string cacheDirectory
         "D81BE8618553D7D658E09DA669FFD68EC76D8095161A590C9B8A1A99FCE67CA8", "", Raw: true);
 
 
-    /// <summary>The environment variable that lets a caller point at a specific asset repository checkout instead of
-    /// the published one. <para>使调用方指向特定资源仓库工作副本而不是已发布仓库的环境变量。</para>
-    /// </summary>
     internal const string AssetRepositoryVariable = "UOTANSTUDIO_ASSETS_DIR";
 
-    /// <summary>File name the native updater is stored under inside the delivery tool cache.
-    /// <para>原生更新器在交付工具缓存中的存储文件名。</para>
-    /// </summary>
     internal const string UpdaterFileName = "update-binary-arm64";
 
-    /// <summary>Bundle key of the updater payload in the asset repository.
-    /// <para>更新器负载在资源仓库中的资源包键。</para>
-    /// </summary>
     internal const string UpdaterBundle = "delivery";
 
-    /// <summary>Entry name of the updater inside the <c>delivery</c> bundle.
-    /// <para>更新器在 <c>delivery</c> 资源包内的条目名。</para>
-    /// </summary>
     internal const string UpdaterEntry = UpdaterFileName;
 
-    /// <summary>Absolute path the native updater is downloaded to inside this service's tool cache.
-    /// <para>原生更新器下载到本服务工具缓存后的绝对路径。</para>
-    /// </summary>
     internal string UpdaterCachePath => Path.Combine(cacheDirectory, UpdaterFileName);
 
     /// <summary>
@@ -142,12 +107,12 @@ public sealed class DeliveryToolService(HttpClient client, string cacheDirectory
 
     private static readonly Lazy<HttpClient> SharedClient = new(static () => new HttpClient());
 
-    /// <summary>Downloads the native updater a Recovery package requires and returns its absolute path.
-    /// <para>下载卡刷包所需的原生更新器并返回其绝对路径。</para>
+    /// <summary>Reuses the cached updater when present and synchronizes the bundle on a cache miss.
+    /// <para>存在更新器缓存时直接复用，缺失时同步资源包。</para>
     /// </summary>
     /// <param name="token">Cancels the download. <para>取消下载。</para></param>
-    /// <returns>The absolute path of the verified updater in the tool cache.
-    /// <para>更新器在工具缓存中已校验的绝对路径。</para></returns>
+    /// <returns>The absolute path to the cached updater.
+    /// <para>缓存中更新器的绝对路径。</para></returns>
     /// <exception cref="AssetSyncException">The asset repository is unreachable or the payload failed verification.
     /// <para>资源仓库不可达，或负载未通过校验。</para></exception>
     public async Task<string> ResolveUpdaterAsync(CancellationToken token)
@@ -234,8 +199,8 @@ public sealed class DeliveryToolService(HttpClient client, string cacheDirectory
     /// </param>
     /// <param name="directory">Staging root holding the per-platform <c>bin/</c> layout.
     /// <para>持有各平台 <c>bin/</c> 布局的暂存根目录。</para></param>
-    /// <param name="plan">Plan deciding whether zstd is staged alongside platform-tools.
-    /// <para>决定是否随 platform-tools 一起暂存 zstd 的交付计划。</para></param>
+    /// <param name="plan">Plan deciding whether the decompressor is staged alongside the flashing tools.
+    /// <para>决定是否随刷写工具一起暂存解压工具 的交付计划。</para></param>
     /// <param name="progress">Sink receiving one <c>Delivery_ProgressTools</c> report per platform when that platform
     /// starts, so interleaved reports still name exactly one platform in <c>Detail</c>.
     /// <para>每个平台开始启动时收到一条 <c>Delivery_ProgressTools</c> 上报，交错的上报里 <c>Detail</c> 仍只点名一个平台。</para></param>
@@ -279,9 +244,8 @@ public sealed class DeliveryToolService(HttpClient client, string cacheDirectory
         finally { gate.Release(); }
     }
 
-    /// <summary>
-    /// <para>删除 platform-tools 包内交付脚本用不到的二进制，仅保留 fastboot 及其运行依赖。</para>
-    /// Removes binaries the delivery scripts never use, keeping only fastboot and its runtime dependencies.</summary>
+    /// <summary>Removes binaries the delivery scripts never use, keeping only fastboot and its runtime dependencies.
+    /// <para>删除平台工具包内交付脚本用不到的二进制，仅保留 fastboot 及其运行依赖。</para></summary>
     internal static void TrimPlatformTools(string name, string target)
     {
         string[] unused = name == "Windows"
@@ -294,8 +258,8 @@ public sealed class DeliveryToolService(HttpClient client, string cacheDirectory
         }
     }
 
-    /// <summary><para>为单个平台准备 zstd 解压工具：优先使用计划中的本地便携路径，否则下载钉住版本。</para>
-    /// Prepares zstd for one platform: prefers the plan's local portable path, otherwise downloads the pinned release.</summary>
+    /// <summary>Prepares zstd for one platform: prefers the plan's local portable path, otherwise downloads the pinned release.
+    /// <para>为单个平台准备 zstd 解压工具：优先使用计划中的本地便携路径，否则下载钉住版本。</para></summary>
     private async Task PrepareZstdAsync(string name, string target, DeliveryPlan plan, IProgress<DeliveryProgress>? progress, CancellationToken token)
     {
         var local = plan.LocalZstd.GetValueOrDefault(name, "");

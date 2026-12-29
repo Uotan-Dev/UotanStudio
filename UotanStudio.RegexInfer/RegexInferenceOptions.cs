@@ -1,52 +1,25 @@
 namespace UotanStudio.RegexInfer;
 
 /// <summary>
-/// Tunable knobs for <see cref="RegexInfer.Infer(string, IReadOnlyList{string}, RegexInferenceOptions)"/>.
-/// The defaults reproduce the behaviour of the constructor-less overload.
-/// <para><see cref="RegexInfer.Infer(string, IReadOnlyList{string}, RegexInferenceOptions)"/> 的可调参数。
-/// 默认值对应无参重载的行为。</para>
+/// Configures pattern generation and confidence scoring.
+/// <para>配置正则表达式生成与置信度计算。</para>
 /// </summary>
 public sealed class RegexInferenceOptions
 {
-    /// <summary>
-    /// Upper bound on DAG nodes visited during search, guarding the worst case of the generaliser.
-    /// <para>搜索期间访问的 DAG 节点数上限，用于兜住泛化器的最坏情况。</para>
-    /// </summary>
-    /// <value>
-    /// A positive node budget. When the budget is exhausted the search stops and returns whatever it found,
-    /// so a tight budget trades coverage for a bounded latency. The default is 200000.
-    /// <para>正的节点预算。预算耗尽时搜索停止并返回已找到的结果，因此收紧预算以有界延迟换取覆盖度。默认为 200000。</para>
-    /// </value>
+    /// <summary>Gets or sets the node budget. Inference does not enforce this value.
+    /// <para>获取或设置节点预算。推导过程不使用该值限制搜索。</para></summary>
     public int MaxNodes { get; set; } = 200000;
 
-    /// <summary>
-    /// How many ranked candidates are returned.
-    /// <para>返回多少个排序后的候选。</para>
-    /// </summary>
-    /// <value>
-    /// At least 1; values below 1 are treated as 1. The default is 1.
-    /// <para>至少为 1；小于 1 的值按 1 处理。默认为 1。</para>
-    /// </value>
+    /// <summary>Gets or sets the requested result count. Inference returns at most one candidate regardless of this value.
+    /// <para>获取或设置请求的结果数。无论该值如何，推导最多返回一个候选。</para></summary>
     public int TopResults { get; set; } = 1;
 
-    /// <summary>
-    /// Upper bound on emitted pattern length.
-    /// <para>输出正则表达式长度的上限。</para>
-    /// </summary>
-    /// <value>
-    /// A positive length cap applied to the rendered pattern; over-long candidates are discarded. The default is 512.
-    /// <para>对渲染后正则生效的正长度上限；超长候选被丢弃。默认为 512。</para>
-    /// </value>
+    /// <summary>Gets or sets the pattern length scale for the brevity score, not a length limit.
+    /// <para>获取或设置简洁度评分使用的正则长度尺度，不限制输出长度。</para></summary>
     public int MaxOutputLength { get; set; } = 512;
 
-    /// <summary>
-    /// Upper bound on the number of derived traces analysed per positive example.
-    /// <para>每个正例参与分析的推导轨迹数量上限。</para>
-    /// </summary>
-    /// <value>
-    /// A positive cap that keeps ambiguous inputs bounded; extra traces are dropped in discovery order. The default is 200.
-    /// <para>正数上限，用于约束歧义输入；超出的轨迹按发现顺序丢弃。默认为 200。</para>
-    /// </value>
+    /// <summary>Gets or sets the trace count scale for the support score, clamped to at least one. It does not limit trace generation.
+    /// <para>获取或设置支撑度评分的轨迹数尺度。计算时至少取 1，不限制轨迹生成。</para></summary>
     public int MaxTraceLength { get; set; } = 200;
 
     /// <summary>

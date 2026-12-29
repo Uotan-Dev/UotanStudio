@@ -29,8 +29,8 @@ public static class AssetCatalog
     /// </summary>
     public static AssetBundle MagicRules => BundledManifest.Get(AssetNames.Bundles.MagicRules);
 
-    /// <summary>HarmonyOS screen-mirroring device runtime; also carries the optional scrcpy server jar.
-    /// <para>鸿蒙投屏设备运行时；同时承载可选的 scrcpy 服务端 jar。</para>
+    /// <summary>Gets the device capture libraries and control agents for HDC screen mirroring.
+    /// <para>获取 HDC 投屏的设备采集库与控制代理。</para>
     /// </summary>
     public static AssetBundle Mirroring => BundledManifest.Get(AssetNames.Bundles.Mirroring);
 

@@ -2,15 +2,6 @@ using UotanStudio.Core.Repacking;
 
 namespace UotanStudio.Core.Bridges;
 
-/// <summary>
-/// Seam over the preserved-filesystem lifecycle for the sparse container context, which unpacks and repacks the
-/// inner filesystem and records its repack metadata without referencing the filesystem context's concrete classes.
-/// The filesystem context registers the implementation through its sparse format handler, so resolution consults
-/// the registered format handlers rather than a hard-coded type.
-/// <para>稀疏容器上下文使用的保留文件系统生命周期服务接口：它解包并重打包内部文件系统、记录其重打包元数据，
-/// 而无需引用文件系统上下文的具体类型。实现由文件系统上下文随其稀疏格式处理器一同注册，因此解析只查询已注册的
-/// 格式处理器，而不是硬编码具体类型。</para>
-/// </summary>
 internal interface ISparsePreservationBridge
 {
     /// <summary>

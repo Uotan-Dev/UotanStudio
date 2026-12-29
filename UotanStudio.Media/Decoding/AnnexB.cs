@@ -2,7 +2,6 @@
 
 namespace UotanStudio.Media.Decoding;
 
-/// <summary>Bounded Annex-B framing shared by native decoders and encoders.</summary>
 internal static class AnnexB
 {
     internal static List<Range> Split(ReadOnlySpan<byte> data)

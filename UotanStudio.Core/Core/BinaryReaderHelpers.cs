@@ -12,10 +12,6 @@ namespace UotanStudio.Core;
 /// </summary>
 public static class BinaryReaderHelpers
 {
-    /// <summary>
-    /// Endian and ASCII primitive readers on a readable stream.
-    /// <para>面向可读流的字节序与 ASCII 基础读取助手。</para>
-    /// </summary>
     extension(Stream stream)
     {
         /// <summary>

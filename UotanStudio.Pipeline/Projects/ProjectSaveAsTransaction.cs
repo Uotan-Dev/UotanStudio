@@ -2,7 +2,6 @@ using UotanStudio.Core.IO;
 
 namespace UotanStudio.Pipeline.Projects;
 
-/// <summary>Prepares a project copy beside its destination and rolls back caught publication failures.</summary>
 internal sealed class ProjectSaveAsTransaction : IDisposable
 {
     private readonly string _backupRoot;
@@ -35,7 +34,7 @@ internal sealed class ProjectSaveAsTransaction : IDisposable
             && !relative.StartsWith(".." + Path.DirectorySeparatorChar, StringComparison.Ordinal);
     }
 
-    /// <summary>Maps aliases to a relative destination without allowing an absolute or parent path.</summary>
+    /// <summary>Maps aliases to a relative destination without allowing an absolute or parent path. <para>将别名映射到相对目标，拒绝绝对路径或父级路径。</para></summary>
     internal static string RelativePathWithin(string root, string path)
     {
         var relative = Path.GetRelativePath(CanonicalPath(root), CanonicalPath(path));

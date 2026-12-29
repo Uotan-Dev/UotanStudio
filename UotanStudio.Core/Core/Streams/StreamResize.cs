@@ -1,10 +1,5 @@
 namespace UotanStudio.Core.Streams;
 
-/// <summary>
-/// Probes whether a destination stream can be resized in place, so builders that pre-size their image
-/// can write the destination directly instead of staging through a temporary file.
-/// <para>探测目标流是否支持原地改变长度，使需要预设镜像大小的构建器可以直接写目标流而无需经临时文件中转。</para>
-/// </summary>
 internal static class StreamResize
 {
     /// <summary>

@@ -7,17 +7,15 @@ using UotanStudio.Net.IO;
 namespace UotanStudio.Net.Http;
 
 /// <summary>
-/// A single HTTP download entry point: GitHub URLs are expanded to mirrors plus the origin,
+/// A single HTTP download entry point: supported URLs are expanded to mirrors plus the origin,
 /// speed-probed, and tried fastest-first; other URLs download directly.
-/// <para>统一的 HTTP 下载入口：GitHub 链接自动枚举镜像站并对镜像与源站测速，
-/// 按测速结果从快到慢依次尝试下载；非 GitHub 链接直接下载。</para>
+/// <para>统一的 HTTP 下载入口：可代理链接自动枚举镜像站并对镜像与源站测速，
+/// 按测速结果从快到慢依次尝试下载；其他链接直接下载。</para>
 /// </summary>
 public static class HttpDownload
 {
     /// <summary>Browser User-Agent sent when caller headers do not provide one. <para>调用方标头未提供 User-Agent 时发送的浏览器标识。</para></summary>
     public const string DefaultBrowserUserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36";
-    /// <summary>Candidate mirrors for speed probing; the origin always participates.
-    /// <para>镜像站测速的候选列表；源站直连始终参与测速。</para></summary>
     private static readonly List<GitHubMirrorSite> MirrorSites =
     [
         new() { Name = "GitHub 直连", BaseUrl = string.Empty, IsEnabled = true },
@@ -64,9 +62,9 @@ public static class HttpDownload
     private const int ParallelChunkBytes = 16 * 1024 * 1024;
     private const int ParallelWorkers = 8;
 
-    /// <summary>Whether the URL points at a GitHub host whose paths mirrors may proxy (release, blob or raw
+    /// <summary>Whether the URL points at a supported host whose paths mirrors may proxy (release, blob or raw
     /// file paths, and the releases API).
-    /// <para>判断地址是否为镜像可代理的 GitHub 主机（release/blob/raw 文件路径，以及 releases API）。</para></summary>
+    /// <para>判断地址是否为镜像可代理的主机（release/blob/raw 文件路径，以及 releases API）。</para></summary>
     /// <param name="uri">Absolute URL whose host is compared. <para>用于比对主机名的绝对地址。</para></param>
     /// <returns>
     /// <see langword="true"/> for <c>github.com</c>, <c>api.github.com</c>, <c>raw.githubusercontent.com</c> or
@@ -79,15 +77,15 @@ public static class HttpDownload
         || string.Equals(uri.Host, "raw.githubusercontent.com", StringComparison.OrdinalIgnoreCase)
         || string.Equals(uri.Host, "objects.githubusercontent.com", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>Enumerates every usable source for a URL: the origin first, then all enabled mirrors for GitHub links.
-    /// <para>枚举一个地址的全部可用源：源站优先，GitHub 链接追加所有启用镜像。</para></summary>
+    /// <summary>Enumerates every usable source for a URL: the origin first, then all enabled mirrors for supported links.
+    /// <para>枚举一个地址的全部可用源：源站优先，可代理链接追加所有启用镜像。</para></summary>
     /// <param name="url">The requested URL. <para>请求的目标地址。</para></param>
     /// <returns>
     /// The origin followed by mirror URLs built from enabled sites with a non-empty <see cref="GitHubMirrorSite.BaseUrl"/>;
-    /// mirrors whose mapping leaves <paramref name="url"/> unchanged are skipped, and non-GitHub URLs yield only the
+    /// mirrors whose mapping leaves <paramref name="url"/> unchanged are skipped, and other URLs yield only the
     /// origin. Evaluation is lazy, so the sequence reflects the mirror list as it stands when iterated.
     /// <para>先返回源站，再按启用且 <see cref="GitHubMirrorSite.BaseUrl"/> 非空的镜像生成镜像地址；映射后地址不变的镜像会被跳过；
-    /// 非 GitHub 地址只返回源站。枚举为惰性求值。</para>
+    /// 其他地址只返回源站。枚举为惰性求值。</para>
     /// </returns>
     public static IEnumerable<Uri> EnumerateSources(Uri url) => EnumerateSources(url, MirrorSites);
 
@@ -110,8 +108,8 @@ public static class HttpDownload
         }
     }
 
-    /// <summary>Rewrites a GitHub URL onto a mirror; non-GitHub URLs are returned unchanged.
-    /// <para>把 GitHub 地址改写到某个镜像；非 GitHub 地址原样返回。</para>
+    /// <summary>Rewrites a supported URL onto a mirror; other URLs are returned unchanged.
+    /// <para>把可代理地址改写到某个镜像；其他地址原样返回。</para>
     /// </summary>
     /// <remarks>
     /// Every <see cref="GitHubMirrorSite.BaseUrl"/> entry in the list already carries the part of the
@@ -119,14 +117,14 @@ public static class HttpDownload
     /// <c>…&#47;gh</c> or <c>…&#47;github.com</c>. A <c>github.com</c> URL therefore contributes only its
     /// path and query, and appending the whole URL on top of that prefix would repeat the origin
     /// (<c>…&#47;https://github.com&#47;https://github.com&#47;…</c>), which no such proxy serves.
-    /// Other GitHub hosts keep the full URL, because their path is not valid under the rewritten
+    /// Other supported hosts keep the full URL, because their path is not valid under the rewritten
     /// <c>github.com</c> namespace; a prefix ending in the <c>https://github.com</c> marker has that
     /// marker replaced rather than extended.
     /// <para>列表中每个 <see cref="GitHubMirrorSite.BaseUrl"/> 已经自带它要替换的源站片段，形式为
     /// <c>…&#47;https://github.com</c>，或 <c>…&#47;gh</c>、<c>…&#47;github.com</c> 这类短别名。因此
     /// <c>github.com</c> 的地址只贡献路径与查询串；若把完整地址再拼到该前缀之后就会出现两次源站
     /// （<c>…&#47;https://github.com&#47;https://github.com&#47;…</c>），没有这类代理会响应该形式。
-    /// 其他 GitHub 主机保留完整地址，因为其路径在被改写的 <c>github.com</c> 命名空间下并不成立；
+    /// 其他受支持的主机保留完整地址，因为其路径在被改写的 <c>github.com</c> 命名空间下并不成立；
     /// 以 <c>https://github.com</c> 结尾的前缀会把这个标记整段替换，而不是在其后追加。</para>
     /// </remarks>
     internal static Uri MirrorUrl(GitHubMirrorSite site, Uri url)

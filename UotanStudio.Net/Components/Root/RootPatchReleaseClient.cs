@@ -6,8 +6,8 @@ namespace UotanStudio.Net.Components.Root;
 /// <para>一个 root 项目，其发布包用于修补 Android boot 镜像。</para></summary>
 /// <param name="Key">Stable key the host uses for display, storage and settings.
 /// <para>宿主用于显示、存储与设置的稳定键。</para></param>
-/// <param name="Owner">GitHub repository owner.<para>GitHub 仓库拥有者。</para></param>
-/// <param name="Repository">GitHub repository name.<para>GitHub 仓库名。</para></param>
+/// <param name="Owner">Release repository owner.<para>发布仓库拥有者。</para></param>
+/// <param name="Repository">Release repository name.<para>发布仓库名。</para></param>
 public sealed record RootPatchVendor(string Key, string Owner, string Repository);
 
 /// <summary>
@@ -15,27 +15,24 @@ public sealed record RootPatchVendor(string Key, string Owner, string Repository
 /// <para>引导修补器可从中供给补丁包的 root 项目。</para>
 /// </summary>
 /// <remarks>
-/// Every entry names the repository where that project publishes its releases, so release metadata
-/// and downloads resolve to that origin. Magisk Alpha is a separately maintained fork and is
-/// therefore a separate key over a different repository.
-/// <para>每个条目都指向该项目发布 Release 的仓库，因此版本元数据与下载始终解析到该源站。
-/// Magisk Alpha 是独立维护的分支，因此使用独立键与独立仓库。</para>
+/// Each key identifies a release repository for metadata and package downloads.
+/// <para>每个键指定用于查询版本元数据和下载补丁包的发布仓库。</para>
 /// </remarks>
 public static class RootPatchCatalog
 {
-    /// <summary>Key of the Magisk project.<para>Magisk 项目的键。</para></summary>
+    /// <summary>Catalog key for the primary boot patcher.<para>主引导镜像修补器的目录键。</para></summary>
     public const string MagiskKey = "magisk";
 
-    /// <summary>Key of the Magisk Alpha fork.<para>Magisk Alpha 分支的键。</para></summary>
+    /// <summary>Catalog key for the alternative boot patcher.<para>备用引导镜像修补器的目录键。</para></summary>
     public const string MagiskAlphaKey = "magisk-alpha";
 
-    /// <summary>Key of the KernelSU project.<para>KernelSU 项目的键。</para></summary>
+    /// <summary>Catalog key for the primary kernel patcher.<para>主内核修补器的目录键。</para></summary>
     public const string KernelSuKey = "kernelsu";
 
-    /// <summary>Key of the SukiSU project.<para>SukiSU 项目的键。</para></summary>
+    /// <summary>Catalog key for the alternative kernel patcher.<para>备用内核修补器的目录键。</para></summary>
     public const string SukiSuKey = "sukisu";
 
-    /// <summary>Key of the APatch project.<para>APatch 项目的键。</para></summary>
+    /// <summary>Catalog key for the kernel image patcher.<para>内核镜像修补器的目录键。</para></summary>
     public const string APatchKey = "apatch";
 
     /// <summary>Every supported vendor, in the order the host presents them.
@@ -52,8 +49,7 @@ public static class RootPatchCatalog
     ];
 
     /// <summary>Looks a vendor up by key.<para>按键查找供应方。</para></summary>
-    /// <param name="key">Root project key such as <c>magisk-alpha</c>, compared without case sensitivity.
-    /// <para>形如 <c>magisk-alpha</c> 的项目键，比对不区分大小写。</para></param>
+    /// <param name="key">Case-insensitive catalog key.<para>不区分大小写的目录键。</para></param>
     /// <returns>The matching vendor, or <see langword="null"/> when the key is unknown.
     /// <para>匹配的供应方；键未知时为 <see langword="null"/>。</para></returns>
     public static RootPatchVendor? Find(string key)
@@ -122,9 +118,8 @@ public static class RootPatchReleaseClient
 {
     /// <summary>Releases requested per catalog page before asset filtering.
     /// <para>每页清单在资产过滤前请求的 Release 数量。</para></summary>
-    /// <remarks>Five releases keep long release-note feeds such as KernelSU under the one-MiB response cap and let the
-    /// window reveal older versions on demand. <para>5 个 Release 使 KernelSU 这类发布说明很长的源保持在 1 MiB
-    /// 响应上限内，并让窗口按需再加载更早的版本。</para></remarks>
+    /// <remarks>Small pages reduce response size. The response limit is 1 MiB.
+    /// <para>分页有助于控制响应大小，单次响应上限为 1 MiB。</para></remarks>
     public const int DefaultCatalogCount = 5;
 
     /// <summary>Lists the first page of published packages of a root project, newest release first.

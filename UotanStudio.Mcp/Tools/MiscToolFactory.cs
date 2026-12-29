@@ -15,18 +15,6 @@ using UotanStudio.Net.Http;
 
 namespace UotanStudio.Mcp.Tools;
 
-/// <summary>
-/// Builds the miscellaneous format MCP tools (DEX/APK/AXML/ARSC) backed by the AndroidMeta
-/// bounded context's public APIs.
-/// <para>基于 AndroidMeta 限定上下文的公共 API 构建杂项格式（DEX/APK/AXML/ARSC）MCP 工具。</para>
-/// Every delegate ends with the ambient <see cref="CancellationToken"/> the MCP server binds
-/// itself; it does not appear in the emitted <c>inputSchema</c>. Only the backing APIs that accept
-/// a token observe cancellation while working; the synchronous parsers and assemblers without a
-/// token parameter stop before the work starts at most.
-/// <para>每个委托末尾都是 MCP 服务器自行绑定的环境参数 <see cref="CancellationToken"/>；它不出现在
-/// 生成的 <c>inputSchema</c> 中。只有接受令牌的底层 API 会在执行期间响应取消；没有令牌参数的
-/// 同步解析器与汇编器至多在工作开始前中止。</para>
-/// </summary>
 internal static class MiscToolFactory
 {
     internal static McpServerTool CreateDexDisassemble(PathSandbox sandbox) =>
@@ -257,19 +245,6 @@ internal static class MiscToolFactory
             });
 }
 
-/// <summary>
-/// Implementations for the misc tool delegates; kept separate for direct unit testing.
-/// <para>杂项工具委托的实现；独立存放便于直接单元测试。</para>
-/// All handlers return the <see cref="ToolResult"/> envelope and <see cref="ToolGuard"/> turns it
-/// into the protocol result. Parsing and assembly APIs are synchronous CPU work; heavy calls run
-/// on the thread pool, where the request's token can stop the work before it starts but not
-/// interrupt a parser that takes no token. <see cref="ApkEntryStripper.Rewrite"/> is the one
-/// backing API that observes cancellation while copying entries.
-/// <para>所有处理器返回 <see cref="ToolResult"/> 信封，由 <see cref="ToolGuard"/> 转为协议结果。
-/// 解析与汇编 API 是同步 CPU 操作，重活推到线程池执行：令牌可在工作开始前阻止执行，但无法打断
-/// 不接收令牌的解析器。<see cref="ApkEntryStripper.Rewrite"/> 是唯一在复制条目期间响应取消的
-/// 底层 API。</para>
-/// </summary>
 internal static class MiscToolHandlers
 {
     private const long MaximumMetaFileBytes = 512L * 1024 * 1024;

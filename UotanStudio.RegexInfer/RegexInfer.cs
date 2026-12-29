@@ -3,11 +3,8 @@ using UotanStudio.RegexInfer.PatternTrace;
 namespace UotanStudio.RegexInfer;
 
 /// <summary>
-/// Deterministic regular-expression inference from input/output examples, following the Flash Fill
-/// family of algorithms: every example pair is reduced to a small set of partition traces, the traces are
-/// merged into one fragment trie, and the generalised best path through the trie is the inferred pattern.
-/// <para>从输入/输出样例确定性推导正则表达式，沿用 Flash Fill 系列算法：先把每对样例归约为少量划分轨迹，
-/// 再把轨迹合并成一棵片段字典树，字典树上泛化出的最优路径即推导出的正则。</para>
+/// Infers a regular expression from the positions and delimiters of the expected outputs in the source text.
+/// <para>根据期望输出在源文本中的位置和分隔符推导正则表达式。</para>
 /// </summary>
 /// <remarks>
 /// Only patterns that were validated against the .NET regex engine before being returned are emitted, and
@@ -26,8 +23,8 @@ public static class RegexInfer
     /// <para>必须被精确匹配的字符串，每个都应出现在 <paramref name="sourceText"/> 中某处。</para></param>
     /// <param name="options">Tuning knobs; pass a populated <see cref="RegexInferenceOptions"/> to override the defaults.
     /// <para>可调参数；传入填写好的 <see cref="RegexInferenceOptions"/> 即可覆盖默认值。</para></param>
-    /// <returns>Candidates ordered by descending confidence, at most <see cref="RegexInferenceOptions.TopResults"/> of them. The list is empty when no candidate matched every positive example exactly.
-    /// <para>按置信度降序排列的候选，最多 <see cref="RegexInferenceOptions.TopResults"/> 个。没有任何候选精确命中全部正例时为空列表。</para></returns>
+    /// <returns>One validated pattern, or an empty list if no pattern captures every positive example.
+    /// <para>一个通过验证的正则表达式；无法精确提取全部正例时返回空列表。</para></returns>
     public static IReadOnlyList<InferredRegex> Infer(
         string sourceText,
         IReadOnlyList<string> expectedOutputs,
@@ -36,8 +33,8 @@ public static class RegexInfer
         return InferCore(sourceText, expectedOutputs, Array.Empty<string>(), options);
     }
 
-    /// <summary>Infers a regular expression that extracts the expected outputs while rejecting the negatives.
-    /// <para>推导一个既能提取全部期望输出、又能拒绝全部负例的正则表达式。</para></summary>
+    /// <summary>Infers a pattern and counts the negative examples it captures.
+    /// <para>推导正则表达式并统计它提取出的负例数量。</para></summary>
     /// <param name="sourceText">The text the pattern will run against.<para>正则将要作用的文本。</para></param>
     /// <param name="expectedOutputs">The strings that must be matched exactly.
     /// <para>必须被精确匹配的字符串。</para></param>
@@ -45,8 +42,8 @@ public static class RegexInfer
     /// <para>正则不得匹配的字符串。它们参与排序；仍然匹配其中之一的候选仍会被返回，并带上非零的 <see cref="InferredRegex.NegativeLeaks"/>。</para></param>
     /// <param name="options">Tuning knobs; pass a populated <see cref="RegexInferenceOptions"/> to override the defaults.
     /// <para>可调参数；传入填写好的 <see cref="RegexInferenceOptions"/> 即可覆盖默认值。</para></param>
-    /// <returns>Candidates ordered by descending confidence, at most <see cref="RegexInferenceOptions.TopResults"/> of them. The list is empty when no candidate matched every positive example exactly.
-    /// <para>按置信度降序排列的候选，最多 <see cref="RegexInferenceOptions.TopResults"/> 个。没有任何候选精确命中全部正例时为空列表。</para></returns>
+    /// <returns>One validated pattern, or an empty list if no pattern captures every positive example.
+    /// <para>一个通过验证的正则表达式；无法精确提取全部正例时返回空列表。</para></returns>
     public static IReadOnlyList<InferredRegex> Infer(
         string sourceText,
         IReadOnlyList<string> expectedOutputs,

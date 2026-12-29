@@ -2,17 +2,12 @@ using System.Text.RegularExpressions;
 
 namespace UotanStudio.RegexInfer.PatternTrie;
 
-/// <summary>
-/// Renders the generalised pattern and validates it against every example, turning the evidence into a
-/// confidence score. A candidate is only kept when it matched every positive example exactly.
-/// <para>渲染泛化后的正则，用全部样例验证它，并把证据转化为置信度得分。只有精确命中全部正例的候选才会被保留。</para>
-/// </summary>
 internal static class Ranker
 {
     /// <summary>Renders, validates and scores the candidate derived from the traces.
     /// <para>渲染、验证并评定从轨迹推导出的候选。</para></summary>
     /// <param name="sourceText">The text the pattern will run against.<para>正则将要作用的文本。</para></param>
-    /// <param name="traces">The traces the DAG was built from.<para>构建 DAG 所用的轨迹。</para></param>
+    /// <param name="traces">Traces derived from the examples.<para>从样例推导的轨迹。</para></param>
     /// <param name="expectedOutputs">The strings that must be matched exactly.
     /// <para>必须被精确匹配的字符串。</para></param>
     /// <param name="negatives">The strings the pattern must not match.<para>正则不得匹配的字符串。</para></param>
@@ -188,6 +183,7 @@ internal static class Ranker
         return false;
     }
 
+    /// <summary>Selects a wildcard that respects the output class and separators. <para>根据输出字符类与分隔符选择通配模式。</para></summary>
     /// <param name="texts">The output texts at this position. <para>该位置上的输出文本。</para></param>
     /// <param name="options">Resolved tuning knobs. <para>已解析的可调参数。</para></param>
     /// <param name="separators">Characters the wildcard must not swallow. <para>通配不得吞掉的字符。</para></param>
@@ -535,12 +531,8 @@ internal static class Ranker
     }
 
     /// <summary>
-    /// Reports whether the compiled pattern extracts the given value somewhere in the source text. A Flash
-    /// Fill program runs over the source, so the extracted value is what the capturing group holds: an
-    /// unanchored pattern is judged by the group of each of its matches, and an anchored one by the single
-    /// whole-input match it can produce.
-    /// <para>报告编译后的正则是否在源文本中某处提取出了给定值。Flash Fill 程序作用于源文本，因此被提取的值就是
-    /// 捕获组所持有的内容：未加锚点的正则按其每次匹配的捕获组判定，加了锚点的正则按其唯一能产生的整段输入匹配判定。</para>
+    /// Checks whether the first capturing group of any match equals the requested value using ordinal comparison.
+    /// <para>按序号比较每次匹配的第一个捕获组与指定值，判断是否有相等项。</para>
     /// </summary>
     /// <param name="sourceText">The text the pattern will run against. <para>正则将要作用的文本。</para></param>
     /// <param name="compiled">The compiled pattern. <para>已编译的正则。</para></param>
@@ -560,14 +552,11 @@ internal static class Ranker
     }
 }
 
-/// <summary>
-/// One node of the fragment trie, carrying how many traces pass through it.
-/// <para>片段字典树的一个节点，携带经过它的轨迹数量。</para>
-/// </summary>
 internal sealed class TrieNode
 {
     private readonly Dictionary<string, TrieNode> children = new(StringComparer.Ordinal);
 
+    /// <summary>Creates a fragment node with its support count. <para>使用支撑计数创建片段节点。</para></summary>
     /// <param name="text">The fragment this node represents. <para>本节点代表的片段。</para></param>
     /// <param name="support">How many traces pass through this node. <para>经过本节点的轨迹数量。</para></param>
     public TrieNode(string text, int support)

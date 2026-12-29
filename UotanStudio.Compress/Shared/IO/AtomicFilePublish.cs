@@ -1,17 +1,5 @@
 namespace UotanStudio.Compress.Shared.IO;
 
-/// <summary>
-/// Publishes a fully written staged file over its target in a single overwrite move, so a failure never leaves a
-/// partially written target.
-/// <para>以单次覆盖移动把已完整写出的暂存文件发布到其目标路径，因此失败不会留下写了一半的目标文件。</para>
-/// </summary>
-/// <remarks>
-/// The firmware shared kernel exposes an equivalent publication step, but this project sits below that kernel and
-/// must stay independent of it. Each caller still decides where its target lives; this helper models only the move
-/// and the staged-file cleanup that exists solely because of that move.
-/// <para>固件共享内核提供了等价的发布步骤，但本项目位于该内核之下、必须保持独立。目标位置仍由每个调用方决定；
-/// 本辅助类型只建模移动本身以及专属于该移动的暂存文件清理。</para>
-/// </remarks>
 internal static class AtomicFilePublish
 {
     /// <summary>Moves <paramref name="stagedPath"/> onto <paramref name="targetPath"/>, replacing any existing target, and deletes the staged file when the move fails before re-throwing the original exception untouched.

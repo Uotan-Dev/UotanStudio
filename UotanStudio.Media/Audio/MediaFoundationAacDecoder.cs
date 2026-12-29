@@ -11,11 +11,11 @@ namespace UotanStudio.Media.Audio;
 /// <remarks>
 /// Follows the same synchronous-MFT push model as the video decoder: feed one
 /// AAC packet per <see cref="Decode"/> call and drain PCM output. The AAC
-/// AudioSpecificConfig may arrive with the first packet (scrcpy sends it as a
-/// codec-config packet); it is forwarded through MF_MT_USER_DATA when known.
+/// AudioSpecificConfig may arrive with the first packet or in a
+/// codec configuration packet; it is forwarded through MF_MT_USER_DATA when known.
 /// <para>与视频解码器相同的同步 MFT 推送模型：每次 <see cref="Decode"/> 输入一个 AAC
-/// 包并排空 PCM 输出。AAC AudioSpecificConfig 可随首个压缩包到达（scrcpy 以
-/// 配置包发送）；已知时经 MF_MT_USER_DATA 转发。</para>
+/// 包并排空 PCM 输出。AAC AudioSpecificConfig 可随首个压缩包到达或通过
+/// 配置包发送；已知时经 MF_MT_USER_DATA 转发。</para>
 /// </remarks>
 [SupportedOSPlatform("windows")]
 public sealed unsafe class MediaFoundationAacDecoder : IAudioDecoder

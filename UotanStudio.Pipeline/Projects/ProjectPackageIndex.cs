@@ -2,7 +2,6 @@ using System.Buffers.Binary;
 
 namespace UotanStudio.Pipeline.Projects;
 
-/// <summary>Bounds ZIP directory allocation before ZipArchive materializes its entry list.</summary>
 internal static class ProjectPackageIndex
 {
     internal static void Validate(FileStream stream)

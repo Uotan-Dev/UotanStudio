@@ -1,15 +1,8 @@
+// The BZip2 implementation is distributed under the MIT license.
+// BZip2 实现按 MIT 许可分发。
+
 namespace UotanStudio.Compress.Processor.Bzip2.Internal
 {
-    /// <summary>
-    /// Raised when a bzip2 stream is malformed, truncated, or fails its block checksum.
-    /// <para>当 bzip2 流格式错误、被截断或块校验和不匹配时抛出。</para>
-    /// </summary>
-    /// <remarks>
-    /// The BZip2 implementation is distributed under the MIT license. This type derives from <see cref="IOException"/> because every failure
-    /// this codec reports means the input stream could not be decoded, which keeps existing IO catch sites valid.
-    /// <para>BZip2 实现按 MIT 许可分发。本类型派生自 <see cref="IOException"/>，因为本编解码器报告的失败都表示
-    /// 输入流无法解码，既有的 IO 捕获点因此继续有效。</para>
-    /// </remarks>
     internal sealed class BZip2Exception : IOException
     {
         /// <summary>Initialises a new instance without a message.

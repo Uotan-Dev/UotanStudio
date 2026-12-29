@@ -1,20 +1,5 @@
 namespace UotanStudio.Core.Streams;
 
-/// <summary>
-/// Read-only, forward-only view over the next <paramref name="length"/> bytes of the inner stream without seeking it.
-/// Reads stop at the declared length; when <paramref name="throwOnEarlyEnd"/> is set, the inner stream ending before the
-/// declared length is reached raises <see cref="EndOfStreamException"/> instead of a silent short read. The wrapper
-/// disposes the inner stream only when <paramref name="leaveOpen"/> is <see langword="false"/>.
-/// <para>对内层流接下来 <paramref name="length"/> 字节的只读、只前进视图，不对其执行定位。读取到声明长度即停止；
-/// 设置 <paramref name="throwOnEarlyEnd"/> 时，内层流在到达声明长度前结束会抛出 <see cref="EndOfStreamException"/>，
-/// 而不是静默短读。仅当 <paramref name="leaveOpen"/> 为 <see langword="false"/> 时才释放内层流。</para>
-/// </summary>
-/// <param name="inner">Inner stream read from its current position. <para>从当前位置开始读取的内层流。</para></param>
-/// <param name="length">Maximum number of bytes readable through this view. <para>本视图最多可读的字节数。</para></param>
-/// <param name="leaveOpen">When <see langword="true"/>, disposing this view leaves <paramref name="inner"/> open.
-/// <para>为 <see langword="true"/> 时，释放本视图后 <paramref name="inner"/> 仍保持打开。</para></param>
-/// <param name="throwOnEarlyEnd">When <see langword="true"/>, an inner stream that ends before the declared length throws.
-/// <para>为 <see langword="true"/> 时，内层流提前结束会抛出异常。</para></param>
 internal sealed class LengthLimitedReadStream(Stream inner, long length, bool leaveOpen = false, bool throwOnEarlyEnd = false) : Stream
 {
     private long _position;

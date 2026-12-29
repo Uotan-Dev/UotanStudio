@@ -1,6 +1,5 @@
 namespace UotanStudio.Media.Audio;
 
-/// <summary>Shared bounded PCM and AAC configuration validation.</summary>
 internal static class AudioFormatLimits
 {
     internal const int MaximumPacketBytes = 16 * 1024 * 1024;

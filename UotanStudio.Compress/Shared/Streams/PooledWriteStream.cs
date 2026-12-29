@@ -2,12 +2,6 @@ using System.Buffers;
 
 namespace UotanStudio.Compress.Shared.Streams;
 
-/// <summary>
-/// Write-only stream over a pooled buffer whose capacity grows on demand and prefers the caller's soft limit over
-/// a plain doubling, so a chunk encoder can write its result without overshooting the useful bound.
-/// <para>基于池化缓冲的只写流；容量按需增长，并优先停在调用方给出的软上限而不是继续倍增，使块编码器写出结果时
-/// 不会越过有用上界。</para>
-/// </summary>
 internal sealed class PooledWriteStream : Stream
 {
     private const int InitialCapacity = 16 * 1024;
@@ -30,20 +24,8 @@ internal sealed class PooledWriteStream : Stream
         _buffer = ArrayPool<byte>.Shared.Rent(InitialCapacity);
     }
 
-    /// <summary>
-    /// Gets the buffer holding the bytes written so far; only the leading <see cref="WrittenLength"/> bytes are live.
-    /// <para>获取保存已写字节的缓冲区；只有前 <see cref="WrittenLength"/> 字节有效。</para>
-    /// </summary>
-    /// <value>The rented buffer, which the caller must not retain past this stream's lifetime.
-    /// <para>借用的缓冲区，调用方不得在本流生命周期结束后继续持有。</para></value>
     internal byte[] Buffer => _buffer;
 
-    /// <summary>
-    /// Gets the number of bytes written to the stream.
-    /// <para>获取写入该流的字节数。</para>
-    /// </summary>
-    /// <value>A non-negative byte count.
-    /// <para>非负的字节数。</para></value>
     internal int WrittenLength => _length;
 
     /// <inheritdoc/>

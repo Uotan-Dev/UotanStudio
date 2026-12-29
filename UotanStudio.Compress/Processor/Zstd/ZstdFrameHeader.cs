@@ -2,27 +2,10 @@ using System.Buffers.Binary;
 
 namespace UotanStudio.Compress.Processor.Zstd;
 
-/// <summary>
-/// Parses the declared window size out of a standalone zstd frame header per RFC 8878, so decoders can refuse
-/// untrusted frames whose declared window exceeds a caller ceiling before any decode buffers are built.
-/// <para>按 RFC 8878 从独立 zstd 帧头解析其声明的窗口尺寸，使解码器能在构建任何解码缓冲之前拒绝声明窗口超出
-/// 调用方上限的不可信帧。</para>
-/// </summary>
-/// <remarks>
-/// The managed zstd engine does not consult a window ceiling while decoding, so the bound must be read out of the
-/// header and enforced by the caller. Only the fields that determine the window are decoded: the magic, the frame
-/// header descriptor, the window descriptor (absent for single-segment frames, where the window equals the frame
-/// content size) and the dictionary identifier and content size fields needed to reach the content size.
-/// <para>托管 zstd 引擎在解码过程中不查看窗口上限，因此必须从帧头读出该值并由调用方强制。这里只解码与窗口相关的
-/// 字段：魔数、帧头描述符、窗口描述符（单段帧没有它，此时窗口等于帧内容尺寸），以及为读到内容尺寸所需的字典
-/// 标识与内容尺寸字段。</para>
-/// </remarks>
 internal static class ZstdFrameHeader
 {
-    /// <summary>Largest possible frame header in bytes. <para>帧头的最大字节数。</para></summary>
     internal const int MaximumHeaderLength = 22;
 
-    /// <summary>Outcome of a frame header window parse. <para>帧头窗口解析的结果。</para></summary>
     internal enum ParseResult
     {
         /// <summary>The header is complete and the window was read. <para>帧头完整且已读出窗口。</para></summary>

@@ -3,26 +3,6 @@ using System.Text;
 
 namespace UotanStudio.Hash.Simd;
 
-/// <summary>
-/// Reads the LoongArch64 and RiscV64 processor feature flags that gate the native vector and Zbc kernels.
-/// <para>读取用于门控原生向量与 Zbc 内核的 LoongArch64 与 RiscV64 处理器特性标志。</para>
-/// </summary>
-/// <remarks>
-/// Detection reads <c>getauxval(AT_HWCAP)</c> through libc and falls back to parsing <c>/proc/cpuinfo</c> when the
-/// helper or the libc export is unavailable. On LoongArch64 the hardware-capability word reports LSX at bit 4 and
-/// LASX at bit 5; on RiscV64 the letter-coded bit for <c>V</c> (bit 21) reports the vector extension. The RISC-V
-/// vector register width is not read from a table: the caller measures it by executing an emitted
-/// <c>vsetvli</c> probe through <see cref="NativeVectorKernels"/>, so the value always reflects the running hart.
-/// The multi-letter <c>Zbc</c> and <c>Zbb</c> extensions required by the emitted Rockchip CRC kernel are not present in
-/// <c>AT_HWCAP</c>; those flags come from the <c>isa</c> line of <c>/proc/cpuinfo</c>.
-/// All methods return <see langword="false"/> on other architectures.
-/// <para>检测经 libc 读取 <c>getauxval(AT_HWCAP)</c>，辅助函数或 libc 导出不可用时回退解析 <c>/proc/cpuinfo</c>。
-/// LoongArch64 的 hwcap 字在第 4 位报告 LSX、第 5 位报告 LASX；RiscV64 使用字母编码的 <c>V</c> 位（第 21 位）
-/// 报告向量扩展。RISC-V 向量寄存器宽度不查表：调用方经 <see cref="NativeVectorKernels"/> 执行发射的
-/// <c>vsetvli</c> 探针实测，取值始终反映当前运行的核心。发射的 Rockchip CRC 内核所需的 <c>Zbc</c> 与 <c>Zbb</c>
-/// 多字母扩展不在 <c>AT_HWCAP</c> 中，这两项从 <c>/proc/cpuinfo</c> 的 <c>isa</c> 行解析。
-/// 其余架构上所有方法返回 <see langword="false"/>。</para>
-/// </remarks>
 internal static partial class NativeCpuFeatures
 {
     private const ulong AuxiliaryHardwareCapabilities = 16;

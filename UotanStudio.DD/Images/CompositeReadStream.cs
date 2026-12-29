@@ -1,9 +1,5 @@
 namespace UotanStudio.DD.Images;
 
-/// <summary>
-/// Read-only facade that delegates to a decoder and disposes the resources it was built from.
-/// <para>只读外观流，委托给解码器并在释放时同时释放构建它所用的资源。</para>
-/// </summary>
 internal sealed class CompositeReadStream : Stream
 {
     private readonly Stream _primary;

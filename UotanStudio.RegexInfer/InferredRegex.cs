@@ -9,6 +9,7 @@ namespace UotanStudio.RegexInfer;
 /// </summary>
 public sealed class InferredRegex
 {
+    /// <summary>Creates a candidate with its capture counts and score. <para>根据捕获计数与得分创建候选。</para></summary>
     /// <param name="pattern">The inferred .NET pattern. <para>推导出的 .NET 正则表达式。</para></param>
     /// <param name="positiveMatches">How many positive examples the pattern matched exactly. <para>该正则精确匹配了多少个正例。</para></param>
     /// <param name="positiveTotal">How many positive examples existed. <para>正例总数。</para></param>

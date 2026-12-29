@@ -6,6 +6,7 @@ namespace UotanStudio.RegexInfer;
 /// </summary>
 public sealed class RegexInferenceResult
 {
+    /// <summary>Collects the inferred candidates and evidence counts. <para>汇总推导候选和证据计数。</para></summary>
     /// <param name="positiveTotal">How many positive examples were supplied. <para>提供的正例数量。</para></param>
     /// <param name="candidates">The ranked candidates. <para>排序后的候选列表。</para></param>
     /// <param name="traceCount">How many traces the search analysed. <para>搜索分析过的轨迹数量。</para></param>
@@ -22,18 +23,15 @@ public sealed class RegexInferenceResult
 
     /// <summary>How many traces the search analysed. <para>搜索分析过的轨迹数量。</para></summary>
     /// <value>
-    /// A trace is one way of carving each positive example out of the source text; a large value means
-    /// the inputs were ambiguous and many carvings had to be ranked.
-    /// <para>轨迹指把每个正例从源文本中切分出来的一种方式；数值越大说明输入越歧义、需要排序的切法越多。</para>
+    /// The number of traces generated from the positive examples.
+    /// <para>根据正例生成的轨迹总数。</para>
     /// </value>
     public int TraceCount { get; }
 
     /// <summary>The ranked candidates. <para>排序后的候选列表。</para></summary>
     /// <value>
-    /// Ordered by descending <see cref="InferredRegex.Confidence"/>, truncated to the requested
-    /// <see cref="RegexInferenceOptions.TopResults"/>; empty when no candidate matched every positive example.
-    /// <para>按 <see cref="InferredRegex.Confidence"/> 降序排列，截断到请求的 <see cref="RegexInferenceOptions.TopResults"/>；
-    /// 没有任何候选命中全部正例时为空。</para>
+    /// One candidate if the pattern captures every positive example; otherwise an empty list.
+    /// <para>正则能精确提取全部正例时包含一个候选，否则为空列表。</para>
     /// </value>
     public IReadOnlyList<InferredRegex> Candidates { get; }
 }

@@ -22,7 +22,7 @@ public sealed record EncodedVideoPacket(VideoCodecId Codec, byte[] Data, long Ti
 /// <para>面向 8 位 NV12 输入的 VideoToolbox 硬件 H.264/H.265 编码器；产出有界的 Annex-B 数据包。
 /// macOS 编码会话：显式要求硬件、关闭帧重排，输入像素逐平面复制到 CoreVideo。</para>
 /// </summary>
-/// <remarks>All calls and callbacks use the creating thread. Encoding is not required by a scrcpy receiver.</remarks>
+/// <remarks>All calls and callbacks use the creating thread. <para>所有调用和回调都使用创建线程。</para></remarks>
 [SupportedOSPlatform("macos")]
 public sealed unsafe class VideoToolboxVideoEncoder : IDisposable
 {

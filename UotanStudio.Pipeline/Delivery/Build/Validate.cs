@@ -6,16 +6,11 @@ namespace UotanStudio.Pipeline.Delivery;
 /// <para>预览、脚本生成与文件发布共用的校验。</para></summary>
 public static class DeliveryValidation
 {
-    /// <summary>Windows reserved device names, frozen with an OrdinalIgnoreCase comparer so repeated validation
-    /// allocates neither an array nor a substring.
-    /// <para>Windows 保留设备名；以 OrdinalIgnoreCase 冻结成集合，使逐次校验不再分配数组或子串。</para></summary>
     private static readonly FrozenSet<string> ReservedDeviceNames =
         new[] { "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
             "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9" }
             .ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Upper bound for delivery file, container, and script entry counts.
-    /// <para>交付文件、容器与脚本条目数的上限。</para></summary>
     private const int MaximumEntries = 10000;
 
     /// <summary>

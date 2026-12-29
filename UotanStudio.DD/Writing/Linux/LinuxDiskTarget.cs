@@ -3,10 +3,6 @@ using UotanStudio.DD.Drives;
 
 namespace UotanStudio.DD.Writing.Linux;
 
-/// <summary>
-/// Writes directly to a Linux block device after unmounting its mounted partitions.
-/// <para>卸载已挂载分区后直接写入 Linux 块设备。</para>
-/// </summary>
 internal sealed partial class LinuxDiskTarget : IDiskTarget
 {
     private const int MntDetach = 2;

@@ -3,15 +3,6 @@ using ModelContextProtocol.Server;
 
 namespace UotanStudio.Mcp.Tools;
 
-/// <summary>
-/// Builds the project actions that operate the host's open session instead of a solution file, so an agent
-/// goes through the same operation gate, undo stack and save pipeline the desktop uses.
-/// <para>构建操作宿主活动会话的工程动作，使代理经过与桌面相同的操作门、撤销栈与保存流水线，
-/// 而不是直接改写解决方案文件。</para>
-/// A host that exposes no session leaves every action reporting the gap; the snapshot actions in
-/// <see cref="ProjectToolFactory"/> remain the offline-file alternative.
-/// <para>未暴露会话的宿主会让每个动作如实报告缺口；<see cref="ProjectToolFactory"/> 中的快照动作仍是离线文件方案。</para>
-/// </summary>
 internal static class ProjectSessionToolFactory
 {
     internal static McpServerTool CreateProjectStatus(PluginToolContext context) =>
@@ -171,19 +162,6 @@ internal static class ProjectSessionToolFactory
         + "Use solution_read/solution_write to work on a solution file instead.";
 }
 
-/// <summary>
-/// The project shape <c>project_status</c> reports: the live session's committed context.
-/// <para><c>project_status</c> 报告的项目形态：活动会话已提交的上下文。</para>
-/// </summary>
-/// <param name="SolutionPath">Absolute solution path, or <see langword="null"/> when none is open.
-/// <para>解决方案绝对路径；未打开时为 <see langword="null"/>。</para></param>
-/// <param name="RootDirectory">Absolute data root, or <see langword="null"/>.
-/// <para>数据根绝对路径；可为 <see langword="null"/>。</para></param>
-/// <param name="ActiveSubProject">Active sub-project name, or <see langword="null"/> for no selection.
-/// <para>活动子项目名；无选中项时为 <see langword="null"/>。</para></param>
-/// <param name="SubProjects">Snapshot of every sub-project name. <para>全部子项目名的快照。</para></param>
-/// <param name="OpenWorkflows">Workflow documents the host currently has open.
-/// <para>宿主当前打开的流程文档。</para></param>
 internal sealed record ProjectSessionPayload(
     string? SolutionPath,
     string? RootDirectory,

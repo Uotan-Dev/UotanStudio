@@ -1,21 +1,5 @@
 namespace UotanStudio.Compress.Shared.Streams;
 
-/// <summary>
-/// Write-through stream wrapper that accumulates the forwarded byte count and refuses any write whose total would
-/// exceed a fixed budget. The check happens before the inner write, so the limit is never overshot.
-/// <para>透传写入的流包装器，累计转发的字节数，并拒绝总量超出固定预算的写入。上限检查发生在写入底层流之前，
-/// 因此不会超出限制。</para>
-/// </summary>
-/// <remarks>
-/// The streaming decompression entry point applies one inclusive output cap to every codec through this wrapper, so
-/// a decompression bomb is refused before any byte beyond the budget reaches the destination. The firmware shared
-/// kernel exposes a wider counting stream, but this project sits below that kernel and must stay independent of it;
-/// only the bounded-write behaviour this API needs is modelled here, and the over-budget failure is reported as
-/// <see cref="IOException"/> exactly as the callers of the decompression entry point already expect.
-/// <para>流式解压入口通过本包装器对每种编解码器施加同一个含上限，因此解压炸弹在任何超出预算的字节落地前就被拒绝。
-/// 固件共享内核提供了更完整的计数流，但本项目位于该内核之下、必须保持独立；这里只建模本 API 所需的有界写入行为，
-/// 超预算失败按解压入口调用方既有预期以 <see cref="IOException"/> 上报。</para>
-/// </remarks>
 internal sealed class BoundedWriteStream : Stream
 {
     private readonly Stream _inner;

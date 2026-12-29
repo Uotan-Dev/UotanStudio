@@ -1,16 +1,5 @@
 namespace UotanStudio.Compress.Processor.Lzma;
 
-/// <summary>
-/// Read-only stream that replays a small header and then continues with an underlying source, so a caller can hand a
-/// managed decoder the framing it expects without copying the payload.
-/// <para>只读流，先重放一小段头部，随后续接底层源，使调用方无需复制载荷就能把托管解码器需要的封装交给它。</para>
-/// </summary>
-/// <remarks>
-/// Disposing this stream leaves the underlying source open, because the source belongs to the caller for the whole
-/// decode. This is the Bzip2 prefixed-stream idea kept local to the LZMA folder so the two processors stay independent.
-/// <para>释放本流不会关闭底层源，因为源在整个解码期间都属于调用方。这是 Bzip2 前缀流思路在 LZMA 目录内的本地副本，
-/// 以使两个处理器保持互不引用。</para>
-/// </remarks>
 internal sealed class PrefixedSourceStream : Stream
 {
     private readonly byte[] _prefix;

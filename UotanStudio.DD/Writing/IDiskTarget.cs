@@ -66,10 +66,6 @@ public interface IDiskTargetFactory
     IDiskTarget Create(FlashDrive drive);
 }
 
-/// <summary>
-/// Alignment shared by raw block device targets; it is a multiple of both 512-byte and 4096-byte sectors.
-/// <para>裸块设备目标共用的对齐值，同时是 512 字节与 4096 字节扇区的整数倍。</para>
-/// </summary>
 internal static class RawDiskChunkAlignment
 {
     internal const int Bytes = 4096;

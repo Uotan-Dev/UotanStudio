@@ -4,7 +4,7 @@ namespace UotanStudio.Pipeline.Delivery;
 
 public static partial class DeliveryScriptGenerator
 {
-    /// <summary>Shares the existing device and author fields across executable script formats.</summary>
+    /// <summary>Shares the existing device and author fields across executable script formats. <para>在可执行脚本格式间共用设备与作者字段。</para></summary>
     internal static IEnumerable<string> BannerLines(DeliveryPlan plan, Func<string, string>? localize)
     {
         yield return "========================================";
@@ -38,7 +38,7 @@ public static partial class DeliveryScriptGenerator
                 "This package runs its own update-binary and needs a custom recovery; stock recovery rejects packages it cannot verify.");
     }
 
-    /// <summary>Prints literal batch text with delayed expansion disabled, including embedded quotes.</summary>
+    /// <summary>Prints literal batch text with delayed expansion disabled, including embedded quotes. <para>关闭延迟扩展后按原样输出批处理文本，包括嵌入的引号。</para></summary>
     internal static string BatchEcho(string text)
     {
         var result = new StringBuilder("echo(");

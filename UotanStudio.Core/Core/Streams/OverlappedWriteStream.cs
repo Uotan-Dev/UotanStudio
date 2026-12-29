@@ -3,24 +3,6 @@ using Microsoft.Win32.SafeHandles;
 
 namespace UotanStudio.Core.Streams;
 
-/// <summary>
-/// A write-only stream that decouples a producer's writes from the file system: bytes are gathered into two
-/// alternating pooled chunks and handed to <see cref="RandomAccess"/>, so the next chunk is being produced
-/// while the previous one is still in flight. Chunk order and the final file bytes are identical to a
-/// synchronous sequential write, because every chunk carries the absolute offset it belongs at.
-/// <para>把生产者的写入与文件系统解耦的只写流：字节汇集到两块交替的池化分块后交给 <see cref="RandomAccess"/>，
-/// 因此上一块仍在传输时下一块已经在生产。分块顺序与最终文件字节与同步顺序写入完全一致，因为每一块都携带
-/// 它所属的绝对偏移。</para>
-/// </summary>
-/// <remarks>
-/// Two chunks are enough to overlap one write with one produce step; more would only raise the peak memory. A
-/// new chunk is started only after the previous write completed, so at most one write is in flight and the
-/// buffer it uses can never be the one being filled. Both buffers live for the whole stream and are returned on
-/// dispose, so a one-megabyte chunk costs no large-object-heap allocation per file.
-/// <para>两块足以让一次写入与一次生产重叠；更多只会抬高峰值内存。只有上一次写入完成后才启动新分块，因此同一时刻
-/// 至多一次写入在途，它使用的缓冲也绝不可能正是正在填充的那一块。两块缓冲在整个流生命周期内存活并在释放时归还，
-/// 因此一兆字节的分块不会让每个文件产生大对象堆分配。</para>
-/// </remarks>
 internal sealed class OverlappedWriteStream : Stream
 {
     private readonly FileStream _target;

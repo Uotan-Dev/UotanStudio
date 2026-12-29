@@ -134,11 +134,8 @@ public static class McpLauncher
     }
 
     /// <summary>
-    /// Builds the host-equivalent delivery tool-preparation provider for <c>delivery_build</c> inside a
-    /// desktop session. It is passed to a single <see cref="McpServerHost"/> instead of being written to
-    /// process-wide state, so availability follows the host that was constructed rather than launch order.
-    /// <para>构建桌面会话内 <c>delivery_build</c> 使用的宿主等价工具准备提供器。它只交给单个
-    /// <see cref="McpServerHost"/>，不再写入进程级状态，因此能力可用性取决于所构建的宿主而非启动顺序。</para>
+    /// Creates the tool provider for <c>delivery_build</c> in a single desktop server session.
+    /// <para>为单个桌面服务器会话创建 <c>delivery_build</c> 的工具提供器。</para>
     /// </summary>
     /// <returns>A provider creating a tool service over the shared cache directory on each call. <para>每次调用创建缓存目录与 HTTP 客户端组合的工具准备服务。</para></returns>
     public static Func<UotanStudio.Pipeline.Delivery.IDeliveryTools?> CreateDesktopDeliveryTools() =>

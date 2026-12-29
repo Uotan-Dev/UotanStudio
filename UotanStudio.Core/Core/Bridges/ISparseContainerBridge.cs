@@ -34,7 +34,7 @@ public interface ISparseContainerBridge
     /// </summary>
     /// <param name="imagePath">Path to the container file. <para>容器文件路径。</para></param>
     /// <returns>A view the caller must dispose. <para>调用方必须释放的视图。</para></returns>
-    /// <exception cref="InvalidDataException">The file is not a readable sparse container.</exception>
+    /// <exception cref="InvalidDataException">The file is not a readable sparse container. <para>文件不是可读取的稀疏容器。</para></exception>
     ISparseLogicalView OpenLogicalView(string imagePath);
 
     /// <summary>
@@ -43,7 +43,7 @@ public interface ISparseContainerBridge
     /// </summary>
     /// <param name="container">Seekable container stream; the view reads from it and the caller keeps ownership. <para>可定位的容器流；视图从其中读取，所有权仍归调用方。</para></param>
     /// <returns>A view the caller must dispose. <para>调用方必须释放的视图。</para></returns>
-    /// <exception cref="InvalidDataException">The stream is not a readable sparse container.</exception>
+    /// <exception cref="InvalidDataException">The stream is not a readable sparse container. <para>流不是可读取的稀疏容器。</para></exception>
     ISparseLogicalView OpenLogicalView(Stream container);
 
     /// <summary>

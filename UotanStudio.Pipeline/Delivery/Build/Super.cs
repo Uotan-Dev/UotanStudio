@@ -8,12 +8,12 @@ using UotanStudio.Firmware.Formats.Sparse.IO;
 
 namespace UotanStudio.Pipeline.Delivery;
 
-/// <summary><para>用绝对扇区地址与有界流构建实际的 LP 分区内容。</para>
-/// Builds actual LP partition contents using absolute sector addresses and bounded streams.</summary>
+/// <summary>Builds actual LP partition contents using absolute sector addresses and bounded streams.
+/// <para>用绝对扇区地址与有界流构建实际的 LP 分区内容。</para></summary>
 public static class DeliverySuperBuilder
 {
-    /// <summary><para>展开 AutoZero 伴随分区并把分区名补全为 _a/_b 配对，同时校验名称合法且唯一。</para>
-    /// Expands AutoZero companion partitions into _a/_b pairs and validates that names are valid and unique.</summary>
+    /// <summary>Expands AutoZero companion partitions into _a/_b pairs and validates that names are valid and unique.
+    /// <para>展开 AutoZero 伴随分区并把分区名补全为 _a/_b 配对，同时校验名称合法且唯一。</para></summary>
     public static List<DeliveryFile> ExpandPartitions(IReadOnlyList<DeliveryFile> files, DeliverySuperOptions options)
     {
         var result = files.Select(f => options.AutoZero && !f.Partition.EndsWith("_a", StringComparison.Ordinal)
@@ -165,8 +165,6 @@ public static class DeliverySuperBuilder
 
 }
 
-/// <summary><para>为同步编解码器提供有界频率进度与取消的非持有型写入适配器。</para>
-/// Non-owning write adapter providing bounded-frequency progress and cancellation for synchronous codecs.</summary>
 internal sealed class DeliveryWriteProgressStream(Stream inner, Action<long> progress, CancellationToken token) : Stream
 {
     private long _written;

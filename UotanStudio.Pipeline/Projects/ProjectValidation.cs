@@ -9,16 +9,10 @@ namespace UotanStudio.Pipeline.Projects;
 /// </summary>
 public static class ProjectValidation
 {
-    /// <summary>Reserved data directory names; the frozen set compares case-insensitively so neither validation
-    /// path allocates a name array per call.
-    /// <para>保留数据目录名；冻结集合并按大小写不敏感比较，使两处校验路径都不再逐次分配名称数组。</para></summary>
     private static readonly FrozenSet<string> ReservedDirectories =
         new[] { "images", "output", "delivery", "nodes", ".uotan", ".deleted", ".git" }
             .ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>Path separators a display name may never hold; name validation runs once per stored
-    /// reference, so the pair is cached instead of being reallocated per call.
-    /// <para>显示名称绝不允许包含的路径分隔符；名称校验会逐个持久化引用执行，因此这一对字符被缓存而不是每次调用重新分配。</para></summary>
     private static readonly SearchValues<char> NamePathSeparators = SearchValues.Create(['/', '\\']);
 
     /// <summary>Decides whether a single directory name is one of the reserved data folders

@@ -2,11 +2,6 @@ using System.Text;
 
 namespace UotanStudio.Mcp.Http;
 
-/// <summary>
-/// A request the server refused before MCP handling; the status line travels with the exception so
-/// the connection can answer with the matching HTTP error.
-/// <para>服务器在进入 MCP 处理前拒绝的请求；状态码随异常传递，便于连接按对应 HTTP 错误作答。</para>
-/// </summary>
 internal sealed class HttpProtocolException : Exception
 {
     internal HttpProtocolException(int statusCode, string reason, string message)
@@ -21,11 +16,6 @@ internal sealed class HttpProtocolException : Exception
     internal string Reason { get; }
 }
 
-/// <summary>
-/// One parsed HTTP request: request line, headers and the fully read body (Content-Length or
-/// chunked framing).
-/// <para>一次解析完成的 HTTP 请求：请求行、请求头与已完整读取的请求体（Content-Length 或分块传输）。</para>
-/// </summary>
 internal sealed class HttpRequest
 {
     private HttpRequest(string method, string target, bool keepAlive, string? origin, byte[] body)
@@ -43,7 +33,6 @@ internal sealed class HttpRequest
 
     internal bool KeepAlive { get; }
 
-    /// <summary>Value of the Origin header, if the client sent one. <para>客户端发送的 Origin 头（若有）。</para></summary>
     internal string? Origin { get; }
 
     internal byte[] Body { get; }
@@ -196,11 +185,6 @@ internal sealed class HttpRequest
         return (false, length);
     }
 
-    /// <summary>
-    /// Buffered reader over the connection: the head may arrive in several reads and any bytes after
-    /// it already belong to the body, so both share one buffer.
-    /// <para>连接的缓冲读取器：请求头可能分多次到达，且其后的字节已属于请求体，因此两者共用同一个缓冲。</para>
-    /// </summary>
     private sealed class ConnectionReader(Stream stream, int maxBuffer)
     {
         private byte[] _buffer = new byte[4096];

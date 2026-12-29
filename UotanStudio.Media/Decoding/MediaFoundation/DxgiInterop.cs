@@ -3,25 +3,6 @@ using System.Runtime.Versioning;
 
 namespace UotanStudio.Media.Decoding.MediaFoundation;
 
-/// <summary>
-/// DXGI interop for keyed-mutex shared textures: adapter lookup by LUID, legacy shared handles and
-/// cross-device mutex access.
-/// <para>面向键互锁共享纹理的 DXGI 互操作：按 LUID 查找适配器、遗留共享句柄与跨设备互锁访问。</para>
-/// </summary>
-/// <remarks>
-/// Struct layouts and vtable slots follow dxgi.h (Windows SDK 10.0.26100). The keyed-mutex slots assume
-/// the interface chain IDXGIKeyedMutex → IDXGIDeviceSubObject → IDXGIObject → IUnknown: IUnknown occupies
-/// slots 0–2, IDXGIObject occupies SetPrivateData (3), SetPrivateDataInterface (4), GetPrivateData (5) and
-/// GetParent (6), IDXGIDeviceSubObject occupies GetDevice (7), so AcquireSync is slot 8 and ReleaseSync is
-/// slot 9. IDXGIResource::GetSharedHandle is also slot 8 because it derives from IDXGIDeviceSubObject.
-/// IDXGIAdapter adds EnumOutputs (7), GetDesc (8) and CheckInterfaceSupport (9) after IDXGIObject.
-/// <para>结构体布局与 vtable 槽位遵循 dxgi.h（Windows SDK 10.0.26100）。键互锁的槽位按接口链
-/// IDXGIKeyedMutex → IDXGIDeviceSubObject → IDXGIObject → IUnknown 计算：IUnknown 占槽位 0–2，
-/// IDXGIObject 占 SetPrivateData（3）、SetPrivateDataInterface（4）、GetPrivateData（5）与 GetParent（6），
-/// IDXGIDeviceSubObject 占 GetDevice（7），因此 AcquireSync 为槽位 8、ReleaseSync 为槽位 9。
-/// IDXGIResource::GetSharedHandle 同样为槽位 8（继承自 IDXGIDeviceSubObject）。
-/// IDXGIAdapter 在 IDXGIObject 之后依次是 EnumOutputs（7）、GetDesc（8）与 CheckInterfaceSupport（9）。</para>
-/// </remarks>
 [SupportedOSPlatform("windows")]
 internal static unsafe partial class DxgiInterop
 {
@@ -29,25 +10,25 @@ internal static unsafe partial class DxgiInterop
 
     /// <summary>
     /// IID_IDXGIFactory1.
-    /// <para>IID_IDXGIFactory1。</para>
+    /// <para>图形工厂接口标识：IID_IDXGIFactory1。</para>
     /// </summary>
     public static readonly Guid IidDxgiFactory1 = new("770AAE78-F26F-4DBA-A829-253C83D1B387");
 
     /// <summary>
     /// IID_IDXGIResource.
-    /// <para>IID_IDXGIResource。</para>
+    /// <para>共享资源接口标识：IID_IDXGIResource。</para>
     /// </summary>
     public static readonly Guid IidDxgiResource = new("035F3AB4-482E-4E50-B41F-8A7F8BD8960B");
 
     /// <summary>
     /// IID_IDXGIKeyedMutex.
-    /// <para>IID_IDXGIKeyedMutex。</para>
+    /// <para>键控互斥锁接口标识：IID_IDXGIKeyedMutex。</para>
     /// </summary>
     public static readonly Guid IidDxgiKeyedMutex = new("9D8E1289-D7B3-465F-8126-250E349AF85D");
 
     /// <summary>
     /// D3D11_RESOURCE_MISC_SHARED_KEYEDMUTEX.
-    /// <para>D3D11_RESOURCE_MISC_SHARED_KEYEDMUTEX。</para>
+    /// <para>带键控互斥锁的共享资源标志：D3D11_RESOURCE_MISC_SHARED_KEYEDMUTEX。</para>
     /// </summary>
     public const uint MiscSharedKeyedMutex = 0x100;
 
@@ -162,10 +143,6 @@ internal static unsafe partial class DxgiInterop
     }
 }
 
-/// <summary>
-/// DXGI_ADAPTER_DESC; the 128-character description is skipped for comparisons.
-/// <para>DXGI_ADAPTER_DESC；128 字符的描述字段不参与比较。</para>
-/// </summary>
 [StructLayout(LayoutKind.Sequential)]
 internal unsafe struct DxgiAdapterDesc
 {

@@ -1,6 +1,5 @@
 namespace UotanStudio.Media.Decoding;
 
-/// <summary>Chooses the preferred backend at initialization, releasing it before trying the fallback.</summary>
 internal sealed class FallbackVideoDecoder(Func<IVideoDecoder> preferred, Func<IVideoDecoder> fallback) : IVideoDecoder
 {
     private IVideoDecoder? _decoder;

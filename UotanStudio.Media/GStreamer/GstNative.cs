@@ -3,7 +3,6 @@ using System.Runtime.InteropServices;
 
 namespace UotanStudio.Media.GStreamer;
 
-/// <summary>the media pipeline 1.x stable C API; no managed plugin loading.</summary>
 internal static unsafe partial class GstNative
 {
     private const string Gst = "uotan-gstreamer";

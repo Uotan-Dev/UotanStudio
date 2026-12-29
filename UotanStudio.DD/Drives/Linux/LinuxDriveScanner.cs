@@ -1,9 +1,5 @@
 namespace UotanStudio.DD.Drives.Linux;
 
-/// <summary>
-/// Reads <c>/sys/block</c> and <c>/proc/mounts</c> to describe Linux block devices.
-/// <para>读取 <c>/sys/block</c> 与 <c>/proc/mounts</c> 以描述 Linux 块设备。</para>
-/// </summary>
 internal sealed class LinuxDriveScanner : IDriveScanner
 {
     private const string SysBlockRoot = "/sys/block";

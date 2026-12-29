@@ -2,10 +2,6 @@ using System.Text;
 
 namespace UotanStudio.DD.Drives.Windows;
 
-/// <summary>
-/// Enumerates Windows volumes, maps them to physical disks and fills in drive metadata.
-/// <para>枚举 Windows 卷，将其映射到物理磁盘并填充驱动器元数据。</para>
-/// </summary>
 internal sealed class WindowsDriveScanner : IDriveScanner
 {
     private static readonly string SystemRoot = NormalizeRoot(

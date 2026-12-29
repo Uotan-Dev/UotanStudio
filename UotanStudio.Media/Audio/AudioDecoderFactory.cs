@@ -19,11 +19,11 @@ public enum AudioCodecId
 /// <summary>Audio decoder selection. <para>音频解码器选择。</para></summary>
 public enum AudioDecoderBackend
 {
-    /// <summary>Prefer platform native AAC; other codecs use 多媒体管线. <para>优先平台原生 AAC；其他编码使用多媒体管线。</para></summary>
+    /// <summary>Prefers native AAC and uses the media pipeline for other compressed codecs. <para>优先使用平台原生 AAC；其他压缩格式使用多媒体管线。</para></summary>
     Auto,
     /// <summary>Platform native AAC. <para>平台原生 AAC。</para></summary>
     Native,
-    /// <summary>多媒体管线 codec plugins. <para>多媒体管线编解码插件。</para></summary>
+    /// <summary>Media pipeline codec plugins. <para>多媒体管线编解码插件。</para></summary>
     GStreamer,
 }
 
@@ -96,7 +96,7 @@ internal sealed class PcmAudioDecoder : IAudioDecoder
 }
 
 /// <summary>
-/// the media pipeline packet audio decoding into bounded stereo PCM: compressed packets are pushed through a private
+/// Decodes audio packets into bounded stereo PCM through a media pipeline: compressed packets are pushed through a private
 /// appsrc/decoder pipeline and re-emitted as interleaved S16LE 48 kHz stereo frames via the frame callback.
 /// <para>基于多媒体管线的分包音频解码，输出有界的立体声 PCM：压缩数据包经私有 appsrc/解码器管线推送，
 /// 并以交织存放的 S16LE、48 kHz 立体声帧经帧回调重新输出。</para>

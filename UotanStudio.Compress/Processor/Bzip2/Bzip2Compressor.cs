@@ -28,8 +28,6 @@ public sealed class Bzip2Compressor : ICompressionMethod, IByteArrayCompressor, 
     /// <para>该压缩方法的单例实例。</para></summary>
     public static readonly Bzip2Compressor Instance = new();
 
-    /// <summary>Block setting of every stream this codec writes, fixed at the format maximum.
-    /// <para>本编解码器写出的每个流所使用的块设置，固定为格式上限。</para></summary>
     private const int BlockSize100K = 9;
 
     /// <inheritdoc/>
@@ -41,8 +39,8 @@ public sealed class Bzip2Compressor : ICompressionMethod, IByteArrayCompressor, 
     /// <summary>BZIP2 compression.<para>BZIP2 压缩。</para></summary>
     /// <param name="data">Plaintext to compress, taken in full from the array.
     /// <para>待压缩的明文字节，整体取自该数组。</para></param>
-    /// <param name="options">Only <see cref="CompressionOptions.MaxDegreeOfParallelism"/> is read: above 1 and with at least two 1 MiB chunks the input is split, each chunk encoded as an independent stream on the thread pool and the results concatenated in chunk order, which measures about 5x the sequential throughput on eight physical cores at roughly 1% larger output. <see cref="CompressionOptions.Level"/> is ignored because the block size is fixed.
-    /// <para>仅读取 <see cref="CompressionOptions.MaxDegreeOfParallelism"/>：当值大于 1 且至少存在两个 1 MiB 块时，将输入切分，各块在线程池上独立编码并按块序拼接；在八个物理核心上约为串行的 5 倍吞吐，输出约大 1%。<see cref="CompressionOptions.Level"/> 被忽略，因为块大小固定。</para></param>
+    /// <param name="options">Only <see cref="CompressionOptions.MaxDegreeOfParallelism"/> is read: above 1 and with at least two 1 MiB chunks the input is split, each chunk encoded as an independent stream on the thread pool and the results concatenated in chunk order. <see cref="CompressionOptions.Level"/> is ignored because the block size is fixed.
+    /// <para>仅读取 <see cref="CompressionOptions.MaxDegreeOfParallelism"/>：当值大于 1 且至少存在两个 1 MiB 块时，将输入切分，各块在线程池上独立编码并按块序拼接。<see cref="CompressionOptions.Level"/> 被忽略，因为块大小固定。</para></param>
     /// <returns>One bzip2 stream, or several concatenated ones when the parallel chunk path was taken.
     /// <para>单个 bzip2 流；走并行分块路径时为多个串接的流。</para></returns>
     /// <exception cref="ArgumentNullException"><paramref name="data"/> is <see langword="null"/>.

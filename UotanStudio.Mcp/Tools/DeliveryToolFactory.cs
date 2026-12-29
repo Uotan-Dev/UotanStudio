@@ -6,29 +6,6 @@ using UotanStudio.Pipeline.Delivery;
 
 namespace UotanStudio.Mcp.Tools;
 
-/// <summary>
-/// Builds the delivery MCP tools backed by <see cref="DeliveryValidation"/>,
-/// <see cref="DeliveryOutputService"/> and the <see cref="DeliveryPlan"/> JSON contract.
-/// <para>基于 <see cref="DeliveryValidation"/>、<see cref="DeliveryOutputService"/> 与
-/// <see cref="DeliveryPlan"/> JSON 契约构建交付域 MCP 工具。</para>
-/// The delivery backend intentionally knows nothing about UI or key storage: validation and
-/// output listing run standalone, while building requires the host to inject an
-/// <see cref="IDeliveryTools"/> implementation (tool preparation, platform binaries); without it
-/// the build tool reports the gap instead of pretending to work. Builds run through the public
-/// <see cref="DeliveryService"/> facade, so the sandbox-confined plan is re-serialized back to
-/// the JSON contract before the facade re-parses it.
-/// <para>交付后端有意不感知 UI 与密钥存储：校验与输出列举可独立运行；构建则需要宿主注入
-/// <see cref="IDeliveryTools"/>（工具准备、平台二进制）；未注入时构建工具如实报告缺口。
-/// 构建经公共 <see cref="DeliveryService"/> 门面对外执行，因此沙箱收敛后的计划会先重新序列化
-/// 回 JSON 契约，再由门面解析。</para>
-/// Every delegate ends with the ambient <see cref="IProgress{T}"/> and
-/// <see cref="CancellationToken"/> parameters the MCP server binds itself; neither appears in the
-/// emitted <c>inputSchema</c>, so clients cannot pass them but cancellation and progress propagate
-/// into the delivery build that supports them.
-/// <para>每个委托末尾都是 MCP 服务器自行绑定的环境参数 <see cref="IProgress{T}"/> 与
-/// <see cref="CancellationToken"/>；两者都不出现在生成的 <c>inputSchema</c> 中，客户端无法传入，
-/// 但取消与进度会传导到支持它们的交付构建。</para>
-/// </summary>
 internal static class DeliveryToolFactory
 {
     internal static McpServerTool CreateDeliveryValidate(PathSandbox sandbox) =>
@@ -65,18 +42,14 @@ internal static class DeliveryToolFactory
             });
 
     /// <summary>
-    /// Builds the delivery build tool for one host, binding the tool-preparation provider that
-    /// host was given; the provider is bound per host instead of held in a process-wide mutable static, so a headless server
-    /// cannot inherit another session's injection and the honest-gap result depends only on this
-    /// host's config.
-    /// <para>为单个宿主构建交付构建工具，并绑定该宿主获得的工具准备服务提供器；该提供器按宿主绑定而不再放在进程级可变静态中，
-    /// 因此无头服务器不会继承其他会话的注入，能力缺口的如实上报只取决于本宿主配置。</para>
+    /// Binds the delivery tool to this host’s provider. Headless sessions cannot inherit a different host’s provider.
+    /// <para>将交付工具绑定到本宿主的提供器。无头会话不会继承其他宿主的提供器。</para>
     /// </summary>
     /// <param name="sandbox">The sandbox confining plan and output paths. <para>约束计划与输出路径的沙箱。</para></param>
-    /// <param name="deliveryTools"><para>本宿主的工具准备服务提供器；为 <see langword="null"/> 时 <c>delivery_build</c> 如实报告能力缺口。</para>
-    /// This host's tool-preparation provider; when <see langword="null"/> <c>delivery_build</c> reports the capability gap.</param>
-    /// <param name="signingKeys"><para>本宿主的签名密钥供应器；为 <see langword="null"/> 时签名计划如实失败。</para>
-    /// This host's signing key provider; signed plans fail honestly when it is <see langword="null"/>.</param>
+    /// <param name="deliveryTools">This host's tool-preparation provider; when <see langword="null"/> <c>delivery_build</c> reports the capability gap.
+    /// <para>本宿主的工具准备服务提供器；为 <see langword="null"/> 时 <c>delivery_build</c> 如实报告能力缺口。</para></param>
+    /// <param name="signingKeys">This host's signing key provider; signed plans fail honestly when it is <see langword="null"/>.
+    /// <para>本宿主的签名密钥供应器；为 <see langword="null"/> 时签名计划如实失败。</para></param>
     internal static McpServerTool CreateDeliveryBuild(
         PathSandbox sandbox,
         Func<IDeliveryTools?>? deliveryTools = null,
@@ -101,14 +74,6 @@ internal static class DeliveryToolFactory
             });
 }
 
-/// <summary>
-/// Implementations for the delivery tool delegates; kept separate for direct unit testing.
-/// <para>交付工具委托的实现；独立存放便于直接单元测试。</para>
-/// All handlers return the <see cref="ToolResult"/> envelope and accept the caller's
-/// <see cref="CancellationToken"/>; <see cref="ToolGuard"/> turns the envelope into the protocol result.
-/// <para>所有处理器返回 <see cref="ToolResult"/> 信封并接受调用方的 <see cref="CancellationToken"/>；
-/// 由 <see cref="ToolGuard"/> 把信封转为协议结果。</para>
-/// </summary>
 internal static class DeliveryToolHandlers
 {
     public static ToolResult Validate(PathSandbox sandbox, string planJson, bool skipSources)
@@ -143,14 +108,14 @@ internal static class DeliveryToolHandlers
     /// <param name="planJson">The delivery plan JSON to build from. <para>待构建的交付计划 JSON。</para></param>
     /// <param name="overwrite">Existing output file names allowed to be replaced, possibly null. <para>允许覆盖的既有输出文件名，可为 null。</para></param>
     /// <param name="progress">The MCP-bound progress instance, possibly <see langword="null"/>. <para>MCP 绑定的进度实例，可能为 <see langword="null"/>。</para></param>
-    /// <param name="deliveryTools"><para>本宿主的工具准备服务提供器；为 <see langword="null"/> 或未产出实例时如实报告能力缺口。</para>
-    /// This host's tool-preparation provider; when <see langword="null"/> or empty the capability gap is reported honestly.</param>
-    /// <param name="signingKeys"><para>本宿主的签名密钥供应器；为 <see langword="null"/> 时签名计划如实失败。</para>
-    /// This host's signing key provider; signed plans fail honestly when it is <see langword="null"/>.</param>
+    /// <param name="deliveryTools">This host's tool-preparation provider; when <see langword="null"/> or empty the capability gap is reported honestly.
+    /// <para>本宿主的工具准备服务提供器；为 <see langword="null"/> 或未产出实例时如实报告能力缺口。</para></param>
+    /// <param name="signingKeys">This host's signing key provider; signed plans fail honestly when it is <see langword="null"/>.
+    /// <para>本宿主的签名密钥供应器；为 <see langword="null"/> 时签名计划如实失败。</para></param>
     /// <param name="cancellationToken">Token cancelling the in-flight build or tool download. <para>取消进行中构建或工具下载的令牌。</para></param>
     /// <returns>An envelope summarizing the produced output paths. <para>描述产出路径数量的结果信封。</para></returns>
-    /// <exception cref="OperationCanceledException"><para>客户端在构建中请求取消时重新抛出，交由 <see cref="ToolGuard"/> 映射为取消结果。</para>
-    /// Rethrown when the client requests cancellation during the build so <see cref="ToolGuard"/> maps it to a cancellation result.</exception>
+    /// <exception cref="OperationCanceledException">Rethrown when the client requests cancellation during the build so <see cref="ToolGuard"/> maps it to a cancellation result.
+    /// <para>客户端在构建中请求取消时重新抛出，交由 <see cref="ToolGuard"/> 映射为取消结果。</para></exception>
     public static async Task<ToolResult> Build(
         PathSandbox sandbox, string planJson, string[]? overwrite,
         IProgress<ProgressNotificationValue>? progress, Func<IDeliveryTools?>? deliveryTools,

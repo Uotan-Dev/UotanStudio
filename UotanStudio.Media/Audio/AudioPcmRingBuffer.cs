@@ -2,10 +2,6 @@ using System.Buffers.Binary;
 
 namespace UotanStudio.Media.Audio;
 
-/// <summary>
-/// Bounded float32 PCM staging with drop-oldest semantics and no per-write allocations.
-/// <para>有界 float32 PCM 暂存，超限丢弃最旧数据，每次写入不分配内存。</para>
-/// </summary>
 internal sealed class AudioPcmRingBuffer
 {
     private readonly Lock _gate = new();

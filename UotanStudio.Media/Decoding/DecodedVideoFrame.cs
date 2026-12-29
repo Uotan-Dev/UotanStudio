@@ -44,7 +44,6 @@ public class DecodedVideoFrame : IDisposable
     public VideoColorRange ColorRange { get; init; }
     private byte[]? _buffer;
 
-    /// <summary>False only for decoder-owned storage borrowed until the callback returns.</summary>
     internal bool ReturnBufferToPool { get; init; } = true;
 
     /// <summary>Creates a frame over an existing buffer, optionally skipping the NV12 plane-length check so borrowed or derived layouts can validate their own size.
@@ -143,7 +142,7 @@ public class DecodedVideoFrame : IDisposable
     /// <see cref="VideoPixelFormat.Bgra32"/> for packed rows produced by a hardware color
     /// conversion. Consumers branch on this instead of on the runtime frame type.
     /// <para>本类型所述平面布局为 <see cref="VideoPixelFormat.Nv12"/>，硬件色彩转换产出的
-    /// 打包行为 <see cref="VideoPixelFormat.Bgra32"/>。消费方据此分支，而不再判断帧的运行时类型。</para>
+    /// 打包行为 <see cref="VideoPixelFormat.Bgra32"/>。消费方按此格式选择转换路径。</para>
     /// </value>
     public VideoPixelFormat PixelFormat { get; }
 
@@ -253,12 +252,12 @@ public sealed unsafe class PointerDecodedVideoFrame : DecodedVideoFrame
     /// <para>在原生内存上创建借用帧，布局为 Windows GPU 解码路径使用的 BGRA（行内紧密排列；
     /// 行距可为对齐而大于宽度 × 4）。</para>
     /// </summary>
-    /// <param name="pointer">Native pixel memory owned by the decoder. 解码器持有的原生像素内存。</param>
-    /// <param name="length">Valid byte count starting at <paramref name="pointer"/>. <paramref name="pointer"/> 起的有效字节数。</param>
-    /// <param name="width">Frame width in pixels. 帧宽度（像素）。</param>
-    /// <param name="height">Frame height in pixels. 帧高度（像素）。</param>
-    /// <param name="stride">Bytes per BGRA row. 每行 BGRA 字节数。</param>
-    /// <param name="timestampTicks">Presentation timestamp in ticks. 显示时间戳（tick）。</param>
+    /// <param name="pointer">Native pixel memory owned by the decoder. <para>解码器持有的原生像素内存。</para></param>
+    /// <param name="length">Valid byte count starting at <paramref name="pointer"/>. <para><paramref name="pointer"/> 起的有效字节数。</para></param>
+    /// <param name="width">Frame width in pixels. <para>帧宽度（像素）。</para></param>
+    /// <param name="height">Frame height in pixels. <para>帧高度（像素）。</para></param>
+    /// <param name="stride">Bytes per BGRA row. <para>每行 BGRA 字节数。</para></param>
+    /// <param name="timestampTicks">Presentation timestamp in ticks. <para>显示时间戳（tick）。</para></param>
     public PointerDecodedVideoFrame(byte* pointer, int length, int width, int height, int stride, long timestampTicks)
         : this(pointer, length, width, height, stride, timestampTicks, VideoPixelFormat.Bgra32)
     {
@@ -270,13 +269,13 @@ public sealed unsafe class PointerDecodedVideoFrame : DecodedVideoFrame
     /// <para>在原生内存上创建指定打包或平面布局的借用帧；存储仍归解码器所有，仅在
     /// <see cref="DecodedVideoFrame.Dispose"/> 之前有效。</para>
     /// </summary>
-    /// <param name="pointer">Native pixel memory owned by the decoder. 解码器持有的原生像素内存。</param>
-    /// <param name="length">Valid byte count starting at <paramref name="pointer"/>. <paramref name="pointer"/> 起的有效字节数。</param>
-    /// <param name="width">Frame width in pixels. 帧宽度（像素）。</param>
-    /// <param name="height">Frame height in pixels. 帧高度（像素）。</param>
-    /// <param name="stride">Row pitch in bytes. 每行字节数。</param>
-    /// <param name="timestampTicks">Presentation timestamp in ticks. 显示时间戳（tick）。</param>
-    /// <param name="pixelFormat">Layout the native memory holds. 原生内存承载的布局。</param>
+    /// <param name="pointer">Native pixel memory owned by the decoder. <para>解码器持有的原生像素内存。</para></param>
+    /// <param name="length">Valid byte count starting at <paramref name="pointer"/>. <para><paramref name="pointer"/> 起的有效字节数。</para></param>
+    /// <param name="width">Frame width in pixels. <para>帧宽度（像素）。</para></param>
+    /// <param name="height">Frame height in pixels. <para>帧高度（像素）。</para></param>
+    /// <param name="stride">Row pitch in bytes. <para>每行字节数。</para></param>
+    /// <param name="timestampTicks">Presentation timestamp in ticks. <para>显示时间戳（tick）。</para></param>
+    /// <param name="pixelFormat">Layout the native memory holds. <para>原生内存承载的布局。</para></param>
     internal PointerDecodedVideoFrame(byte* pointer, int length, int width, int height, int stride, long timestampTicks,
         VideoPixelFormat pixelFormat)
         : base([], length, width, height, stride, timestampTicks, pixelFormat)

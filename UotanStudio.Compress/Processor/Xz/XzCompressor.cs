@@ -68,16 +68,10 @@ public sealed class XzCompressor : ICompressionMethod, IByteArrayCompressor, IBy
     /// <para>流尾部存储的 CRC-64 校验类型标识。</para></summary>
     public const byte CheckTypeCrc64 = 0x04;
 
-    /// <summary>Smallest dictionary window the container implementation accepts.
-    /// <para>容器实现接受的最小字典窗口。</para></summary>
     private const uint MinimumDictionarySize = 4096;
 
-    /// <summary>Largest dictionary window the container implementation accepts for compression.
-    /// <para>容器实现压缩时接受的最大字典窗口。</para></summary>
     private const uint MaximumDictionarySize = 1u << 30;
 
-    /// <summary>Preset whose dictionary, match finder and parser suit the windows this codec is given.
-    /// <para>与本编解码器所给窗口相称的预设，其字典、匹配查找器与解析器保持一致。</para></summary>
     private const int Preset = 6;
 
     /// <summary>XZ compression.<para>XZ 压缩。</para></summary>

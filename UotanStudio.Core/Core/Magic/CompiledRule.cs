@@ -1,10 +1,6 @@
 
 namespace UotanStudio.Core.Magic;
 
-/// <summary>
-/// A decoded compiled magic rule with its sub-rule tree; consumed by <see cref="CompiledMagicEngine"/>.
-/// <para>解码后的单条编译型 magic 规则，含子规则树。运行时由 <see cref="CompiledMagicEngine"/> 消费。</para>
-/// </summary>
 internal sealed class CompiledRule
 {
     public int Indent;

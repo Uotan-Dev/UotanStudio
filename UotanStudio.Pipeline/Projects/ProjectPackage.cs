@@ -10,11 +10,6 @@ namespace UotanStudio.Pipeline.Projects;
 /// </summary>
 public static class ProjectPackage
 {
-    /// <summary>
-    /// Characters no packaged path segment may contain; one cached set serves every segment of every
-    /// entry instead of rebuilding the array for each check.
-    /// <para>打包路径段不得包含的字符；单个缓存集合服务每个条目的每一段，而不是每次检查都重新构建数组。</para>
-    /// </summary>
     private static readonly SearchValues<char> InvalidSegmentChars = SearchValues.Create(['<', '>', '"', '|', '?', '*']);
 
     /// <summary>Extracts into a new destination directory and returns its solution path. Existing destinations are never replaced.

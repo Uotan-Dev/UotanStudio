@@ -2,12 +2,6 @@ using System.Text;
 
 namespace UotanStudio.Mcp.Http;
 
-/// <summary>
-/// Writes HTTP/1.1 response heads and the simple bodies (empty, text, JSON).
-/// <para>写 HTTP/1.1 响应头与简单响应体（空、文本、JSON）。</para>
-/// Streamed bodies use <see cref="ChunkedBodyStream"/> after <see cref="WriteStreamHeadAsync"/>.
-/// <para>流式响应体在 <see cref="WriteStreamHeadAsync"/> 之后使用 <see cref="ChunkedBodyStream"/> 输出。</para>
-/// </summary>
 internal static class HttpResponseWriter
 {
     private static readonly byte[] EmptyBody = [];

@@ -3,11 +3,6 @@ using System.Xml.Linq;
 
 namespace UotanStudio.Core;
 
-/// <summary>
-/// Parses package-supplied XML under the limits the firmware layer treats as untrusted input: no document
-/// type declaration, no entity expansion, a bounded character budget and no external resource resolver.
-/// <para>按固件层视为不可信输入的限制解析包内 XML：不允许文档类型声明、不做实体展开、字符总量受限，也不解析外部资源。</para>
-/// </summary>
 internal static class UntrustedXmlDocument
 {
     private const int MaximumCharacters = 4 * 1024 * 1024;

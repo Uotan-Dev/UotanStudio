@@ -4,7 +4,6 @@ using UotanStudio.Core.IO;
 
 namespace UotanStudio.Pipeline.Projects;
 
-/// <summary>Stages metadata files and restores earlier files when publication throws. Not crash recovery.</summary>
 internal sealed class ProjectFileTransaction : IDisposable
 {
     private readonly List<(string Path, string Temporary, string Backup, bool Existed)> _files = [];

@@ -31,8 +31,6 @@ namespace UotanStudio.Compress.Processor.KiteDeflate;
 /// </remarks>
 public sealed class KiteDeflateEncoder
 {
-    /// <summary>Sliding window size and default dictionary size.
-    /// <para>滑动窗口大小，也是默认字典大小。</para></summary>
     private const int HistorySize32 = 1 << 15;
 
     private const int NumLenSymbols32 = 256;

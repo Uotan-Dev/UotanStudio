@@ -57,16 +57,6 @@ public readonly record struct FileSystemByteProgress(FileSystemWorkStage Stage, 
         => new FileSystemStageProgress(progress, stage);
 }
 
-/// <summary>Aggregates parallel writes and bounds notification frequency without estimating byte counts. <para>聚合并行写入，限制通知频率，且不估算字节总数。</para></summary>
-/// <remarks>
-/// The counter is updated with one interlocked add and the throttle window is claimed with one compare-exchange,
-/// so a write never waits for another worker's write. A monitor around this path would serialize every extracted
-/// block of every worker: the extraction writes one block at a time, so a lock here costs one contended
-/// acquisition per block and is the difference between near-linear and flat parallel scaling.
-/// <para>计数器以一次互锁加法更新，节流窗口以一次比较交换抢占，因此一次写入从不等候另一个工作者的写入。
-/// 若在该路径上加监视器，会把每个工作者的每个解出块串行化：解包每次只写一个块，因此这里的锁会让每块多出一次
-/// 争用获取，直接决定并行扩展是接近线性还是持平。</para>
-/// </remarks>
 internal sealed class ExtractionByteCounter
 {
     private readonly IProgress<(long Processed, long Total)>? progress;
@@ -119,20 +109,12 @@ internal sealed class ExtractionByteCounter
         => progress?.Report((Math.Min(Volatile.Read(ref processed), total), total));
 }
 
-/// <summary>Tags synchronous backend measurements before the UI schedules their delivery. <para>在 UI 安排交付之前标记同步后端测量值。</para></summary>
 internal sealed class FileSystemStageProgress(IProgress<FileSystemByteProgress>? progress, FileSystemWorkStage stage)
     : IProgress<(long Processed, long Total)>
 {
     public void Report((long Processed, long Total) value) => progress?.Report(new(stage, value.Processed, value.Total));
 }
 
-/// <summary>
-/// Forwards staged measurements while a surrounding container owns one stage itself. A sparse container reports
-/// the image-level verification from its own streams, so the inner filesystem it cascades into must not also
-/// report that stage against its own denominator; every other stage passes through unchanged.
-/// <para>转发分阶段计量，但由上层容器自行负责某一个阶段。稀疏容器用自己的流上报镜像级校验，因此它级联进来的
-/// 内部文件系统不得再用自己的分母上报同一阶段；其余阶段原样通过。</para>
-/// </summary>
 internal sealed class StageSuppressingProgress(IProgress<FileSystemByteProgress>? progress, FileSystemWorkStage suppressed)
     : IProgress<FileSystemByteProgress>
 {

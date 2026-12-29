@@ -36,8 +36,8 @@ public sealed record DeliveryFile
     public Dictionary<string, string>? RebuildEquivalence { get; init; }
 }
 
-/// <summary><para>Payload 选项与所选签名身份；不支持的输入仍以字段显式保留。</para>
-/// Payload options and selected signing identity; unsupported inputs remain explicit as fields.</summary>
+/// <summary>Payload options and selected signing identity; unsupported inputs remain explicit as fields.
+/// <para>Payload 选项与所选签名身份；不支持的输入仍以字段显式保留。</para></summary>
 public sealed record DeliveryPayloadOptions
 {
     /// <summary>
@@ -97,17 +97,10 @@ public sealed record DeliveryPayloadOptions
     public string PostinstallFile { get; init; } = "";
 }
 
-/// <summary><para>显式单设备 LP 布局；尺寸单位均为字节，不使用稀疏文件长度。</para>
-/// Explicit single-device LP layout; sizes are bytes, never sparse file lengths.</summary>
+/// <summary>Explicit single-device LP layout; sizes are bytes, never sparse file lengths.
+/// <para>显式单设备 LP 布局；尺寸单位均为字节，不使用稀疏文件长度。</para></summary>
 public sealed record DeliverySuperOptions
 {
-    /// <summary>
-    /// Zstd level used when compressing the Super image. Defaulted to 19 so repacking the original
-    /// package's partitions does not exceed the original Super image size, which the library default
-    /// level 3 frequently fails to match.
-    /// <para>压缩 Super 镜像时使用的 Zstd 等级。默认提高到 19：重打包原包分区镜像时，压缩后的
-    /// super.zst 不应比原始 super 镜像更大，而库默认的 3 级往往压不过原包。</para>
-    /// </summary>
     internal const int DefaultZstdLevel = 19;
 
     /// <summary>
@@ -198,8 +191,8 @@ public sealed record DeliverySuperOptions
     public List<DeliveryGroup> Groups { get; init; } = [];
 }
 
-/// <summary><para>独立于可变控件与工程全局状态的完整输出快照。</para>
-/// A complete output snapshot, separate from mutable controls and project globals.</summary>
+/// <summary>A complete output snapshot, separate from mutable controls and project globals.
+/// <para>独立于可变控件与工程全局状态的完整输出快照。</para></summary>
 public sealed record DeliveryPlan
 {
     /// <summary>
@@ -208,8 +201,8 @@ public sealed record DeliveryPlan
     /// </summary>
     public bool IsSuperEmptyOnly => PackSuper && Super.Empty;
 
-    /// <summary><para>投影出仅含元数据的输出快照，不改变已保存的镜像选择或脚本草稿。</para>
-    /// Projects metadata-only output without changing the saved image selections or script drafts.</summary>
+    /// <summary>Projects metadata-only output without changing the saved image selections or script drafts.
+    /// <para>投影出仅含元数据的输出快照，不改变已保存的镜像选择或脚本草稿。</para></summary>
     internal DeliveryPlan ForOutput() => !IsSuperEmptyOnly ? this : this with
     {
         OrganizeDirectory = false,
@@ -322,8 +315,8 @@ public sealed record DeliveryPlan
     /// <para>获取或设置 Information 值。</para>
     /// </summary>
     public string Information { get; init; } = "";
-    /// <summary><para>打包成 ZIP 时的压缩包名称（不含扩展名），空则回退默认容器名。</para>
-    /// Archive name used when packing into a ZIP; empty falls back to the default container name.</summary>
+    /// <summary>Archive name used when packing into a ZIP; empty falls back to the default container name.
+    /// <para>打包成 ZIP 时的压缩包名称（不含扩展名），空则回退默认容器名。</para></summary>
     public string ArchiveName { get; init; } = "";
     /// <summary>
     /// Gets or sets the AskWipe value.

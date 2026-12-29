@@ -6,13 +6,8 @@ using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Mcp.Tools;
 
-/// <summary>
-/// Stores large MCP artifacts inside the sandbox and returns small references.
-/// <para>在沙箱内存储大型 MCP 工件并返回小型引用。</para>
-/// </summary>
 internal sealed class McpArtifactStore
 {
-    /// <summary>Threshold above which payloads should be externalized. <para>超过该阈值的负载应外部化。</para></summary>
     internal const int DefaultThresholdBytes = 32 * 1024;
 
     private const string StoreDirectoryName = ".uotanstudio-mcp";

@@ -6,10 +6,6 @@ using UotanStudio.DD.Drives.Windows;
 
 namespace UotanStudio.DD.Writing.Windows;
 
-/// <summary>
-/// Probes raw-disk write access on Windows by opening the physical drive and checking the administrator token.
-/// <para>在 Windows 上通过打开物理磁盘并检查管理员令牌来探测裸磁盘写权限。</para>
-/// </summary>
 [SupportedOSPlatform("windows")]
 internal sealed class WindowsDiskWriteProbe : IDiskWriteProbe
 {

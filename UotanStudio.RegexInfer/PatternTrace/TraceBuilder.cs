@@ -1,12 +1,5 @@
 namespace UotanStudio.RegexInfer.PatternTrace;
 
-/// <summary>
-/// Derives the partition traces for each positive example. For every occurrence of the expected output the
-/// builder enumerates the candidate leading and trailing delimiters, scores each partition, and keeps the
-/// cheapest ones as traces.
-/// <para>为每个正例推导划分轨迹。对期望输出的每一次出现，构建器枚举候选的首部与尾部分隔符，
-/// 为每种划分打分，并把最便宜的划分保留为轨迹。</para>
-/// </summary>
 internal static class TraceBuilder
 {
     /// <summary>

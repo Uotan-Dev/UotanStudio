@@ -1,9 +1,5 @@
 namespace UotanStudio.DD.Drives.MacOS;
 
-/// <summary>
-/// Enumerates macOS disks through <c>diskutil</c> and exposes their raw device paths.
-/// <para>通过 <c>diskutil</c> 枚举 macOS 磁盘并暴露其裸设备路径。</para>
-/// </summary>
 internal sealed class MacDriveScanner : IDriveScanner
 {
     private const string DiskUtilPath = "/usr/sbin/diskutil";

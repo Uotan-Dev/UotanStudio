@@ -103,12 +103,8 @@ public static class PathRoots
     /// <para>获取当前生效的易失刮擦目录。</para>
     /// </summary>
     /// <remarks>
-    /// Consumers build file paths by combining this value and commonly open them with a create-new mode, so a host
-    /// that publishes a directory which does not exist yet would fail at the first write. The accessor therefore
-    /// creates the directory when it is absent; a failure to create it is not raised here, because callers report
-    /// their own I/O errors against the path they were given.
-    /// <para>消费方会用本值拼接文件路径并常以"仅新建"模式打开，因此若宿主公布的目录尚不存在，第一次写入即会失败。
-    /// 访问器因此在目录缺失时创建它；创建失败不在此抛出，因为调用方会针对自己拿到的路径报告各自的 I/O 错误。</para>
+    /// For nonblank paths, creation is attempted on each access. I/O and permission errors are left for the caller’s file operations to report.
+    /// <para>路径非空白时，每次访问均尝试创建目录。I/O 和权限错误由调用方后续文件操作报告。</para>
     /// </remarks>
     public static string TempRoot
     {
@@ -137,10 +133,8 @@ public static class PathRoots
 /// <para>宿主未公布任何实现时使用的平台约定根目录，以及桌面宿主据此推导出的默认值。</para>
 /// </summary>
 /// <remarks>
-/// Windows resolves <c>%APPDATA%\UotanStudio</c>, macOS <c>~/Library/Application Support/UotanStudio</c> and
-/// Linux the XDG data home <c>~/.local/share/UotanStudio</c>. Scratch data uses the system temporary directory.
-/// <para>Windows 解析 <c>%APPDATA%\UotanStudio</c>，macOS 解析 <c>~/Library/Application Support/UotanStudio</c>，
-/// Linux 使用 XDG 数据目录 <c>~/.local/share/UotanStudio</c>。刮擦数据使用系统临时目录。</para>
+/// On macOS the data root is <c>~/Library/Application Support/UotanStudio</c>. Other platforms use the <c>UotanStudio</c> subdirectory of <c>Environment.SpecialFolder.ApplicationData</c>.
+/// <para>macOS 数据根为 <c>~/Library/Application Support/UotanStudio</c>；其他平台使用 <c>Environment.SpecialFolder.ApplicationData</c> 下的 <c>UotanStudio</c> 子目录。</para>
 /// </remarks>
 public sealed class PlatformPathRoots : IPathRoots
 {

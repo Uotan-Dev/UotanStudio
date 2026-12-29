@@ -36,12 +36,6 @@ public static partial class FirmwareParallelism
         }
     }
 
-    /// <summary>Aggregate memory budget shared by every worker of one operation, as passed to
-    /// <see cref="BudgetedWorkers"/>'s <c>budgetBytes</c> parameter by the payload builder and the F2FS parser.
-    /// A single work item whose worst case reaches this value therefore reduces the worker count to one.
-    /// <para>单次操作中所有工作者共享的内存预算总量，由 payload 构建器与 F2FS 解析器作为
-    /// <see cref="BudgetedWorkers"/> 的 <c>budgetBytes</c> 参数传入。因此当单个工作项的最坏情况达到该值时，
-    /// 工作者数量会降为 1。</para></summary>
     internal const long WorkerMemoryBudgetBytes = 128L * 1024 * 1024;
 
     internal static void ForEach<T>(IReadOnlyList<T> items, Action<T> action, int? workers = null)

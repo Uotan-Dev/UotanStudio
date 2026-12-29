@@ -3,10 +3,6 @@ using System.Diagnostics;
 
 namespace UotanStudio.DD.Drives.MacOS;
 
-/// <summary>
-/// Runs short macOS helper commands and captures their output.
-/// <para>运行简短的 macOS 辅助命令并捕获其输出。</para>
-/// </summary>
 internal static class MacCommand
 {
     /// <summary>

@@ -2,14 +2,6 @@ using System.Buffers.Binary;
 
 namespace UotanStudio.Core;
 
-/// <summary>
-/// Optional header-based capability a format handler can publish so detection can confirm the format from
-/// bytes the registry already read instead of opening the file again. The default implementation forwards to
-/// <see cref="IReadonlyFormatHandler.CanHandle"/> and therefore keeps every handler that does not opt in working
-/// through the path overload as a streaming fallback.
-/// <para>格式处理器可选发布的头部探测能力，使检测可以依据注册表已读取的字节确认格式，而不必再次打开文件。
-/// 默认实现转发到 <see cref="IReadonlyFormatHandler.CanHandle"/>，因此未选择加入的处理器仍通过路径重载这一流式兜底工作。</para>
-/// </summary>
 internal interface IHeaderFormatHandler : IReadonlyFormatHandler
 {
     /// <summary>
@@ -30,13 +22,6 @@ internal interface IHeaderFormatHandler : IReadonlyFormatHandler
     bool CanHandle(ReadOnlySpan<byte> header, string filePath) => CanHandle(filePath);
 }
 
-/// <summary>
-/// Ambient snapshot of one detection pass: the file length plus the header prefix read once by the registry.
-/// Fixed-offset probes served from this snapshot avoid reopening the file; windows beyond the prefix fall back to
-/// the streaming path so results stay identical for every handler.
-/// <para>单次检测过程的周边快照：注册表一次读入的文件长度与头部前缀。固定偏移探测由该快照直接回答而不再打开文件；
-/// 超出前缀的窗口回退到流式路径，从而对每个处理器保持结果不变。</para>
-/// </summary>
 internal sealed class HeaderProbeSession : IDisposable
 {
     [ThreadStatic]
@@ -197,11 +182,6 @@ internal sealed class HeaderProbeSession : IDisposable
     }
 }
 
-/// <summary>
-/// Shared skeleton for format-handler sniffing: open the file, require a minimum length, read a magic at a fixed
-/// offset and compare it, swallowing every error as a negative probe result.
-/// <para>格式嗅探的公共骨架：打开文件、要求最小长度、读取固定偏移处的魔数并比较，任何错误都按探测失败处理。</para>
-/// </summary>
 internal static class HeaderProbe
 {
     /// <summary>Probes a file for an exact byte magic at the given offset.

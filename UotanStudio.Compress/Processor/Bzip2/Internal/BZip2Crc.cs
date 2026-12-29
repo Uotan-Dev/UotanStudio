@@ -2,43 +2,6 @@ using System.Runtime.CompilerServices;
 
 namespace UotanStudio.Compress.Processor.Bzip2.Internal
 {
-    /// <summary>
-    /// CRC-32 with unreversed data and reversed output
-    /// </summary>
-    /// <remarks>
-    /// Generate a table for a byte-wise 32-bit CRC calculation on the polynomial:
-    /// x^32+x^26+x^23+x^22+x^16+x^12+x^11+x^10+x^8+x^7+x^5+x^4+x^2+x^1+x^0.
-    ///
-    /// Polynomials over GF(2) are represented in binary, one bit per coefficient,
-    /// with the lowest powers in the most significant bit.  Then adding polynomials
-    /// is just exclusive-or, and multiplying a polynomial by x is a right shift by
-    /// one.  If we call the above polynomial p, and represent a byte as the
-    /// polynomial q, also with the lowest power in the most significant bit (so the
-    /// byte 0xb1 is the polynomial x^7+x^3+x+1), then the CRC is (q*x^32) mod p,
-    /// where a mod b means the remainder after dividing a by b.
-    ///
-    /// This calculation is done using the shift-register method of multiplying and
-    /// taking the remainder.  The register is initialized to zero, and for each
-    /// incoming bit, x^32 is added mod p to the register if the bit is a one (where
-    /// x^32 mod p is p+x^32 = x^26+...+1), and the register is multiplied mod p by
-    /// x (which is shifting right by one and adding x^32 mod p if the bit shifted
-    /// out is a one).  We start with the highest power (least significant bit) of
-    /// q and repeat for all eight bits of q.
-    ///
-    /// This implementation uses sixteen lookup tables stored in one linear array
-    /// to implement the slicing-by-16 algorithm, a variant of the slicing-by-8
-    /// algorithm described in this Intel white paper:
-    ///
-    /// https://web.archive.org/web/20120722193753/http://download.intel.com/technology/comms/perfnet/download/slicing-by-8.pdf
-    ///
-    /// The first lookup table is simply the CRC of all possible eight bit values.
-    /// Each successive lookup table is derived from the original table generated
-    /// by Sarwate's algorithm. Slicing a 16-bit input and XORing the outputs
-    /// together will produce the same output as a byte-by-byte CRC loop with
-    /// fewer arithmetic and bit manipulation operations, at the cost of increased
-    /// memory consumed by the lookup tables. (Slicing-by-16 requires a 16KB table,
-    /// which is still small enough to fit in most processors' L1 cache.)
-    /// </remarks>
     internal sealed class BZip2Crc : IChecksum
     {
         #region Instance Fields
@@ -48,33 +11,23 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
 
         private static readonly uint[] crcTable = CrcUtilities.GenerateSlicingLookupTable(0x04C11DB7, isReversed: false);
 
-        /// <summary>
-        /// The CRC data checksum so far.
-        /// </summary>
         private uint checkValue;
 
         #endregion Instance Fields
 
-        /// <summary>
-        /// Initialise a default instance of <see cref="BZip2Crc"></see>
-        /// </summary>
+        /// <summary>Initializes the block checksum. <para>初始化块校验和。</para></summary>
         public BZip2Crc()
         {
             Reset();
         }
 
-        /// <summary>
-        /// Resets the CRC data checksum as if no update was ever called.
-        /// </summary>
+        /// <summary>Resets the checksum register. <para>重置校验寄存器。</para></summary>
         public void Reset()
         {
             checkValue = crcInit;
         }
 
-        /// <summary>
-        /// Returns the CRC data checksum computed so far.
-        /// </summary>
-        /// <remarks>Reversed Out = true</remarks>
+        /// <summary>Gets the complemented register value. <para>获取按位取反后的寄存器值。</para></summary>
         public long Value
         {
             get
@@ -87,24 +40,17 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
             }
         }
 
-        /// <summary>
-        /// Updates the checksum with the int bval.
-        /// </summary>
-        /// <param name = "bval">
-        /// the byte is taken as the lower 8 bits of bval
-        /// </param>
-        /// <remarks>Reversed Data = false</remarks>
+        /// <summary>Updates the checksum with one byte. <para>用一个字节更新校验和。</para></summary>
+        /// <param name="bval">Only the low eight bits are used. <para>只使用低八位。</para></param>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void Update(int bval)
         {
             checkValue = unchecked(crcTable[(byte)(((checkValue >> 24) & 0xFF) ^ bval)] ^ (checkValue << 8));
         }
 
-        /// <summary>
-        /// Updates the CRC data checksum with the bytes taken from
-        /// a block of data.
-        /// </summary>
-        /// <param name="buffer">Contains the data to update the CRC with.</param>
+        /// <summary>Updates the checksum with the entire buffer. <para>用整个缓冲区更新校验和。</para></summary>
+        /// <param name="buffer">Input bytes. <para>输入字节。</para></param>
+        /// <exception cref="ArgumentNullException">The buffer is null. <para>缓冲区为空引用。</para></exception>
         public void Update(byte[] buffer)
         {
             if (buffer == null)
@@ -115,12 +61,9 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
             Update(buffer, 0, buffer.Length);
         }
 
-        /// <summary>
-        /// Update CRC data checksum based on a portion of a block of data
-        /// </summary>
-        /// <param name = "segment">
-        /// The chunk of data to add
-        /// </param>
+        /// <summary>Updates the checksum with an array segment. <para>用数组片段更新校验和。</para></summary>
+        /// <param name="segment">Input range. <para>输入范围。</para></param>
+        /// <exception cref="ArgumentNullException">The segment has no backing array. <para>片段没有底层数组。</para></exception>
         public void Update(ArraySegment<byte> segment)
         {
             if (segment.Array is null)
@@ -131,12 +74,10 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
             Update(segment.Array, segment.Offset, segment.Count);
         }
 
-        /// <summary>
-        /// Internal helper function for updating a block of data using slicing.
-        /// </summary>
-        /// <param name="data">The array containing the data to add</param>
-        /// <param name="offset">Range start for <paramref name="data"/> (inclusive)</param>
-        /// <param name="count">The number of bytes to checksum starting from <paramref name="offset"/></param>
+        /// <summary>Updates the checksum for a byte range, including any partial final slice. <para>更新指定字节区间的校验和，包括不足整片的尾部。</para></summary>
+        /// <param name="data">Input bytes. <para>输入字节。</para></param>
+        /// <param name="offset">Start index. <para>起始下标。</para></param>
+        /// <param name="count">Number of bytes. <para>字节数。</para></param>
         private void Update(byte[] data, int offset, int count)
         {
             int remainder = count % CrcUtilities.SlicingDegree;
@@ -154,15 +95,10 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
             }
         }
 
-        /// <summary>
-        /// A non-inlined function for updating data that doesn't fit in a 16-byte
-        /// block. We don't expect to enter this function most of the time, and when
-        /// we do we're not here for long, so disabling inlining here improves
-        /// performance overall.
-        /// </summary>
-        /// <param name="data">The array containing the data to add</param>
-        /// <param name="offset">Range start for <paramref name="data"/> (inclusive)</param>
-        /// <param name="end">Range end for <paramref name="data"/> (exclusive)</param>
+        /// <summary>Processes remaining bytes individually. <para>逐字节处理尾部。</para></summary>
+        /// <param name="data">Input bytes. <para>输入字节。</para></param>
+        /// <param name="offset">Start index. <para>起始下标。</para></param>
+        /// <param name="end">Exclusive end index. <para>结束下标，不含该位置。</para></param>
         [MethodImpl(MethodImplOptions.NoInlining)]
         private void SlowUpdateLoop(byte[] data, int offset, int end)
         {

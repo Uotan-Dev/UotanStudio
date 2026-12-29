@@ -128,30 +128,14 @@ public sealed class McpServerHost
     {
     }
 
-    /// <summary>
-    /// This host's delivery tool-preparation provider; visible only to this assembly and the granted
-    /// desktop host because its payload type is a delivery-project internal contract.
-    /// <para>本宿主的交付工具准备提供器；只对本程序集与经授权的桌面宿主可见。</para>
-    /// </summary>
-    /// <value>The provider supplied at construction, or <see langword="null"/>. <para>构造时给出的提供器，或 <see langword="null"/>。</para></value>
     internal Func<UotanStudio.Pipeline.Delivery.IDeliveryTools?>? DeliveryTools { get; private set; }
 
-    /// <summary>
-    /// <para>本宿主的交付签名密钥供应器，决定 <c>delivery_build</c> 能否产出签名输出。</para>
-    /// This host's delivery signing key provider, deciding whether <c>delivery_build</c> can produce signed output.</summary>
-    /// <value>The provider supplied at construction, or <see langword="null"/>. <para>构造时给出的供应器，或 <see langword="null"/>。</para></value>
     internal Func<UotanStudio.Pipeline.Delivery.IDeliverySigningKeyProvider?>? SigningKeys { get; private set; }
 
-    /// <summary>This host's open project session port; <see langword="null"/> keeps project actions on snapshots.
-    /// <para>本宿主的活动工程会话端口；为 <see langword="null"/> 时工程动作仍走快照。</para></summary>
     internal IProjectSessionGateway? Projects { get; private set; }
 
-    /// <summary>This host's real device writer for executed flash plans; <see langword="null"/> keeps execution honest-failing.
-    /// <para>本宿主已执行刷写计划所用的真实设备写入器；为 <see langword="null"/> 时执行如实失败。</para></summary>
     internal IFlashExecutionGateway? FlashExecution { get; private set; }
 
-    /// <summary>This host's desktop UI bridge; <see langword="null"/> in headless runs.
-    /// <para>本宿主的桌面界面桥；无头运行时为 <see langword="null"/>。</para></summary>
     internal IMcpUiBridge? Ui { get; private set; }
 
     /// <summary>Gets the sandbox all file-touching tools share. <para>所有文件工具共享的沙箱。</para></summary>
@@ -204,12 +188,6 @@ public sealed class McpServerHost
     /// <returns>Resources and resource templates confined to <see cref="Sandbox"/>. <para>限制在 <see cref="Sandbox"/> 内的资源与资源模板。</para></returns>
     public IReadOnlyList<McpServerResource> BuildResources() => ContainerResourceFactory.CreateResources(Sandbox);
 
-    /// <summary>
-    /// Gets the sink installed when a transport injects none: every call, including its request and
-    /// response payload, reaches the process trace writer, so observation is on by default.
-    /// <para>传输未注入时安装的接收端：每次调用连同入报文与出报文都写入进程追踪写入器，因此观察默认开启。</para>
-    /// </summary>
-    /// <value>The process-wide fallback sink. <para>进程级兜底接收端。</para></value>
     internal static IMcpToolCallAudit DefaultAudit { get; } =
         new DelegateMcpToolCallAudit(static (line, success) => McpServerHost.Trace(line, success));
 

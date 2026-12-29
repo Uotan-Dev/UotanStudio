@@ -2,18 +2,6 @@ using UotanStudio.Paths;
 
 namespace UotanStudio.Compress.Shared.IO;
 
-/// <summary>
-/// Creates unique scratch-file paths under the scratch root the host publishes for codecs that spool an
-/// intermediate payload to disk.
-/// <para>为需要把中间载荷暂存到磁盘的编解码器，在宿主公布的刮擦根目录下创建唯一的刮擦文件路径。</para>
-/// </summary>
-/// <remarks>
-/// The directory comes from <see cref="PathRoots.TempRoot"/>, so a host that redirects scratch storage is
-/// honoured. The naming convention is deliberately identical to the one used by the firmware library, so scratch
-/// files keep their existing shape and stay recognisable as transient artefacts.
-/// <para>目录取自 <see cref="PathRoots.TempRoot"/>，因此重定向刮擦存储的宿主会被遵循。命名约定刻意与固件库保持
-/// 一致，使刮擦文件维持既有形态并可被识别为瞬态产物。</para>
-/// </remarks>
 internal static class ScratchFile
 {
     /// <summary>Builds a unique scratch path under the published scratch root with the given prefix and extension.

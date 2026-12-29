@@ -2,21 +2,6 @@ using System.Buffers;
 
 namespace UotanStudio.Core;
 
-/// <summary>
-/// Shared staging area for compressed payloads accepted during a parallel planning pass. Accepted frames
-/// stay in a pooled, chunked memory arena while their total stays inside one aggregate memory budget and
-/// spill to a temporary file once that budget is exceeded, so a small image never creates one and a
-/// large one keeps the bounded file layout. Compression stays parallel while appends serialize under the
-/// lock; the sequential write pass copies staged bytes instead of re-compressing every cluster, so no
-/// payload is ever compressed twice. All appends complete before the first read (planning finishes before
-/// layout allocation), so reads need no lock. Both forms address the same bytes at the same offsets, which
-/// is what makes the spill invisible to callers and the emitted image independent of it.
-/// <para>并行规划阶段接受的压缩负载共享暂存区：接受帧先在按块池化的内存区中保留，总量不超过单一聚合内存预算，
-/// 超出后才落到临时文件，因此小镜像完全不碰磁盘，大镜像仍保持有界的文件布局。压缩保持并行，追加在锁内串行；
-/// 顺序写出阶段复制暂存字节而不是对每个负载重新压缩，因此任何负载都不会被压缩两次。全部追加发生在首次读取之前
-/// （规划先于布局分配完成），因此读取无需加锁。两种形态在相同偏移上覆盖相同的字节，因此落盘对调用方不可见，
-/// 已发出的镜像也不取决于它。</para>
-/// </summary>
 internal sealed class CompressionPayloadStaging : IDisposable
 {
     private const int ChunkBytes = 1 << 20;

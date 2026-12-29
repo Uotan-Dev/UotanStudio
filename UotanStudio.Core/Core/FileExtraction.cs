@@ -3,10 +3,6 @@ using UotanStudio.Core.IO;
 
 namespace UotanStudio.Core;
 
-/// <summary>
-/// Validates extraction paths and commits complete output files.
-/// <para>验证提取路径并提交完整输出文件。</para>
-/// </summary>
 internal static class FileExtraction
 {
     private static readonly SearchValues<char> ForbiddenEntryNameChars = SearchValues.Create(['\0', ':']);

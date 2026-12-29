@@ -28,7 +28,7 @@ public static class Av1Obu
         return ranges;
     }
 
-    /// <summary>Validates all OBUs and distinguishes standalone configuration from an access unit containing a frame header.</summary>
+    /// <summary>Validates all OBUs and distinguishes standalone configuration from an access unit containing a frame header. <para>校验所有 OBU，区分独立配置与含帧头的访问单元。</para></summary>
     internal static bool ContainsFrame(ReadOnlySpan<byte> stream)
     {
         var found = false;

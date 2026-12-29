@@ -1,6 +1,5 @@
 namespace UotanStudio.Pipeline.Delivery;
 
-/// <summary>Locates sub-projects that contain Super/Payload source settings. <para>定位包含 Super/Payload 源配置的子项目。</para></summary>
 internal static class DeliverySourceSettings
 {
     /// <summary>

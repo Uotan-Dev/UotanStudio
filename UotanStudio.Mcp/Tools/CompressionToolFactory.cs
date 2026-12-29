@@ -2,26 +2,11 @@ using System.ComponentModel;
 
 using ModelContextProtocol;
 using ModelContextProtocol.Server;
-using UotanStudio.Compress;
 using UotanStudio.Compress.Application.Files;
 using UotanStudio.Compress.Models.Definitions;
 
 namespace UotanStudio.Mcp.Tools;
 
-/// <summary>
-/// Builds the compression MCP tools backed by <see cref="CompressionService"/> and
-/// <see cref="CompressionFormats"/>, covering zstd/brotli/lz4/lzma/xz/lzop/gzip/deflate and more.
-/// <para>基于 <see cref="CompressionService"/> 与 <see cref="CompressionFormats"/> 构建压缩 MCP 工具，
-/// 覆盖 zstd/brotli/lz4/lzma/xz/lzop/gzip/deflate 等算法。</para>
-/// The compress delegate ends with the ambient <see cref="IProgress{T}"/> and
-/// <see cref="CancellationToken"/> parameters the MCP server binds itself and the decompress delegate
-/// ends with the ambient <see cref="CancellationToken"/>; none appears in the emitted
-/// <c>inputSchema</c>, so clients cannot pass them but cancellation and progress propagate into the
-/// compression file APIs that support them.
-/// <para>压缩委托以 MCP 服务器自行绑定的环境参数 <see cref="IProgress{T}"/> 与
-/// <see cref="CancellationToken"/> 结尾，解压委托以环境参数 <see cref="CancellationToken"/> 结尾；
-/// 它们都不出现在生成的 <c>inputSchema</c> 中，客户端无法传入，但取消与进度会传导到支持它们的压缩文件 API。</para>
-/// </summary>
 internal static class CompressionToolFactory
 {
     internal static McpServerTool CreateListAlgorithms() =>
@@ -87,21 +72,6 @@ internal static class CompressionToolFactory
             });
 }
 
-/// <summary>
-/// Implementations for the compression tool delegates; kept separate for direct unit testing.
-/// <para>压缩工具委托的实现；独立存放便于直接单元测试。</para>
-/// CompressionService's file APIs are synchronous; heavy work is pushed to the thread pool so the
-/// MCP transport thread is never blocked, and the thread-pool hand-off observes the caller's
-/// <see cref="CancellationToken"/>. <c>CompressFile</c> checks that token while the source bytes are
-/// read and <c>DecompressFile</c> checks it during the bounded decoded copy; a cancelled run leaves
-/// the destination's prior content in place because the temporary file is discarded.
-/// <para>CompressionService 的文件 API 是同步的；重活推到线程池执行，避免阻塞 MCP 传输线程，
-/// 线程池交接会观察调用方的 <see cref="CancellationToken"/>。<c>CompressFile</c> 在读取源字节时检查该令牌，
-/// <c>DecompressFile</c> 在有界解压复制中检查；被取消的运行保留目标文件原有内容，因为临时文件会被丢弃。</para>
-/// All handlers return the <see cref="ToolResult"/> envelope; <see cref="ToolGuard"/> turns the
-/// envelope into the protocol result.
-/// <para>所有处理器返回 <see cref="ToolResult"/> 信封；由 <see cref="ToolGuard"/> 把信封转为协议结果。</para>
-/// </summary>
 internal static class CompressionToolHandlers
 {
     /// <summary>

@@ -18,12 +18,12 @@ namespace UotanStudio.Assets;
 /// then handle entries one by one. The asset repository keeps one frame per file, so each entry downloads its own
 /// frame, checks <see cref="AssetSourceEntry.FrameSha256"/>, decodes the zstd frame with
 /// <see cref="CompressionService"/>, checks the decoded length and <see cref="AssetSourceEntry.Sha256"/>, writes a
-/// temporary file in the target directory and replaces the destination with one move. A failure at any point leaves an
-/// existing destination byte-identical and removes the temporary file.
+/// temporary file in the target directory and replaces the destination with one move. Publication is atomic per file;
+/// a later failure does not roll back earlier files.
 /// <para>同步顺序固定：取目录、校验架构与版本元数据、按资源包过滤，再逐条处理。资源仓库保持每个文件一个帧，因此每个
 /// 条目下载它自己的帧、校验 <see cref="AssetSourceEntry.FrameSha256"/>，经 <see cref="CompressionService"/> 解压该 zstd
-/// 帧、校验解码长度与 <see cref="AssetSourceEntry.Sha256"/>，在目标目录写出临时文件后一次移动替换目标。任一步失败都会让
-/// 既有目标保持逐字节不变，并删除临时文件。</para>
+/// 帧、校验解码长度与 <see cref="AssetSourceEntry.Sha256"/>，在目标目录写出临时文件后按文件原子替换。
+/// 后续失败不会回滚已发布的文件。</para>
 /// This is the remote layout, not the embedded one: the assembly embeds one frame per bundle, while the remote
 /// repository publishes one frame per file. <para>这是远程布局，不是内嵌布局：程序集为每个资源包只内嵌一个帧，
 /// 远程仓库则每个文件一个帧。</para>

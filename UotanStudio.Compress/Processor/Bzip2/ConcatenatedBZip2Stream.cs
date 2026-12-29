@@ -2,24 +2,8 @@ using UotanStudio.Compress.Processor.Bzip2.Internal;
 
 namespace UotanStudio.Compress.Processor.Bzip2;
 
-/// <summary>
-/// Readable stream that walks every concatenated bzip2 stream in a source, so one decoder instance hides the
-/// per-chunk stream boundaries the parallel encoder produces.
-/// <para>可读流，遍历源中所有串接的 bzip2 流，使单个解码器实例对并行编码器产生的分块流边界保持透明。</para>
-/// </summary>
-/// <remarks>
-/// The bundled <see cref="BZip2InputStream"/> decodes exactly one stream and stops at its trailer. Each time it
-/// ends, this wrapper asks the source whether further bytes exist and, when they do, attaches a fresh decoder to the
-/// same source, which is the layout the parallel encoder writes. Buffer ownership stays here: disposing this stream
-/// disposes the source, which in turn is the buffering layer the facade created.
-/// <para>内置的 <see cref="BZip2InputStream"/> 只解码一个流并在其尾部停止。每当它结束，本包装就会询问源是否
-/// 还有后续字节，若有则在同一源上接上新解码器，这正是并行编码器写出的布局。缓冲区所有权留在本类型：释放本流会
-/// 释放源，而源正是门面创建的缓冲层。</para>
-/// </remarks>
 internal sealed class ConcatenatedBZip2Stream : Stream
 {
-    /// <summary>Size of the read buffer handed to callers.
-    /// <para>交给调用方的读取缓冲区大小。</para></summary>
     private const int BufferSize = 64 * 1024;
 
     private readonly Stream _source;

@@ -74,7 +74,6 @@ public static class AtomicJsonFile
         }
     }
 
-    /// <summary>Small snapshots stay in memory; larger snapshots spill beside the atomic destination.</summary>
     private sealed class StagedJsonStream(string temporary) : Stream
     {
         private const int MemoryLimit = 128 * 1024;

@@ -37,8 +37,8 @@ public sealed record DeliveryPackageOptions
     public string RecoveryUpdaterPath { get; init; } = "";
 }
 
-/// <summary><para>以流式构建完整 A/B OTA 与自定义 Recovery 包，并用 Android 整文件格式对 ZIP 评论签名。</para>
-/// Streams full A/B OTA and custom Recovery packages; signs ZIP comments using Android's whole-file format.</summary>
+/// <summary>Streams full A/B OTA and custom Recovery packages; signs ZIP comments using Android's whole-file format.
+/// <para>以流式构建完整 A/B OTA 与自定义 Recovery 包，并用 Android 整文件格式对 ZIP 评论签名。</para></summary>
 public static partial class DeliveryPackageBuilder
 {
     /// <summary>
@@ -557,13 +557,8 @@ public static partial class DeliveryPackageBuilder
 
     private static DeliveryFile[] Selected(DeliveryPlan plan) => [.. plan.Files.Where(f => !f.Optional || f.Default)];
 
-    /// <summary><para>为进入 Payload 的容器镜像生成 <c>care_map.pb</c> 字节；只收录受支持且带 AVB footer 的分区，
-    /// 没有任何可校验分区时返回 null，让包保持与不带 verity 时一致的成员集合。</para>
-    /// Builds the <c>care_map.pb</c> bytes for container images, recording only supported partitions that
-    /// carry an AVB footer; returns null when nothing is eligible so the member set matches a non-verity package.
-    /// The scan reads the same source files the payload consumed, so the recorded ranges describe the bytes
-    /// actually shipped rather than a staging copy.
-    /// 扫描读取的对象就是 Payload 消费过的那批源文件，因此记录到的区间描述的是实际交付的字节，而不是暂存副本。</summary>
+    /// <summary>Builds <c>care_map.pb</c> from the Payload source images for supported partitions with AVB footers.
+    /// <para>从 Payload 源镜像生成 <c>care_map.pb</c>，只收录带 AVB 页脚的受支持分区。</para></summary>
     /// <param name="container">Partitions staged for the payload. <para>已暂存进 Payload 的分区。</para></param>
     /// <param name="token">Cancels the scan. <para>取消扫描。</para></param>
     /// <returns>The serialized care map, or null. <para>序列化后的 care map，或 null。</para></returns>
@@ -600,12 +595,12 @@ public static partial class DeliveryPackageBuilder
         return careMap.Partitions.Count == 0 ? null : careMap.ToBytes();
     }
 
-    /// <summary><para>判断文件名是否为 DAT/BR 刷写工件（.transfer.list/.new.dat[.br]/.patch.dat[.br]）。</para>
-    /// Determines whether a filename is a DAT/BR flashing artifact (.transfer.list/.new.dat[.br]/.patch.dat[.br]).</summary>
+    /// <summary>Determines whether a filename is a DAT/BR flashing artifact (.transfer.list/.new.dat[.br]/.patch.dat[.br]).
+    /// <para>判断文件名是否为 DAT/BR 刷写工件（.transfer.list/.new.dat[.br]/.patch.dat[.br]）。</para></summary>
     public static bool IsDatArtifact(string fileName) => DatFileSet.IsArtifact(fileName);
 
-    /// <summary><para>判断文件名是否为可写入 Recovery 的工件（.img 或 DAT 工件）。</para>
-    /// Determines whether a filename is a Recovery-flashable artifact (an .img or a DAT artifact).</summary>
+    /// <summary>Determines whether a filename is a Recovery-flashable artifact (an .img or a DAT artifact).
+    /// <para>判断文件名是否为可写入 Recovery 的工件（.img 或 DAT 工件）。</para></summary>
     public static bool IsRecoveryArtifact(string fileName) =>
         fileName.EndsWith(".img", StringComparison.OrdinalIgnoreCase) || IsDatArtifact(fileName);
 
@@ -613,8 +608,8 @@ public static partial class DeliveryPackageBuilder
     public static bool SameDatSet(string first, string second) => IsDatArtifact(first) && IsDatArtifact(second)
         && string.Equals(DatStem(first), DatStem(second), StringComparison.OrdinalIgnoreCase);
 
-    /// <summary><para>去掉 DAT 工件后缀返回分区基名；非工件返回原名。</para>
-    /// Strips the DAT artifact suffix returning the partition stem; non-artifacts return the name unchanged.</summary>
+    /// <summary>Strips the DAT artifact suffix returning the partition stem; non-artifacts return the name unchanged.
+    /// <para>去掉 DAT 工件后缀返回分区基名；非工件返回原名。</para></summary>
     public static string DatStem(string fileName) => DatFileSet.Stem(fileName);
 
     private static void ValidateDatArtifacts(IReadOnlyList<DeliveryFile> files)

@@ -9,23 +9,6 @@ using Path = System.IO.Path;
 
 namespace UotanStudio.Mcp.Tools;
 
-/// <summary>
-/// Builds the device-domain MCP tools: discovery and read-only operations by default, with
-/// flashing/wiping/rebooting tools registered only under <c>--allow-flash</c>.
-/// <para>构建设备域 MCP 工具：默认仅注册发现与只读操作；刷写/擦除/重启类工具仅在
-/// <c>--allow-flash</c> 下注册。</para>
-/// ADB operations go through the local adb server (<see cref="Comm.Protocols.Adb.AdbServerServices"/>)
-/// so the MCP process and the desktop app never fight over direct USB sessions for the same device.
-/// <para>ADB 操作走本地 adb server（<see cref="Comm.Protocols.Adb.AdbServerServices"/>），MCP 进程与桌面应用不会
-/// 争抢同一设备的原生 USB 会话。</para>
-/// Every delegate ends with the ambient <see cref="CancellationToken"/> the MCP server binds itself, and
-/// the flashing tool adds the ambient <see cref="IProgress{T}"/> because its Fastboot download reports byte
-/// progress; none of these appear in the emitted <c>inputSchema</c>, so cancellation and progress still
-/// reach the communication layer that supports them.
-/// <para>每个委托末尾都是 MCP 服务器自行绑定的环境参数 <see cref="CancellationToken"/>，刷写工具因其 Fastboot
-/// 下载会上报字节进度而额外带有 <see cref="IProgress{T}"/>；这些参数都不出现在生成的 <c>inputSchema</c> 中，
-/// 但取消与进度仍能抵达支持它们的通信层。</para>
-/// </summary>
 internal static class DeviceToolFactory
 {
     internal static McpServerTool CreateListDevices(IDeviceManagerGateway manager) =>
@@ -324,17 +307,6 @@ internal static class DeviceToolFactory
             });
 }
 
-/// <summary>
-/// Implementations for the device tool delegates; kept separate for direct unit testing.
-/// <para>设备工具委托的实现；独立存放便于直接单元测试。</para>
-/// Every handler returns the <see cref="ToolResult"/> envelope and accepts the caller's
-/// <see cref="CancellationToken"/>, which <see cref="ToolGuard"/> maps onto the protocol result.
-/// <para>所有处理器返回 <see cref="ToolResult"/> 信封并接受调用方的 <see cref="CancellationToken"/>，
-/// 由 <see cref="ToolGuard"/> 映射为协议结果。</para>
-/// Protocol file APIs are synchronous; heavy work is pushed to the thread pool so the MCP
-/// transport thread is never blocked.
-/// <para>协议层文件 API 是同步的；重活推到线程池执行，避免阻塞 MCP 传输线程。</para>
-/// </summary>
 internal static class DeviceToolHandlers
 {
     /// <summary>
@@ -347,8 +319,9 @@ internal static class DeviceToolHandlers
     /// <param name="manager">The device gateway supplying the inventory. <para>提供清单的设备网关。</para></param>
     /// <param name="detailed">Whether the full inventory including path fields is requested. <para>是否返回完整清单与路径字段。</para></param>
     /// <param name="cancellationToken">Token checked before each further endpoint is read. <para>每次取用下一个端点前检查的令牌。</para></param>
-    /// <returns><para>带按协议计数与丢弃数量的清单结果。</para>The inventory result carrying the per-protocol
-    /// counts and the suppressed endpoint count.</returns>
+    /// <returns>The inventory result carrying the per-protocol
+    /// counts and the suppressed endpoint count.
+    /// <para>带按协议计数与丢弃数量的清单结果。</para></returns>
     public static async Task<ToolResult> ListDevicesAsync(
         IDeviceManagerGateway manager, bool detailed, CancellationToken cancellationToken)
         => await Task.Run(() =>

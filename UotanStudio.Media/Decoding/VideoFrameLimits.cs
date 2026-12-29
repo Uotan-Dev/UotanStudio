@@ -1,6 +1,5 @@
 namespace UotanStudio.Media.Decoding;
 
-/// <summary>Shared allocation and layout limits for native video boundaries.</summary>
 internal static class VideoFrameLimits
 {
     internal const int MaximumFrameBytes = 256 * 1024 * 1024;

@@ -1,15 +1,8 @@
+// The BZip2 implementation is distributed under the MIT license.
+// BZip2 实现按 MIT 许可分发。
+
 namespace UotanStudio.Compress.Processor.Bzip2.Internal
 {
-    /// <summary>
-    /// Contract for the data checksum a bzip2 stream carries per block.
-    /// <para>bzip2 流每块携带的数据校验和的契约。</para>
-    /// </summary>
-    /// <remarks>
-    /// The BZip2 implementation is distributed under the MIT license. Only <see cref="BZip2Crc"/> implements it in this subset; the interface is
-    /// kept so the encoder and decoder reference a checksum by contract rather than by concrete type.
-    /// <para>BZip2 实现按 MIT 许可分发。本子集只有 <see cref="BZip2Crc"/> 实现它；保留接口是为了让编码器与
-    /// 解码器按契约而不是按具体类型引用校验和。</para>
-    /// </remarks>
     internal interface IChecksum
     {
         /// <summary>Resets the checksum as if no update was ever applied.

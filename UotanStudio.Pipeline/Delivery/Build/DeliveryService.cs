@@ -5,8 +5,8 @@ namespace UotanStudio.Pipeline.Delivery;
 
 /// <summary>Reflection-free entry point that lets hosts and headless consumers drive delivery validation, output listing, tool preparation and builds from a serialized JSON contract; only plain types cross the assembly boundary.
 /// <para>无反射的公开入口，使宿主与无头消费者能通过序列化 JSON 契约驱动交付校验、输出列表、工具准备与构建；跨越程序集边界的都是普通类型。</para></summary>
-/// <param name="httpClient">HTTP client used to download the pinned platform-tools and zstd during tool preparation and builds; validation and output listing ignore it.
-/// <para>构建与工具准备期间下载钉定的 platform-tools 与 zstd 所使用的 HTTP 客户端；校验与输出列举不使用它。</para></param>
+/// <param name="httpClient">HTTP client used to download the pinned flashing and decompression tools during tool preparation and builds; validation and output listing ignore it.
+/// <para>构建与工具准备期间下载固定版本的刷写与解压工具 所使用的 HTTP 客户端；校验与输出列举不使用它。</para></param>
 /// <param name="toolCacheDirectory">Writable directory holding the downloaded tool cache; null or blank falls back to <see cref="DefaultToolCacheDirectory"/>.
 /// <para>存放已下载工具缓存的可写目录；为 null 或空白时回退到 <see cref="DefaultToolCacheDirectory"/>。</para></param>
 /// <param name="signingKeys">Key provider used when the plan requests signed output; null keeps the build unsigned-capable only, and a signed plan fails honestly.
@@ -14,15 +14,11 @@ namespace UotanStudio.Pipeline.Delivery;
 /// <param name="tools">Tool-preparation service reused by builds and tool preparation; <see langword="null"/> creates a
 /// <see cref="DeliveryToolService"/> per call. <para>构建与工具准备复用的工具准备服务；为 <see langword="null"/> 时每次调用创建
 /// <see cref="DeliveryToolService"/>。</para></param>
-/// <remarks>Validation and output listing run fully standalone. Build and tool preparation download pinned platform-tools and zstd over the network, so they require a caller-supplied <see cref="HttpClient"/> and a writable tool cache. Payload and package signing is driven by the key paths inside the plan resolved through the injected <paramref name="signingKeys"/>; hosts without a provider must not attempt a signed plan.
-/// <para>校验与输出列举完全独立。构建与工具准备会通过网络下载钉定的 platform-tools 与 zstd， 因此需要调用方提供的 <see cref="HttpClient"/> 与可写工具缓存。Payload 与卡刷包签名由计划内的密钥路径 经注入的 <paramref name="signingKeys"/> 解析，缺少供应器的宿主不得尝试签名计划。</para></remarks>
+/// <remarks>Validation and output listing run fully standalone. Build and tool preparation may download pinned flashing and decompression tools over the network, so they require a caller-supplied <see cref="HttpClient"/> and a writable tool cache. Payload and package signing is driven by the key paths inside the plan resolved through the injected <paramref name="signingKeys"/>; hosts without a provider must not attempt a signed plan.
+/// <para>校验与输出列举完全独立。构建与工具准备可能通过网络下载固定版本的刷写与解压工具，因此需要调用方提供的 <see cref="HttpClient"/> 与可写工具缓存。Payload 与卡刷包签名由计划内的密钥路径经注入的 <paramref name="signingKeys"/> 解析，缺少供应器的宿主不得尝试签名计划。</para></remarks>
 public sealed class DeliveryService(HttpClient httpClient, string? toolCacheDirectory = null,
     IDeliverySigningKeyProvider? signingKeys = null, IDeliveryTools? tools = null)
 {
-    /// <summary><para>注入的工具准备服务覆盖实例；非空时构建与工具准备不自行创建
-    /// <see cref="DeliveryToolService"/>，供测试以无网络替身驱动门面。</para>
-    /// Injected tool-preparation override; when set, builds and tool preparation reuse it instead of creating
-    /// a <see cref="DeliveryToolService"/>, letting tests drive the facade without network.</summary>
     private readonly IDeliveryTools? toolOverride = tools;
 
     /// <summary>
@@ -35,10 +31,8 @@ public sealed class DeliveryService(HttpClient httpClient, string? toolCacheDire
         : this(httpClient: null!, toolCacheDirectory: null, signingKeys: signingKeys, tools: tools)
     {
     }
-    /// <summary><para>默认工具缓存目录：统一按用户数据根目录（Windows <c>%APPDATA%</c>、macOS
-    /// <c>~/Library/Application Support</c>、Linux XDG 数据目录）下的 <c>UotanStudio/delivery-tools</c>。</para>
-    /// Default tool cache directory under the unified per-user data root (<c>%APPDATA%</c> on Windows,
-    /// <c>~/Library/Application Support</c> on macOS, the XDG data home on Linux).</summary>
+    /// <summary>Gets the <c>delivery-tools</c> directory under <see cref="PathRoots.Root"/>.
+    /// <para>获取 <see cref="PathRoots.Root"/> 下的 <c>delivery-tools</c> 目录。</para></summary>
     /// <value>The absolute cache directory used when no explicit tool cache is supplied; resolved from
     /// <see cref="PathRoots"/> on every access so a host that publishes its own roots is honoured.
     /// <para>未显式提供工具缓存时使用的绝对路径；每次访问时从 <see cref="PathRoots"/> 解析，

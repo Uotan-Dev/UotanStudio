@@ -12,18 +12,13 @@ using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Pipeline.Delivery;
 
-/// <summary><para>导出过程中的进度快照：百分比、消息文本及可选的字节/条目/阶段详细信息。</para>
-/// A progress snapshot during an export: percent, message text, and optional byte/item/stage detail.</summary>
+/// <summary>A progress snapshot during an export: percent, message text, and optional byte/item/stage detail.
+/// <para>导出过程中的进度快照：百分比、消息文本及可选的字节/条目/阶段详细信息。</para></summary>
 public sealed record DeliveryProgress(double Percent, string Message,
     (long Processed, long Total)? Bytes = null, string? Stage = null,
     (long Processed, long Total)? Items = null, string? Detail = null,
     IReadOnlyDictionary<string, string>? Metadata = null);
 
-/// <summary>
-/// A dimension the delivery equivalence gate tracks, mirroring the library façade one-to-one, used to state whether the
-/// output kind requires that dimension to be equivalent.
-/// <para>交付等价门禁关注的维度，与库门面的四个维度一一对应，用于说明某一维度在该输出种类下是否被要求等价。</para>
-/// </summary>
 internal enum DeliveryEquivalenceDimension
 {
     /// <summary>Byte identity: whether the staged copy and the selected source are the same bytes. <para>字节一致性：暂存副本与所选源镜像是否同一份字节。</para></summary>
@@ -35,31 +30,16 @@ internal enum DeliveryEquivalenceDimension
     /// <summary>File-content equivalence, inheritable only from preserved-rebuild metadata. <para>文件内容等价性，只能继承自受保留重建的等价元数据。</para></summary>
     Content,
 
-    /// <summary><para>容量等价性，交付仅记录不要求，因为重建后的镜像不承诺适合原分区容量。</para>
-    /// Capacity equivalence, which delivery records but never requires because a rebuilt image makes no fit promise.</summary>
+    /// <summary>Capacity equivalence, which delivery records but never requires because a rebuilt image makes no fit promise.
+    /// <para>容量等价性，交付仅记录不要求，因为重建后的镜像不承诺适合原分区容量。</para></summary>
     Capacity,
 }
 
-/// <summary>
-/// The equivalence outcome for one staged image: the four-dimension report plus the set of dimensions this output kind
-/// actually requires. Only a dimension that is both required and judged not equivalent aborts the delivery; an
-/// unevaluated dimension never aborts it and is never reported as verified.
-/// <para>单个暂存镜像的等价评估结果：四维度报告加上本条输出真正要求等价的维度集合。只有同时出现在要求集合里
-/// 且被判为不等价的维度才会中止交付；不评估的维度既不会中止交付，也绝不被报告成已通过。</para>
-/// </summary>
-/// <param name="FileName">The staged image filename. <para>暂存镜像的文件名。</para></param>
-/// <param name="Report">The four-dimension report in library façade form. <para>库门面形式的四维度报告。</para></param>
-/// <param name="RequiredDimensions">The dimensions this output kind requires. <para>本条输出要求等价的维度。</para></param>
 internal sealed record DeliveryStagedEquivalence(
     string FileName,
     FilesystemEquivalenceReport Report,
     IReadOnlyList<DeliveryEquivalenceDimension> RequiredDimensions)
 {
-    /// <summary>
-    /// Returns the failure text of a required dimension judged not equivalent, or null when no required dimension failed.
-    /// <para>返回被要求却判定为不等价的维度文本；没有任何维度要求失败时返回 null。</para>
-    /// </summary>
-    /// <value>The abort message for a failed required dimension, or null. <para>中止交付所用的失败说明，或 null。</para></value>
     internal string? RequiredFailure
     {
         get
@@ -79,8 +59,8 @@ internal sealed record DeliveryStagedEquivalence(
     /// dimensions honestly as not_evaluated.
     /// <para>把四维度状态与要求集合渲染成一行可诊断文本，未评估的维度如实写作 not_evaluated。</para>
     /// </summary>
-    /// <returns><para>形如 <c>byte=equivalent(required); structure=not_evaluated</c> 的单行文本。</para>
-    /// A single line such as <c>byte=equivalent(required); structure=not_evaluated</c>.</returns>
+    /// <returns>A single line such as <c>byte=equivalent(required); structure=not_evaluated</c>.
+    /// <para>形如 <c>byte=equivalent(required); structure=not_evaluated</c> 的单行文本。</para></returns>
     internal string Format()
         => string.Join("; ", Enum.GetValues<DeliveryEquivalenceDimension>()
             .Select(dimension => $"{Name(dimension)}={StateText(dimension)}"));
@@ -117,9 +97,9 @@ internal sealed record DeliveryStagedEquivalence(
 public interface IDeliveryTools
 {
     /// <summary>
-    /// Prepares the tools a delivery needs (platform-tools, zstd, and the native updater a Recovery package requires)
+    /// Prepares the tools a delivery needs (flashing and decompression tools, and the native updater a Recovery package requires)
     /// into the bin layout under the staging directory.
-    /// <para>把交付所需工具（platform-tools、zstd，以及卡刷包所需的原生更新器）准备到 staging 目录下的 bin 布局。</para>
+    /// <para>把交付所需工具（刷写与解压工具，以及卡刷包所需的原生更新器）准备到 staging 目录下的 bin 布局。</para>
     /// </summary>
     Task PrepareAsync(DeliveryPlan plan, string directory, IProgress<DeliveryProgress>? progress, CancellationToken token);
 
@@ -133,36 +113,23 @@ public interface IDeliveryTools
     Task<string> ResolveUpdaterAsync(CancellationToken token);
 }
 
-/// <summary><para>先在暂存目录里逐个准备每个文件，再发布：覆盖调用方批准的目标，保留其余文件。</para>
-/// Prepares every file privately, then publishes: overwrites caller-approved destinations and keeps the rest.</summary>
+/// <summary>Prepares every file privately, then publishes: overwrites caller-approved destinations and keeps the rest.
+/// <para>先在暂存目录里逐个准备每个文件，再发布：覆盖调用方批准的目标，保留其余文件。</para></summary>
 public sealed class DeliveryOutputService(IDeliveryTools tools, IDeliverySigningKeyProvider? signingKeys = null)
 {
-    /// <summary>Firmware partition names written under <c>firmware-update/</c>; the frozen set reduces each image's
-    /// placement decision to a single hash lookup.
-    /// <para>写入 <c>firmware-update/</c> 的固件分区名；冻结集合让每个镜像的归属判定只做一次哈希查找。</para></summary>
     private static readonly FrozenSet<string> FirmwareUpdateImages =
         new[] { "abl", "aop_config", "aop", "bluetooth", "cpucp", "devcfg", "dsp", "dtbo", "featenabler", "hyp",
             "imagefv", "keymaster", "modem", "multiimgqti", "qupfw", "recovery", "shrm", "tz", "uefi",
             "uefisecapp", "vbmeta_system", "vbmeta", "vendor_boot", "xbl_config", "xbl_ramdump", "xbl" }
             .ToFrozenSet(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary><para>进度元数据里记录生成型容器等价状态的固定键名。</para>
-    /// Fixed progress-metadata key recording the equivalence state of the generated containers.</summary>
     internal const string GeneratedContainerEquivalenceKey = "generated-containers";
 
-    /// <summary><para>生成型容器（super / payload / ZIP / ZST）没有任何源身份，四个维度如实记为未评估，
-    /// 绝不写成已通过。</para>
-    /// Generated containers (super / payload / ZIP / ZST) hold no source identity, so all four dimensions read
-    /// not_evaluated rather than a fabricated pass.</summary>
     internal const string GeneratedContainerEquivalence =
         "byte=not_evaluated; structure=not_evaluated; content=not_evaluated; capacity=not_evaluated";
 
-    /// <summary><para>受保留重建等价元数据中记录源镜像摘要的键，与库的 FileSystemPreservation 报告一致。</para>
-    /// Metadata key carrying the source digest of a preserved rebuild, matching the library's FileSystemPreservation report.</summary>
     internal const string RecordedSourceHashKey = "SourceImageHash";
 
-    /// <summary><para>受保留重建等价元数据中记录源镜像长度的键，与库的 FileSystemPreservation 报告一致。</para>
-    /// Metadata key carrying the source length of a preserved rebuild, matching the library's FileSystemPreservation report.</summary>
     internal const string RecordedSourceLengthKey = "SourceImageLength";
 
     private static string OrganizedImagePath(DeliveryPlan plan, string stage, DeliveryFile file)
@@ -657,13 +624,13 @@ public sealed class DeliveryOutputService(IDeliveryTools tools, IDeliverySigning
             ? ZipFileName(plan, "super.zip")
             : plan.Super.Empty ? "super_empty.img" : SuperFileName(plan.Super);
 
-    /// <summary><para>打包成 ZIP 时使用用户指定的压缩包名称（补 .zip），空则回退默认名。</para>
-    /// Uses the user-specified archive name (appending .zip) when packing into a ZIP; falls back to the default.</summary>
+    /// <summary>Uses the user-specified archive name (appending .zip) when packing into a ZIP; falls back to the default.
+    /// <para>打包成 ZIP 时使用用户指定的压缩包名称（补 .zip），空则回退默认名。</para></summary>
     internal static string ZipFileName(DeliveryPlan plan, string fallback) =>
         plan.OrganizeDirectory && plan.ArchiveName.Trim().Length > 0 ? plan.ArchiveName.Trim() + ".zip" : fallback;
 
-    /// <summary><para>返回 Super 镜像文件名：压缩时为 super.zst，否则为 super.img。</para>
-    /// Returns the Super image filename: super.zst when compressed, otherwise super.img.</summary>
+    /// <summary>Returns the Super image filename: super.zst when compressed, otherwise super.img.
+    /// <para>返回 Super 镜像文件名：压缩时为 super.zst，否则为 super.img。</para></summary>
     internal static string SuperFileName(DeliverySuperOptions options) => options.Zstd ? "super.zst" : "super.img";
 
     private static async Task CreateSuperArchiveAsync(string stage, string archivePath, CancellationToken token)
@@ -727,8 +694,8 @@ public sealed class DeliveryOutputService(IDeliveryTools tools, IDeliverySigning
         return (Convert.ToHexStringLower(hashing.GetHashAndReset()), length);
     }
 
-    /// <summary><para>计算本次输出会写到的全部目标文件路径（完整绝对路径，含组织目录布局、脚本与容器）。</para>
-    /// Computes every destination file path this export would write: full absolute paths including the organized layout, scripts, and containers.</summary>
+    /// <summary>Computes every destination file path this export would write: full absolute paths including the organized layout, scripts, and containers.
+    /// <para>计算本次输出会写到的全部目标文件路径（完整绝对路径，含组织目录布局、脚本与容器）。</para></summary>
     public static IEnumerable<string> PlannedOutputPaths(DeliveryPlan plan)
     {
         plan = plan.ForOutput();
@@ -745,8 +712,8 @@ public sealed class DeliveryOutputService(IDeliveryTools tools, IDeliverySigning
         return plannedNames.Distinct(StringComparer.Ordinal).Select(name => Path.Combine(output, name));
     }
 
-    /// <summary><para>提前扫描输出目录，返回本次输出会覆盖的已存在目标文件（排序去重）。</para>
-    /// Scans the output directory in advance and returns planned destination files that already exist, sorted and deduplicated.</summary>
+    /// <summary>Scans the output directory in advance and returns planned destination files that already exist, sorted and deduplicated.
+    /// <para>提前扫描输出目录，返回本次输出会覆盖的已存在目标文件（排序去重）。</para></summary>
     public static string[] FindExistingOutputs(DeliveryPlan plan)
         => [.. PlannedOutputPaths(plan).Where(File.Exists).Distinct(StringComparer.Ordinal).Order(StringComparer.Ordinal)];
 
@@ -872,8 +839,8 @@ public sealed class DeliveryOutputService(IDeliveryTools tools, IDeliverySigning
         Path.TrimEndingDirectorySeparator(root) + Path.DirectorySeparatorChar,
         OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal);
 
-    /// <summary><para>返回路径所在目录；已是目录则原样返回。空/根路径回退自身。</para>
-    /// Returns the containing directory of a path, or the path itself when it is already a directory.</summary>
+    /// <summary>Returns the containing directory of a path, or the path itself when it is already a directory.
+    /// <para>返回路径所在目录；已是目录则原样返回。空/根路径回退自身。</para></summary>
     private static string GetDirectoryNameOrRoot(string path)
     {
         if (string.IsNullOrWhiteSpace(path)) return path;

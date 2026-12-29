@@ -15,9 +15,6 @@ public sealed class HashingReadStream : Stream
     private readonly bool _leaveOpen;
     private readonly DigestAccumulator _hash = Sha256.CreateAccumulator();
 
-    /// <summary>Maximum read request sent to the inner stream, keeping a codec's large decode buffer from turning
-    /// into an equally large request on the firmware payload reader.
-    /// <para>发给底层流的最大读取请求，避免编解码器的大解码缓冲变成固件 Payload 读取器上的同等大请求。</para></summary>
     private const int MaximumReadRequest = 128 * 1024;
 
     private long _bytesRead;

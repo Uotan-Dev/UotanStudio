@@ -1,6 +1,5 @@
 namespace UotanStudio.Core.Bridges;
 
-/// <summary>Publishes the sparse-container service for cross-project filesystem access. <para>发布供跨项目文件系统访问的稀疏容器服务。</para></summary>
 internal static class SparseContainerBridgeAccess
 {
     private static ISparseContainerBridge? _registered;

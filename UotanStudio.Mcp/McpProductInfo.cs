@@ -2,12 +2,6 @@ using System.Reflection;
 
 namespace UotanStudio.Mcp;
 
-/// <summary>
-/// Version reported by the embedded MCP server and client, read back from the assembly metadata that
-/// <c>Directory.Build.props</c> derives from <c>Version.props</c>.
-/// <para>内嵌 MCP 服务器与客户端上报的版本，读取由 <c>Directory.Build.props</c> 依据
-/// <c>Version.props</c> 生成的程序集元数据。</para>
-/// </summary>
 internal static class McpProductInfo
 {
     /// <summary>

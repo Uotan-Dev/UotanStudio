@@ -9,15 +9,8 @@ namespace UotanStudio.Compress.Processor.Lz4;
 /// <para>基于受管 LZ4 块编解码器、以 span 交换数据的无帧 LZ4 块原语，供存储原始块而非完整 LZ4 帧的文件系统格式使用。</para>
 /// </summary>
 /// <remarks>
-/// <para>Failure travels through the return value rather than a <c>bool Try…(out int)</c> shape, because the consumers
-/// use two different predicates: the F2FS cluster writer rejects <c>written &lt;= 0</c> so that a block which produced
-/// nothing never reaches disk, while the F2FS and SquashFS readers reject only a negative count and treat a short but
-/// valid decode as recoverable data whose length they still have to read. Folding both cases into a single
-/// <see langword="false"/> would throw that length away, so the negative-return contract is preserved deliberately.</para>
-/// <para>The encoder is the single LZ4 implementation this repository ships; every caller shares these spans, and no
-/// second codec exists whose bytes a format could have been written with.</para>
-/// <para>Lengths and capacities are assumed already bounded by the format reader that calls in — this class adds no
-/// ceiling of its own, it only forwards spans, so oversized or negative lengths are the caller's check.</para>
+/// Callers bound input and output sizes. A negative count indicates failure; a short decode still reports its actual length.
+/// <para>调用方负责限制输入与输出大小。负数表示失败；解码结果短于预期时仍返回实际长度。</para>
 /// </remarks>
 public static class Lz4BlockCodec
 {

@@ -17,8 +17,8 @@ public sealed record VaApiCapability(int Profile, int Entrypoint);
 /// A serialized VA codec parameter, slice or processing buffer.
 /// <para>序列化的 VA 编解码器参数、切片或处理缓冲区。</para>
 /// </summary>
-/// <param name="Type">VABufferType from the corresponding libva codec header.
-/// <para>来自对应 libva 编解码器头文件的 VABufferType。</para></param>
+/// <param name="Type">VABufferType from the corresponding VA-API codec header.
+/// <para>来自对应 VA-API 编解码器头文件的 VABufferType。</para></param>
 /// <param name="ElementSize">Native size of one structure or slice data element.
 /// <para>单个结构体或切片数据元素的原生大小。</para></param>
 /// <param name="Data">
@@ -88,8 +88,8 @@ public sealed unsafe class VaApiSession : IDisposable
     }
 
     /// <summary>
-    /// Gets the negotiated libva API version.
-    /// <para>获取协商得到的 libva API 版本。</para>
+    /// Gets the negotiated VA-API version.
+    /// <para>获取协商得到的 VA-API 版本。</para>
     /// </summary>
     /// <value>
     /// The version reported by <c>vaInitialize</c>, or 0.0 while initialization has not completed.

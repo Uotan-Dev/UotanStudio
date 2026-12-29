@@ -60,7 +60,7 @@ public static class DeliverySuperCapacity
     /// <para>在构建任何 LP 几何之前拒绝未填写的 Super 大小。该数值会被烘焙进几何信息，生成的脚本再拿它与设备读数
     /// 比对，因此一个猜测的默认值比留空更糟。</para>
     /// </summary>
-    /// <param name="options"><para>待校验的 Super 选项。/ The Super options to check.</para></param>
+    /// <param name="options">The Super options to check.<para>待校验的 Super 选项。</para></param>
     internal static void ValidateDeviceSize(DeliverySuperOptions options)
     {
         if (options.DeviceSize == 0)

@@ -1,10 +1,5 @@
 namespace UotanStudio.Core;
 
-/// <summary>
-/// Scalar alignment helpers for fixed-width binary layout offsets. The stream-padding equivalent
-/// lives in <see cref="Streams.ZeroFill"/>; these compute an aligned value rather than writing it.
-/// <para>定宽二进制布局偏移的标量对齐辅助方法。流式填充版本见 <see cref="Streams.ZeroFill"/>；此处计算对齐值而非写入。</para>
-/// </summary>
 internal static class Alignment
 {
     /// <summary>

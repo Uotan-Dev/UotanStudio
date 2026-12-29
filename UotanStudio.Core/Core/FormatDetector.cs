@@ -52,12 +52,6 @@ public sealed record FormatDetectionResult(
 /// </summary>
 public static class FormatDetector
 {
-    /// <summary>
-    /// Header prefix read once per detection pass; covers every fixed-offset probe in the built-in registry,
-    /// including the LP metadata geometry at 8196 bytes and the splash window ending at 16396 bytes.
-    /// <para>每次检测过程只读取一次的头部前缀；覆盖内置注册表中全部固定偏移探测，包括 8196 字节处的 LP 元数据几何
-    /// 与结束于 16396 字节的 splash 窗口。</para>
-    /// </summary>
     private const int RegistryProbeLength = 32 * 1024;
 
     private static IReadonlyFormatHandler[] Handlers = [];

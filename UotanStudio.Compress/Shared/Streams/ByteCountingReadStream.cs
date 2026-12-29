@@ -1,18 +1,5 @@
 namespace UotanStudio.Compress.Shared.Streams;
 
-/// <summary>
-/// Counts bytes read from the underlying stream and reports each read through an optional callback. Owns the child
-/// stream unless <c>leaveOpen</c> is set. Non-seekable by design.
-/// <para>统计从底层流读出的字节数，并通过可选回调上报每次读取；除非 <c>leaveOpen</c> 被设置，
-/// 否则在释放时一并释放底层流。设计上不可定位。</para>
-/// </summary>
-/// <remarks>
-/// The file-level compression API turns these byte counts into progress against a known total. The firmware shared
-/// kernel offers a wider counting stream, but this project sits below that kernel and must stay independent of it,
-/// so only the read-side counting this API needs is modelled here.
-/// <para>文件级压缩 API 把这些字节计数换算成相对已知总长的进度。固件共享内核提供了更完整的计数流，但本项目位于该内核
-/// 之下、必须保持独立，因此这里只建模本 API 所需的读侧计数。</para>
-/// </remarks>
 internal sealed class ByteCountingReadStream : Stream
 {
     private readonly Stream _inner;

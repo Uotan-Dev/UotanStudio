@@ -380,23 +380,6 @@ public static class ZstdBlockCodec
         }
     }
 
-    /// <summary>
-    /// Pools idle zstd encoders per level and window pair for the block primitives and the array-level compressor,
-    /// so a per-cluster loop reuses one encoder instead of building one per block.
-    /// <para>为块原语与数组级压缩器按级别与窗口组合池化空闲的 zstd 编码器，使逐 cluster 的循环复用同一编码器
-    /// 而不必每块新建。</para>
-    /// </summary>
-    /// <remarks>
-    /// An encoder is created with its compression level and window already applied, because the pair is the pool key
-    /// and every caller that rents that encoder wants the same one. The list is unbounded: renting removes the newest
-    /// entry under the lock and hands out an exclusive owner, while a caller arriving with no idle entry creates its
-    /// own, so no caller ever waits on another. Encoders are parked rather than freed and every user resets the
-    /// encoder before writing a frame, so no frame inherits another frame's session.
-    /// <para>编码器在创建时就已经应用压缩级别与窗口，因为该组合正是池的键，且每个借用该编码器的调用方要的都是
-    /// 同一个组合。列表不设上限：借用会在锁内移除最新条目并给出独占所有者，而没有空闲条目的调用方自行新建，因此
-    /// 不会有调用方等待他人。编码器只是停放而不释放，且每个使用者在写帧前都会重置编码器，因此没有帧会继承
-    /// 其他帧的会话。</para>
-    /// </remarks>
     internal static class CompressorCache
     {
         private static readonly Lock Gate = new();
@@ -456,11 +439,6 @@ public static class ZstdBlockCodec
         }
     }
 
-    /// <summary>
-    /// Reuses one idle zstd decoder across calls, with the same exclusive-rental contract as
-    /// <see cref="CompressorCache"/>.
-    /// <para>跨调用复用同一个空闲 zstd 解码器，独占借用契约与 <see cref="CompressorCache"/> 相同。</para>
-    /// </summary>
     internal static class DecompressorCache
     {
         private static readonly Lock Gate = new();

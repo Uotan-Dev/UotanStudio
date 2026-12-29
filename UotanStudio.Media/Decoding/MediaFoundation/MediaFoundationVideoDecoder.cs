@@ -7,7 +7,7 @@ namespace UotanStudio.Media.Decoding.MediaFoundation;
 /// Synchronous Media Foundation decoder with CPU-readable NV12 output.
 /// <para>同步 Media Foundation 解码器；不声明 D3D 硬件解码或 GPU 零拷贝支持。</para>
 /// </summary>
-/// <remarks>Initialize, Decode, Reset and Dispose must run on the same thread.</remarks>
+/// <remarks>Initialize, Decode, Reset and Dispose must run on the same thread. <para>初始化、解码、重置和释放必须在同一线程上执行。</para></remarks>
 [SupportedOSPlatform("windows")]
 public sealed unsafe class MediaFoundationVideoDecoder : IVideoDecoder
 {
@@ -279,13 +279,7 @@ public sealed unsafe class MediaFoundationVideoDecoder : IVideoDecoder
     private VideoColorMatrix _colorMatrix;
     private VideoColorRange _colorRange;
 
-    /// <summary>Gets the color metadata negotiated on the output type; Auto while uninitialized.
-    /// <para>获取输出类型上协商出的色彩元数据；未初始化时为 Auto。</para>
-    /// </summary>
     internal VideoColorMatrix NegotiatedColorMatrix => _colorMatrix;
-    /// <summary>Gets the nominal range negotiated on the output type; Auto while uninitialized.
-    /// <para>获取输出类型上协商出的数值范围；未初始化时为 Auto。</para>
-    /// </summary>
     internal VideoColorRange NegotiatedColorRange => _colorRange;
 
     private bool SelectOutputType() => SelectOutputType(applyOverrides: true) || SelectOutputType(applyOverrides: false);

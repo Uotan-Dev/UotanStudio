@@ -1,55 +1,21 @@
 using System.Collections.Concurrent;
 using UotanStudio.Compress.Processor.KiteDeflate;
-using UotanStudio.Compress.Processor.Lzma;
 using UotanStudio.Compress.Processor.Zstd;
 using ErofsLzmaDecoder = UotanStudio.Compress.Processor.Lzma.LzmaDecoder;
 using ErofsLzmaEncoder = UotanStudio.Compress.Processor.Lzma.LzmaEncoder;
 
 namespace UotanStudio.FileSystem.Erofs;
 
-/// <summary>
-/// The reusable encoder state one planning worker keeps for the duration of one payload: the ZSTD compressors
-/// of the level and window pairs the node set uses, the kite DEFLATE encoders of the last few levels, and one
-/// MicroLZMA encoder together with the buffer it encodes into. A planner probe asks for the backend its node's
-/// algorithm needs, and each backend is created at most once per payload instead of once per probe. ZSTD
-/// receives its full parameter set before each encode, and the MicroLZMA coder properties are applied whenever
-/// the level and frame-capped dictionary change, so a reused context emits exactly the bytes a freshly
-/// constructed one emits; a kite encoder resets its call state and match finder per call, which gives the same
-/// guarantee. Buffers and encoders whose retained working set grew past the configured limits are released
-/// instead of recycled. The LZ4 block encoder holds no reusable state of its own, so probes go straight to
-/// <c>Lz4BlockCodec</c>.
-/// <para>规划工作者在一份负载期间保留的可复用编码器状态：节点所用（级别，窗口对数）组合对应的 ZSTD 压缩器、最近若干
-/// 级别的 kite DEFLATE 编码器，以及一个 MicroLZMA 编码器与其编码缓冲。规划探测按节点算法取用对应后端，每个后端每份负载
-/// 最多创建一次，而不是每次探测创建一次。ZSTD 在每次编码前都会收到完整参数集，MicroLZMA 编码属性在等级与按帧长封顶的
-/// 字典变化时应用，因此复用上下文输出的字节与新构造的上下文完全一致；kite 编码器每次调用都会重置调用状态与匹配器，
-/// 同样保证这一点。保留工作集超过既定上限的缓冲与编码器会被释放而不是回收。LZ4 块编码器自身不持有可复用状态，
-/// 因此探测直接交给 <c>Lz4BlockCodec</c>。</para>
-/// </summary>
 internal sealed class ErofsEncoderContext : IDisposable
 {
     private const int RetainedZstdConfigurations = 2;
 
-    /// <summary>Sliding window the DEFLATE kite encoder always runs with; the encoder accepts nothing larger and
-    /// EROFS records the same 32 KiB window, so pooling by level keeps this constant.
-    /// <para>DEFLATE kite 编码器恒定使用的滑动窗口；编码器不接受更大的值，EROFS 记录的也是同一个 32 KiB 窗口，
-    /// 因此池化只需按等级区分。</para></summary>
     internal const int KiteDictionarySize = 1 << 15;
 
-    /// <summary>Number of distinct kite compression levels kept alive; the planner's probe ladder repeats one level
-    /// for most probes, and a second level appears when the payload switches a node's options.
-    /// <para>保留的 kite 压缩等级数量；规划器的探测阶梯对多数探测重复同一等级，负载切换节点选项时才会需要第二个等级。</para></summary>
     private const int RetainedKiteLevels = 2;
 
-    /// <summary>Capacity above which the MicroLZMA intermediate buffer is released instead of carried into
-    /// the next payload, so a worker that encoded one large frame does not pin that allocation.
-    /// <para>MicroLZMA 中间缓冲的保留上限；超过该容量时不再带入下一份负载，避免编码过一个大帧的工作者长期占住该分配。</para></summary>
     private const int LzmaOutputRetentionLimit = 256 * 1024;
 
-    /// <summary>Dictionary size above which the retained MicroLZMA encoder is dropped on return. The
-    /// the managed LZMA match finder keeps structures proportional to the dictionary (roughly an order of magnitude
-    /// larger than the window), so a dictionary this large would pin tens of megabytes per pooled worker.
-    /// <para>归还时丢弃保留 MicroLZMA 编码器的字典大小阈值。托管 LZMA 编解码器的匹配查找器持有与字典成正比的结构
-    /// （约为窗口的一个数量级），如此大的字典会让每个池化工作者占住数十兆字节。</para></summary>
     private const int LargeLzmaDictionarySize = 256 * 1024;
 
     private readonly Dictionary<(int Level, int WindowLog), ZstdEncoder> _zstd = [];
@@ -98,19 +64,8 @@ internal sealed class ErofsEncoderContext : IDisposable
     }
 
     /// <summary>
-    /// Returns the retained <c>kite_deflate</c> encoder for the requested level, keeping the encoders of the last
-    /// few distinct levels so the planner's probe ladder does not allocate a match finder per probe. A kite encoder
-    /// resets its call state at the start of every <see cref="KiteDeflateEncoder.Compress"/> call and advances the
-    /// match-finder position base by the previous call's consumed length plus 32769, so every hash entry retained
-    /// from an earlier call lies farther behind than the window and the chain walk stops before it; a reused instance
-    /// therefore emits exactly the bytes a freshly constructed one emits while preserving the C encoder's base
-    /// accounting. The dictionary is fixed at
-    /// <see cref="KiteDictionarySize"/> and the encoder holds no disposable resource, so an evicted instance is
-    /// simply dropped. <para>返回按请求级别保留的 <c>kite_deflate</c> 编码器，并保留最近若干个不同级别的编码器，
-    /// 使规划器的探测阶梯不必为每次探测分配匹配表。kite 编码器在每次 <see cref="KiteDeflateEncoder.Compress"/> 调用
-    /// 开始时重置调用状态，并把匹配器位置基址推进「上次 consumed 长度 + 32769」，因此更早调用留下的哈希项都落到窗口之外，
-    /// 链式遍历在触及它们之前就中断；复用的实例与新构造的实例输出完全相同的字节，同时保留 C 编码器的基址记账。字典固定为
-    /// <see cref="KiteDictionarySize"/>，且编码器不持有可释放资源，淘汰时直接丢弃引用即可。</para>
+    /// Returns a reusable DEFLATE encoder for the requested level. Each call resets the match state and uses a fixed <see cref="KiteDictionarySize"/> window.
+    /// <para>返回指定等级的可复用 DEFLATE 编码器。每次调用重置匹配状态，并使用固定的 <see cref="KiteDictionarySize"/> 窗口。</para>
     /// </summary>
     /// <param name="level">Compression level already clamped to the 1-9 range the encoder accepts.
     /// <para>已截断到编码器接受区间 1-9 的压缩级别。</para></param>
@@ -176,13 +131,6 @@ internal sealed class ErofsEncoderContext : IDisposable
         return encoder;
     }
 
-    /// <summary>
-    /// Returns the retained buffer the MicroLZMA encoder writes its intermediate stream into, so the encoder
-    /// reuses one allocation instead of one growable buffer per encode. Its content is discarded and its
-    /// length reset before every encode, which is why a reused buffer emits the same bytes.
-    /// <para>返回 MicroLZMA 编码器写入中间流的保留缓冲，使编码器复用一个分配而不是每次编码一个新增长缓冲。
-    /// 每次编码前都会丢弃其内容并重置长度，因此复用缓冲输出同样的字节。</para>
-    /// </summary>
     internal MemoryStream LzmaOutput => _lzmaOutput ??= new MemoryStream();
 
     /// <summary>
@@ -244,13 +192,6 @@ internal sealed class ErofsEncoderContext : IDisposable
     }
 }
 
-/// <summary>
-/// Recycles <see cref="ErofsEncoderContext"/> instances between the parallel planning workers of one build, so
-/// a worker that finishes a payload hands its ZSTD and MicroLZMA state to the next payload instead of paying
-/// the workspace construction again. A context is owned by one thread at a time and never shared.
-/// <para>在同一次构建的并行规划工作者之间回收 <see cref="ErofsEncoderContext"/>。工作者完成一份负载后把 ZSTD 与
-/// MicroLZMA 状态交给下一份负载，而不必再次付出工作区构造代价。上下文同一时刻只属于一个线程，绝不被共享。</para>
-/// </summary>
 internal sealed class ErofsCodecStatePool : IDisposable
 {
     private readonly ConcurrentQueue<ErofsEncoderContext> _idle = new();
@@ -294,15 +235,6 @@ internal sealed class ErofsCodecStatePool : IDisposable
     }
 }
 
-/// <summary>
-/// The reusable decoder state one read context keeps while it decodes a compressed EROFS image: one ZSTD
-/// decompressor and one MicroLZMA decoder. Both hold the workspace a fresh instance would allocate per
-/// pcluster, which is the dominant cost of decoding small pclusters; neither carries state between frames,
-/// because every EROFS pcluster is an independent frame that starts a new decode.
-/// <para>读取上下文在解码压缩 EROFS 镜像期间保留的可复用解码器状态：一个 ZSTD 解压器与一个 MicroLZMA 解码器。
-/// 两者都持有新建实例会为每个 pcluster 重新分配的工作区，而这是解码小 pcluster 的主要成本；帧之间不携带状态，
-/// 因为每个 EROFS pcluster 都是一次独立解码的新帧。</para>
-/// </summary>
 internal sealed class ErofsDecoderContext
 {
     private ZstdDecoder? _zstd;
@@ -332,20 +264,8 @@ internal sealed class ErofsDecoderContext
         return _zstd;
     }
 
-    /// <summary>
-    /// Returns the retained MicroLZMA decoder. Its properties are applied per decode, because the caller may
-    /// resolve a different dictionary size for each pcluster.
-    /// <para>返回保留的 MicroLZMA 解码器。调用方可能为每个 pcluster 解析不同的字典大小，因此解码属性逐次应用。</para>
-    /// </summary>
     internal ErofsLzmaDecoder LzmaDecoder => _lzma ??= new ErofsLzmaDecoder();
 
-    /// <summary>
-    /// The five-byte property block handed to <see cref="LzmaDecoder.SetProperties(byte[])"/>. It is
-    /// rewritten from the frame's own header before every decode, so the retained array never carries the
-    /// previous pcluster's dictionary size.
-    /// <para>交给 <see cref="LzmaDecoder.SetProperties(byte[])"/> 的五字节属性块。每次解码前都由当前帧自身
-    /// 的头部重写，因此保留的数组不会沿用上一个 pcluster 的字典大小。</para>
-    /// </summary>
     internal byte[] LzmaProperties { get; } = new byte[5];
 
     /// <summary>Releases the retained ZSTD decompressor. <para>释放保留的 ZSTD 解压器。</para></summary>
@@ -356,13 +276,6 @@ internal sealed class ErofsDecoderContext
     }
 }
 
-/// <summary>
-/// Recycles <see cref="ErofsDecoderContext"/> instances among the workers that decode one image, so a thread
-/// that finishes a pcluster hands its ZSTD and MicroLZMA workspace to the next pcluster instead of rebuilding
-/// it. Borrowing is a single lock-free queue operation against a decode that costs tens of microseconds.
-/// <para>在解码同一镜像的工作者之间回收 <see cref="ErofsDecoderContext"/>。完成一个 pcluster 的线程把 ZSTD 与
-/// MicroLZMA 工作区交给下一个 pcluster，而不必重建。借出只是一次无锁队列操作，而单次解码耗时数十微秒。</para>
-/// </summary>
 internal sealed class ErofsDecoderStatePool : IDisposable
 {
     private readonly ConcurrentQueue<ErofsDecoderContext> _idle = new();

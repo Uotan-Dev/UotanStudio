@@ -1,18 +1,7 @@
 namespace UotanStudio.Mcp.Tools;
 
-/// <summary>
-/// Emits the UI reactions an MCP action asks the desktop shell to perform, so a tool call that changes
-/// state is reflected by the panel or document that owns that state instead of happening invisibly.
-/// <para>发射 MCP 动作请求桌面外壳执行的界面响应，使改变状态的工具调用由持有该状态的面板或文档体现，
-/// 而不是在不可见的情况下发生。</para>
-/// A reaction is an observation, never part of the result: a headless host supplies no bridge, and a
-/// bridge that still fails is ignored, so no reaction can change a tool result or block the calling tool.
-/// <para>响应只是观察，绝不参与结果：无头宿主不提供桥，桥本身若仍失败也会被忽略，因此任何响应都无法改变
-/// 工具结果，也不会阻塞调用中的工具。</para>
-/// </summary>
 internal static class McpUiReactions
 {
-    /// <summary>The workspace panel key that owns project state. <para>持有项目状态的工作区面板键。</para></summary>
     internal const string ProjectExplorerPanel = "ProjectExplorer";
 
     private const string NavigateKind = "navigate";

@@ -230,7 +230,7 @@ public sealed class ProjectContext
     /// <para>登记一个节点项目，同名既有登记会被替换。</para>
     /// </summary>
     /// <param name="nodeProject">Registration to store. <para>要存储的登记项。</para></param>
-    /// <remarks>The first registration of a solution becomes the active canvas.</remarks>
+    /// <remarks>The first registration of a solution becomes the active canvas. <para>解决方案的首个登记项成为活动画布。</para></remarks>
     internal void AddNodeProject(NodeProjectContext nodeProject)
     {
         var projects = NodeProjects.ToList();
@@ -254,7 +254,7 @@ public sealed class ProjectContext
     /// </summary>
     /// <param name="name">Node project name. <para>节点项目名称。</para></param>
     /// <returns><c>true</c> when a registration was removed. <para>确实移除了登记项时返回 <c>true</c>。</para></returns>
-    /// <remarks>When the removed entry was active, the first remaining open entry takes over.</remarks>
+    /// <remarks>When the removed entry was active, the first remaining open entry takes over. <para>移除活动项后，剩余打开项中的第一项成为活动项。</para></remarks>
     internal bool RemoveNodeProject(string name)
     {
         var projects = NodeProjects.ToList();

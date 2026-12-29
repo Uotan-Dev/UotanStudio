@@ -2,35 +2,6 @@ using System.Runtime.InteropServices;
 
 namespace UotanStudio.Hash.Simd;
 
-/// <summary>
-/// Publishes the hand-written LoongArch64 LSX/LASX, RiscV64 RVV and RiscV64 Zbc machine-code kernels into executable
-/// memory and exposes them as function pointers; the sources live in <c>Simd/Native/loongarch64.S</c>,
-/// <c>Simd/Native/riscv64.S</c> and <c>Simd/Native/riscv64_zbc.S</c>.
-/// <para>把手写的 LoongArch64 LSX/LASX 与 RiscV64 RVV 机器码内核发布到可执行内存并以函数指针暴露；
-/// 汇编源位于 <c>Simd/Native/loongarch64.S</c>、<c>Simd/Native/riscv64.S</c> 与
-/// <c>Simd/Native/riscv64_zbc.S</c>。</para>
-/// </summary>
-/// <remarks>
-/// .NET has no JIT vector backend on LoongArch64 and RiscV64, so the managed intrinsics fall back to scalar loops
-/// there. These kernels close that gap by executing real vector instructions assembled from the <c>Simd/Native</c>
-/// sources: the byte arrays below are the exact <c>.text</c> of those files, published through
-/// <see cref="ExecutableCodePage"/> and invoked via blittable function pointers. Every routine is a leaf function with
-/// no literal pools or absolute addresses, so
-/// the bytes are position independent. Activation runs once: hardware capabilities are read via
-/// <see cref="NativeCpuFeatures"/>, the kernels are emitted, and a deterministic self-test compares each native
-/// kernel against the local scalar implementation; any failure leaves the pointers unset and dispatch stays on
-/// the scalar software kernels. The LoongArch kernels require naturally aligned pointers and whole-block lengths, which the
-/// managed callers guarantee; the RISC-V RVV kernels accept any length and element-aligned pointers, and the Zbc
-/// Rockchip CRC kernel requires an eight-byte-aligned buffer and a length multiple of eight, which its managed caller
-/// guarantees by peeling the head and tail.
-/// <para>.NET 在 LoongArch64 与 RiscV64 上没有 JIT 向量后端，托管 intrinsic 在那里退化为标量循环。这些内核通过
-/// 执行由 <c>Simd/Native</c> 源汇编出的真实向量指令补上缺口：下方字节数组是这些汇编文件的确切 <c>.text</c>，
-/// 经 <see cref="ExecutableCodePage"/> 发布并通过无混编函数指针调用。
-/// 每个例程都是无字面池、无绝对地址的叶子函数，字节与位置无关。激活只执行一次：经 <see cref="NativeCpuFeatures"/>
-/// 读取硬件能力、发射内核，再以确定性自测把每个原生内核与本地标量实现比对；任何失败都保持指针为空，分派继续走
-/// 标量软件内核。LoongArch 内核要求自然对齐的指针与整块长度，由托管调用方保证；RISC-V RVV 内核接受任意长度与
-/// 元素对齐的指针，Zbc Rockchip CRC 内核要求八字节对齐的缓冲区与八的倍数长度，其托管调用方通过剥离头尾保证。</para>
-/// </remarks>
 internal static unsafe class NativeVectorKernels
 {
     private const int RiscVXorOffset = 0;
@@ -62,8 +33,6 @@ internal static unsafe class NativeVectorKernels
     private const int LoongArchExtraGfWideOffset = 944;
     private const int LoongArchExtraGfNarrowOffset = 1028;
 
-    /// <summary>The <c>.text</c> of <c>Simd/Native/riscv64.S</c> up to the last production kernel.
-    /// <para><c>Simd/Native/riscv64.S</c> 到最后一个生产内核为止的 <c>.text</c>。</para></summary>
     private static readonly byte[] RiscVMachineCode =
     [
         0xd7, 0x72, 0x36, 0x0c, 0x07, 0x00, 0x05, 0x02, 0x07, 0x84, 0x05, 0x02, 0x57, 0x00, 0x04, 0x2e,
@@ -101,8 +70,6 @@ internal static unsafe class NativeVectorKernels
         0x05, 0x02, 0x16, 0x95, 0x96, 0x95, 0x33, 0x07, 0x57, 0x40, 0x61, 0xfb, 0x82, 0x80,
     ];
 
-    /// <summary>The <c>.text</c> of <c>Simd/Native/loongarch64.S</c> up to the last production kernel.
-    /// <para><c>Simd/Native/loongarch64.S</c> 到最后一个生产内核为止的 <c>.text</c>。</para></summary>
     private static readonly byte[] LoongArchMachineCode =
     [
         0x14, 0x80, 0xc0, 0x02, 0xd4, 0x24, 0x00, 0x68, 0x80, 0x00, 0x80, 0x2c, 0xa1, 0x00, 0x80, 0x2c,
@@ -160,10 +127,6 @@ internal static unsafe class NativeVectorKernels
         0x8e, 0xc1, 0x7f, 0x00, 0x84, 0xb4, 0x15, 0x00, 0x84, 0xb8, 0x15, 0x00, 0x20, 0x00, 0x00, 0x4c,
     ];
 
-    /// <summary>The <c>.text</c> of the additional <c>Simd/Native/loongarch64.S</c> kernels, starting at
-    /// <c>la256_sum_words32</c>; emitted as a second page so a failure cannot affect the original kernels.
-    /// <para><c>Simd/Native/loongarch64.S</c> 中附加内核的 <c>.text</c>，从 <c>la256_sum_words32</c> 开始；
-    /// 作为第二个页发射，失败不会影响原有内核。</para></summary>
     private static readonly byte[] LoongArchExtraMachineCode =
     [
         0x10, 0x08, 0x9f, 0x76, 0x14, 0x20, 0xc0, 0x02, 0xb4, 0x18, 0x00, 0x68, 0x80, 0x00, 0x80, 0x2c,
@@ -238,13 +201,8 @@ internal static unsafe class NativeVectorKernels
         0xff, 0xcb, 0xff, 0x53, 0x20, 0x00, 0x00, 0x4c,
     ];
 
-    /// <summary>A <c>vsetvli a0, zero, e8, m8, ta, ma</c> + <c>ret</c> probe whose return value equals the byte
-    /// count of one full e8m8 iteration. <para><c>vsetvli a0, zero, e8, m8, ta, ma</c> 加 <c>ret</c> 的探针，
-    /// 返回值等于一轮完整 e8m8 迭代的字节数。</para></summary>
     private static readonly byte[] RiscVVectorWidthProbe = [0x57, 0x75, 0x30, 0x0c, 0x82, 0x80];
 
-    /// <summary>The <c>.text</c> of <c>Simd/Native/riscv64_zbc.S</c>, the Zbc Rockchip CRC-32 leaf kernel.
-    /// <para><c>Simd/Native/riscv64_zbc.S</c> 的 <c>.text</c>，即 Zbc Rockchip CRC-32 叶子内核。</para></summary>
     private static readonly byte[] RiscVZbcMachineCode =
     [
         0x02, 0x16, 0x01, 0x92, 0xb7, 0xfe, 0x0a, 0x4d, 0x9b, 0x8e, 0xae, 0xa3, 0x37, 0x1f, 0xc1, 0x04,
@@ -304,50 +262,26 @@ internal static unsafe class NativeVectorKernels
     internal static delegate* unmanaged[Cdecl]<byte*, byte*, byte*, byte*, nuint, void> RiscVGfMulXor;
     internal static delegate* unmanaged[Cdecl]<byte*, nuint, uint, uint> RiscVZbcCrc32;
 
-    /// <summary>Gets whether the LoongArch kernels are emitted and self-tested.
-    /// <para>获取 LoongArch 内核是否已发射并通过自测。</para></summary>
     internal static bool LoongArchReady => _loongArchReady;
 
-    /// <summary>Gets whether the active LoongArch kernels use the 256-bit LASX form instead of LSX.
-    /// <para>获取激活的 LoongArch 内核是否使用 256 位 LASX 形态而非 LSX。</para></summary>
     internal static bool LoongArchWide => _loongArchWide;
 
-    /// <summary>Gets whether the additional LoongArch kernels were emitted and self-tested.
-    /// <para>获取附加 LoongArch 内核是否已发射并通过自测。</para></summary>
     internal static bool LoongArchExtraReady => _loongArchExtraReady;
 
-    /// <summary>Gets why the additional LoongArch kernels are inactive, or <see langword="null"/>.
-    /// <para>获取附加 LoongArch 内核未激活的原因；已激活时为 <see langword="null"/>。</para></summary>
     internal static string? LoongArchExtraFailure => _loongArchExtraFailure;
 
-    /// <summary>Gets whether the LoongArch non-overlapping copy kernel was emitted and self-tested.
-    /// <para>获取 LoongArch 非重叠复制内核是否已发射并通过自测。</para></summary>
     internal static bool LoongArchCopyReady => _loongArchCopyReady;
 
-    /// <summary>Gets whether the active LoongArch copy kernel uses LASX instead of LSX.
-    /// <para>获取当前 LoongArch 复制内核是否使用 LASX 而非 LSX。</para></summary>
     internal static bool LoongArchCopyWide => _loongArchCopyWide;
 
-    /// <summary>Gets whether the RISC-V kernels are emitted and self-tested.
-    /// <para>获取 RISC-V 内核是否已发射并通过自测。</para></summary>
     internal static bool RiscVReady => _riscVReady;
 
-    /// <summary>Gets the byte count one full RISC-V vector iteration consumes; only meaningful when
-    /// <see cref="RiscVReady"/>. <para>获取 RISC-V 向量一轮完整迭代消费的字节数；仅在 <see cref="RiscVReady"/>
-    /// 时有意义。</para></summary>
     internal static int RiscVBlockBytes => _riscVBlockBytes;
 
-    /// <summary>Gets why the native kernels are not active, or <see langword="null"/> when they are active
-    /// or the architecture does not use them. <para>获取原生内核未激活的原因；内核已激活或架构不使用
-    /// 它们时为 <see langword="null"/>。</para></summary>
     internal static string? ActivationFailure => _activationFailure;
 
-    /// <summary>Gets whether the RISC-V Zbc Rockchip CRC kernel is emitted and self-tested.
-    /// <para>获取 RISC-V Zbc Rockchip CRC 内核是否已发射并通过自测。</para></summary>
     internal static bool RiscVZbcReady => _riscVZbcReady;
 
-    /// <summary>Gets why the RISC-V Zbc kernel is not active, or <see langword="null"/> when it is active or was not
-    /// attempted yet. <para>获取 RISC-V Zbc 内核未激活的原因；内核已激活或尚未尝试时为 <see langword="null"/>。</para></summary>
     internal static string? RiscVZbcFailure => _riscVZbcFailure;
 
     /// <summary>

@@ -3,10 +3,6 @@ using System.Runtime.CompilerServices;
 
 namespace UotanStudio.Core;
 
-/// <summary>
-/// Lightweight argument validation helpers for firmware library code.
-/// <para>固件库代码的轻量级参数校验辅助方法。</para>
-/// </summary>
 internal static class Guard
 {
     /// <summary>

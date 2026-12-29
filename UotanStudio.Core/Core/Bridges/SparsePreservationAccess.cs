@@ -1,12 +1,5 @@
 namespace UotanStudio.Core.Bridges;
 
-/// <summary>
-/// Single resolution point through which the sparse container context reaches the preserved-filesystem lifecycle.
-/// The filesystem context registers its provider at module load, so the container context resolves the lifecycle
-/// without naming another context's concrete classes.
-/// <para>稀疏容器上下文访问保留文件系统生命周期的唯一解析入口。文件系统上下文在模块加载时注册其提供方，因此容器
-/// 上下文无需指名另一个上下文的具体类型即可解析该生命周期。</para>
-/// </summary>
 internal static class SparsePreservationAccess
 {
     private static ISparsePreservationBridge? registered;

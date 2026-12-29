@@ -1,6 +1,5 @@
 namespace UotanStudio.Media.GStreamer;
 
-/// <summary>Owns a bounded appsrc pipeline and its error bus.</summary>
 internal sealed unsafe class GstPipeline : IDisposable
 {
     private nint _pipeline, _source, _sink, _bus;

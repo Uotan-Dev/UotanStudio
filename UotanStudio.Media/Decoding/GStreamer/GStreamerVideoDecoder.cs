@@ -4,7 +4,7 @@ using UotanStudio.Media.GStreamer;
 namespace UotanStudio.Media.Decoding.GStreamer;
 
 /// <summary>
-/// Packetized the media pipeline decoder using explicitly selected hardware or software plugins.
+/// Packet-based media pipeline decoder using explicitly selected hardware or software plugins.
 /// <para>多媒体管线分包视频解码器，使用显式选择的硬件或软件插件。</para>
 /// </summary>
 public sealed unsafe class GStreamerVideoDecoder : IVideoDecoder
@@ -67,27 +67,7 @@ public sealed unsafe class GStreamerVideoDecoder : IVideoDecoder
     /// <para>为 <see langword="true"/> 时仅接受硬件解码器候选；该值在构造时固定。</para>
     /// </value>
     public bool UsesHardware => _hardware;
-    /// <summary>
-    /// Gets the plane path of the pipeline that <see cref="Initialize"/> built; the converter path is
-    /// the default until a candidate is accepted.
-    /// <para>获取 <see cref="Initialize"/> 实际构建管线的平面路径；在某个候选被接受前默认使用转换路径。</para>
-    /// </summary>
-    /// <value>
-    /// <see cref="GStreamerPlanePath.DirectNv12"/> when the decoder was asked for NV12 on its own source
-    /// pad, otherwise <see cref="GStreamerPlanePath.CpuConverter"/>.
-    /// <para>解码器源 pad 上直接协商 NV12 时为 <see cref="GStreamerPlanePath.DirectNv12"/>，
-    /// 否则为 <see cref="GStreamerPlanePath.CpuConverter"/>。</para>
-    /// </value>
     internal GStreamerPlanePath PlanePath { get; private set; } = GStreamerPlanePath.CpuConverter;
-    /// <summary>
-    /// Gets the one-phrase backend description used in the properties panel: whether the decoder element
-    /// is a hardware plugin, and whether planes come from a conversion stage or from the decoder itself.
-    /// <para>获取属性面板使用的一句式后端描述：解码元件是否为硬件插件，以及平面来自转换阶段还是解码器本身。</para>
-    /// </summary>
-    /// <value>
-    /// Never claims GPU-resident planes, because both paths hand system-memory NV12 to the presenter.
-    /// <para>不会声称平面驻留在 GPU 上：两条路径交给呈现器的都是系统内存 NV12。</para>
-    /// </value>
     internal string PlaneDescription => (UsesHardware, PlanePath) switch
     {
         (true, GStreamerPlanePath.CpuConverter) => "hardware, CPU planes",
@@ -114,7 +94,7 @@ public sealed unsafe class GStreamerVideoDecoder : IVideoDecoder
     }
 
     /// <summary>
-    /// Builds the numeric the media pipeline colorimetry string ("range:matrix:transfer:primaries") for the
+    /// Builds the numeric colorimetry string ("range:matrix:transfer:primaries") for the
     /// session overrides. A zero component keeps the stream value untouched, matching
     /// <c>gst_video_colorimetry_from_string</c>; matrix values follow
     /// <see cref="VideoColorMatrix"/>/GstVideoColorMatrix (BT.709 = 3, BT.601 = 4, BT.2020 = 6).
@@ -472,10 +452,6 @@ public sealed unsafe class GStreamerVideoDecoder : IVideoDecoder
     public void Dispose() { if (_inCallback) throw new InvalidOperationException("Decoder callbacks cannot dispose the decoder."); if (_disposed) return; _pipeline?.Dispose(); _pipeline = null; _callback = null; _disposed = true; }
 }
 
-/// <summary>
-/// How the media pipeline obtains the NV12 planes it hands to the presenter.
-/// <para>多媒体管线管线取得交给呈现器的 NV12 平面的方式。</para>
-/// </summary>
 internal enum GStreamerPlanePath
 {
     /// <summary>

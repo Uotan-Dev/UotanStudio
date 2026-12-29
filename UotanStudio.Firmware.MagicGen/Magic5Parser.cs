@@ -4,12 +4,6 @@ using UotanStudio.Core.Magic;
 
 namespace UotanStudio.Firmware.MagicGen;
 
-/// <summary>
-/// Parses a magic(5) fragment into a <see cref="RuleAst"/> tree. Line-oriented; a failing line
-/// is counted under a category in <see cref="Stats"/> and skipped, never aborting the corpus.
-/// <para>把 magic(5) 文本片段解析为 <see cref="RuleAst"/> 树。逐行解析，异常行按类别计入
-/// <see cref="Stats"/> 并跳过，绝不因单行失败中断整个语料。</para>
-/// </summary>
 internal sealed class Magic5Parser
 {
     public sealed class Stats
@@ -849,7 +843,7 @@ internal sealed class Magic5Parser
         return sb.ToString();
     }
 
-    /// <summary>Split a rule line into offset/type/value tokens (whitespace-aware, keeps \X) and the raw remainder as description.</summary>
+    /// <summary>Splits a rule line into offset/type/value tokens (whitespace-aware, keeps \X) and the raw remainder as description. <para>将规则行拆分为偏移、类型、值和原始描述，保留转义序列。</para></summary>
     private static List<string> SplitFields(string rest, out string description)
     {
         var tokens = new List<string>();

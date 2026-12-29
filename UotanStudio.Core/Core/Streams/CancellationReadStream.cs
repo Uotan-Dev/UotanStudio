@@ -1,12 +1,5 @@
 namespace UotanStudio.Core.Streams;
 
-/// <summary>
-/// Read-only stream wrapper that checks a <see cref="CancellationToken"/> before every read so long copies abort
-/// promptly; the wrapper never disposes the inner stream.
-/// <para>只读流包装，在每次读取前检查 <see cref="CancellationToken"/>，让长时间复制能及时中止；包装器不会释放内层流。</para>
-/// </summary>
-/// <param name="source">Inner stream to read from. <para>读取来源的内层流。</para></param>
-/// <param name="cancellationToken">Token checked before each read. <para>每次读取前检查的取消令牌。</para></param>
 internal sealed class CancellationReadStream(Stream source, CancellationToken cancellationToken) : Stream
 {
     private readonly CancellationToken _cancellationToken = cancellationToken;

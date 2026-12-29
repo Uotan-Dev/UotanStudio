@@ -1,9 +1,5 @@
 namespace UotanStudio.Net.IO;
 
-/// <summary>
-/// Publishes a fully written staged file over its target with a single overwrite move.
-/// <para>以单次覆盖移动把已完整写出的暂存文件发布到目标路径。</para>
-/// </summary>
 internal static class AtomicPublish
 {
     /// <summary>

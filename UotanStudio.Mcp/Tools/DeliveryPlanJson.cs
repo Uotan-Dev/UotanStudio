@@ -3,12 +3,6 @@ using UotanStudio.Pipeline.Delivery;
 
 namespace UotanStudio.Mcp.Tools;
 
-/// <summary>
-/// JSON entry for delivery plans on the MCP boundary, reusing the delivery library's
-/// AOT source-generated context so wire format and host persistence stay identical.
-/// <para>MCP 边界上交付计划的 JSON 入口，复用交付库的 AOT source-gen 上下文，
-/// 保证线上格式与宿主持久化一致。</para>
-/// </summary>
 internal static class DeliveryPlanJson
 {
     /// <summary>

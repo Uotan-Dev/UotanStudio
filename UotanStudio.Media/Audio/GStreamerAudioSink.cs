@@ -5,12 +5,12 @@ using UotanStudio.Media.GStreamer;
 namespace UotanStudio.Media.Audio;
 
 /// <summary>
-/// the media pipeline PulseAudio/PipeWire or ALSA PCM playback.
-/// <para>多媒体管线 Linux 音频输出。</para>
+/// Plays PCM audio through a Linux media pipeline.
+/// <para>通过 Linux 多媒体管线播放 PCM 音频。</para>
 /// </summary>
 /// <param name="alsa">
-/// Selects the sink element: <see langword="true"/> uses the ALSA <c>alsasink</c>, <see langword="false"/> uses the PulseAudio <c>pulsesink</c>.
-/// <para>选择输出元素：<see langword="true"/> 使用 ALSA 的 <c>alsasink</c>，<see langword="false"/> 使用 PulseAudio 的 <c>pulsesink</c>。</para>
+/// Selects the sink element: <see langword="true"/> uses <c>alsasink</c>, <see langword="false"/> uses <c>pulsesink</c>.
+/// <para>选择输出元素：<see langword="true"/> 使用 <c>alsasink</c>，<see langword="false"/> 使用 <c>pulsesink</c>。</para>
 /// </param>
 public sealed class GStreamerAudioSink(bool alsa = false) : IAudioSink
 {

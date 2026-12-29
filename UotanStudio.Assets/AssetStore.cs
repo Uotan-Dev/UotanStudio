@@ -7,16 +7,11 @@ namespace UotanStudio.Assets;
 /// <para>按内嵌清单读取、物化与抽取随包的二进制资源。</para>
 /// </summary>
 /// <remarks>
-/// Every read decodes one zstd frame, checks the decoded length and SHA-256 against the manifest, and never returns
-/// bytes that failed either check. Materialized bundles live in
-/// <c>%TEMP%/UotanStudio/assets/&lt;bundle&gt;/&lt;bundle digest prefix&gt;</c>, so a changed bundle lands in a new
-/// directory while unrelated bundles keep their cache. When <see cref="SetOverlay"/> installed an
-/// <see cref="AssetOverlay"/>, reads and writes prefer its verified payload for a covered <c>(bundle, path)</c>, fall back
-/// to the embedded frame for an uncovered pair, and never fall back when the overlay file fails its length or digest
-/// check. <para>每次读取都会解码一个 zstd 帧，并按清单校验解码长度与 SHA-256，校验失败不会返回字节。物化后的资源包位于
-/// <c>%TEMP%/UotanStudio/assets/&lt;bundle&gt;/&lt;bundle 摘要前缀&gt;</c>，因此改变某个资源包只会落到新目录，
-/// 不影响其它资源包的缓存。当 <see cref="SetOverlay"/> 装入 <see cref="AssetOverlay"/> 时，读取与写入对覆盖层覆盖的
-/// <c>(bundle, path)</c> 优先使用其已校验负载，未覆盖的组合回落到内嵌帧；覆盖文件长度或摘要校验失败时绝不回落。</para>
+/// Reads verify the payload length and SHA-256. An installed <see cref="AssetOverlay"/> takes precedence;
+/// only entries absent from the overlay use the embedded frame. Materialization uses a per-bundle cache
+/// under <c>PathRoots.TempRoot</c>.
+/// <para>读取时校验负载长度与 SHA-256。已装入的 <see cref="AssetOverlay"/> 优先，仅未覆盖的条目使用内嵌帧。
+/// 物化时在 <c>PathRoots.TempRoot</c> 下按资源包缓存。</para>
 /// </remarks>
 public static class AssetStore
 {
@@ -93,20 +88,19 @@ public static class AssetStore
     /// <para>取自 <see cref="AssetCatalog"/> 的资源包。</para></param>
     /// <param name="cancellationToken">Cancels the loop between entries.
     /// <para>在条目之间取消循环。</para></param>
-    /// <returns>Absolute cache directory holding the materialized files; repeated calls reuse it and only rewrite
-    /// files whose length no longer matches the manifest.
-    /// <para>保存已物化文件的绝对缓存目录；重复调用会复用它，只重写长度与清单不符的文件。</para></returns>
+    /// <returns>The absolute cache directory. Reuse requires matching lengths and, for overlay files, matching SHA-256.
+    /// <para>缓存目录的绝对路径。复用要求文件长度匹配，覆盖层文件还须匹配 SHA-256。</para></returns>
     /// <exception cref="ArgumentNullException"><paramref name="bundle"/> is <see langword="null"/>.
     /// <para><paramref name="bundle"/> 为 <see langword="null"/>。</para></exception>
-    /// <exception cref="InvalidOperationException">The bundle is not shipped in this build.
-    /// <para>本次构建未随包该资源。</para></exception>
+    /// <exception cref="InvalidOperationException">Neither the embedded bundle nor the overlay contains entries.
+    /// <para>内嵌资源包与覆盖层均无条目。</para></exception>
     /// <exception cref="InvalidDataException">A frame is missing, truncated, corrupt, or does not match the
     /// manifest length and digest. <para>某个帧缺失、被截断、损坏，或与清单中的长度、摘要不符。</para></exception>
     public static string Materialize(AssetBundle bundle, CancellationToken cancellationToken = default) =>
         Shared.Value.Materialize(bundle, cancellationToken, Volatile.Read(ref _overlay));
 
-    /// <summary>Writes every file of a bundle into an existing directory and returns the file names in manifest order.
-    /// <para>把资源包的每个文件写入必须已存在的目录，并按清单顺序返回文件名。</para>
+    /// <summary>Writes every file of a bundle into an existing directory and returns embedded names followed by overlay-only names.
+    /// <para>把资源包的每个文件写入必须已存在的目录，并按内嵌清单顺序再追加覆盖层独有文件，返回文件名。</para>
     /// </summary>
     /// <param name="bundle">Bundle taken from <see cref="AssetCatalog"/>.
     /// <para>取自 <see cref="AssetCatalog"/> 的资源包。</para></param>
@@ -114,16 +108,16 @@ public static class AssetStore
     /// <para>接收文件的目录；必须已存在。</para></param>
     /// <param name="cancellationToken">Cancels the loop between entries.
     /// <para>在条目之间取消循环。</para></param>
-    /// <returns>The written file names, for example <c>rockusb.inf</c>.
-    /// <para>已写入的文件名，例如 <c>rockusb.inf</c>。</para></returns>
+    /// <returns>The written file names, for example <c>MiSansVF.ttf</c>.
+    /// <para>已写入的文件名，例如 <c>MiSansVF.ttf</c>。</para></returns>
     /// <exception cref="ArgumentNullException"><paramref name="bundle"/> is <see langword="null"/>.
     /// <para><paramref name="bundle"/> 为 <see langword="null"/>。</para></exception>
     /// <exception cref="ArgumentException"><paramref name="destinationDirectory"/> is empty or white space.
     /// <para><paramref name="destinationDirectory"/> 为空或空白。</para></exception>
     /// <exception cref="DirectoryNotFoundException"><paramref name="destinationDirectory"/> does not exist.
     /// <para><paramref name="destinationDirectory"/> 不存在。</para></exception>
-    /// <exception cref="InvalidOperationException">The bundle is not shipped in this build.
-    /// <para>本次构建未随包该资源。</para></exception>
+    /// <exception cref="InvalidOperationException">Neither the embedded bundle nor the overlay contains entries.
+    /// <para>内嵌资源包与覆盖层均无条目。</para></exception>
     /// <exception cref="InvalidDataException">A frame is missing, truncated, corrupt, or does not match the
     /// manifest length and digest. <para>某个帧缺失、被截断、损坏，或与清单中的长度、摘要不符。</para></exception>
     public static IReadOnlyList<string> Extract(AssetBundle bundle, string destinationDirectory,

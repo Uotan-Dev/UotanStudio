@@ -48,15 +48,6 @@ public interface IMcpToolCallAudit
     void RecordToolCall(McpToolCallRecord record);
 }
 
-/// <summary>
-/// Turns <see cref="IMcpToolCallAudit"/> into a call-tool pipeline filter, the single place where
-/// every transport sees the tool name, the client arguments and the produced
-/// <see cref="CallToolResult"/> together. Handlers already convert their own failures into error results in
-/// <see cref="ToolGuard"/>, so this filter only observes the returned result.
-/// <para>把 <see cref="IMcpToolCallAudit"/> 变成工具调用流水线过滤器，这是各传输唯一同时看到工具名、客户端参数与
-/// 所得 <see cref="CallToolResult"/> 的位置。处理器已在 <see cref="ToolGuard"/> 中把自身失败转为错误结果，
-/// 因此本过滤器只观察返回的结果。</para>
-/// </summary>
 internal static class McpToolCallAuditFilter
 {
     /// <summary>
@@ -123,11 +114,6 @@ internal static class McpToolCallAuditFilter
         return Encoding.UTF8.GetString(buffer.ToArray());
     }
 
-    /// <summary>
-    /// Largest response body recorded for one call, keeping the trace bounded when a tool returns a
-    /// multi-megabyte payload.
-    /// <para>单次调用记录的响应正文上限，使工具返回数兆负载时追踪仍有界。</para>
-    /// </summary>
     internal const int ResponseLimitBytes = 8 * 1024;
 
     /// <summary>

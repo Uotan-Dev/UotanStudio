@@ -80,8 +80,8 @@ public sealed class AssetUpdateService
     /// <para>检查远程目录；发生变化时先把每个帧同步到 <paramref name="payloadDirectory"/>，再提交新状态与快照。</para>
     /// </summary>
     /// <param name="payloadDirectory">Root directory that receives <c>&lt;bundle&gt;/&lt;path&gt;</c> files; it is created
-    /// when missing and left untouched on failure. <para>接收 <c>&lt;bundle&gt;/&lt;path&gt;</c> 文件的根目录；不存在时创建，
-    /// 失败时保持不变。</para></param>
+    /// when missing. Each verified file is published independently.
+    /// <para>接收 <c>&lt;bundle&gt;/&lt;path&gt;</c> 文件的根目录；不存在时创建。各文件校验后独立发布。</para></param>
     /// <param name="stateDirectory">Directory that receives <c>state.json</c> and the <c>index.json</c> snapshot; it is
     /// created when missing. <para>接收 <c>state.json</c> 与 <c>index.json</c> 快照的目录；不存在时创建。</para></param>
     /// <param name="cancellationToken">Cancels the catalog download, the synchronization and the state commit.
@@ -94,8 +94,8 @@ public sealed class AssetUpdateService
     /// <para><paramref name="cancellationToken"/> 被触发。</para></exception>
     /// <exception cref="InvalidDataException">The persisted state is malformed. <para>持久化的状态格式错误。</para></exception>
     /// <exception cref="AssetSyncException">The catalog is unavailable or invalid, a frame is missing, or a frame, length
-    /// or digest check failed; the old state and payload remain in place.
-    /// <para>目录不可获取或无效、帧缺失，或帧、长度、摘要校验失败；旧状态与旧负载保持不变。</para></exception>
+    /// or digest check failed. Files already published are not rolled back.
+    /// <para>目录不可获取或无效、帧缺失，或帧、长度、摘要校验失败。已发布的文件不会回滚。</para></exception>
     public async Task<AssetUpdateResult> CheckAndUpdateAsync(string payloadDirectory, string stateDirectory,
         CancellationToken cancellationToken = default)
     {

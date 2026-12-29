@@ -6,10 +6,6 @@ using ModelContextProtocol.Server;
 
 namespace UotanStudio.Mcp.Tools;
 
-/// <summary>
-/// Builds the MCP meta-tools that expose action discovery and execution.
-/// <para>构建暴露动作发现与执行的 MCP 元工具。</para>
-/// </summary>
 internal static class McpMetaToolFactory
 {
     internal static McpServerTool CreateSearchActions(McpActionRegistry registry)

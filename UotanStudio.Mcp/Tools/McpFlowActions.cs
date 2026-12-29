@@ -5,10 +5,6 @@ using ModelContextProtocol.Server;
 
 namespace UotanStudio.Mcp.Tools;
 
-/// <summary>
-/// Registers internal flow/macro/artifact helper actions. No new resident MCP schema; exposed via meta-tools.
-/// <para>注册内部流程/宏/工件辅助动作。不增加常驻 MCP schema；通过元工具暴露。</para>
-/// </summary>
 internal static class McpFlowActions
 {
     internal static void AddActions(List<McpActionDescriptor> actions, PluginToolContext context)

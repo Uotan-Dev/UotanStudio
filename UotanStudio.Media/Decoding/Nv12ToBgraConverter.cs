@@ -61,40 +61,24 @@ public static unsafe class Nv12ToBgraConverter
         /// <para>是否允许运行通用 128 位像素内核。</para></summary>
         public static bool AllowVector128 { get; set; } = true;
 
-        /// <summary>Gets whether the AVX2 kernel is currently permitted, including its SSSE3 dependency.
-        /// <para>获取当前是否允许 AVX2 内核，包括其 SSSE3 依赖。</para></summary>
         internal static bool MayUseAvx2 => !SoftwareFallback && AllowAvx2 && AllowSsse3;
 
-        /// <summary>Gets whether the 128-bit pixel kernel is currently permitted.
-        /// <para>获取当前是否允许 128 位像素内核。</para></summary>
         internal static bool MayUseVector128 => !SoftwareFallback && AllowVector128;
 
-        /// <summary>Gets whether the SSSE3 chroma precompute is currently permitted, including its SSE2 dependency.
-        /// <para>获取当前是否允许 SSSE3 色度预计算，包括其 SSE2 依赖。</para></summary>
         internal static bool MayUseSsse3 => !SoftwareFallback && AllowSsse3 && AllowSse2;
 
-        /// <summary>Gets whether the SSE2 chroma averaging kernel is currently permitted.
-        /// <para>获取当前是否允许 SSE2 色度平均内核。</para></summary>
         internal static bool MayUseSse2 => !SoftwareFallback && AllowSse2;
     }
 
-    /// <summary>Shuffle mask that gathers the even chroma bytes (Cb) into the low half of a register.
-    /// <para>把偶数位置的色度字节（Cb）收集到寄存器低半部的洗牌掩码。</para></summary>
     private static readonly Vector128<byte> EvenBytesMask = Vector128.Create(
         (byte)0, 2, 4, 6, 8, 10, 12, 14, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80);
 
-    /// <summary>Shuffle mask that gathers the odd chroma bytes (Cr) into the low half of a register.
-    /// <para>把奇数位置的色度字节（Cr）收集到寄存器低半部的洗牌掩码。</para></summary>
     private static readonly Vector128<byte> OddBytesMask = Vector128.Create(
         (byte)1, 3, 5, 7, 9, 11, 13, 15, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80);
 
-    /// <summary>Signed <c>3:1</c> weights that turn <c>pmaddubsw</c> into the horizontal chroma interpolation.
-    /// <para>把 <c>pmaddubsw</c> 变成水平色度插值的带符号 <c>3:1</c> 权重。</para></summary>
     private static readonly Vector128<sbyte> HorizontalWeights = Vector128.Create(
         (sbyte)3, 1, 3, 1, 3, 1, 3, 1, 3, 1, 3, 1, 3, 1, 3, 1);
 
-    /// <summary>Shuffle mask that duplicates each of four chroma cells into a lane pair.
-    /// <para>把四个色度单元各自复制成一对通道的洗牌掩码。</para></summary>
     private static readonly Vector128<byte> ChromaPairMask = Vector128.Create(
         (byte)0, 0, 1, 1, 2, 2, 3, 3, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80, 0x80);
 

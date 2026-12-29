@@ -19,8 +19,6 @@ namespace UotanStudio.Compress.Processor.Lzma;
 public sealed class LzmaEncoderStream : Stream
 {
     private readonly Stream _output;
-    /// <summary>Fixed destination allowance on top of the proportional headroom for the encoded frame.
-    /// <para>在按比例的余量之外，为编码帧保留的固定目标配额。</para></summary>
     private const int FrameOverhead = 1 << 16;
 
     private readonly MemoryStream _plaintext = new();

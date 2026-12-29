@@ -3,10 +3,6 @@ using System.Xml.Linq;
 
 namespace UotanStudio.DD.Drives.MacOS;
 
-/// <summary>
-/// Minimal reader for the XML property lists emitted by <c>diskutil -plist</c>.
-/// <para><c>diskutil -plist</c> 输出的 XML property list 的最小读取器。</para>
-/// </summary>
 internal static class MacPlist
 {
     /// <summary>

@@ -4,10 +4,6 @@ using System.Text.Json.Serialization.Metadata;
 
 namespace UotanStudio.Pipeline.Projects;
 
-/// <summary>
-/// Solution/project JSON serialization context (AOT source-generated).
-/// <para>解决方案/项目 JSON 序列化上下文（AOT 源生成）。</para>
-/// </summary>
 [JsonSerializable(typeof(SolutionSnapshot))]
 [JsonSerializable(typeof(FirmwareProjectSnapshot))]
 [JsonSerializable(typeof(NodeProjectSnapshot))]

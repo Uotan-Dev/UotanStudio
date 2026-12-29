@@ -2,13 +2,6 @@ using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Core.Streams;
 
-/// <summary>
-/// Read-only pass-through that folds every byte read through it into an incremental SHA-256 digest while keeping
-/// the inner stream's position, length and seeking intact. It measures a stream that a parser already consumes, so
-/// a caller can report byte progress and a digest over the exact bytes the parser saw without buffering them.
-/// <para>只读直通包装流：把经其读出的每个字节并入增量 SHA-256 摘要，同时保持底层流的位置、长度与定位能力不变。
-/// 它度量解析器已经消费的流，使调用方无需缓冲即可对解析器实际读取的字节上报字节进度与摘要。</para>
-/// </summary>
 internal sealed class ReadThroughHashingStream : Stream
 {
     private readonly Stream inner;
@@ -41,14 +34,6 @@ internal sealed class ReadThroughHashingStream : Stream
         this.bytesRead = bytesRead;
     }
 
-    /// <summary>
-    /// Gets the accumulated digest without clearing it, so later reads keep extending the same value. The value
-    /// stays readable after this wrapper was disposed by a downstream parser, because disposal caches it first.
-    /// <para>获取当前累计摘要且不清空，之后的读取会继续扩展同一摘要。下游解析器先释放本包装器后该值仍可读取，
-    /// 因为释放时会先缓存摘要。</para>
-    /// </summary>
-    /// <value>The 64-character lowercase hexadecimal SHA-256 of everything read through this wrapper.
-    /// <para>经本包装器读出的全部字节的 64 字符小写十六进制 SHA-256。</para></value>
     internal string DigestHex => digestHex ??= Convert.ToHexStringLower(hash.GetCurrentHash());
 
     /// <inheritdoc/>

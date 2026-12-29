@@ -5,20 +5,20 @@ using UotanStudio.Media.Decoding;
 namespace UotanStudio.Media.Acceleration.Linux;
 
 /// <summary>
-/// Linux VA-API hardware decoder using the versioned uotan_media_va bridge and libavcodec.
+/// Linux VA-API hardware decoder using the versioned <c>uotan_media_va</c> bridge.
 /// Supports 8-bit 4:2:0 H.264/HEVC/AV1 when the selected driver exposes the corresponding profile.
-/// <para>基于带版本的 uotan_media_va 桥接与 libavcodec 的 Linux VA-API 硬件解码器。
+/// <para>基于带版本的 <c>uotan_media_va</c> 桥接 的 Linux VA-API 硬件解码器。
 /// 当所选驱动暴露对应 profile 时，支持 8 位 4:2:0 的 H.264/HEVC/AV1。</para>
 /// </summary>
 /// <remarks>
-/// Requires libuotan_media_va.so, libavcodec/libavutil and a VA driver; does not require the media pipeline.
+/// Requires <c>libuotan_media_va.so</c>, its native codec dependencies and a VA driver; does not require the media pipeline.
 /// Software decoding is forbidden. Complete access units are decoded in display order with their
-/// original PTS. NV12 is downloaded through the driver and copied into callback-scoped pooled frames.
+/// original PTS. Frames use callback-scoped NV12 buffers or native DMA-BUF export.
 /// Calls must use one owning thread. Stream failures require Reset or reinitialization.
 /// <para>
-/// 需要 libuotan_media_va.so、libavcodec/libavutil 与一个 VA 驱动；不依赖多媒体管线。
-/// 禁止软件解码。完整的访问单元按显示顺序以其原始 PTS 解码。NV12 经由驱动下载，
-/// 并复制到仅在回调期间有效的池化帧中。所有调用必须在同一所属线程上执行。
+/// 需要 <c>libuotan_media_va.so</c>、其原生编解码依赖 与一个 VA 驱动；不依赖多媒体管线。
+/// 禁止软件解码。完整的访问单元按显示顺序以其原始 PTS 解码。帧使用仅在回调期间有效的 NV12 缓冲区或原生 DMA-BUF 导出。
+/// 所有调用必须在同一所属线程上执行。
 /// 码流出错后必须先 Reset 或重新初始化。
 /// </para>
 /// </remarks>
@@ -51,20 +51,8 @@ public sealed class VaApiVideoDecoder : IVideoDecoder
     /// </value>
     public long ExportAbandonedFrames => Interlocked.Read(ref _exportAbandoned);
 
-    /// <summary>
-    /// How long the decoder waits for the presenter to release a pinned export before reclaiming it.
-    /// <para>解码器在自行回收之前，等待呈现方释放被钉住的导出帧的时长。</para>
-    /// </summary>
-    /// <value>
-    /// Milliseconds; the default matches the encoder pipeline latency budget and is lowered only by tests.
-    /// <para>毫秒；默认值对应编码管线的延迟预算，仅测试会调低它。</para>
-    /// </value>
     internal int ExportReleaseWaitMilliseconds { get; set; } = 5000;
 
-    /// <summary>
-    /// Maximum reclaims in a single send stall before the decoder reports a hard failure.
-    /// <para>单次发送阻塞中允许的最大回收次数，超过后解码器报告硬失败。</para>
-    /// </summary>
     internal const int MaximumExportReclaimsPerSend = 3;
 
     /// <summary>

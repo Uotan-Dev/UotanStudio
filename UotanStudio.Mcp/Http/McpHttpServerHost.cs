@@ -36,12 +36,8 @@ public sealed class McpHttpServerHost : IAsyncDisposable
     private const int MaxRequestHeadBytes = 16 * 1024;
     private const int MaxRequestBodyBytes = 16 * 1024 * 1024;
 
-    /// <summary>Idle keep-alive window; a connection without a new request is closed after this.
-    /// <para>空闲保活窗口；超过该时间没有新请求的连接会被关闭。</para></summary>
     private static readonly TimeSpan IdleTimeout = TimeSpan.FromMinutes(5);
 
-    /// <summary>Source-generated metadata keeps request deserialization trimming/AOT safe.
-    /// <para>使用源生成的元数据，使请求反序列化对裁剪/AOT 安全。</para></summary>
     private static readonly JsonTypeInfo<JsonRpcMessage> MessageTypeInfo =
         (JsonTypeInfo<JsonRpcMessage>)McpJsonUtilities.DefaultOptions.GetTypeInfo(typeof(JsonRpcMessage));
 
@@ -442,9 +438,6 @@ public sealed class McpHttpServerHost : IAsyncDisposable
         }
     }
 
-    /// <summary>One running MCP session: the listener, its transport, the server and its loops.
-    /// <para>一个运行中的 MCP 会话：监听器、传输、服务器及其循环任务。</para>
-    /// </summary>
     private sealed class Session(
         TcpListener listener,
         StreamableHttpServerTransport transport,

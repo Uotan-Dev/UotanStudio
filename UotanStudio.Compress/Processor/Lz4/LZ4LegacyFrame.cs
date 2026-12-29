@@ -5,21 +5,17 @@ using LZ4.Managed;
 namespace UotanStudio.Compress.Processor.Lz4;
 
 /// <summary>
-/// LZ4 legacy frame format: the old <c>0x184C2102</c> container made of a magic number followed by independent
+/// LZ4 legacy frame format: the <c>0x184C2102</c> container made of a magic number followed by independent
 /// 8 MiB blocks, each prefixed with its little-endian 4-byte compressed length. The format has no frame descriptor,
 /// block checksum, content checksum or footer; a zero block length is an end marker and end of input also ends the
 /// stream. This is the layout the <c>lz4 -l</c> command writes and Android boot ramdisks carry.
-/// <para>LZ4 传统帧格式：旧的 <c>0x184C2102</c> 容器，由魔数与若干独立的 8 MiB 块组成，每块前置 4 字节小端压缩长度。
+/// <para>LZ4 传统帧格式：<c>0x184C2102</c> 容器，由魔数与若干独立的 8 MiB 块组成，每块前置 4 字节小端压缩长度。
 /// 该格式没有帧描述符、块校验和、内容校验和与页脚；零长度块是结束标记，输入结束同样结束该流。这正是 <c>lz4 -l</c>
 /// 写出、Android 启动 ramdisk 携带的布局。</para>
 /// </summary>
 /// <remarks>
-/// The blocks are independent: no history crosses a block boundary, so one block is one <c>LZ4_compress_fast</c> /
-/// <c>LZ4_compress_HC</c> call. Levels <c>0</c> and <c>1</c> use the fast searcher at acceleration one, and levels
-/// <c>2</c> to <c>12</c> select the HC searcher, matching the native legacy writer's <c>LZ4HC_CLEVEL_MIN</c> switch.
-/// <para>块之间相互独立：没有跨块历史，因此一块就是一次 <c>LZ4_compress_fast</c> / <c>LZ4_compress_HC</c> 调用。
-/// 等级 <c>0</c> 与 <c>1</c> 使用加速度为 1 的快速搜索，<c>2</c> 到 <c>12</c> 选择 HC 搜索，与原生传统写入器的
-/// <c>LZ4HC_CLEVEL_MIN</c> 分界一致。</para>
+/// Each block is independent. Levels 0 and 1 use fast search and levels 2 through 12 use HC search.
+/// <para>各块独立编码。等级 0 和 1 使用快速搜索，等级 2 至 12 使用 HC 搜索。</para>
 /// </remarks>
 public static class LZ4LegacyFrame
 {

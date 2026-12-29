@@ -9,19 +9,6 @@ using UotanStudio.Firmware.Formats.Sparse;
 
 namespace UotanStudio.Mcp.Tools;
 
-/// <summary>
-/// Builds the firmware-format MCP tools backed by <see cref="FirmwareFormatRegistry"/> and
-/// <see cref="FormatDetector"/>, covering every registered handler with one generic surface.
-/// <para>基于 <see cref="FirmwareFormatRegistry"/> 与 <see cref="FormatDetector"/> 构建固件格式
-/// MCP 工具，用一组通用工具覆盖全部已注册格式处理器。</para>
-/// Every delegate ends with the ambient <see cref="IProgress{T}"/> and
-/// <see cref="CancellationToken"/> parameters the MCP server binds itself; neither appears in the
-/// emitted <c>inputSchema</c>, so clients cannot pass them but cancellation and progress propagate
-/// into the format handlers that support them.
-/// <para>每个委托末尾都是 MCP 服务器自行绑定的环境参数 <see cref="IProgress{T}"/> 与
-/// <see cref="CancellationToken"/>；两者都不出现在生成的 <c>inputSchema</c> 中，客户端无法传入，
-/// 但取消与进度会传导到支持它们的格式处理器。</para>
-/// </summary>
 internal static class FirmwareToolFactory
 {
     internal static McpServerTool CreateListFormats() =>
@@ -207,14 +194,6 @@ internal static class FirmwareToolFactory
             });
 }
 
-/// <summary>
-/// Implementations for the firmware tool delegates; kept separate for direct unit testing.
-/// <para>固件工具委托的实现；独立存放便于直接单元测试。</para>
-/// All handlers return the <see cref="ToolResult"/> envelope and accept the caller's
-/// <see cref="CancellationToken"/>; <see cref="ToolGuard"/> turns the envelope into the protocol result.
-/// <para>所有处理器返回 <see cref="ToolResult"/> 信封并接受调用方的 <see cref="CancellationToken"/>；
-/// 由 <see cref="ToolGuard"/> 把信封转为协议结果。</para>
-/// </summary>
 internal static class FirmwareToolHandlers
 {
     public static ToolResult ListFormats()

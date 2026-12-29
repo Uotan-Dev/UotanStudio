@@ -1,14 +1,5 @@
 namespace UotanStudio.Compress.Processor.Lzma;
 
-/// <summary>
-/// Read-only view that reports end of data after a fixed byte count, used to give a coder the bounded input a declared
-/// size describes without copying the bytes.
-/// <para>在固定字节数之后报告数据结束的只读视图，用于在不复制字节的前提下，把声明大小所描述的有界输入交给编解码器。</para>
-/// </summary>
-/// <remarks>
-/// Disposing this view leaves the caller's stream open, because the stream is only borrowed for one coding pass.
-/// <para>释放该视图不会关闭调用方的流，因为该流只在一趟编解码期间被借用。</para>
-/// </remarks>
 internal sealed class BoundedReadStream : Stream
 {
     private readonly Stream _inner;

@@ -12,109 +12,34 @@ using UotanStudio.Firmware.Application.Formats;
 
 namespace UotanStudio.Mcp.Resources;
 
-/// <summary>
-/// Builds the read-only MCP resources that let a client inspect firmware containers, images and
-/// filesystem entries without asking a tool to unpack anything first.
-/// <para>构建只读 MCP 资源，让客户端无需先调用解包工具即可检查固件容器、镜像与文件系统条目。</para>
-/// Every URI is <c>uotan://</c> with a fixed first segment naming the projection and a reserved
-/// <c>{+path}</c> template variable carrying the sandbox-relative file path:
-/// <para>每个 URI 都以 <c>uotan://</c> 开头，首段指明投影类型，保留的 <c>{+path}</c> 模板变量承载
-/// 沙箱相对文件路径：</para>
-/// <list type="bullet">
-///   <item><description><c>uotan://resources/overview</c> — static document describing the sandbox and
-///   the readable templates. <para>描述沙箱与可读模板的静态文档。</para></description></item>
-///   <item><description><c>uotan://container/{+path}/entries</c> — inner partition, component or ZIP member names
-///   of a super image, OTA payload, HarmonyOS update.bin package or ZIP container. <para>super 镜像、OTA payload、
-///   HarmonyOS update.bin 包或 ZIP 容器的内部分区、组件或包内成员名。</para></description></item>
-///   <item><description><c>uotan://image/{+path}/metadata</c> — format metadata from the registered
-///   handler that claims the file. <para>来自认领该文件的已注册处理器的格式元数据。</para></description></item>
-///   <item><description><c>uotan://filesystem/{+path}/entries</c> — entry listing of an EXT4, EROFS or
-///   F2FS image, which is how a client sees filesystem entries without an unpack.
-///   <para>EXT4、EROFS 或 F2FS 镜像的条目清单，客户端由此在不解包时看到文件系统条目。</para></description></item>
-/// </list>
-/// <c>{+path}</c> is RFC 6570 reserved expansion, so a multi-segment path such as
-/// <c>uotan://container/images/system.img/entries</c> binds as a single value. Percent-encoding is
-/// decoded by the MCP server before the value reaches a handler, so <c>%2e%2e</c> becomes <c>..</c>
-/// and is then rejected by <see cref="PathSandbox"/> exactly like a literal traversal.
-/// <para><c>{+path}</c> 为 RFC 6570 保留扩展，因此 <c>uotan://container/images/system.img/entries</c>
-/// 这类多段路径会绑定为单个值。百分号编码会在值到达处理器之前由 MCP 服务器解码，因此 <c>%2e%2e</c>
-/// 会还原为 <c>..</c>，并像字面目录穿越一样被 <see cref="PathSandbox"/> 拒绝。</para>
-/// Registration is explicit through <see cref="McpServerResource.Create(Delegate, McpServerResourceCreateOptions)"/>
-/// rather than attribute reflection, matching the tool factories and keeping the assembly trim and
-/// Native-AOT safe.
-/// <para>注册通过 <see cref="McpServerResource.Create(Delegate, McpServerResourceCreateOptions)"/> 显式完成
-/// 而非特性反射，与工具工厂一致并保持程序集的裁剪与 Native AOT 安全。</para>
-/// </summary>
 internal static class ContainerResourceFactory
 {
-    /// <summary>Scheme every resource URI uses. <para>所有资源 URI 使用的协议名。</para></summary>
-    /// <value>The constant <c>uotan</c>. <para>常量 <c>uotan</c>。</para></value>
     internal const string Scheme = "uotan";
 
-    /// <summary>URI of the static overview resource listed by <c>resources/list</c>.
-    /// <para>由 <c>resources/list</c> 列出的静态概览资源 URI。</para></summary>
-    /// <value>The constant <c>uotan://resources/overview</c>. <para>常量 <c>uotan://resources/overview</c>。</para></value>
     internal const string OverviewUri = Scheme + "://resources/overview";
 
-    /// <summary>Template listing inner entries of a super, payload or ZIP container.
-    /// <para>列出 super、payload 或 ZIP 容器内部条目的模板。</para></summary>
-    /// <value>The constant <c>uotan://container/{+path}/entries</c>. <para>常量 <c>uotan://container/{+path}/entries</c>。</para></value>
     internal const string ContainerUriTemplate = Scheme + "://container/{+path}/entries";
 
-    /// <summary>Template exposing the detected format handler's metadata for one file.
-    /// <para>输出单个文件所匹配格式处理器元数据的模板。</para></summary>
-    /// <value>The constant <c>uotan://image/{+path}/metadata</c>. <para>常量 <c>uotan://image/{+path}/metadata</c>。</para></value>
     internal const string ImageUriTemplate = Scheme + "://image/{+path}/metadata";
 
-    /// <summary>Template listing entries inside an EXT4, EROFS or F2FS image.
-    /// <para>列出 EXT4、EROFS 或 F2FS 镜像内部条目的模板。</para></summary>
-    /// <value>The constant <c>uotan://filesystem/{+path}/entries</c>. <para>常量 <c>uotan://filesystem/{+path}/entries</c>。</para></value>
     internal const string FilesystemUriTemplate = Scheme + "://filesystem/{+path}/entries";
 
-    /// <summary>Upper bound on container entries returned by one read.
-    /// <para>单次读取返回的容器条目上限。</para></summary>
-    /// <value><c>4096</c>; larger listings are truncated and flagged. <para><c>4096</c>；超出部分会被截断并标记。</para></value>
     internal const int MaximumContainerEntries = 4096;
 
-    /// <summary>Upper bound on filesystem entries returned by one read.
-    /// <para>单次读取返回的文件系统条目上限。</para></summary>
-    /// <value><c>1000</c>; larger listings are truncated and flagged. <para><c>1000</c>；超出部分会被截断并标记。</para></value>
     internal const int MaximumFilesystemEntries = 1000;
 
-    /// <summary>Upper bound on metadata detail lines and components returned by one read.
-    /// <para>单次读取返回的元数据明细行与组件上限。</para></summary>
-    /// <value><c>1000</c>. <para><c>1000</c>。</para></value>
     internal const int MaximumMetadataEntries = 1000;
 
-    /// <summary>Upper bound on metadata key/value pairs returned by one read.
-    /// <para>单次读取返回的元数据键值对上限。</para></summary>
-    /// <value><c>256</c>. <para><c>256</c>。</para></value>
     internal const int MaximumMetadataFields = 256;
 
-    /// <summary>Upper bound on any single untrusted string copied into a resource document.
-    /// <para>写入资源文档的每个不可信字符串的长度上限。</para></summary>
-    /// <value><c>512</c> characters. <para><c>512</c> 个字符。</para></value>
     internal const int MaximumTextCharacters = 512;
 
-    /// <summary>Upper bound on a URI-supplied path before it is handed to the sandbox.
-    /// <para>URI 提供的路径交给沙箱前的长度上限。</para></summary>
-    /// <value><c>4096</c> characters. <para><c>4096</c> 个字符。</para></value>
     internal const int MaximumPathCharacters = 4096;
 
-    /// <summary>Directory entries the EXT4 and EROFS walkers may visit for one read.
-    /// <para>单次读取中 EXT4 与 EROFS 遍历器可访问的目录条目预算。</para></summary>
-    /// <value><c>100000</c> entries; a busier image fails with an explicit budget message instead of
-    /// growing without bound. <para><c>100000</c> 条；更繁忙的镜像会以明确的预算错误失败，而不是无限增长。</para></value>
     internal const int FilesystemEntryBudget = 100_000;
 
-    /// <summary>Summed path characters the EXT4 and EROFS walkers may accumulate for one read.
-    /// <para>单次读取中 EXT4 与 EROFS 遍历器可累计的路径字符预算。</para></summary>
-    /// <value><c>12000000</c> characters. <para><c>12000000</c> 个字符。</para></value>
     internal const long FilesystemPathCharacterBudget = 12_000_000;
 
-    /// <summary>MIME type reported for every resource document.
-    /// <para>每个资源文档上报的 MIME 类型。</para></summary>
-    /// <value>The constant <c>application/json</c>. <para>常量 <c>application/json</c>。</para></value>
     internal const string JsonMimeType = "application/json";
 
     /// <summary>
@@ -419,9 +344,10 @@ internal static class ContainerResourceFactory
     /// </summary>
     /// <param name="resolved">Resolved absolute image path already confined and checked. <para>已解析并确认存在的绝对镜像路径。</para></param>
     /// <param name="displayPath">Sandbox-relative path rendered in errors. <para>用于错误消息的沙箱相对展示路径。</para></param>
-    /// <param name="cancellationToken"><para>本次读取的取消令牌；EXT4 与 EROFS 遍历会观察它，F2FS
-    /// 解析器不接受令牌，因此其遍历只能在完成后报告取消。</para>Cancellation token for this read; the EXT4 and EROFS
-    /// walks observe it, while the F2FS parser accepts no token, so its walk can only report cancellation after finishing.</param>
+    /// <param name="cancellationToken">Cancellation token for this read; the EXT4 and EROFS
+    /// walks observe it, while the F2FS parser accepts no token, so its walk can only report cancellation after finishing.
+    /// <para>本次读取的取消令牌；EXT4 与 EROFS 遍历会观察它，F2FS
+    /// 解析器不接受令牌，因此其遍历只能在完成后报告取消。</para></param>
     /// <returns>The format name, the walked entry count and the capped listing. <para>格式名、遍历得到的条目总数与截断后的清单。</para></returns>
     private static (string Filesystem, int Total, IReadOnlyList<FilesystemEntryRecord> Entries) WalkFilesystem(
         string resolved, string displayPath, CancellationToken cancellationToken)

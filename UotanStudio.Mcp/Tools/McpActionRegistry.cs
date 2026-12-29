@@ -2,10 +2,6 @@ using System.Text.Json;
 
 namespace UotanStudio.Mcp.Tools;
 
-/// <summary>
-/// Builds and searches the internal MCP action registry from the catalog.
-/// <para>从工具目录构建并检索内部 MCP 动作注册表。</para>
-/// </summary>
 internal sealed class McpActionRegistry
 {
     private readonly IReadOnlyList<McpActionDescriptor> _actions;
@@ -53,7 +49,6 @@ internal sealed class McpActionRegistry
     /// <summary>Gets all registered actions. <para>获取全部已注册动作。</para></summary>
     public IReadOnlyList<McpActionDescriptor> Actions => _actions;
 
-    /// <summary>Gets the artifact store for this registry. <para>获取此注册表的工件存储。</para></summary>
     internal McpArtifactStore Artifacts { get; }
 
     /// <summary>Tries to resolve an action by name. <para>按名称解析动作。</para></summary>

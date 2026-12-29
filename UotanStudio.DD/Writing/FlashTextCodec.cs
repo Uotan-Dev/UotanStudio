@@ -2,25 +2,8 @@ using System.Text;
 
 namespace UotanStudio.DD.Writing;
 
-/// <summary>
-/// Escaping shared by the text formats the host and its helper processes exchange.
-/// <para>宿主与其助手进程交换的文本格式共用的转义规则。</para>
-/// </summary>
-/// <remarks>
-/// Records are space separated, so every space inside a free-form value is escaped; a backslash escapes the
-/// next character. An empty value is written as <see cref="EmptyValue"/> so a blank field never shifts the
-/// fields after it.
-/// <para>
-/// 记录以空格分隔，因此自由文本中的空格都要转义；反斜杠用于转义下一个字符。空值写成
-/// <see cref="EmptyValue"/>，使空白字段不会让后面的字段错位。
-/// </para>
-/// </remarks>
 internal static class FlashTextCodec
 {
-    /// <summary>
-    /// The token written for an empty value.
-    /// <para>空值写入的记号。</para>
-    /// </summary>
     internal const string EmptyValue = "-";
 
     /// <summary>

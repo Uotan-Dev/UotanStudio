@@ -3,10 +3,6 @@ using System.Text;
 
 namespace UotanStudio.Assets;
 
-/// <summary>
-/// The bundle-level manifest: one row per shipped bundle recording the decoded length of its single frame and the
-/// digest of that frame file. <para>资源包级清单：每个随包资源包一行，记录其唯一帧的解码长度与该帧文件的摘要。</para>
-/// </summary>
 internal static class AssetPackManifest
 {
     internal const string ManifestResourceName = "assets/packs.tsv";

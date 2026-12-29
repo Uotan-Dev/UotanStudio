@@ -4,8 +4,8 @@ using UotanStudio.Firmware.Formats.Payload.Proto;
 
 namespace UotanStudio.Pipeline.Delivery;
 
-/// <summary><para>显式的分组容量与成员关系，Super 与 Payload 共用。</para>
-/// Explicit group capacity and membership, shared by Super and Payload.</summary>
+/// <summary>Explicit group capacity and membership, shared by Super and Payload.
+/// <para>显式的分组容量与成员关系，Super 与 Payload 共用。</para></summary>
 public sealed record DeliveryGroup
 {
     /// <summary>
@@ -25,8 +25,8 @@ public sealed record DeliveryGroup
     public List<string> Partitions { get; init; } = [];
 }
 
-/// <summary><para>解析、格式化并从源容器元数据还原显示的动态分区组配置。</para>
-/// Parses, formats, and restores display dynamic partition group configuration from source container metadata.</summary>
+/// <summary>Parses, formats, and restores display dynamic partition group configuration from source container metadata.
+/// <para>解析、格式化并从源容器元数据还原显示的动态分区组配置。</para></summary>
 public static class DeliveryGroups
 {
     /// <summary>
@@ -52,8 +52,8 @@ public static class DeliveryGroups
         return result;
     }
 
-    /// <summary><para>把分组列表格式化为逐行“组名 容量字节 分区…”文本。</para>
-    /// Formats a group list into per-line "group size partitions…" text.</summary>
+    /// <summary>Formats a group list into per-line "group size partitions…" text.
+    /// <para>把分组列表格式化为逐行“组名 容量字节 分区…”文本。</para></summary>
     internal static string Format(IEnumerable<DeliveryGroup> groups) => string.Join('\n', groups.Select(g =>
         $"{g.Name} {g.Size.ToString(CultureInfo.InvariantCulture)} {string.Join(' ', g.Partitions)}"));
 

@@ -6,8 +6,8 @@ namespace UotanStudio.Pipeline.Delivery;
 
 public static partial class DeliveryPackageBuilder
 {
-    /// <summary><para>判断计划是否需要 DAT Recovery 包（纯 Recovery、非 Payload/Super，且选中了 DAT 工件）。</para>
-    /// Determines whether the plan needs a DAT Recovery package (pure Recovery, not Payload/Super, with a selected DAT artifact).</summary>
+    /// <summary>Determines whether the plan needs a DAT Recovery package (pure Recovery, not Payload/Super, with a selected DAT artifact).
+    /// <para>判断计划是否需要 DAT Recovery 包（纯 Recovery、非 Payload/Super，且选中了 DAT 工件）。</para></summary>
     internal static bool HasDat(DeliveryPlan plan) => plan.Recovery && !plan.PackPayload && !plan.PackSuper
         && Selected(plan).Any(f => IsDatArtifact(f.FileName));
 
@@ -49,7 +49,7 @@ public static partial class DeliveryPackageBuilder
         return [.. result];
     }
 
-    /// <summary>Generates a POSIX shell installer; ZIP data stays in streams and native Edify handles DAT.</summary>
+    /// <summary>Generates a POSIX shell installer; ZIP data stays in streams and native Edify handles DAT. <para>生成 POSIX shell 安装脚本，以流方式读取 ZIP 数据，并由原生 Edify 解释器处理 DAT。</para></summary>
     internal static string RecoveryScript(DeliveryPlan plan, Func<string, string>? localize = null)
     {
         var images = RecoveryImages(plan);

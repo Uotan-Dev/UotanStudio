@@ -12,7 +12,6 @@ public sealed class LzmsEncoder
     private const int DeltaHashSize = 1 << 16;
     private const int DeltaCandidates = 8;
 
-    /// <summary>Gets the number of delta matches emitted by the most recent <see cref="Compress"/> call. <para>获取最近一次 <see cref="Compress"/> 调用发出的 delta 匹配数量。</para></summary>
     internal int DeltaMatchCount { get; private set; }
 
     /// <summary>Compresses one raw block into a bitstream accepted by <see cref="LzmsDecoder"/>. <para>将一个原始块压缩为 <see cref="LzmsDecoder"/> 可接受的位流。</para></summary>

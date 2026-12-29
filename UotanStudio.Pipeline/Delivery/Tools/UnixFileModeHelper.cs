@@ -1,10 +1,5 @@
 namespace UotanStudio.Pipeline.Delivery;
 
-/// <summary>
-/// Grants the standard 0755-style Unix permission bits to a delivered file so scripts and native tools stay
-/// executable after ZIP extraction; on Windows this is a no-op.
-/// <para>为交付文件授予标准的 0755 风格 Unix 权限位，使脚本与原生工具在 ZIP 解压后仍可执行；Windows 上为空操作。</para>
-/// </summary>
 internal static class DeliveryUnixPermissions
 {
     /// <summary>

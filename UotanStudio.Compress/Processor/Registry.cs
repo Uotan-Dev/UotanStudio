@@ -15,10 +15,6 @@ using UotanStudio.Compress.Processor.Zstd;
 
 namespace UotanStudio.Compress.Processor;
 
-/// <summary>
-/// Internal registry mapping each <see cref="CompressionFormat"/> to its compression method instance.
-/// <para>内部注册表，把每个 <see cref="CompressionFormat"/> 映射到对应的压缩方法实例。</para>
-/// </summary>
 internal static class Registry
 {
     private static readonly FrozenDictionary<CompressionFormat, ICompressionMethod> Methods =

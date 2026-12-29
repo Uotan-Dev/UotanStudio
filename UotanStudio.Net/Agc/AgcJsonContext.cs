@@ -58,8 +58,6 @@ public sealed record AgcRemoteSignPayload(
 /// <param name="Url">Object URL returned by the apply calls. <para>申请类调用返回的对象地址。</para></param>
 public sealed record AgcReapplyPayload([property: JsonPropertyName("url")] string Url);
 
-/// <summary>Source-generated JSON context for the AGC request payloads.
-/// <para>AGC 请求负载的源生成 JSON 上下文。</para></summary>
 [JsonSerializable(typeof(AgcDevicePayload))]
 [JsonSerializable(typeof(AgcCertificatePayload))]
 [JsonSerializable(typeof(AgcProvisionPayload))]

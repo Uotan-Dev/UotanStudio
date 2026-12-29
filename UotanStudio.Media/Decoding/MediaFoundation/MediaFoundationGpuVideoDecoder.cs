@@ -9,7 +9,7 @@ namespace UotanStudio.Media.Decoding.MediaFoundation;
 /// <para>支持 D3D11 的解码：可选池化 NV12 回读、GPU 上的 NV12 转 BGRA 处理，或零拷贝共享纹理导出。
 /// 同时支持同步系统变换与共享同一 D3D11 设备的异步硬件变换。</para>
 /// </summary>
-/// <remarks>Direct instances never fall back to CPU. The platform factory owns initialization fallback.</remarks>
+/// <remarks>Direct instances never fall back to CPU. The platform factory owns initialization fallback. <para>直接创建的实例不回退到 CPU；初始化回退由平台工厂负责。</para></remarks>
 [SupportedOSPlatform("windows")]
 public sealed unsafe class MediaFoundationGpuVideoDecoder : IVideoDecoder
 {

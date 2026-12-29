@@ -3,10 +3,6 @@ using UotanStudio.DD.Drives.MacOS;
 
 namespace UotanStudio.DD.Writing.MacOS;
 
-/// <summary>
-/// Writes directly to a macOS raw disk device after unmounting it with <c>diskutil</c>.
-/// <para>使用 <c>diskutil</c> 卸载后直接写入 macOS 裸磁盘设备。</para>
-/// </summary>
 internal sealed class MacDiskTarget : IDiskTarget
 {
     private const string DiskUtilPath = "/usr/sbin/diskutil";

@@ -6,14 +6,6 @@ using UotanStudio.Core;
 
 namespace UotanStudio.Mcp.Tools;
 
-/// <summary>
-/// Shared JSON serialization and result shaping for all MCP tool factories.
-/// <para>所有 MCP 工具工厂共用的 JSON 序列化与结果整形。</para>
-/// The desktop host is NativeAOT published, so the reflection resolver is unavailable;
-/// payloads are concrete records registered in <see cref="McpToolJsonContext"/>.
-/// <para>桌面宿主按 NativeAOT 发布，反射解析器不可用；负载是注册进
-/// <see cref="McpToolJsonContext"/> 的具体记录类型。</para>
-/// </summary>
 internal static class ToolJson
 {
     internal static JsonSerializerOptions SerializerOptions { get; } = CreateFrozenOptions();
@@ -21,7 +13,6 @@ internal static class ToolJson
     private static readonly JsonTypeInfo<ToolResult> ResultTypeInfo =
         (JsonTypeInfo<ToolResult>)SerializerOptions.GetTypeInfo(typeof(ToolResult));
 
-    /// <summary>Empty object schema used by parameterless actions. <para>无参动作使用的空对象 schema。</para></summary>
     internal static JsonElement EmptyObjectSchema { get; } = JsonDocument.Parse("""{"type":"object","properties":{},"additionalProperties":false}""").RootElement.Clone();
 
     private static JsonSerializerOptions CreateFrozenOptions()
@@ -95,25 +86,12 @@ internal static class ToolJson
     }
 }
 
-/// <summary>
-/// Compact tool result envelope: success flag plus a human-readable summary and structured data.
-/// <para>紧凑的工具结果信封：成功标志、可读摘要与结构化数据。</para>
-/// </summary>
-/// <remarks>
-/// <see cref="ToResult"/> publishes the envelope twice: the JSON text stays for clients that already
-/// parse it, while <see cref="CallToolResult.IsError"/> and
-/// <see cref="CallToolResult.StructuredContent"/> give conforming clients
-/// an authoritative failure flag and typed data without string parsing.
-/// <para><see cref="ToResult"/> 双写该信封：JSON 文本保留给已按文本解析的客户端，而
-/// <see cref="CallToolResult.IsError"/> 与
-/// <see cref="CallToolResult.StructuredContent"/> 让合规客户端获得权威的失败标志
-/// 与无需解析字符串的结构化数据。</para>
-/// </remarks>
 internal sealed record ToolResult(bool Success, string Summary, JsonElement? Data = null)
 {
     /// <summary>Maps the envelope onto the protocol tool result. <para>把工具结果映射为协议结果。</para></summary>
-    /// <returns><para>带文本信封、错误标志与结构化数据的协议结果。</para>A protocol result carrying the text
-    /// envelope, the error flag, and the structured data payload.</returns>
+    /// <returns>A protocol result carrying the text
+    /// envelope, the error flag, and the structured data payload.
+    /// <para>带文本信封、错误标志与结构化数据的协议结果。</para></returns>
     internal CallToolResult ToResult() => new()
     {
         Content = [new TextContentBlock { Text = ToolJson.Serialize(this) }],

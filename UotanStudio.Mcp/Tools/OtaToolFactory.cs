@@ -8,22 +8,6 @@ using UotanStudio.Pipeline.Delivery;
 
 namespace UotanStudio.Mcp.Tools;
 
-/// <summary>
-/// Builds the OTA-package and delivery-preparation MCP tools backed by <see cref="OtaZipPatchService"/>,
-/// <see cref="SuperPayloadConversionService"/> and <see cref="DeliveryService"/>, exposing the Delivery
-/// capabilities that need an MCP entry point: OTA ZIP verification, bounded member patching, payload-centric
-/// rebuild, Super-to-Payload conversion and pinned platform-tool preparation.
-/// <para>基于 <see cref="OtaZipPatchService"/>、<see cref="SuperPayloadConversionService"/> 与
-/// <see cref="DeliveryService"/> 构建 OTA 包与交付准备类 MCP 工具，暴露需要 MCP 入口的交付能力：
-/// OTA ZIP 校验、受限成员修补、以 Payload 为中心的重建、Super 转 Payload，以及钉定版本平台工具的准备。</para>
-/// Each delegate ends with the ambient parameters the MCP server binds itself
-/// (<see cref="IProgress{T}"/> only where the backing API reports progress, plus
-/// <see cref="CancellationToken"/>); neither appears in the emitted <c>inputSchema</c>, so clients cannot
-/// pass them but cancellation and progress propagate into the backing calls that accept them.
-/// <para>每个委托都以 MCP 服务器自行绑定的环境参数结尾（只有在底层 API 会上报进度时才带
-/// <see cref="IProgress{T}"/>，外加 <see cref="CancellationToken"/>）；两者都不出现在生成的
-/// <c>inputSchema</c> 中，客户端无法传入，但取消与进度会传导到接受它们的底层调用。</para>
-/// </summary>
 internal static class OtaToolFactory
 {
     internal static McpServerTool CreateOtaZipVerify(PathSandbox sandbox) =>
@@ -142,27 +126,10 @@ internal static class OtaToolFactory
             });
 }
 
-/// <summary>
-/// Implementations for the OTA and delivery-preparation tool delegates; kept separate for direct unit testing.
-/// <para>OTA 与交付准备工具委托的实现；独立存放便于直接单元测试。</para>
-/// Every handler resolves its client paths through the <see cref="PathSandbox"/> before the backing call
-/// runs, returns the <see cref="ToolResult"/> envelope, and threads the caller's
-/// <see cref="CancellationToken"/> only into the backing APIs whose signature accepts one;
-/// <see cref="ToolGuard"/> turns the envelope into the protocol result.
-/// <para>每个处理器在调用底层前先用 <see cref="PathSandbox"/> 解析客户端路径，返回
-/// <see cref="ToolResult"/> 信封，并且只把调用方的 <see cref="CancellationToken"/> 传给签名接受它的底层 API；
-/// 由 <see cref="ToolGuard"/> 把信封转为协议结果。</para>
-/// </summary>
 internal static class OtaToolHandlers
 {
     private const int MaximumListedToolFiles = 512;
 
-    /// <summary>
-    /// Shared client for the tool downloads; platform-tools and zstd archives reach hundreds of MiB, so no
-    /// request timeout applies and stopping is driven only by the request's cancellation token.
-    /// <para>工具下载共用的 HTTP 客户端；platform-tools 与 zstd 归档可达数百 MiB，因此不设请求超时，
-    /// 中止只由请求的取消令牌驱动。</para>
-    /// </summary>
     private static readonly HttpClient ToolHttpClient = new() { Timeout = Timeout.InfiniteTimeSpan };
 
     public static async Task<ToolResult> VerifyAsync(
@@ -432,10 +399,6 @@ internal static class OtaToolHandlers
     }
 }
 
-/// <summary>
-/// Reported state of one OTA ZIP verification pass.
-/// <para>一次 OTA ZIP 校验的结果状态。</para>
-/// </summary>
 internal sealed record OtaZipVerificationPayload(
     string Path,
     bool IsValid,
@@ -443,10 +406,6 @@ internal sealed record OtaZipVerificationPayload(
     IReadOnlyList<string> Warnings,
     IReadOnlyDictionary<string, string> Properties);
 
-/// <summary>
-/// Reported outcome of a bounded OTA ZIP member patch.
-/// <para>受限 OTA ZIP 成员修补的结果。</para>
-/// </summary>
 internal sealed record OtaZipPatchPayload(
     string Input,
     string Output,
@@ -454,10 +413,6 @@ internal sealed record OtaZipPatchPayload(
     bool OuterSignatureInvalidated,
     long OutputBytes);
 
-/// <summary>
-/// Reported outcome of an OTA rebuild around a replacement payload.
-/// <para>围绕替换 payload 重建 OTA 的结果。</para>
-/// </summary>
 internal sealed record OtaZipRebuildPayload(
     string Input,
     string Output,
@@ -465,10 +420,6 @@ internal sealed record OtaZipRebuildPayload(
     bool OuterSignatureApplied,
     OtaZipVerificationPayload Verification);
 
-/// <summary>
-/// Reported outcome of a Super-to-Payload conversion.
-/// <para>Super 转 Payload 的结果。</para>
-/// </summary>
 internal sealed record SuperPayloadConversionPayload(
     string Super,
     string Payload,
@@ -476,10 +427,6 @@ internal sealed record SuperPayloadConversionPayload(
     IReadOnlyList<string> Partitions,
     bool VirtualAb);
 
-/// <summary>
-/// Reported outcome of a pinned delivery tool preparation run.
-/// <para>钉定版本交付工具准备的结果。</para>
-/// </summary>
 internal sealed record PreparedToolsPayload(
     string Target,
     IReadOnlyList<string> Platforms,

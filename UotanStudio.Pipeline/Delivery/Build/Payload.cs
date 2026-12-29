@@ -10,8 +10,8 @@ using UotanStudio.Hash.Digests;
 
 namespace UotanStudio.Pipeline.Delivery;
 
-/// <summary><para>构建完整 Payload，可选使用所选私钥签名，并生成标准 update_engine 属性哈希。</para>
-/// Builds a full payload, optionally signed with the selected private key, and standard update_engine property hashes.</summary>
+/// <summary>Builds a full payload, optionally signed with the selected private key, and standard update_engine property hashes.
+/// <para>构建完整 Payload，可选使用所选私钥签名，并生成标准 update_engine 属性哈希。</para></summary>
 public static class DeliveryPayloadBuilder
 {
     /// <summary>

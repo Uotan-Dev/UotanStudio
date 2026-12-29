@@ -2,22 +2,6 @@ using System.Diagnostics;
 
 namespace UotanStudio.Core;
 
-/// <summary>
-/// Coalesces cumulative progress positions so a sink receives at most one notification per reporting window and always
-/// receives a terminal notification whose processed value equals the total.
-/// <para>合并累计的进度位置，使接收端在每个上报窗口内至多收到一条通知，并且必定收到一条已处理量等于总量的终止通知。</para>
-/// </summary>
-/// <remarks>
-/// Reported values are cumulative positions rather than increments, so concurrent producers may publish the same
-/// position; the largest position seen so far is the one published, which keeps the notification stream
-/// non-decreasing. The window matches <see cref="ExtractionByteCounter"/> so both notify at the same rate, and the
-/// first report bypasses the window so short operations still notify per item while long operations gain an immediate
-/// baseline. Reports arriving after <see cref="Complete"/> are dropped, so a late producer cannot move the published
-/// position back below the total.
-/// <para>上报的是累计位置而非增量，因此并发生产者可能发布相同的位置；实际发出的是见过的最大位置，由此保证通知流不会递减。
-/// 窗口长度与 <see cref="ExtractionByteCounter"/> 相同，两者以同一频率通知；首条报告不受窗口限制，因此短操作仍逐项通知，
-/// 长操作也能立即取得基线。<see cref="Complete"/> 之后到达的报告会被丢弃，迟到的生产者无法把已发布的位置退回总量以下。</para>
-/// </remarks>
 internal sealed class ProgressThrottle : IProgress<(long Processed, long Total)>
 {
     private const long ReportWindowMilliseconds = 100;
@@ -103,12 +87,6 @@ internal sealed class ProgressThrottle : IProgress<(long Processed, long Total)>
     }
 }
 
-/// <summary>
-/// Narrows cumulative long positions onto the entry-count sink exposed by extraction overloads.
-/// <para>把 long 型累计位置收敛到解包重载对外暴露的条目数接收端。</para>
-/// </summary>
-/// <param name="progress">The entry-count sink; <see langword="null"/> discards reports.
-/// <para>条目数接收端；为 <see langword="null"/> 时丢弃报告。</para></param>
 internal sealed class EntryCountProgress(IProgress<(int processed, int total)>? progress) : IProgress<(long Processed, long Total)>
 {
     /// <inheritdoc />

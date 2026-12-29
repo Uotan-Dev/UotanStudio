@@ -2,24 +2,8 @@ using System.Buffers.Binary;
 
 namespace UotanStudio.Compress.Processor.Lzma;
 
-/// <summary>
-/// Read-only stream that replays a LZMA-alone header and then yields exactly the declared number of payload
-/// bytes from the caller's own stream, so the managed reader receives framing it accepts without the payload being
-/// copied and without reading past its declared extent.
-/// <para>只读流，先重放一段 LZMA-alone 头部，随后从调用方自己的流中精确产出声明数量的载荷字节，
-/// 使托管读取器收到它接受的封装，既不复制载荷，也不读到声明边界之外。</para>
-/// </summary>
-/// <remarks>
-/// The five property bytes come from the container that stored them beside the payload; only the eight-byte plaintext
-/// size field is synthesised, because the managed reader decodes exactly the length that field declares.
-/// Disposing this stream leaves the caller's source open, since the source belongs to the caller for the whole decode.
-/// <para>5 个属性字节来自容器存放在载荷旁的那一份；只有 8 字节明文字段是合成的，因为托管读取器恰好解码该字段声明的长度。
-/// 释放本流不会关闭调用方的源，因为源在整个解码期间都属于调用方。</para>
-/// </remarks>
 internal sealed class PrefixingStream : Stream
 {
-    /// <summary>Length of the header this stream replays: five property bytes plus the eight-byte size.
-    /// <para>本流重放的头部长度：5 个属性字节加 8 字节大小。</para></summary>
     private const int HeaderLength = 5 + 8;
 
     private readonly byte[] _header = new byte[HeaderLength];

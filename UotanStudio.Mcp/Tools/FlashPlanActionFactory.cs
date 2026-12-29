@@ -4,10 +4,6 @@ using ModelContextProtocol.Server;
 
 namespace UotanStudio.Mcp.Tools;
 
-/// <summary>
-/// Registers high-level flash plan actions; execution remains gated by AllowFlash and explicit confirmation.
-/// <para>注册高层刷写计划动作；执行仍由 AllowFlash 与显式确认门控。</para>
-/// </summary>
 internal static class FlashPlanActionFactory
 {
     private const string PlanDir = ".uotanstudio-mcp/flash-plans";

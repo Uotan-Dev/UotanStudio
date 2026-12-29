@@ -3,10 +3,6 @@ using System.Text.Json.Serialization;
 
 namespace UotanStudio.Pipeline.Projects;
 
-/// <summary>
-/// Solution settings JSON serialization context (AOT source-generated).
-/// <para>解决方案设置 JSON 序列化上下文（AOT 源生成）。</para>
-/// </summary>
 [JsonSerializable(typeof(SolutionSettings))]
 [JsonSerializable(typeof(List<string>))]
 [JsonSourceGenerationOptions(

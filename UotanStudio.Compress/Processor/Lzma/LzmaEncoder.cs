@@ -29,12 +29,8 @@ namespace UotanStudio.Compress.Processor.Lzma;
 /// </remarks>
 public sealed class LzmaEncoder
 {
-    /// <summary>Dictionary bytes the encoder uses when the caller names no dictionary axis.
-    /// <para>调用方未指定字典轴时编码器使用的字典字节数。</para></summary>
     private const int DefaultDictionarySize = 1 << 22;
 
-    /// <summary>Fast-byte count the encoder uses when the caller names no fast-byte axis.
-    /// <para>调用方未指定 fast-byte 轴时编码器使用的 fast-bytes 数量。</para></summary>
     private const int DefaultFastBytes = 32;
 
     private const int DefaultPosStateBits = 2;
@@ -59,20 +55,6 @@ public sealed class LzmaEncoder
 
     private const int PresetScaleMaximum = 9;
 
-    /// <summary>
-    /// Destination headroom sized as a fraction of the plaintext, on top of a fixed allowance.
-    /// <para>目标缓冲在明文之上的余量：按明文的一个分数比例计算，另加固定配额。</para>
-    /// </summary>
-    /// <remarks>
-    /// The managed encoder fills the destination it is given and reports how much input it consumed, but it does not
-    /// fail when the frame does not fit: it simply stops at the last symbol that fitted. A destination that is too small
-    /// therefore yields a silently truncated frame rather than an exception, so the headroom has to cover the worst
-    /// case for incompressible input instead of the common case for compressible input. Incompressible payloads expand
-    /// by a few percent, which a proportional allowance covers; the fixed term keeps short payloads safe.
-    /// <para>托管编码器填满给定目标并报告消耗了多少输入，但在帧装不下时不会失败：它只是停在最后一个放得下的符号处。
-    /// 因此目标过小会产出静默截断的帧而不是异常，余量必须覆盖不可压缩输入的最坏情况，而不是可压缩输入的常见情况。
-    /// 不可压缩载荷会膨胀几个百分点，按比例分配即可覆盖；固定项保证短载荷同样安全。</para>
-    /// </remarks>
     private const int FrameOverhead = 1 << 16;
 
     private readonly Lock _gate = new();
@@ -83,7 +65,7 @@ public sealed class LzmaEncoder
 
     private int _requestedDictionarySize = DefaultDictionarySize;
 
-    /// <summary>Creates an encoder with the default settings, which a pooled encoder cache needs before it can hand the instance to <see cref="Configure"/>.</summary>
+    /// <summary>Creates an encoder with the default settings, which a pooled encoder cache needs before it can hand the instance to <see cref="Configure"/>. <para>创建采用默认设置的编码器，供缓存池在调用 <see cref="Configure"/> 前使用。</para></summary>
     /// <para>以默认设置创建编码器，池化编码器缓存需要先实例化，再交给 <see cref="Configure"/> 配置。</para>
     public LzmaEncoder()
     {

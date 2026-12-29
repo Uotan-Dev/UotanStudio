@@ -33,10 +33,6 @@ namespace UotanStudio.Hash.Simd;
 /// </remarks>
 public static class SimdOps
 {
-    /// <summary>
-    /// Names the concrete implementation behind a byte-block operation.
-    /// <para>标识字节块运算背后的具体实现。</para>
-    /// </summary>
     internal enum SimdKernel
     {
         /// <summary>Cross-platform byte-at-a-time loop.<para>跨平台的逐字节循环。</para></summary>
@@ -113,21 +109,11 @@ public static class SimdOps
         set => s_processSoftwareFallback = value;
     }
 
-    /// <summary>
-    /// Gets the kernel byte-block operations dispatch to right now, honouring both software fallback switches.
-    /// <para>获取字节块运算当前分派到的内核，并遵循两个软件回退开关。</para>
-    /// </summary>
-    /// <value><see cref="SimdKernel.Software"/> while either switch is set, otherwise the selected kernel.
-    /// <para>任一开关打开时为 <see cref="SimdKernel.Software"/>，否则为选定的内核。</para></value>
     internal static SimdKernel DispatchingKernel
         => ForceSoftwareFallback || ProcessSoftwareFallback
             ? SimdKernel.Software
             : SelectWithinCeiling(s_processIsaCeiling);
 
-    /// <summary>
-    /// Gets the kernel selected at type initialization for this processor.
-    /// <para>获取类型初始化时为本处理器选定的内核。</para>
-    /// </summary>
     internal static SimdKernel ActiveKernel => SelectedKernel;
 
     /// <summary>
@@ -205,11 +191,6 @@ public static class SimdOps
         return KernelOf(isa) ?? SimdKernel.Software;
     }
 
-    /// <summary>
-    /// Gets the instruction family byte-block operations dispatch to right now, keeping a family chosen explicitly by
-    /// a ceiling even when it shares a kernel with a narrower family.
-    /// <para>获取字节块运算此刻实际分派到的指令族；即使某指令族与更窄的指令族共用内核，显式的上限选择仍会被保留。</para>
-    /// </summary>
     internal static SimdIsa DispatchingIsa
         => ForceSoftwareFallback || ProcessSoftwareFallback
             ? SimdIsa.Scalar

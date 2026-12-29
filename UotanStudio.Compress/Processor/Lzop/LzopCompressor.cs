@@ -37,13 +37,6 @@ public sealed partial class LzopCompressor : ICompressionMethod, IByteArrayCompr
     private const ushort LzopVersion = 0x0940;
     private const int CompressBlockSize = 256 * 1024;
 
-    /// <summary>
-    /// Growth soft limit for the pooled output buffer of the array-returning decompression overload: the buffer
-    /// doubles until this size and grows by the required amount afterwards, so a small archive never rents a large
-    /// block while a large one stops paying for repeated doublings.
-    /// <para>返回数组的解压重载所用池化输出缓冲的增长软上限：缓冲倍增到该尺寸后按需增长，因此小归档不会租用大块，
-    /// 大归档也不必反复支付倍增成本。</para>
-    /// </summary>
     private const int ArrayOutputSoftLimit = 4 * 1024 * 1024;
 
     private const int HeaderContentLength = 25;
@@ -860,10 +853,6 @@ public sealed partial class LzopCompressor : ICompressionMethod, IByteArrayCompr
     private static uint Crc32Hash(byte[] data, int offset, int length)
         => Hash.Crc32Ieee.Crc32Ieee.Compute(data.AsSpan(offset, length));
 
-    /// <summary>
-    /// The per-block checksum declarations read from the LZOP header flags, shared by every block of one payload.
-    /// <para>从 LZOP 头部标志解析出的逐块校验声明，为同一份数据的所有块共享。</para>
-    /// </summary>
     private readonly record struct BlockChecks
     {
         /// <summary>Whether an Adler-32 over the decoded bytes is stored. <para>是否存储了解码字节的 Adler-32。</para></summary>
@@ -879,13 +868,6 @@ public sealed partial class LzopCompressor : ICompressionMethod, IByteArrayCompr
         public bool HasCompressedCrc32 { get; init; }
     }
 
-    /// <summary>
-    /// One staged LZOP input block: its raw bytes, declared sizes and checksums. Decoding and verification run on a
-    /// worker thread and store their outcome for the ordered writer to rethrow, so whichever slot fails, the
-    /// exception reaching the caller keeps its original type and message.
-    /// <para>一个已暂存的 LZOP 输入块：原始字节、声明的大小与校验和。解码与校验在工作线程上执行并把结果留给有序
-    /// 写出方重新抛出，因此无论哪个槽位失败，抵达调用方的异常都保持原有类型与消息。</para>
-    /// </summary>
     private sealed class DecompressedBlock(byte[] block, int blockLength, int uncompressedSize, uint uncompressedAdler32, uint uncompressedCrc32, uint compressedAdler32, uint compressedCrc32)
     {
         private CompressionException? _failure;
@@ -1007,13 +989,6 @@ public sealed partial class LzopCompressor : ICompressionMethod, IByteArrayCompr
         }
     }
 
-    /// <summary>
-    /// One staged LZOP output block: the plaintext buffer holding a 256 KiB chunk together with the payload chosen
-    /// by the encoder. The encoder runs on a worker thread and records its outcome for the ordered writer to
-    /// rethrow, so whichever slot fails, the exception reaching the caller keeps its original type and message.
-    /// <para>一个已暂存的 LZOP 输出块：持有 256 KiB 块的明文缓冲区，以及编码器选定的载荷。编码在工作线程上执行
-    /// 并把结果留给有序写出方重新抛出，因此无论哪个槽位失败，抵达调用方的异常都保持原有类型与消息。</para>
-    /// </summary>
     private sealed class EncodedBlock
     {
         private readonly byte[] _plaintext;

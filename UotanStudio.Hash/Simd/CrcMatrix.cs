@@ -2,18 +2,6 @@ using System.Numerics;
 
 namespace UotanStudio.Hash.Simd;
 
-/// <summary>
-/// Applies the linear zero-byte advance of a 32-bit CRC register in logarithmic time, so a buffer split into
-/// independently accumulated lanes can be recombined without walking the bytes again.
-/// <para>以对数时间应用 32 位 CRC 寄存器的零字节线性推进，使拆成独立累加通道的缓冲区无需再次遍历字节即可合并。</para>
-/// </summary>
-/// <remarks>
-/// The operator is the one-byte transition matrix: row <c>i</c> is the register <c>1 &lt;&lt; i</c> after one zero byte.
-/// Powers of two are squared once during construction, so <see cref="Advance"/> costs one matrix-vector product per
-/// set bit of the byte count. All operations are GF(2) XOR and bit tests; no polynomial-specific constants are stored.
-/// <para>算子即单字节转移矩阵：第 <c>i</c> 行是寄存器 <c>1 &lt;&lt; i</c> 推进一个零字节后的值。构造时一次平方出 2 的幂，
-/// 因此 <see cref="Advance"/> 对字节数的每个置位做一次矩阵向量乘。全部运算都是 GF(2) 异或与位测试，不保存多项式专属常数。</para>
-/// </remarks>
 internal sealed class CrcMatrix32
 {
     private const int Width = 32;
@@ -86,12 +74,6 @@ internal sealed class CrcMatrix32
     }
 }
 
-/// <summary>
-/// Applies the linear zero-byte advance of a 16-bit CRC register in logarithmic time.
-/// <para>以对数时间应用 16 位 CRC 寄存器的零字节线性推进。</para>
-/// </summary>
-/// <remarks>The operator and its powers follow the same construction as <see cref="CrcMatrix32"/>.
-/// <para>算子及其幂的构造与 <see cref="CrcMatrix32"/> 相同。</para></remarks>
 internal sealed class CrcMatrix16
 {
     private const int Width = 16;

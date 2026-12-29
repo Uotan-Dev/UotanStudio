@@ -6,10 +6,6 @@ using Microsoft.Win32.SafeHandles;
 
 namespace UotanStudio.DD.Drives.Windows;
 
-/// <summary>
-/// Minimal Win32 device helpers shared by the Windows scanner and writer.
-/// <para>Windows 扫描器与写入器共用的最小 Win32 设备辅助方法。</para>
-/// </summary>
 internal static partial class WindowsDeviceApi
 {
     internal const uint GenericRead = 0x80000000;
@@ -30,19 +26,8 @@ internal static partial class WindowsDeviceApi
     internal const uint FsctlLockVolume = 0x00090018;
     internal const uint FsctlDismountVolume = 0x00090020;
 
-    /// <summary>
-    /// Byte offset of <c>DiskSize</c> inside a <c>DISK_GEOMETRY_EX</c> reply: a 24-byte
-    /// <c>DISK_GEOMETRY</c> followed by the 8-byte logical size.
-    /// <para><c>DISK_GEOMETRY_EX</c> 回复中 <c>DiskSize</c> 的字节偏移：先是 24 字节的
-    /// <c>DISK_GEOMETRY</c>，随后是 8 字节的逻辑容量。</para>
-    /// </summary>
     private const int DiskGeometryExSizeOffset = 24;
 
-    /// <summary>
-    /// Buffer size that always covers the fixed part of a <c>DISK_GEOMETRY_EX</c> reply, whose trailing
-    /// partition entries are not needed.
-    /// <para>足以覆盖 <c>DISK_GEOMETRY_EX</c> 固定部分的缓冲区大小；其尾部的分区条目并不需要。</para>
-    /// </summary>
     private const int GeometryExtendedBufferBytes = DiskGeometryExSizeOffset + 8 + 128;
 
     private const int ErrorMoreData = 234;

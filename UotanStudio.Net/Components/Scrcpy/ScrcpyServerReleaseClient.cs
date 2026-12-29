@@ -2,8 +2,8 @@ using UotanStudio.Net.GitHub;
 
 namespace UotanStudio.Net.Components.Scrcpy;
 
-/// <summary>One published scrcpy server artifact, as described by the GitHub release API.
-/// <para>GitHub Release API 描述的一个 scrcpy 服务端产物。</para></summary>
+/// <summary>One published screen mirroring server artifact, as described by the release API.
+/// <para>Release API 描述的一个投屏服务端产物。</para></summary>
 /// <param name="Version">Dotted decimal version, derived from the release tag.
 /// <para>点分十进制版本，由 Release 标签推导。</para></param>
 /// <param name="Tag">Release tag the artifact was published under.
@@ -24,8 +24,8 @@ public sealed record ScrcpyServerRelease(
     string Sha256);
 
 /// <summary>
-/// Describes the published scrcpy server release read from <c>api.github.com</c>.
-/// <para>描述从 <c>api.github.com</c> 读取的已发布 scrcpy 服务端版本。</para>
+/// Describes the published screen mirroring server release read from <c>api.github.com</c>.
+/// <para>描述从 <c>api.github.com</c> 读取的已发布投屏服务端版本。</para>
 /// </summary>
 /// <remarks>
 /// Metadata is read from the origin only and never from a mirror: the digest and byte length are what
@@ -36,8 +36,8 @@ public sealed record ScrcpyServerRelease(
 /// </remarks>
 public static class ScrcpyServerReleaseClient
 {
-    /// <summary>Release API endpoint for the newest published scrcpy version.
-    /// <para>最新已发布 scrcpy 版本的 Release API 地址。</para></summary>
+    /// <summary>Release API endpoint for the newest published screen mirroring server version.
+    /// <para>最新已发布投屏服务端版本的 Release API 地址。</para></summary>
     public const string LatestReleaseUrl = "https://api.github.com/repos/Genymobile/scrcpy/releases/latest";
 
     /// <summary>Prefix of the standalone server asset name.

@@ -16,14 +16,11 @@ public interface IDeliverySigningKeyProvider
     /// Key path recorded in the delivery plan; the implementation decides how to resolve it into key material.
     /// <para>计划中记录的密钥路径，由实现决定如何解析为实际密钥材料。</para>
     /// </param>
-    /// <returns>
-    /// <para>调用方负责释放的 RSA 私钥实例。</para>An RSA private key instance the caller disposes.
-    /// </returns>
+    /// <returns>An RSA private key instance the caller disposes.
+    /// <para>调用方负责释放的 RSA 私钥实例。</para></returns>
     RSA LoadPrivateKey(string path);
 }
 
-/// <summary><para>通过注入的密钥供应器加载签名私钥，供应器不可用时抛出明确错误。</para>
-/// Loads a signing private key through the injected provider, throwing a clear error when the provider is unavailable.</summary>
 internal static class DeliverySigning
 {
     /// <summary>

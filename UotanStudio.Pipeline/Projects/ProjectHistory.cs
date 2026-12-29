@@ -102,10 +102,6 @@ public sealed class HistoryOperationDto
     public List<string> BackupPaths { get; set; } = [];
 }
 
-/// <summary>
-/// Operation-history JSON serialization context (AOT source-generated).
-/// <para>操作历史 JSON 序列化上下文（AOT 源生成）。</para>
-/// </summary>
 [JsonSerializable(typeof(List<HistoryOperationDto>))]
 [JsonSerializable(typeof(HistoryOperationDto))]
 [JsonSourceGenerationOptions(
@@ -464,7 +460,7 @@ public sealed class ProjectHistory
 
     /// <summary>
     /// Copies a history snapshot for Save As and rebases absolute paths into the destination root.
-    /// Relative paths are already portable and are retained unchanged.
+    /// Relative paths are already portable and are retained unchanged. <para>为另存为复制历史快照，将绝对路径映射到目标根，保留相对路径。</para>
     /// </summary>
     internal static List<HistoryOperationDto> RebaseSnapshot(
         IReadOnlyList<HistoryOperationDto> operations, string sourceRoot, string destinationRoot)
@@ -551,10 +547,6 @@ public sealed class ProjectHistory
         }
     }
 
-    /// <summary>
-    /// History entry carrying the description, optional persistence descriptor and undo/redo actions.
-    /// <para>历史条目，承载描述、可选持久化描述符与撤销/重做动作。</para>
-    /// </summary>
     private sealed class HistoryEntry
     {
         internal Func<CancellationToken, Task>? UndoAsync { get; init; }

@@ -5,9 +5,6 @@
 
 namespace UotanStudio.Compress.Processor.Bzip2.Internal
 {
-    /// <summary>
-    /// An input stream that decompresses files in the BZip2 format
-    /// </summary>
     internal sealed class BZip2InputStream : Stream
     {
         #region Constants
@@ -83,10 +80,9 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
 
         #endregion Instance Fields
 
-        /// <summary>
-        /// Construct instance for reading from stream
-        /// </summary>
-        /// <param name="stream">Data source</param>
+        /// <summary>Initializes the decoder and reads the first block. <para>初始化解码器并读取首块。</para></summary>
+        /// <param name="stream">Underlying stream. <para>底层流。</para></param>
+        /// <exception cref="ArgumentNullException">The stream is null. <para>流为空引用。</para></exception>
         public BZip2InputStream(Stream stream)
         {
             if (stream == null)
@@ -107,17 +103,12 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
             SetupBlock();
         }
 
-        /// <summary>
-        /// Get/set flag indicating ownership of underlying stream.
-        /// When the flag is true <see cref="Stream.Dispose()" /> will close the underlying stream also.
-        /// </summary>
+        /// <summary>Gets or sets whether disposal closes the underlying stream. Defaults to true. <para>获取或设置释放时是否关闭底层流，默认为是。</para></summary>
         public bool IsStreamOwner { get; set; } = true;
 
         #region Stream Overrides
 
-        /// <summary>
-        /// Gets a value indicating if the stream supports reading
-        /// </summary>
+        /// <summary>Gets whether the underlying stream is readable. <para>获取底层流是否可读。</para></summary>
         public override bool CanRead
         {
             get
@@ -126,9 +117,7 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
             }
         }
 
-        /// <summary>
-        /// Gets a value indicating whether the current stream supports seeking.
-        /// </summary>
+        /// <summary>Gets false because seeking is not supported. <para>不支持定位，返回 false。</para></summary>
         public override bool CanSeek
         {
             get
@@ -137,10 +126,7 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
             }
         }
 
-        /// <summary>
-        /// Gets a value indicating whether the current stream supports writing.
-        /// This property always returns false
-        /// </summary>
+        /// <summary>Gets false because the decoder is read-only. <para>解码流只读，返回 false。</para></summary>
         public override bool CanWrite
         {
             get
@@ -149,9 +135,7 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
             }
         }
 
-        /// <summary>
-        /// Gets the length in bytes of the stream.
-        /// </summary>
+        /// <summary>Gets the length of the underlying compressed stream. <para>获取底层压缩流的长度。</para></summary>
         public override long Length
         {
             get
@@ -160,11 +144,8 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
             }
         }
 
-        /// <summary>
-        /// Gets the current position of the stream.
-        /// Setting the position is not supported and will throw a NotSupportException.
-        /// </summary>
-        /// <exception cref="NotSupportedException">Any attempt to set the position.</exception>
+        /// <summary>Gets the position in the underlying compressed stream. <para>获取底层压缩流中的位置。</para></summary>
+        /// <exception cref="NotSupportedException">The position cannot be set. <para>不允许设置位置。</para></exception>
         public override long Position
         {
             get
@@ -177,71 +158,45 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
             }
         }
 
-        /// <summary>
-        /// Flushes the stream.
-        /// </summary>
+        /// <summary>Flushes the underlying stream. <para>刷新底层流。</para></summary>
         public override void Flush()
         {
             baseStream.Flush();
         }
 
-        /// <summary>
-        /// Set the streams position.  This operation is not supported and will throw a NotSupportedException
-        /// </summary>
-        /// <param name="offset">A byte offset relative to the <paramref name="origin"/> parameter.</param>
-        /// <param name="origin">A value of type <see cref="SeekOrigin"/> indicating the reference point used to obtain the new position.</param>
-        /// <returns>The new position of the stream.</returns>
-        /// <exception cref="NotSupportedException">Any access</exception>
+        /// <summary>Rejects this operation. <para>拒绝此操作。</para></summary>
+        /// <exception cref="NotSupportedException">Always. <para>始终抛出。</para></exception>
         public override long Seek(long offset, SeekOrigin origin)
         {
             throw new NotSupportedException("BZip2InputStream Seek not supported");
         }
 
-        /// <summary>
-        /// Sets the length of this stream to the given value.
-        /// This operation is not supported and will throw a NotSupportedExceptionortedException
-        /// </summary>
-        /// <param name="value">The new length for the stream.</param>
-        /// <exception cref="NotSupportedException">Any access</exception>
+        /// <summary>Rejects this operation. <para>拒绝此操作。</para></summary>
+        /// <exception cref="NotSupportedException">Always. <para>始终抛出。</para></exception>
         public override void SetLength(long value)
         {
             throw new NotSupportedException("BZip2InputStream SetLength not supported");
         }
 
-        /// <summary>
-        /// Writes a block of bytes to this stream using data from a buffer.
-        /// This operation is not supported and will throw a NotSupportedException
-        /// </summary>
-        /// <param name="buffer">The buffer to source data from.</param>
-        /// <param name="offset">The offset to start obtaining data from.</param>
-        /// <param name="count">The number of bytes of data to write.</param>
-        /// <exception cref="NotSupportedException">Any access</exception>
+        /// <summary>Rejects this operation. <para>拒绝此操作。</para></summary>
+        /// <exception cref="NotSupportedException">Always. <para>始终抛出。</para></exception>
         public override void Write(byte[] buffer, int offset, int count)
         {
             throw new NotSupportedException("BZip2InputStream Write not supported");
         }
 
-        /// <summary>
-        /// Writes a byte to the current position in the file stream.
-        /// This operation is not supported and will throw a NotSupportedException
-        /// </summary>
-        /// <param name="value">The value to write.</param>
-        /// <exception cref="NotSupportedException">Any access</exception>
+        /// <summary>Rejects this operation. <para>拒绝此操作。</para></summary>
+        /// <exception cref="NotSupportedException">Always. <para>始终抛出。</para></exception>
         public override void WriteByte(byte value)
         {
             throw new NotSupportedException("BZip2InputStream WriteByte not supported");
         }
 
-        /// <summary>
-        /// Read a sequence of bytes and advances the read position by one byte.
-        /// </summary>
-        /// <param name="buffer">Array of bytes to store values in</param>
-        /// <param name="offset">Offset in array to begin storing data</param>
-        /// <param name="count">The maximum number of bytes to read</param>
-        /// <returns>The total number of bytes read into the buffer. This might be less
-        /// than the number of bytes requested if that number of bytes are not
-        /// currently available or zero if the end of the stream is reached.
-        /// </returns>
+        /// <summary>Reads decompressed bytes into the destination. <para>将解压字节读入目标缓冲区。</para></summary>
+        /// <param name="buffer">Byte array. <para>字节数组。</para></param>
+        /// <param name="offset">Start index. <para>起始下标。</para></param>
+        /// <param name="count">Number of bytes requested. <para>请求字节数。</para></param>
+        /// <returns>Bytes read, or zero at end of stream. <para>读取的字节数，流末尾为零。</para></returns>
         public override int Read(byte[] buffer, int offset, int count)
         {
             if (buffer == null)
@@ -261,9 +216,8 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
             return count;
         }
 
-        /// <summary>
-        /// Closes the stream, releasing any associated resources.
-        /// </summary>
+        /// <summary>Disposes the underlying stream when owned. <para>持有底层流所有权时释放该流。</para></summary>
+        /// <param name="disposing">True for explicit disposal. <para>显式释放时为 true。</para></param>
         protected override void Dispose(bool disposing)
         {
             if (disposing && IsStreamOwner)
@@ -272,10 +226,8 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
             }
         }
 
-        /// <summary>
-        /// Read a byte from stream advancing position
-        /// </summary>
-        /// <returns>byte read or -1 on end of stream</returns>
+        /// <summary>Reads one decoded byte. <para>读取一个解码字节。</para></summary>
+        /// <returns>The byte value or -1 at end of stream. <para>字节值，流末尾为 -1。</para></returns>
         public override int ReadByte()
         {
             if (streamEnd)

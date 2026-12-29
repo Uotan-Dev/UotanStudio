@@ -26,18 +26,8 @@ public static class PuffDeflateCodec
 {
     private static readonly int[] Order = [16, 17, 18, 0, 8, 7, 9, 6, 10, 5, 11, 4, 12, 3, 13, 2, 14, 1, 15];
 
-    /// <summary>
-    /// The largest literal run the puff writer stages before emitting it, fixed by the largest run the instruction
-    /// stream can encode in one group.
-    /// <para>puff 写出方在发出前暂存的最大字面量段，由指令流单组能编码的最大长度决定。</para>
-    /// </summary>
     private const int MaximumLiteralRun = 65663;
 
-    /// <summary>
-    /// Initial capacity of the per-call metadata list, large enough for the three dynamic-header counts, the packed
-    /// code-length nibbles and every code length, so one call never grows it again.
-    /// <para>每次调用的元数据列表初始容量，足以容纳三个动态头部计数、打包的码长半字节以及全部码长，单次调用无需扩容。</para>
-    /// </summary>
     private const int MaximumMetadataEntries = 352;
     private static readonly int[] LengthBases = [3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258];
     private static readonly int[] LengthBits = [0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3, 3, 4, 4, 4, 4, 5, 5, 5, 5, 0];
@@ -320,19 +310,8 @@ public static class PuffDeflateCodec
     private static (Huffman, Huffman) FixedTrees()
         => (FixedLiteralTree, FixedDistanceTree);
 
-    /// <summary>
-    /// The RFC 1951 fixed literal/length code, built once. It is a compile-time constant of the format, and
-    /// <see cref="Huffman"/> is immutable after construction, so every fixed-Huffman block reuses this instance
-    /// instead of rebuilding 288 lengths, a code array and a single-level lookup table per block.
-    /// <para>RFC 1951 的固定字面量/长度码，只构建一次。它是格式的编译期常量，且 <see cref="Huffman"/> 构造后不可变，
-    /// 因此每个固定 Huffman 块都复用该实例，不必逐块重建 288 项长度、码数组与单级查找表。</para>
-    /// </summary>
     private static readonly Huffman FixedLiteralTree = BuildFixedLiteralTree();
 
-    /// <summary>
-    /// The RFC 1951 fixed distance code, built once for the same reason as <see cref="FixedLiteralTree"/>.
-    /// <para>RFC 1951 的固定距离码，与 <see cref="FixedLiteralTree"/> 同理只构建一次。</para>
-    /// </summary>
     private static readonly Huffman FixedDistanceTree = BuildFixedDistanceTree();
 
     private static Huffman BuildFixedLiteralTree()

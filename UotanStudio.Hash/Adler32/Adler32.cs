@@ -27,11 +27,6 @@ public static class Adler32
     private const int Vector512BlockBytes = 64;
     private const int MinimumVectorizedBytes = 64;
 
-    /// <summary>
-    /// Whether the processor offers a supported vector ISA for the block form: AVX512BW or AVX2 on x86-64-v3, or
-    /// AdvSIMD on ARM64.
-    /// <para>处理器是否提供分块形态所需的向量 ISA：x86-64-v3 上为 AVX512BW 或 AVX2，ARM64 上为 AdvSIMD。</para>
-    /// </summary>
     private static bool CanVectorize
         => Avx512BW.IsSupported || Avx2.IsSupported || AdvSimd.IsSupported || Simd.SimdOps.NativeBlockDispatchActive;
 
@@ -46,57 +41,25 @@ public static class Adler32
         || (Avx2.IsSupported && Simd.SimdOps.IsFamilyAllowed(Simd.SimdIsa.Avx2))
         || (AdvSimd.IsSupported && Simd.SimdOps.IsFamilyAllowed(Simd.SimdIsa.AdvSimd));
 
-    /// <summary>
-    /// The unsigned lane weights for block byte positions <c>0</c> to <c>7</c>, <c>32</c> down to <c>25</c>.
-    /// <para>块内字节位置 <c>0</c> 到 <c>7</c> 的无符号通道权重，从 <c>32</c> 递减到 <c>25</c>。</para>
-    /// </summary>
     private static readonly Vector128<ushort> WeightLanes0To7 = Vector128.Create((ushort)32, 31, 30, 29, 28, 27, 26, 25);
 
-    /// <summary>
-    /// The unsigned lane weights for block byte positions <c>8</c> to <c>15</c>, <c>24</c> down to <c>17</c>.
-    /// <para>块内字节位置 <c>8</c> 到 <c>15</c> 的无符号通道权重，从 <c>24</c> 递减到 <c>17</c>。</para>
-    /// </summary>
     private static readonly Vector128<ushort> WeightLanes8To15 = Vector128.Create((ushort)24, 23, 22, 21, 20, 19, 18, 17);
 
-    /// <summary>
-    /// The unsigned lane weights for block byte positions <c>16</c> to <c>23</c>, <c>16</c> down to <c>9</c>.
-    /// <para>块内字节位置 <c>16</c> 到 <c>23</c> 的无符号通道权重，从 <c>16</c> 递减到 <c>9</c>。</para>
-    /// </summary>
     private static readonly Vector128<ushort> WeightLanes16To23 = Vector128.Create((ushort)16, 15, 14, 13, 12, 11, 10, 9);
 
-    /// <summary>
-    /// The unsigned lane weights for block byte positions <c>24</c> to <c>31</c>, <c>8</c> down to <c>1</c>.
-    /// <para>块内字节位置 <c>24</c> 到 <c>31</c> 的无符号通道权重，从 <c>8</c> 递减到 <c>1</c>。</para>
-    /// </summary>
     private static readonly Vector128<ushort> WeightLanes24To31 = Vector128.Create((ushort)8, 7, 6, 5, 4, 3, 2, 1);
 
-    /// <summary>
-    /// The signed byte weights for one 32-byte AVX2 block, <c>32</c> down to <c>1</c>; the largest pair sum
-    /// <c>32 * 255 + 31 * 255 = 16065</c> stays inside the <c>pmaddubsw</c> saturation bound.
-    /// <para>一个 32 字节 AVX2 块的有符号字节权重，从 <c>32</c> 递减到 <c>1</c>；最大对和
-    /// <c>32 * 255 + 31 * 255 = 16065</c> 留在 <c>pmaddubsw</c> 的饱和界内。</para>
-    /// </summary>
     private static readonly Vector256<sbyte> Weight256 =
         Vector256.Create(
             Vector128.Create((sbyte)32, 31, 30, 29, 28, 27, 26, 25, 24, 23, 22, 21, 20, 19, 18, 17),
             Vector128.Create((sbyte)16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1));
 
-    /// <summary>
-    /// The <c>1</c> multipliers that turn <c>pmaddubsw</c> and <c>pmaddwd</c> into pairwise sums on 256-bit lanes.
-    /// <para>把 256 位通道上的 <c>pmaddubsw</c> 与 <c>pmaddwd</c> 变为成对求和的 <c>1</c> 乘数。</para>
-    /// </summary>
     private static readonly Vector256<sbyte> Ones8_256 =
         Vector256.Create(Vector128.Create((sbyte)1), Vector128.Create((sbyte)1));
 
     private static readonly Vector256<short> Ones16_256 =
         Vector256.Create(Vector128.Create((short)1), Vector128.Create((short)1));
 
-    /// <summary>
-    /// The signed byte weights for one 64-byte AVX512BW block, <c>64</c> down to <c>1</c>; the largest pair sum
-    /// <c>64 * 255 + 63 * 255 = 32385</c> stays inside the <c>pmaddubsw</c> saturation bound.
-    /// <para>一个 64 字节 AVX512BW 块的有符号字节权重，从 <c>64</c> 递减到 <c>1</c>；最大对和
-    /// <c>64 * 255 + 63 * 255 = 32385</c> 留在 <c>pmaddubsw</c> 的饱和界内。</para>
-    /// </summary>
     private static readonly Vector512<sbyte> Weight512 = Vector512.Create(
         (sbyte)64, 63, 62, 61, 60, 59, 58, 57, 56, 55, 54, 53, 52, 51, 50, 49,
         48, 47, 46, 45, 44, 43, 42, 41, 40, 39, 38, 37, 36, 35, 34, 33,

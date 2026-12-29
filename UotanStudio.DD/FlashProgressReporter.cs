@@ -2,19 +2,6 @@ using System.Diagnostics;
 
 namespace UotanStudio.DD;
 
-/// <summary>
-/// Projects byte counts from a flash operation into <see cref="FlashProgress"/> snapshots for an
-/// <see cref="IProgress{T}"/> sink.
-/// <para>把烧录操作的字节计数转换为 <see cref="FlashProgress"/> 快照并发送到 <see cref="IProgress{T}"/> 接收器。</para>
-/// </summary>
-/// <remarks>
-/// Each stage restarts its own stopwatch so throughput and remaining time never mix write time with
-/// verification time. A missing sink disables all reporting without changing the operation.
-/// <para>
-/// 每个阶段都会重启自己的秒表，因此吞吐量与剩余时间不会混合写入与校验的耗时。接收器为空时关闭全部上报，
-/// 不改变操作本身。
-/// </para>
-/// </remarks>
 internal sealed class FlashProgressReporter
 {
     private readonly IProgress<FlashProgress>? _progress;

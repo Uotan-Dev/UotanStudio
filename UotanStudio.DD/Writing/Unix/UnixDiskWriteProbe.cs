@@ -3,10 +3,6 @@ using UotanStudio.DD.Drives;
 
 namespace UotanStudio.DD.Writing.Unix;
 
-/// <summary>
-/// Probes block-device write access on Linux and macOS by opening the device node and checking the effective uid.
-/// <para>在 Linux 与 macOS 上通过打开设备节点并检查有效用户 ID 来探测块设备写权限。</para>
-/// </summary>
 internal sealed partial class UnixDiskWriteProbe : IDiskWriteProbe
 {
     /// <inheritdoc />

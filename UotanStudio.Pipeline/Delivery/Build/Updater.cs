@@ -4,12 +4,9 @@ using UotanStudio.Pipeline.Delivery.Build;
 
 namespace UotanStudio.Pipeline.Delivery;
 
-/// <summary><para>复用原 ROM 的原生 Edify 解释器，而不是假定 shell 的 block_image_update 命令。</para>
-/// Reuses the original ROM's native Edify interpreter instead of assuming a shell block_image_update command.</summary>
 internal static class DeliveryRecoveryUpdater
 {
     internal const string ScriptPath = "META-INF/com/google/android/updater-script";
-    /// <summary>Standard member path of the native updater inside a traditional Recovery package. <para>传统 Recovery 包内原生更新器的标准成员路径。</para></summary>
     internal const string EntryPath = "META-INF/com/google/android/update-binary";
 
     /// <summary>

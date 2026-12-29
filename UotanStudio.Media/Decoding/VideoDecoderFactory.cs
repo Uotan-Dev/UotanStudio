@@ -83,8 +83,8 @@ public static class VideoDecoderFactory
         };
     }
 
-    /// <summary>Creates a codec-aware platform backend, including AV1 on macOS via the media pipeline VideoToolbox.
-    /// <para>按编码格式创建平台后端，包括 macOS 上经多媒体管线 VideoToolbox 的 AV1。</para></summary>
+    /// <summary>Creates a codec-aware platform backend, including AV1 on macOS via hardware media pipeline plugins.
+    /// <para>按编码格式创建平台后端，包括 macOS 上经多媒体管线硬件插件解码的 AV1。</para></summary>
     /// <param name="codec">Codec the decoder must accept; only H.264, H.265 and AV1 are allowed.
     /// <para>解码器必须支持的编码格式；仅允许 H.264、H.265 与 AV1。</para></param>
     /// <param name="options">Session choices forwarded to <see cref="Create(VideoDecoderOptions)"/>; on macOS an AV1 stream with <c>Auto</c> or <c>VideoToolbox</c> is rerouted to the media pipeline hardware.
@@ -125,7 +125,7 @@ public static class VideoDecoderFactory
     /// <param name="decoder">Decoder to inspect; fallback wrappers resolve to their active inner decoder.
     /// <para>要检查的解码器；回退包装器会解析到其当前激活的内部解码器。</para></param>
     /// <returns><see cref="VideoPixelFormat.Bgra32"/> only for a backend whose GPU export is currently active; <see cref="VideoPixelFormat.Nv12"/> for every readback or download path and before initialization. Consumers use this instead of matching the display name from <see cref="GetBackendName"/>.
-    /// <para>仅当某后端的 GPU 导出当前开启时返回 <see cref="VideoPixelFormat.Bgra32"/>；所有回读或下载路径 以及未初始化状态返回 <see cref="VideoPixelFormat.Nv12"/>。消费方使用本值，而不是去匹配 <see cref="GetBackendName"/> 的显示名称。</para></returns>
+    /// <para>仅当某后端的 GPU 导出当前开启时返回 <see cref="VideoPixelFormat.Bgra32"/>；所有回读或下载路径以及未初始化状态返回 <see cref="VideoPixelFormat.Nv12"/>。消费方使用本值，而不是去匹配 <see cref="GetBackendName"/> 的显示名称。</para></returns>
     public static VideoPixelFormat GetFramePixelFormat(IVideoDecoder decoder) => GetActiveDecoder(decoder) switch
     {
         MediaFoundation.MediaFoundationGpuVideoDecoder gpu when OperatingSystem.IsWindows() => gpu.FramePixelFormat,

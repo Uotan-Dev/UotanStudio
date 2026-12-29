@@ -2,18 +2,6 @@ using System.Buffers;
 
 namespace UotanStudio.Compress.Shared.IO;
 
-/// <summary>
-/// Copies byte counts that a container header already declared, so a short input is an error rather than a
-/// silent truncation.
-/// <para>按容器头部已声明的字节数进行复制，因此输入提前结束会被视为错误而不是静默截断。</para>
-/// </summary>
-/// <remarks>
-/// The XZ writer needs exactly this behaviour while spooling its LZMA2 payload into the container. The firmware
-/// shared kernel offers an equivalent helper, but this project sits below that kernel and must stay independent
-/// of it, so the minimal bounded copy used here lives locally.
-/// <para>XZ 写出器在把 LZMA2 载荷写入容器时需要这一行为。固件共享内核提供了等价辅助方法，但本项目位于该内核之下、
-/// 必须保持独立，因此这里保留所需的最小有界复制实现。</para>
-/// </remarks>
 internal static class ExactCopy
 {
     /// <summary>Copies exactly the specified byte count from <paramref name="source"/> to <paramref name="destination"/>.
@@ -57,12 +45,6 @@ internal static class ExactCopy
         }
     }
 
-    /// <summary>Transfer buffer size used by <see cref="ToEnd"/>; capped at 128 KiB so a compressed decoder that
-    /// passes a read straight through to its source never issues a request larger than the firmware payload reader's
-    /// bounded-read budget.
-    /// <para><see cref="ToEnd"/> 使用的传输缓冲大小：上限为 128 KiB，使把读取直接透传给来源的压缩解码器
-    /// 不会发出超过固件 Payload 读取器有界读取预算的请求。</para>
-    /// </summary>
     internal const int BufferBytes = 128 * 1024;
 
     /// <summary>Reads <paramref name="source"/> to its end and writes every byte to <paramref name="destination"/>.

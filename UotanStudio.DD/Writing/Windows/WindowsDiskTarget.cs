@@ -5,10 +5,6 @@ using UotanStudio.DD.Drives.Windows;
 
 namespace UotanStudio.DD.Writing.Windows;
 
-/// <summary>
-/// Writes directly to a Windows physical disk after locking and dismounting its volumes.
-/// <para>锁定并卸载卷后直接写入 Windows 物理磁盘。</para>
-/// </summary>
 internal sealed class WindowsDiskTarget : IDiskTarget
 {
     private readonly List<SafeFileHandle> _volumeHandles = [];

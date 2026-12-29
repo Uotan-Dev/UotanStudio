@@ -24,8 +24,8 @@ public static class AssetNames
         /// <summary>Compiled magic(5) rule table. <para>编译型 magic(5) 规则表。</para></summary>
         public const string MagicRules = "firmware/magic";
 
-        /// <summary>HarmonyOS screen-mirroring device runtime and the scrcpy server jar.
-        /// <para>鸿蒙投屏设备运行时与 scrcpy 服务端 jar。</para>
+        /// <summary>Bundle key for device-side mirroring assets.
+        /// <para>设备端投屏资源包键。</para>
         /// </summary>
         public const string Mirroring = "mirroring";
     }

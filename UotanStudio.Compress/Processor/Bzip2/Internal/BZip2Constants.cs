@@ -1,13 +1,8 @@
 namespace UotanStudio.Compress.Processor.Bzip2.Internal
 {
-    /// <summary>
-    /// Defines internal values for both compression and decompression
-    /// </summary>
     internal static class BZip2Constants
     {
-        /// <summary>
-        /// Random numbers used to randomise repetitive blocks
-        /// </summary>
+        /// <summary>Randomization sequence for repetitive blocks. <para>重复块的随机化序列。</para></summary>
         public readonly static int[] RandomNumbers = {
             619, 720, 127, 481, 931, 816, 813, 233, 566, 247,
             985, 724, 205, 454, 863, 491, 741, 242, 949, 214,
@@ -63,55 +58,34 @@ namespace UotanStudio.Compress.Processor.Bzip2.Internal
             936, 638
         };
 
-        /// <summary>
-        /// When multiplied by compression parameter (1-9) gives the block size for compression
-        /// 9 gives the best compression but uses the most memory.
-        /// </summary>
+        /// <summary>Block size in bytes per compression level. <para>每级压缩对应的块字节数。</para></summary>
         public const int BaseBlockSize = 100000;
 
-        /// <summary>
-        /// Backend constant
-        /// </summary>
+        /// <summary>Maximum alphabet size. <para>符号表大小上限。</para></summary>
         public const int MaximumAlphaSize = 258;
 
-        /// <summary>
-        /// Backend constant
-        /// </summary>
+        /// <summary>Maximum code length in bits. <para>编码位数上限。</para></summary>
         public const int MaximumCodeLength = 23;
 
-        /// <summary>
-        /// Backend constant
-        /// </summary>
+        /// <summary>First run-length symbol. <para>第一个游程符号。</para></summary>
         public const int RunA = 0;
 
-        /// <summary>
-        /// Backend constant
-        /// </summary>
+        /// <summary>Second run-length symbol. <para>第二个游程符号。</para></summary>
         public const int RunB = 1;
 
-        /// <summary>
-        /// Backend constant
-        /// </summary>
+        /// <summary>Maximum number of coding groups. <para>编码组数上限。</para></summary>
         public const int GroupCount = 6;
 
-        /// <summary>
-        /// Backend constant
-        /// </summary>
+        /// <summary>Number of symbols per group. <para>每组的符号数。</para></summary>
         public const int GroupSize = 50;
 
-        /// <summary>
-        /// Backend constant
-        /// </summary>
+        /// <summary>Number of coding table refinement passes. <para>编码表优化轮数。</para></summary>
         public const int NumberOfIterations = 4;
 
-        /// <summary>
-        /// Backend constant
-        /// </summary>
+        /// <summary>Maximum number of group selectors. <para>组选择器数量上限。</para></summary>
         public const int MaximumSelectors = (2 + (900000 / GroupSize));
 
-        /// <summary>
-        /// Backend constant
-        /// </summary>
+        /// <summary>Extra bytes reserved after a block for sorting. <para>块尾为排序预留的字节数。</para></summary>
         public const int OvershootBytes = 20;
     }
 }

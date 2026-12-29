@@ -20,12 +20,6 @@ internal struct DmaBufDescriptor
     public DmaBufLayers Layers;
 }
 
-/// <summary>
-/// Managed mirror of the bridge's <c>uv_dmabuf_frame</c>: a VADRMPRIMESurfaceDescriptor-compatible
-/// prefix followed by color metadata. Field offsets are asserted by bridge and managed tests;
-/// the flat layout keeps matrix/range at C offsets 308/312 and pts at 320.
-/// <para>桥接 <c>uv_dmabuf_frame</c> 的托管镜像：VADRMPRIMESurfaceDescriptor 兼容前缀加色彩元数据。字段偏移由桥接与托管测试共同断言；平铺布局保证 matrix/range 位于 C 侧偏移 308/312、pts 位于 320。</para>
-/// </summary>
 [StructLayout(LayoutKind.Sequential)]
 internal struct VaDmaBufFrame
 {
@@ -227,8 +221,8 @@ public sealed unsafe partial class EglDmaBufImage : IDisposable
         return Import(display, surface, layerIndex);
     }
 
-    /// <summary>Creates a GL texture in the current context, binds this image to it, and returns the binding for Skia texture adoption.
-    /// <para>在当前上下文中创建 GL 纹理并绑定此图像，返回供 Skia 纹理采纳的绑定。</para></summary>
+    /// <summary>Creates a GL texture in the current context, binds this image to it, and returns the binding for the renderer to adopt.
+    /// <para>在当前上下文中创建 GL 纹理并绑定此图像，返回供渲染器接管纹理的绑定。</para></summary>
     /// <param name="externalOes"><see langword="true"/> for a GLES <c>GL_TEXTURE_EXTERNAL_OES</c> binding; <see langword="false"/> for desktop GL <c>GL_TEXTURE_2D</c>.
     /// <para>为 <see langword="true"/> 时使用 GLES 的 <c>GL_TEXTURE_EXTERNAL_OES</c>；为 <see langword="false"/> 时使用桌面 GL 的 <c>GL_TEXTURE_2D</c>。</para></param>
     /// <param name="glFormat">The GL internal format reported to the texture consumer, such as <c>GL_R8</c> for a luma layer.

@@ -167,10 +167,6 @@ public static class CompiledMagicEngine
         return false;
     }
 
-    /// <summary>
-    /// Number of top-level rules carried by the fixed-offset index, valid after <see cref="EnsureLoaded"/>.
-    /// <para>固定偏移索引承载的顶层规则数量，在 <see cref="EnsureLoaded"/> 执行后有效。</para>
-    /// </summary>
     internal static int IndexedRuleCount
     {
         get
@@ -180,10 +176,6 @@ public static class CompiledMagicEngine
         }
     }
 
-    /// <summary>
-    /// Number of top-level rules that stay in the ordered fallback list, valid after <see cref="EnsureLoaded"/>.
-    /// <para>保留在有序兜底列表中的顶层规则数量，在 <see cref="EnsureLoaded"/> 执行后有效。</para>
-    /// </summary>
     internal static int FallbackRuleCount
     {
         get
@@ -193,10 +185,6 @@ public static class CompiledMagicEngine
         }
     }
 
-    /// <summary>
-    /// Number of distinct offsets addressed by the fixed-offset index, valid after <see cref="EnsureLoaded"/>.
-    /// <para>固定偏移索引涉及的不同偏移数量，在 <see cref="EnsureLoaded"/> 执行后有效。</para>
-    /// </summary>
     internal static int IndexedOffsetCount
     {
         get

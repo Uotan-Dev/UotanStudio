@@ -4,13 +4,13 @@ public static partial class DeliveryScriptGenerator
 {
     private static bool NeedsFastbootd(DeliveryFile file) => file.Fastbootd || file.IncludeInSuper;
 
-    /// <summary><para>组织式 Super 交付在刷 super 前比对设备读数与烘焙进 LP 几何的大小：不一致直接中止，
-    /// 因为几何大于实际分区会让 LP 元数据解析拒绝加载元数据，小于实际分区会静默留下未分配尾部并破坏后续快照分配。
-    /// 设备不实现该变量时如实打印未校验提示并继续，不谎报已校验。</para>
-    /// Emits the Super size preflight used before flashing super: the device reading must equal the size baked into the
+    /// <summary>Emits the Super size preflight used before flashing super: the device reading must equal the size baked into the
     /// LP geometry, because a geometry larger than the real partition makes the LP metadata parser reject the metadata while a smaller
     /// one silently leaves unallocated tail space and breaks later snapshot allocation. When the device does not
-    /// implement the variable the fragment prints an honest unverified notice and continues instead of claiming a check.</summary>
+    /// implement the variable the fragment prints an honest unverified notice and continues instead of claiming a check.
+    /// <para>组织式 Super 交付在刷 super 前比对设备读数与烘焙进 LP 几何的大小：不一致直接中止，
+    /// 因为几何大于实际分区会让 LP 元数据解析拒绝加载元数据，小于实际分区会静默留下未分配尾部并破坏后续快照分配。
+    /// 设备不实现该变量时如实打印未校验提示并继续，不谎报已校验。</para></summary>
     private static string ShellSuperSizeGuard(DeliveryPlan plan, Func<string, string>? localize) => string.Concat(
         "    declared=$(\"$TOOLS/fastboot\" getvar super-partition-size 2>&1 | tr -d '\\r' | awk -F': *' '/super-partition-size/ {value=$2+0; if (value>0) {print value; exit}}')\n",
         $"    if [ -n \"$declared\" ] && [ \"$declared\" != {plan.Super.DeviceSize} ]; then die {QuoteShellVariable(T(localize, "SuperSizeMismatch", "The Super image was built for a {0}-byte super but the device reports {1} bytes; rebuild the delivery with the device size.", plan.Super.DeviceSize, "@@DECLARED@@"))}; fi\n",
@@ -28,9 +28,9 @@ public static partial class DeliveryScriptGenerator
     private static string QuoteShellVariable(string value) => "\"" + value.Replace("\\", "\\\\").Replace("\"", "\\\"")
         .Replace("`", "\\`").Replace("$", "\\$").Replace("@@DECLARED@@", "$declared") + "\"";
 
-    /// <summary><para>批处理版的 Super 容量预检子过程：与 Shell 版同一规则，读数缺失时打印未校验提示后继续。</para>
-    /// The batch equivalent of the Super size preflight: the same rule as the Shell guard, continuing with an honest
-    /// unverified notice when the device does not report the variable.</summary>
+    /// <summary>The batch equivalent of the Super size preflight: the same rule as the Shell guard, continuing with an honest
+    /// unverified notice when the device does not report the variable.
+    /// <para>批处理版的 Super 容量预检子过程：与 Shell 版同一规则，读数缺失时打印未校验提示后继续。</para></summary>
     private static string BatchSuperSizeGuard(DeliveryPlan plan) => $"""
         :ensure_super_size
         "%TOOLS%\fastboot.exe" getvar super-partition-size >"%WORK%\super.txt" 2>&1
