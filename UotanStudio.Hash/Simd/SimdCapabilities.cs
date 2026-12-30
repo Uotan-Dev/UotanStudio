@@ -57,7 +57,7 @@ public static class SimdCapabilities
     /// Gets the block width of the kernel byte-block operations actually dispatch to.
     /// <para>获取字节块运算实际分派到的内核的块宽度。</para>
     /// </summary>
-    public static int EffectiveVectorWidthBytes => WidthOf(SimdOps.DispatchingKernel);
+    public static int EffectiveVectorWidthBytes => EffectiveWidthOf(SimdOps.DispatchingKernel);
 
     /// <summary>
     /// Reports whether one instruction family is both detected on the running processor and backed by a byte-block
@@ -158,6 +158,16 @@ public static class SimdCapabilities
         _ => 1,
     };
 
+    private static int EffectiveWidthOf(SimdOps.SimdKernel kernel)
+    {
+        if (kernel == SimdOps.SimdKernel.LoongArchVector)
+        {
+            return SimdOps.LoongArchWideActive ? 32 : 16;
+        }
+
+        return WidthOf(kernel);
+    }
+
     private static SimdIsa DetectSupported()
     {
         var isas = SimdIsa.Scalar;
@@ -221,7 +231,8 @@ public static class SimdCapabilities
         }
 
         if (RuntimeInformation.ProcessArchitecture == System.Runtime.InteropServices.Architecture.RiscV64
-            && NativeCpuFeatures.TryGetRiscVVectorFlag(out var vector))
+            && NativeCpuFeatures.TryGetRiscVVectorFlag(out var vector)
+            && vector)
         {
             isas |= SimdIsa.RiscVVector;
         }

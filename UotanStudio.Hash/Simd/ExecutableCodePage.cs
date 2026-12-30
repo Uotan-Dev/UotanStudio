@@ -8,7 +8,10 @@ internal static unsafe partial class ExecutableCodePage
     private const int ProtectionReadExecute = 0x5;
     private const int MapShared = 0x1;
     private const int RiscVFlushIcacheSyscallNumber = 259;
+    private const uint MfdCloseOnExec = 0x1;
     private static readonly IntPtr MapFailed = new(-1);
+    [ThreadStatic]
+    private static string? s_lastFailure;
 
     [LibraryImport("libc", SetLastError = true)]
     private static partial IntPtr mmap(IntPtr address, nuint length, int protection, int flags, int fileDescriptor, long offset);
@@ -25,7 +28,7 @@ internal static unsafe partial class ExecutableCodePage
     [LibraryImport("libc", SetLastError = true)]
     private static partial int close(int fileDescriptor);
 
-    [LibraryImport("libc", SetLastError = false)]
+    [LibraryImport("libc", SetLastError = true)]
     private static partial long syscall(long number, long argument1, long argument2, long argument3);
 
     /// <summary>
@@ -54,7 +57,7 @@ internal static unsafe partial class ExecutableCodePage
         }
     }
 
-    internal static string? LastFailure { get; private set; }
+    internal static string? LastFailure => s_lastFailure;
 
     /// <summary>
     /// Copies <paramref name="machineCode"/> into a fresh executable page and returns its address.
@@ -69,19 +72,19 @@ internal static unsafe partial class ExecutableCodePage
     internal static bool TryAllocate(ReadOnlySpan<byte> machineCode, out IntPtr executable)
     {
         executable = IntPtr.Zero;
-        LastFailure = null;
+        s_lastFailure = null;
         if (machineCode.IsEmpty || !OperatingSystem.IsLinux())
         {
-            LastFailure = "unsupported-platform";
+            s_lastFailure = "unsupported-platform";
             return false;
         }
 
         try
         {
-            var fileDescriptor = memfd_create("uotan-simd", 0);
+            var fileDescriptor = memfd_create("uotan-simd", MfdCloseOnExec);
             if (fileDescriptor < 0)
             {
-                LastFailure = "memfd-create-errno-" + Marshal.GetLastWin32Error();
+                s_lastFailure = "memfd-create-errno-" + Marshal.GetLastWin32Error();
                 return false;
             }
 
@@ -90,14 +93,14 @@ internal static unsafe partial class ExecutableCodePage
                 var length = (nuint)(((nuint)machineCode.Length + 0xFFF) & ~(nuint)0xFFF);
                 if (ftruncate(fileDescriptor, (long)length) != 0)
                 {
-                    LastFailure = "ftruncate-errno-" + Marshal.GetLastWin32Error();
+                    s_lastFailure = "ftruncate-errno-" + Marshal.GetLastWin32Error();
                     return false;
                 }
 
                 var writable = mmap(IntPtr.Zero, length, ProtectionReadWrite, MapShared, fileDescriptor, 0);
                 if (writable == MapFailed)
                 {
-                    LastFailure = "mmap-rw-errno-" + Marshal.GetLastWin32Error();
+                    s_lastFailure = "mmap-rw-errno-" + Marshal.GetLastWin32Error();
                     return false;
                 }
 
@@ -110,19 +113,24 @@ internal static unsafe partial class ExecutableCodePage
                 munmap(writable, length);
                 if (executableMapping == MapFailed)
                 {
-                    LastFailure = "mmap-rx-errno-" + Marshal.GetLastWin32Error();
+                    s_lastFailure = "mmap-rx-errno-" + Marshal.GetLastWin32Error();
                     return false;
                 }
 
                 if (RuntimeInformation.ProcessArchitecture == Architecture.RiscV64)
                 {
                     var start = executableMapping.ToInt64();
-                    _ = syscall(RiscVFlushIcacheSyscallNumber, start, start + machineCode.Length, 0);
+                    if (syscall(RiscVFlushIcacheSyscallNumber, start, start + machineCode.Length, 0) != 0)
+                    {
+                        s_lastFailure = "icache-flush-errno-" + Marshal.GetLastWin32Error();
+                        munmap(executableMapping, length);
+                        return false;
+                    }
                 }
 
                 if (!Matches(machineCode, (byte*)executableMapping))
                 {
-                    LastFailure = "icache-stale";
+                    s_lastFailure = "icache-stale";
                     munmap(executableMapping, length);
                     return false;
                 }

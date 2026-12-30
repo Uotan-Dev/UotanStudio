@@ -31,7 +31,7 @@ la256_xor_const:
 
     .globl la256_sum
 la256_sum:
-    xvreplgr2vr.b $xr24, $zero
+    xvreplgr2vr.b $xr12, $zero
     xvreplgr2vr.w $xr8, $zero
     xvreplgr2vr.w $xr9, $zero
     xvreplgr2vr.w $xr10, $zero
@@ -39,12 +39,12 @@ la256_sum:
 1:  addi.d $t8, $zero, 32
     bltu $a1, $t8, 2f
     xvld $xr0, $a0, 0
-    xvilvl.b $xr2, $xr24, $xr0
-    xvilvh.b $xr3, $xr24, $xr0
-    xvilvl.h $xr4, $xr24, $xr2
-    xvilvh.h $xr5, $xr24, $xr2
-    xvilvl.h $xr6, $xr24, $xr3
-    xvilvh.h $xr7, $xr24, $xr3
+    xvilvl.b $xr2, $xr12, $xr0
+    xvilvh.b $xr3, $xr12, $xr0
+    xvilvl.h $xr4, $xr12, $xr2
+    xvilvh.h $xr5, $xr12, $xr2
+    xvilvl.h $xr6, $xr12, $xr3
+    xvilvh.h $xr7, $xr12, $xr3
     xvadd.w $xr8, $xr8, $xr4
     xvadd.w $xr9, $xr9, $xr5
     xvadd.w $xr10, $xr10, $xr6
@@ -62,13 +62,13 @@ la256_sum:
     xvpickve2gr.w $t5, $xr8, 5
     xvpickve2gr.w $t6, $xr8, 6
     xvpickve2gr.w $t7, $xr8, 7
-    add.d $a0, $t0, $t1
-    add.d $a0, $a0, $t2
-    add.d $a0, $a0, $t3
-    add.d $a0, $a0, $t4
-    add.d $a0, $a0, $t5
-    add.d $a0, $a0, $t6
-    add.d $a0, $a0, $t7
+    add.w $a0, $t0, $t1
+    add.w $a0, $a0, $t2
+    add.w $a0, $a0, $t3
+    add.w $a0, $a0, $t4
+    add.w $a0, $a0, $t5
+    add.w $a0, $a0, $t6
+    add.w $a0, $a0, $t7
     xvpickve2gr.w $t0, $xr9, 0
     xvpickve2gr.w $t1, $xr9, 1
     xvpickve2gr.w $t2, $xr9, 2
@@ -77,14 +77,14 @@ la256_sum:
     xvpickve2gr.w $t5, $xr9, 5
     xvpickve2gr.w $t6, $xr9, 6
     xvpickve2gr.w $t7, $xr9, 7
-    add.d $a0, $a0, $t0
-    add.d $a0, $a0, $t1
-    add.d $a0, $a0, $t2
-    add.d $a0, $a0, $t3
-    add.d $a0, $a0, $t4
-    add.d $a0, $a0, $t5
-    add.d $a0, $a0, $t6
-    add.d $a0, $a0, $t7
+    add.w $a0, $a0, $t0
+    add.w $a0, $a0, $t1
+    add.w $a0, $a0, $t2
+    add.w $a0, $a0, $t3
+    add.w $a0, $a0, $t4
+    add.w $a0, $a0, $t5
+    add.w $a0, $a0, $t6
+    add.w $a0, $a0, $t7
     jr $ra
 
     .globl la256_xor_fold
@@ -169,7 +169,7 @@ la128_xor_const:
 
     .globl la128_sum
 la128_sum:
-    vreplgr2vr.b $vr24, $zero
+    vreplgr2vr.b $vr12, $zero
     vreplgr2vr.w $vr8, $zero
     vreplgr2vr.w $vr9, $zero
     vreplgr2vr.w $vr10, $zero
@@ -177,12 +177,12 @@ la128_sum:
 1:  addi.d $t8, $zero, 16
     bltu $a1, $t8, 2f
     vld $vr0, $a0, 0
-    vilvl.b $vr2, $vr24, $vr0
-    vilvh.b $vr3, $vr24, $vr0
-    vilvl.h $vr4, $vr24, $vr2
-    vilvh.h $vr5, $vr24, $vr2
-    vilvl.h $vr6, $vr24, $vr3
-    vilvh.h $vr7, $vr24, $vr3
+    vilvl.b $vr2, $vr12, $vr0
+    vilvh.b $vr3, $vr12, $vr0
+    vilvl.h $vr4, $vr12, $vr2
+    vilvh.h $vr5, $vr12, $vr2
+    vilvl.h $vr6, $vr12, $vr3
+    vilvh.h $vr7, $vr12, $vr3
     vadd.w $vr8, $vr8, $vr4
     vadd.w $vr9, $vr9, $vr5
     vadd.w $vr10, $vr10, $vr6
@@ -196,17 +196,17 @@ la128_sum:
     vpickve2gr.w $t1, $vr8, 1
     vpickve2gr.w $t2, $vr8, 2
     vpickve2gr.w $t3, $vr8, 3
-    add.d $a0, $t0, $t1
-    add.d $a0, $a0, $t2
-    add.d $a0, $a0, $t3
+    add.w $a0, $t0, $t1
+    add.w $a0, $a0, $t2
+    add.w $a0, $a0, $t3
     vpickve2gr.w $t0, $vr9, 0
     vpickve2gr.w $t1, $vr9, 1
     vpickve2gr.w $t2, $vr9, 2
     vpickve2gr.w $t3, $vr9, 3
-    add.d $a0, $a0, $t0
-    add.d $a0, $a0, $t1
-    add.d $a0, $a0, $t2
-    add.d $a0, $a0, $t3
+    add.w $a0, $a0, $t0
+    add.w $a0, $a0, $t1
+    add.w $a0, $a0, $t2
+    add.w $a0, $a0, $t3
     jr $ra
 
     .globl la128_xor_fold
@@ -344,7 +344,7 @@ la128_sub_bytes:
 
     .globl la256_adler32
 la256_adler32:
-    xvreplgr2vr.b $xr24, $zero
+    xvreplgr2vr.b $xr19, $zero
     xvreplgr2vr.w $xr16, $zero
     xvreplgr2vr.w $xr18, $zero
     beqz $a1, 7f
@@ -352,24 +352,24 @@ la256_adler32:
     bltu $a1, $t8, 7f
     xvld $xr0, $a0, 0
     xvld $xr4, $a4, 0
-    xvilvl.b $xr2, $xr24, $xr0
-    xvilvh.b $xr3, $xr24, $xr0
-    xvilvl.b $xr5, $xr24, $xr4
-    xvilvh.b $xr6, $xr24, $xr4
+    xvilvl.b $xr2, $xr19, $xr0
+    xvilvh.b $xr3, $xr19, $xr0
+    xvilvl.b $xr5, $xr19, $xr4
+    xvilvh.b $xr6, $xr19, $xr4
     xvmul.h $xr7, $xr2, $xr5
     xvmul.h $xr8, $xr3, $xr6
-    xvilvl.h $xr9, $xr24, $xr7
-    xvilvh.h $xr10, $xr24, $xr7
-    xvilvl.h $xr11, $xr24, $xr8
-    xvilvh.h $xr12, $xr24, $xr8
+    xvilvl.h $xr9, $xr19, $xr7
+    xvilvh.h $xr10, $xr19, $xr7
+    xvilvl.h $xr11, $xr19, $xr8
+    xvilvh.h $xr12, $xr19, $xr8
     xvadd.w $xr16, $xr16, $xr9
     xvadd.w $xr16, $xr16, $xr10
     xvadd.w $xr16, $xr16, $xr11
     xvadd.w $xr16, $xr16, $xr12
-    xvilvl.h $xr13, $xr24, $xr2
-    xvilvh.h $xr14, $xr24, $xr2
-    xvilvl.h $xr15, $xr24, $xr3
-    xvilvh.h $xr17, $xr24, $xr3
+    xvilvl.h $xr13, $xr19, $xr2
+    xvilvh.h $xr14, $xr19, $xr2
+    xvilvl.h $xr15, $xr19, $xr3
+    xvilvh.h $xr17, $xr19, $xr3
     xvadd.w $xr18, $xr18, $xr13
     xvadd.w $xr18, $xr18, $xr14
     xvadd.w $xr18, $xr18, $xr15
@@ -419,7 +419,7 @@ la256_adler32:
 
     .globl la128_adler32
 la128_adler32:
-    vreplgr2vr.b $vr24, $zero
+    vreplgr2vr.b $vr20, $zero
     vreplgr2vr.w $vr16, $zero
     vreplgr2vr.w $vr18, $zero
     beqz $a1, 7f
@@ -429,46 +429,46 @@ la128_adler32:
     vld $vr1, $a0, 16
     vld $vr4, $a4, 0
     vld $vr5, $a4, 16
-    vilvl.b $vr2, $vr24, $vr0
-    vilvh.b $vr3, $vr24, $vr0
-    vilvl.b $vr6, $vr24, $vr4
-    vilvh.b $vr7, $vr24, $vr4
+    vilvl.b $vr2, $vr20, $vr0
+    vilvh.b $vr3, $vr20, $vr0
+    vilvl.b $vr6, $vr20, $vr4
+    vilvh.b $vr7, $vr20, $vr4
     vmul.h $vr8, $vr2, $vr6
     vmul.h $vr9, $vr3, $vr7
-    vilvl.h $vr10, $vr24, $vr8
-    vilvh.h $vr11, $vr24, $vr8
-    vilvl.h $vr12, $vr24, $vr9
-    vilvh.h $vr13, $vr24, $vr9
+    vilvl.h $vr10, $vr20, $vr8
+    vilvh.h $vr11, $vr20, $vr8
+    vilvl.h $vr12, $vr20, $vr9
+    vilvh.h $vr13, $vr20, $vr9
     vadd.w $vr16, $vr16, $vr10
     vadd.w $vr16, $vr16, $vr11
     vadd.w $vr16, $vr16, $vr12
     vadd.w $vr16, $vr16, $vr13
-    vilvl.h $vr14, $vr24, $vr2
-    vilvh.h $vr15, $vr24, $vr2
-    vilvl.h $vr17, $vr24, $vr3
-    vilvh.h $vr19, $vr24, $vr3
+    vilvl.h $vr14, $vr20, $vr2
+    vilvh.h $vr15, $vr20, $vr2
+    vilvl.h $vr17, $vr20, $vr3
+    vilvh.h $vr19, $vr20, $vr3
     vadd.w $vr18, $vr18, $vr14
     vadd.w $vr18, $vr18, $vr15
     vadd.w $vr18, $vr18, $vr17
     vadd.w $vr18, $vr18, $vr19
-    vilvl.b $vr2, $vr24, $vr1
-    vilvh.b $vr3, $vr24, $vr1
-    vilvl.b $vr6, $vr24, $vr5
-    vilvh.b $vr7, $vr24, $vr5
+    vilvl.b $vr2, $vr20, $vr1
+    vilvh.b $vr3, $vr20, $vr1
+    vilvl.b $vr6, $vr20, $vr5
+    vilvh.b $vr7, $vr20, $vr5
     vmul.h $vr8, $vr2, $vr6
     vmul.h $vr9, $vr3, $vr7
-    vilvl.h $vr10, $vr24, $vr8
-    vilvh.h $vr11, $vr24, $vr8
-    vilvl.h $vr12, $vr24, $vr9
-    vilvh.h $vr13, $vr24, $vr9
+    vilvl.h $vr10, $vr20, $vr8
+    vilvh.h $vr11, $vr20, $vr8
+    vilvl.h $vr12, $vr20, $vr9
+    vilvh.h $vr13, $vr20, $vr9
     vadd.w $vr16, $vr16, $vr10
     vadd.w $vr16, $vr16, $vr11
     vadd.w $vr16, $vr16, $vr12
     vadd.w $vr16, $vr16, $vr13
-    vilvl.h $vr14, $vr24, $vr2
-    vilvh.h $vr15, $vr24, $vr2
-    vilvl.h $vr17, $vr24, $vr3
-    vilvh.h $vr19, $vr24, $vr3
+    vilvl.h $vr14, $vr20, $vr2
+    vilvh.h $vr15, $vr20, $vr2
+    vilvl.h $vr17, $vr20, $vr3
+    vilvh.h $vr19, $vr20, $vr3
     vadd.w $vr18, $vr18, $vr14
     vadd.w $vr18, $vr18, $vr15
     vadd.w $vr18, $vr18, $vr17

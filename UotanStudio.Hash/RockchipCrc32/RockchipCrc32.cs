@@ -51,6 +51,7 @@ public static class RockchipCrc32
         if (data.Length >= ZbcMinimumBytes
             && RuntimeInformation.ProcessArchitecture == Architecture.RiscV64
             && BitConverter.IsLittleEndian
+            && SimdOps.IsFamilyAllowed(SimdIsa.RiscVVector)
             && NativeVectorKernels.TryActivateRiscVZbc())
         {
             return ComputeRiscVZbc(data, seed);
@@ -61,7 +62,7 @@ public static class RockchipCrc32
             : ComputeScalar(data, seed);
     }
 
-    private static unsafe uint ComputeRiscVZbc(ReadOnlySpan<byte> data, uint seed)
+    internal static unsafe uint ComputeRiscVZbc(ReadOnlySpan<byte> data, uint seed)
     {
         fixed (byte* pointer = data)
         {

@@ -66,6 +66,8 @@ rv_xor_fold:
     vsetvli t4, zero, e16, m8, ta, ma
     vredxor.vs v0, v16, v24
     vmv.x.s a0, v0
+    slli a0, a0, 48
+    srli a0, a0, 48
     ret
 
     .globl rv_sum_words32

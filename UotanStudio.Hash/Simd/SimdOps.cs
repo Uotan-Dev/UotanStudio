@@ -199,6 +199,14 @@ public static class SimdOps
                 : FindUsableIsa(s_processIsaCeiling);
 
     /// <summary>
+    /// Gets whether the active LoongArch dispatch runs the 256-bit LASX kernels instead of the 128-bit LSX kernels,
+    /// respecting both software fallback switches and the process instruction-set ceiling.
+    /// <para>获取当前生效的 LoongArch 分派是否执行 256 位 LASX 内核而非 128 位 LSX 内核，并遵循两个软件回退开关与进程指令集上限。</para>
+    /// </summary>
+    internal static bool LoongArchWideActive
+        => NativeVectorKernels.LoongArchWide && DispatchingIsa == SimdIsa.LoongArchLasx;
+
+    /// <summary>
     /// Finds the first usable family at or after <paramref name="ceiling"/> in dispatch order.
     /// <para>按分派顺序找到位于 <paramref name="ceiling"/> 或其后的首个可用指令族。</para>
     /// </summary>
@@ -331,10 +339,17 @@ public static class SimdOps
     [MethodImpl(MethodImplOptions.NoInlining)]
     private static void CopyNonOverlappingTarget(Span<byte> destination, ReadOnlySpan<byte> source)
     {
-        if (RuntimeInformation.ProcessArchitecture == Architecture.LoongArch64
-            && NativeVectorKernels.TryActivateLoongArchCopy())
+        if (RuntimeInformation.ProcessArchitecture == Architecture.LoongArch64)
         {
-            NativeVectorKernels.CopyLoongArch(destination, source);
+            if (DispatchingKernel == SimdKernel.LoongArchVector
+                && NativeVectorKernels.LoongArchWide == LoongArchWideActive
+                && NativeVectorKernels.TryActivateLoongArchCopy())
+            {
+                NativeVectorKernels.CopyLoongArch(destination, source);
+                return;
+            }
+
+            CopySoftware(destination, source);
             return;
         }
 
@@ -461,7 +476,7 @@ public static class SimdOps
 
         if (DispatchingKernel == SimdKernel.LoongArchVector && NativeVectorKernels.LoongArchExtraReady)
         {
-            var chunk = NativeVectorKernels.LoongArchWide ? 8 : 4;
+            var chunk = LoongArchWideActive ? 8 : 4;
             fixed (uint* pointer = words)
             {
                 if (((nuint)pointer & (nuint)(sizeof(uint) - 1)) != 0)
@@ -472,7 +487,7 @@ public static class SimdOps
                 var main = words.Length - (words.Length % chunk);
                 var total = main == 0
                     ? 0u
-                    : NativeVectorKernels.LoongArchWide
+                    : LoongArchWideActive
                         ? NativeVectorKernels.LoongArchSumWords32Wide(pointer, (nuint)main)
                         : NativeVectorKernels.LoongArchSumWords32Narrow(pointer, (nuint)main);
                 for (var index = main; index < words.Length; index++)
@@ -526,7 +541,7 @@ public static class SimdOps
 
         if (DispatchingKernel == SimdKernel.LoongArchVector && NativeVectorKernels.LoongArchExtraReady)
         {
-            var width = NativeVectorKernels.LoongArchWide ? 32 : 16;
+            var width = LoongArchWideActive ? 32 : 16;
             fixed (byte* pointer = data)
             {
                 if (((nuint)pointer & (nuint)(width - 1)) != 0)
@@ -547,7 +562,7 @@ public static class SimdOps
                     uint* adlerOutput = stackalloc uint[2];
                     adlerOutput[0] = a;
                     adlerOutput[1] = b;
-                    if (NativeVectorKernels.LoongArchWide)
+                    if (LoongArchWideActive)
                     {
                         NativeVectorKernels.LoongArchAdler32Wide(pointer, (nuint)data.Length, a, b, weightPointer, adlerOutput);
                     }
@@ -620,7 +635,7 @@ public static class SimdOps
 
         if (DispatchingKernel == SimdKernel.LoongArchVector && NativeVectorKernels.LoongArchExtraReady)
         {
-            var width = NativeVectorKernels.LoongArchWide ? 32 : 16;
+            var width = LoongArchWideActive ? 32 : 16;
             if ((source.Length & (width - 1)) != 0)
             {
                 return false;
@@ -648,7 +663,7 @@ public static class SimdOps
                         highPointer[index + 16] = highTable[index];
                     }
 
-                    if (NativeVectorKernels.LoongArchWide)
+                    if (LoongArchWideActive)
                     {
                         NativeVectorKernels.LoongArchGfMulXorWide(destinationPointer, sourcePointer, lowPointer, highPointer, (nuint)source.Length);
                     }
@@ -688,7 +703,7 @@ public static class SimdOps
 
         if (DispatchingKernel == SimdKernel.LoongArchVector && NativeVectorKernels.LoongArchExtraReady)
         {
-            var width = NativeVectorKernels.LoongArchWide ? 32 : 16;
+            var width = LoongArchWideActive ? 32 : 16;
             fixed (byte* destinationPointer = destination)
             fixed (byte* sourcePointer = source)
             {
@@ -713,7 +728,7 @@ public static class SimdOps
                 var middle = (destination.Length - head) & ~(width - 1);
                 if (middle != 0)
                 {
-                    if (NativeVectorKernels.LoongArchWide)
+                    if (LoongArchWideActive)
                     {
                         if (subtract)
                         {
@@ -1348,7 +1363,7 @@ public static class SimdOps
             return;
         }
 
-        var width = NativeVectorKernels.LoongArchWide ? 32 : 16;
+        var width = LoongArchWideActive ? 32 : 16;
         fixed (byte* destinationPointer = destination)
         fixed (byte* sourcePointer = source)
         {
@@ -1369,7 +1384,7 @@ public static class SimdOps
             var middle = (destination.Length - head) & ~(width - 1);
             if (middle != 0)
             {
-                if (NativeVectorKernels.LoongArchWide)
+                if (LoongArchWideActive)
                 {
                     NativeVectorKernels.LoongArchXor256(destinationPointer + head, sourcePointer + head, (nuint)middle);
                 }
@@ -1416,7 +1431,7 @@ public static class SimdOps
             return;
         }
 
-        var width = NativeVectorKernels.LoongArchWide ? 32 : 16;
+        var width = LoongArchWideActive ? 32 : 16;
         fixed (byte* destinationPointer = destination)
         {
             var head = (int)(((nuint)0 - (nuint)destinationPointer) & (nuint)(width - 1));
@@ -1430,7 +1445,7 @@ public static class SimdOps
             var middle = (destination.Length - head) & ~(width - 1);
             if (middle != 0)
             {
-                if (NativeVectorKernels.LoongArchWide)
+                if (LoongArchWideActive)
                 {
                     NativeVectorKernels.LoongArchXorConstant256(destinationPointer + head, value, (nuint)middle);
                 }
@@ -1474,7 +1489,7 @@ public static class SimdOps
             return SumBytesSoftware(data);
         }
 
-        var width = NativeVectorKernels.LoongArchWide ? 32 : 16;
+        var width = LoongArchWideActive ? 32 : 16;
         fixed (byte* dataPointer = data)
         {
             var head = (int)(((nuint)0 - (nuint)dataPointer) & (nuint)(width - 1));
@@ -1487,7 +1502,7 @@ public static class SimdOps
             var middle = (data.Length - head) & ~(width - 1);
             var middleSum = middle == 0
                 ? 0u
-                : NativeVectorKernels.LoongArchWide
+                : LoongArchWideActive
                     ? NativeVectorKernels.LoongArchSum256(dataPointer + head, (nuint)middle)
                     : NativeVectorKernels.LoongArchSum128(dataPointer + head, (nuint)middle);
             return unchecked(headSum + middleSum + SumBytesSoftware(data[(head + middle)..]));
@@ -1523,7 +1538,7 @@ public static class SimdOps
             return XorFoldWordsSoftware(words);
         }
 
-        var width = NativeVectorKernels.LoongArchWide ? 32 : 16;
+        var width = LoongArchWideActive ? 32 : 16;
         fixed (ushort* wordPointer = words)
         {
             if (((nuint)wordPointer & 1) != 0)
@@ -1543,7 +1558,7 @@ public static class SimdOps
             var middleBytes = (totalBytes - headBytes) & ~(width - 1);
             var middleFold = middleBytes == 0
                 ? (ushort)0
-                : NativeVectorKernels.LoongArchWide
+                : LoongArchWideActive
                     ? NativeVectorKernels.LoongArchXorFold256(wordPointer + headWords, (nuint)(middleBytes / 2))
                     : NativeVectorKernels.LoongArchXorFold128(wordPointer + headWords, (nuint)(middleBytes / 2));
             return (ushort)(headFold ^ middleFold ^ XorFoldWordsSoftware(words[(headWords + (middleBytes / 2))..]));
