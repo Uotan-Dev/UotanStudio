@@ -237,12 +237,7 @@ public sealed partial class ProjectSession
     private async Task CreateNewSolutionCoreAsync(string path, CancellationToken cancellationToken)
     {
         using var transaction = new ProjectFileTransaction();
-        var target = new ProjectContext();
-        target.OpenSolution(path);
-
-        var solutionName = target.SolutionName ?? Path.GetFileNameWithoutExtension(path);
-        var rootDir = target.RootDirectory
-            ?? Path.Combine(Path.GetDirectoryName(path) ?? ".", solutionName);
+        var (_, rootDir, solutionName) = ProjectContext.ResolveSolutionPaths(path);
         var subProjectDir = Path.Combine(rootDir, solutionName);
         var stateDir = Path.Combine(subProjectDir, ".uotan");
         var subImagesDir = Path.Combine(subProjectDir, "images");

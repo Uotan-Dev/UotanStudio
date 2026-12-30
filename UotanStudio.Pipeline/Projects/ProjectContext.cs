@@ -78,9 +78,9 @@ public sealed class ProjectContext
     /// <para>上下文变更后同步触发；宿主在此桥接其运行环境。</para>
     /// </summary>
     /// <remarks>Handlers run on the thread that performed the change and always see fully applied state:
-    /// <see cref="OpenSolution"/> prepares a candidate context and copies it in before raising the event.
+    /// <see cref="OpenSolution"/> prepares the new layout before applying it and raises the event afterwards.
     /// <para>处理程序在执行变更的线程上运行，并且总是看到已完整应用的状态：<see cref="OpenSolution"/>
-    /// 会先准备候选上下文，复制完成后再触发事件。</para></remarks>
+    /// 会先准备新的布局，应用完成后再触发事件。</para></remarks>
     public event Action? Changed;
 
     /// <summary>
@@ -317,29 +317,41 @@ public sealed class ProjectContext
     /// <para><paramref name="snapshot"/> 的格式版本不受支持、子项目过多、引用为空或名称重复。</para></exception>
     public void OpenSolution(string solutionPath, SolutionSnapshot? snapshot = null)
     {
-        var candidate = new ProjectContext();
-        candidate.InitializeSolution(solutionPath, snapshot);
-        CurrentSolutionPath = candidate.CurrentSolutionPath;
-        SolutionName = candidate.SolutionName;
-        RootDirectory = candidate.RootDirectory;
-        NodeProjects = candidate.NodeProjects;
-        SubProjects = Array.AsReadOnly(candidate.SubProjects.ToArray());
-        ActiveSubProject = candidate.ActiveSubProject;
+        var layout = ResolveSolutionLayout(solutionPath, snapshot);
+        CurrentSolutionPath = layout.CurrentSolutionPath;
+        SolutionName = layout.SolutionName;
+        RootDirectory = layout.RootDirectory;
+        NodeProjects = layout.NodeProjects;
+        SubProjects = Array.AsReadOnly(layout.SubProjects);
+        ActiveSubProject = layout.ActiveSubProject;
         Changed?.Invoke();
     }
 
-    private void InitializeSolution(string solutionPath, SolutionSnapshot? snapshot)
+    /// <summary>
+    /// Normalizes a solution file path and derives its root directory and solution name.
+    /// <para>规范化解决方案文件路径，并推导其根目录与解决方案名。</para>
+    /// </summary>
+    /// <param name="solutionPath">The solution file path. <para>解决方案文件路径。</para></param>
+    /// <returns>The normalized solution path, root directory and solution name.
+    /// <para>规范化的解决方案路径、根目录与解决方案名。</para></returns>
+    /// <exception cref="ArgumentException"><paramref name="solutionPath"/> is empty or only whitespace.
+    /// <para><paramref name="solutionPath"/> 为空或仅包含空白字符。</para></exception>
+    internal static (string SolutionPath, string RootDirectory, string SolutionName) ResolveSolutionPaths(string solutionPath)
     {
-        if (snapshot is not null) ProjectValidation.ValidateSolution(snapshot);
         if (string.IsNullOrWhiteSpace(solutionPath))
         {
             throw new ArgumentException("Solution path must not be empty.", nameof(solutionPath));
         }
 
-        CurrentSolutionPath = Path.GetFullPath(solutionPath);
-        RootDirectory = Path.GetFullPath(Path.GetDirectoryName(CurrentSolutionPath)!);
-        SolutionName = Path.GetFileNameWithoutExtension(CurrentSolutionPath);
-        Directory.CreateDirectory(RootDirectory);
+        var fullPath = Path.GetFullPath(solutionPath);
+        return (fullPath, Path.GetFullPath(Path.GetDirectoryName(fullPath)!), Path.GetFileNameWithoutExtension(fullPath));
+    }
+
+    private static SolutionLayout ResolveSolutionLayout(string solutionPath, SolutionSnapshot? snapshot)
+    {
+        if (snapshot is not null) ProjectValidation.ValidateSolution(snapshot);
+        var (fullPath, rootDirectory, solutionName) = ResolveSolutionPaths(solutionPath);
+        Directory.CreateDirectory(rootDirectory);
 
         var subProjects = new List<SubProjectContext>();
 
@@ -347,10 +359,10 @@ public sealed class ProjectContext
         {
             foreach (var dto in spList)
             {
-                var fwPath = Path.Combine(RootDirectory, dto.RelativePath.Replace('/', Path.DirectorySeparatorChar));
+                var fwPath = Path.Combine(rootDirectory, dto.RelativePath.Replace('/', Path.DirectorySeparatorChar));
                 if (!File.Exists(fwPath)) continue;
                 var subRoot = Path.GetDirectoryName(Path.GetFullPath(fwPath))!;
-                if (!ProjectValidation.IsDirectSubProjectDirectory(RootDirectory, subRoot)) continue;
+                if (!ProjectValidation.IsDirectSubProjectDirectory(rootDirectory, subRoot)) continue;
                 subProjects.Add(new SubProjectContext(
                     dto.Name,
                     subRoot,
@@ -361,7 +373,7 @@ public sealed class ProjectContext
         }
         else if (snapshot is null)
         {
-            var candidates = Directory.EnumerateDirectories(RootDirectory)
+            var candidates = Directory.EnumerateDirectories(rootDirectory)
                 .Where(directory => !IsReservedDirectory(directory)
                     && (File.GetAttributes(directory) & FileAttributes.ReparsePoint) == 0)
                 .Select(Path.GetFullPath)
@@ -376,11 +388,20 @@ public sealed class ProjectContext
             }
         }
 
-        SubProjects = subProjects;
-        ActiveSubProject = subProjects.FirstOrDefault();
-        NodeProjects = [.. (snapshot?.NodeProjects ?? []).Select(node => new NodeProjectContext(node.Name, node.RelativePath, node.IsOpen, node.IsActive))];
-        Changed?.Invoke();
+        IReadOnlyList<NodeProjectContext> nodeProjects = snapshot is null
+            ? []
+            : [.. (snapshot.NodeProjects ?? []).Select(node => new NodeProjectContext(node.Name, node.RelativePath, node.IsOpen, node.IsActive))];
+        return new SolutionLayout(fullPath, rootDirectory, solutionName, nodeProjects, [.. subProjects],
+            subProjects.FirstOrDefault());
     }
+
+    private sealed record SolutionLayout(
+        string CurrentSolutionPath,
+        string RootDirectory,
+        string SolutionName,
+        IReadOnlyList<NodeProjectContext> NodeProjects,
+        SubProjectContext[] SubProjects,
+        SubProjectContext? ActiveSubProject);
 
     /// <summary>
     /// Whether any of <paramref name="candidatePaths"/> is a strict ancestor directory of
