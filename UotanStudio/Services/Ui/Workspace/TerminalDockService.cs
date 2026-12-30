@@ -17,7 +17,6 @@ internal sealed class TerminalDockService(IFactory factory, IDock defaultHost) :
 
     private IDock _defaultHost = defaultHost;
     private readonly List<Entry> _entries = [];
-    private int _nextId;
     private bool _disposed;
 
     internal void ReattachToDefaultHost(IDock newDefaultHost)
@@ -74,7 +73,7 @@ internal sealed class TerminalDockService(IFactory factory, IDock defaultHost) :
     {
         ObjectDisposedException.ThrowIf(_disposed, this);
         host ??= _defaultHost;
-        var model = new TerminalViewModel(++_nextId, profile,
+        var model = new TerminalViewModel(NextNumber(), profile,
             source => CreateTerminal(source.CloneProfile, GetHost(_entries.Single(entry => entry.Model == source))),
             factory.CloseDockable, deviceShell);
         _entries.Add(new Entry(model, host));
@@ -149,6 +148,21 @@ internal sealed class TerminalDockService(IFactory factory, IDock defaultHost) :
         _entries.RemoveAll(entry => entry.Model == model);
         model.Dispose();
         WorkspacePanelService.Instance.RefreshTerminalVisibility();
+    }
+
+    private int NextNumber()
+    {
+        var used = new HashSet<int>();
+        foreach (var entry in _entries)
+        {
+            used.Add(entry.Model.Number);
+        }
+        var number = 1;
+        while (used.Contains(number))
+        {
+            number++;
+        }
+        return number;
     }
 
     private void Activate(TerminalViewModel model)

@@ -19,6 +19,7 @@ internal partial class TerminalViewModel : Tool, IDisposable
     private readonly Action<TerminalViewModel> _closeTerminal;
     private readonly DetectedDevice? _deviceShell;
     public IReadOnlyList<TerminalProfile> Profiles { get; }
+    internal int Number => _number;
     [ObservableProperty] private TerminalProfile? _selectedProfile;
     [ObservableProperty] private TerminalSessionViewModel? _session;
     [ObservableProperty] private string? _errorMessage;
