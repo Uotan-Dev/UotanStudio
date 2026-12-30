@@ -33,6 +33,7 @@ internal static class DefaultDeviceSessionFactories
         new HdcDeviceSessionFactory(),
         new HisiDeviceSessionFactory(),
         new HisiSebootDeviceSessionFactory(),
+        new HisiUpdateDeviceSessionFactory(),
         new DfuDeviceSessionFactory(new DfuBringUpPolicy()),
         new FastbootDeviceSessionFactory(),
         new EdlDeviceSessionFactory(new EdlBringUpPolicy()),

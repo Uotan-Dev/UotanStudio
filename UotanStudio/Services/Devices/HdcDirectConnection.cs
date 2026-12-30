@@ -1,4 +1,5 @@
 using UotanStudio.Comm.Contracts;
+using UotanStudio.Comm.Devices.Settling;
 using UotanStudio.Comm.Protocols.Hdc;
 using UotanStudio.Comm.Routing;
 
@@ -15,7 +16,7 @@ internal static class HdcDirectConnection
     /// <param name="monitor">The monitor owning the controller lease.<para>持有控制器租约的监视器。</para></param>
     /// <param name="device">The target to open.<para>要打开的目标。</para></param>
     /// <returns>The owned lease and its connected session.<para>所持有的租约与其已连接会话。</para></returns>
-    internal static (DeviceEndpointId Settled, HdcSession Session) OpenFresh(
+    internal static (ISettledDevice Settled, HdcSession Session) OpenFresh(
         DeviceMonitorService monitor, DetectedDevice device)
     {
         if (DebugBridgeRoute.Mode == DebugBridgeRouteMode.ServerOnly)
@@ -56,7 +57,7 @@ internal static class HdcDirectConnection
             var networkLease = monitor.AdoptHdcSession(endpoint, networkSession);
             try
             {
-                return (monitor.Controller.SettleLease(networkLease, DeviceSessionKind.Hdc).Id, networkSession);
+                return (monitor.Controller.SettleLease(networkLease, DeviceSessionKind.Hdc), networkSession);
             }
             catch
             {
@@ -69,12 +70,14 @@ internal static class HdcDirectConnection
         if (direct.Transport != DeviceTransportKind.Usb)
             throw new IOException(
                 $"HDC USB interface for {device.Serial} is not directly routable; another host may own it.");
-        var lease = monitor.OpenLeaseByKey(direct.Key, DeviceSessionKind.Hdc);
+        var lease = monitor.Controller.OpenLeaseByKeyAsync(direct.Key, DeviceSessionKind.Hdc)
+            .GetAwaiter().GetResult();
         if (lease is null)
         {
             monitor.InvalidateUsbInventoryCache();
             direct = monitor.ResolveDirectUsbDevice(device);
-            lease = monitor.OpenLeaseByKey(direct.Key, DeviceSessionKind.Hdc);
+            lease = monitor.Controller.OpenLeaseByKeyAsync(direct.Key, DeviceSessionKind.Hdc)
+                .GetAwaiter().GetResult();
         }
 
         if (lease is null)
@@ -91,7 +94,7 @@ internal static class HdcDirectConnection
         try
         {
             session.Connect();
-            return (monitor.Controller.SettleLease(lease, DeviceSessionKind.Hdc).Id, session);
+            return (monitor.Controller.SettleLease(lease, DeviceSessionKind.Hdc), session);
         }
         catch
         {

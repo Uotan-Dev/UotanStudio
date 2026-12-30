@@ -27,7 +27,7 @@ public static class UpdateAppBuilder
     private const int HeaderChecksumOffset = 92;
     private const int BlockSizeOffset = 94;
     private const int FileTypeOffset = 60;
-    private const int FileTypeSize = 16;
+    private const int FileTypeSize = 32;
     private const int CopyBufferSize = 128 * 1024;
     private const int MaximumEntries = 1024;
     private const int MaximumChecksumEntries = 1_048_576;
@@ -44,8 +44,8 @@ public static class UpdateAppBuilder
     /// <returns>The number of entries written.<para>写入的条目数。</para></returns>
     /// <exception cref="DirectoryNotFoundException"><paramref name="inputDirectory"/> does not exist.
     /// <para><paramref name="inputDirectory"/> 不存在。</para></exception>
-    /// <exception cref="InvalidDataException">The configured block size is zero, an entry name is not printable ASCII of at most the 16 bytes the file_type field stores, two entries share a name, an entry exceeds 4 GiB, or a checksum table would exceed its stored limit.
-    /// <para>配置的分块大小为零、条目名不是 file_type 字段可存放的最多 16 字节可打印 ASCII、两个条目重名、 单个条目超过 4 GiB，或校验和表超出其存储上限。</para></exception>
+    /// <exception cref="InvalidDataException">The configured block size is zero, an entry name is not printable ASCII of at most the 32 bytes the file_type field stores, two entries share a name, an entry exceeds 4 GiB, or a checksum table would exceed its stored limit.
+    /// <para>配置的分块大小为零、条目名不是 file_type 字段可存放的最多 32 字节可打印 ASCII、两个条目重名、 单个条目超过 4 GiB，或校验和表超出其存储上限。</para></exception>
     public static int Build(
         string inputDirectory,
         string outputPath,

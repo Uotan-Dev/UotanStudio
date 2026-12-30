@@ -43,9 +43,10 @@ public sealed record DeviceBringUpSignal
 
     /// <summary>Line speed used when the resolved shape is a serial transport.
     /// <para>解析出的形态为串口传输时使用的线路速度。</para></summary>
-    /// <value>A positive baud rate; the downstream default when left unset.
-    /// <para>正数波特率；未设置时使用下游默认值。</para></value>
-    public int BaudRate { get; init; } = 115200;
+    /// <value>A positive baud rate, or zero to use the protocol's declared line speed (the downstream default
+    /// 115200 when the protocol declares none).
+    /// <para>正数波特率；为零时使用协议声明的线路速度（协议未声明时使用下游默认值 115200）。</para></value>
+    public int BaudRate { get; init; }
 
     /// <summary>What bring-up should achieve. <para>拉起应达成的目标。</para></summary>
     /// <value>The intent; fresh contact when unset. <para>目标；未设置时为首次接触。</para></value>

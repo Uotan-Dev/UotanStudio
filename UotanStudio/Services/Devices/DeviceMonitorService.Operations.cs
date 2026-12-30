@@ -526,6 +526,11 @@ public sealed partial class DeviceMonitorService
             return false;
         }
 
+        if (mode == "edl" && device.Protocol == DeviceProtocolKind.Hdc)
+        {
+            return false;
+        }
+
         var adbTarget = mode switch
         {
             "bootloader" => "bootloader",

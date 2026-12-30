@@ -45,9 +45,7 @@ public sealed partial class DeviceMonitorService
     {
         try
         {
-            var adopted = _controller.AdoptSession(endpoint, session);
-            _controller.SettleAndBorrow(adopted, DeviceSessionKind.Hdc);
-            return adopted;
+            return _controller.AdoptSession(endpoint, session);
         }
         catch
         {
@@ -72,6 +70,7 @@ public sealed partial class DeviceMonitorService
         "sunxi" => DeviceSessionKind.Sunxi,
         "unisoc" => DeviceSessionKind.Unisoc,
         "hisi" => DeviceSessionKind.Hisi,
+        "hisi-update" => DeviceSessionKind.HisiUpdate,
         "dfu" => DeviceSessionKind.Dfu,
         "tegra" => DeviceSessionKind.Tegra,
         "amlogic" => DeviceSessionKind.Amlogic,

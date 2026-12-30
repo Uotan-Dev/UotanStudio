@@ -271,8 +271,8 @@
                                                 <MenuItem Header="{DynamicResource Device_RebootSystem}" Click="OnRebootMenuClick" CommandParameter="system" />
                                                 <MenuItem Header="{DynamicResource Device_RebootBootloader}" IsVisible="{Binding !IsEdl}" Click="OnRebootMenuClick" CommandParameter="bootloader" />
                                                 <MenuItem Header="{DynamicResource Device_RebootFastbootd}" IsVisible="{Binding SupportsFastbootd}" Click="OnRebootMenuClick" CommandParameter="fastbootd" />
-                                                <MenuItem Header="{DynamicResource Device_RebootRecovery}" IsEnabled="{Binding SupportsRecoveryAndEdl}" Click="OnRebootMenuClick" CommandParameter="recovery" />
-                                                <MenuItem Header="{DynamicResource Device_RebootEdl}" IsEnabled="{Binding SupportsRecoveryAndEdl}" Click="OnRebootMenuClick" CommandParameter="edl" />
+                                                <MenuItem Header="{DynamicResource Device_RebootRecovery}" IsEnabled="{Binding SupportsRecovery}" Click="OnRebootMenuClick" CommandParameter="recovery" />
+                                                <MenuItem Header="{DynamicResource Device_RebootEdl}" IsEnabled="{Binding SupportsEdlReboot}" Click="OnRebootMenuClick" CommandParameter="edl" />
                                                 <MenuItem Header="{DynamicResource Device_ModePowerOff}" IsVisible="{Binding IsEdlFirehose}" Click="OnRebootMenuClick" CommandParameter="poweroff" />
                                                 <Separator />
                                                 <MenuItem Header="{DynamicResource Device_OpenAdbShell}" Click="OnOpenAdbShellMenuClick" />
@@ -1020,6 +1020,38 @@
                                                IsVisible="{Binding !HasMtkInfo}" />
                                 </StackPanel>
                             </Border>
+                            <Border Classes="InfoCard" IsVisible="{Binding IsKirin}">
+                                <StackPanel>
+                                    <TextBlock Classes="CardCaption" Text="{DynamicResource Device_KirinInfo}" />
+                                    <Grid ColumnDefinitions="150,*" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="8">
+                                        <TextBlock Grid.Row="0" Grid.Column="0" Classes="CardLabel"
+                                                   Text="{DynamicResource Device_KirinMode}" />
+                                        <SelectableTextBlock Grid.Row="0" Grid.Column="1" Classes="CardValue"
+                                                             Text="{Binding KirinMode}" />
+
+                                        <TextBlock Grid.Row="1" Grid.Column="0" Classes="CardLabel"
+                                                   Text="{DynamicResource Device_KirinUsbId}" />
+                                        <SelectableTextBlock Grid.Row="1" Grid.Column="1" Classes="CardValue"
+                                                             Text="{Binding KirinUsbIds}" />
+
+                                        <TextBlock Grid.Row="2" Grid.Column="0" Classes="CardLabel"
+                                                   Text="{DynamicResource Device_KirinInterface}" />
+                                        <SelectableTextBlock Grid.Row="2" Grid.Column="1" Classes="CardValue"
+                                                             Text="{Binding KirinInterface}" />
+
+                                        <TextBlock Grid.Row="3" Grid.Column="0" Classes="CardLabel"
+                                                   Text="{DynamicResource Device_KirinTransport}" />
+                                        <SelectableTextBlock Grid.Row="3" Grid.Column="1" Classes="CardValue"
+                                                             Text="{Binding KirinTransport}" />
+
+                                        <TextBlock Grid.Row="4" Grid.Column="0" Classes="CardLabel"
+                                                   Text="{DynamicResource Device_LinkPort}" />
+                                        <SelectableTextBlock Grid.Row="4" Grid.Column="1" Classes="CardValue"
+                                                             Text="{Binding LinkPort}" />
+                                    </Grid>
+                                </StackPanel>
+                            </Border>
+
                             </StackPanel>
 
                         </StackPanel>

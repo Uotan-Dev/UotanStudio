@@ -8,7 +8,10 @@ namespace UotanStudio.Comm.Devices.Services.Sessions;
 
 internal sealed class HisiDeviceSessionFactory : IDeviceSessionFactory
 {
-    internal HisiBringUpPolicy BringUpPolicy { get; } = new();
+    internal HisiDeviceSessionFactory(HisiBringUpPolicy? bringUpPolicy = null)
+        => BringUpPolicy = bringUpPolicy ?? new HisiBringUpPolicy();
+
+    internal HisiBringUpPolicy BringUpPolicy { get; }
     public DeviceSessionKind Kind => DeviceSessionKind.Hisi;
 
     public Task<object> CreateAsync(DeviceEndpoint endpoint, IAsyncDisposable transport, CancellationToken cancellationToken)
@@ -25,6 +28,6 @@ internal sealed class HisiDeviceSessionFactory : IDeviceSessionFactory
         var usb = LeasedTransport.Require<IUsbDeviceSession>(transport, Kind);
         var number = BringUpPolicy.ResolveInterface(usb);
         return Task.FromResult<object>(new HisiSession(new UsbDeviceTransport(usb),
-            token => HisiBringUpPolicy.PrepareUsb(usb, number, token)));
+            token => BringUpPolicy.PrepareUsb(usb, number, token)));
     }
 }

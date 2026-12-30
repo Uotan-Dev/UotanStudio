@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Runtime.Versioning;
 using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Knowledge.Ports;
@@ -17,7 +18,31 @@ public sealed record FastBootPort(string PortName, ushort VendorId, ushort Produ
     /// <summary>Gets the observed device instance, when available, to detect port reassignment.
     /// <para>获取可用时观测到的设备实例，用于识别串口改绑。</para></summary>
     public string? DeviceInstanceId { get; init; }
+
+    /// <summary>Gets the interface class parsed from the PnP evidence, when the port exposes one.
+    /// <para>获取从 PnP 证据解析出的接口类；端口不携带时为 <see langword="null"/>。</para></summary>
+    public byte? InterfaceClass { get; init; }
+
+    /// <summary>Gets the interface subclass parsed from the PnP evidence, when the port exposes one.
+    /// <para>获取从 PnP 证据解析出的接口子类；端口不携带时为 <see langword="null"/>。</para></summary>
+    public byte? InterfaceSubClass { get; init; }
+
+    /// <summary>Gets the interface protocol parsed from the PnP evidence, when the port exposes one.
+    /// <para>获取从 PnP 证据解析出的接口协议；端口不携带时为 <see langword="null"/>。</para></summary>
+    public byte? InterfaceProtocol { get; init; }
+
+    /// <summary>Gets the device description reported by PnP, when available.
+    /// <para>获取 PnP 报告的设备描述（若可用）。</para></summary>
+    public string? DeviceDescription { get; init; }
 }
+
+internal readonly record struct SerialPortClassification(
+    ushort VendorId,
+    ushort ProductId,
+    string Protocol,
+    byte? InterfaceClass,
+    byte? InterfaceSubClass,
+    byte? InterfaceProtocol);
 
 /// <summary>
 /// Enumerates serial ports bound to USB boot endpoints that are already present when the application starts,
@@ -69,19 +94,20 @@ public static class FastBootPortEnumerator
                     continue;
                 }
 
-                foreach (var hardwareId in properties.HardwareIds)
+                if (!TryClassifyPort(properties, out var classification))
                 {
-                    if (!TryParseVidPid(hardwareId, out var vendorId, out var productId))
-                    {
-                        continue;
-                    }
-
-                    if (UsbProtocolClassifier.Classify(vendorId, productId, null, null, null) is { } protocol)
-                    {
-                        result.Add(new FastBootPort(portName, vendorId, productId, protocol) { DeviceInstanceId = instanceId });
-                        break;
-                    }
+                    continue;
                 }
+
+                result.Add(new FastBootPort(portName, classification.VendorId, classification.ProductId,
+                    classification.Protocol)
+                {
+                    DeviceInstanceId = instanceId,
+                    InterfaceClass = classification.InterfaceClass,
+                    InterfaceSubClass = classification.InterfaceSubClass,
+                    InterfaceProtocol = classification.InterfaceProtocol,
+                    DeviceDescription = properties.DeviceDescription
+                });
             }
         }
         catch (Exception)
@@ -107,7 +133,12 @@ public static class FastBootPortEnumerator
 
                 if (MtkSerialPortFallback.TryResolvePortName(device.DevicePath) is { } portName)
                 {
-                    result.Add(new FastBootPort(portName, device.VendorId, device.ProductId, token));
+                    result.Add(new FastBootPort(portName, device.VendorId, device.ProductId, token)
+                    {
+                        InterfaceClass = device.InterfaceClass,
+                        InterfaceSubClass = device.InterfaceSubClass,
+                        InterfaceProtocol = device.InterfaceProtocol
+                    });
                 }
             }
         }
@@ -185,5 +216,98 @@ public static class FastBootPortEnumerator
         }
 
         return true;
+    }
+
+    /// <summary>
+    /// Classifies one serial port from its read-only PnP properties, preferring an interface triple carried by the
+    /// compatible or hardware ids so a driver-bound DBAdapter port is recognized without guessing from a product id.
+    /// <para>依据只读 PnP 属性对串口分类：优先采用兼容 ID 或硬件 ID 携带的接口三元组，使驱动绑定的 DBAdapter 端口无需按产品 ID 猜测即可识别。</para>
+    /// </summary>
+    /// <param name="properties">The raw devnode properties. <para>设备节点原始属性。</para></param>
+    /// <param name="classification">Receives the classified identity when this returns <see langword="true"/>.
+    /// <para>返回 <see langword="true"/> 时接收分类出的身份。</para></param>
+    /// <returns><see langword="true"/> when one hardware id carries a known protocol.
+    /// <para>某个硬件 ID 携带已知协议时为 <see langword="true"/>。</para></returns>
+    internal static bool TryClassifyPort(UsbDevNodeRawRecord properties, out SerialPortClassification classification)
+    {
+        ArgumentNullException.ThrowIfNull(properties);
+        var triple = FindInterfaceTriple(properties.CompatibleIds);
+        if (triple.Class is null)
+        {
+            triple = FindInterfaceTriple(properties.HardwareIds);
+        }
+
+        foreach (var hardwareId in properties.HardwareIds)
+        {
+            if (!TryParseVidPid(hardwareId, out var vendorId, out var productId))
+            {
+                continue;
+            }
+
+            if (UsbProtocolClassifier.Classify(vendorId, productId, triple.Class, triple.SubClass,
+                    triple.Protocol) is { } protocol)
+            {
+                classification = new SerialPortClassification(vendorId, productId, protocol, triple.Class,
+                    triple.SubClass, triple.Protocol);
+                return true;
+            }
+        }
+
+        classification = default;
+        return false;
+    }
+
+    private static (byte? Class, byte? SubClass, byte? Protocol) FindInterfaceTriple(IReadOnlyList<string> ids)
+    {
+        foreach (var id in ids)
+        {
+            if (string.IsNullOrWhiteSpace(id))
+            {
+                continue;
+            }
+
+            var cls = ParseHexByteToken(id, "Class_");
+            var subClass = ParseHexByteToken(id, "SubClass_");
+            var protocol = ParseHexByteToken(id, "Prot_");
+            if (cls is not null && subClass is not null && protocol is not null)
+            {
+                return (cls, subClass, protocol);
+            }
+
+            if (cls is null && subClass == 0x13 && protocol == 0x23)
+            {
+                return (0xff, subClass, protocol);
+            }
+        }
+
+        return (null, null, null);
+    }
+
+    private static byte? ParseHexByteToken(string text, string marker)
+    {
+        var search = 0;
+        while (true)
+        {
+            var index = text.IndexOf(marker, search, StringComparison.OrdinalIgnoreCase);
+            if (index < 0)
+            {
+                return null;
+            }
+
+            var boundaryOk = index == 0 || text[index - 1] is '&' or '\\' or '/' or ':';
+            if (boundaryOk)
+            {
+                var start = index + marker.Length;
+                if (start + 2 <= text.Length &&
+                    char.IsAsciiHexDigit(text[start]) && char.IsAsciiHexDigit(text[start + 1]) &&
+                    byte.TryParse(text.AsSpan(start, 2), NumberStyles.HexNumber, CultureInfo.InvariantCulture,
+                        out var value))
+                {
+                    return value;
+                }
+            }
+
+            search = index + marker.Length;
+        }
     }
 }

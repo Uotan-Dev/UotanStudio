@@ -82,6 +82,9 @@ internal static class UpdateAppProcessor
     private const int CanonicalHeaderSize = 98;
     private const int HeaderChecksumOffset = 92;
     private const int BlockSizeOffset = 94;
+    private const int NameOffset = 60;
+    private const int NameWindowSize = 32;
+    private const int LegacyNameWindowSize = 16;
     private const int ChecksumTableLimit = 1_048_576;
     /// <summary>The 4-byte entry signature <c>55 AA 5A A5</c>. <para>4 字节条目签名 <c>55 AA 5A A5</c>。</para></summary>
     public static readonly byte[] Magic = [0x55, 0xAA, 0x5A, 0xA5];
@@ -157,7 +160,8 @@ internal static class UpdateAppProcessor
             var rawHeader = (byte[])header.Clone();
 
             var fileSize = BinaryPrimitives.ReadUInt32LittleEndian(header.AsSpan(24));
-            var nameBytes = header.AsSpan(60, 16).ToArray();
+            var nameLength = header.Length >= CanonicalHeaderSize ? NameWindowSize : LegacyNameWindowSize;
+            var nameBytes = header.AsSpan(NameOffset, nameLength).ToArray();
             var filename = Encoding.ASCII.GetStringTrimNul(nameBytes);
             filename = CleanFileName(filename).ToLowerInvariant();
             FileExtraction.ValidateRange(headerStart + headerSize, fileSize, fs.Length, "UPDATE.APP entry data");

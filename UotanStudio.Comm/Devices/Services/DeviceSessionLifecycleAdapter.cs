@@ -93,6 +93,7 @@ internal sealed class DeviceSessionLifecycleAdapter : IDeviceSession
             "amlogic" => DeviceSessionKind.Amlogic,
             "hisi" => DeviceSessionKind.Hisi,
             "hisi-seboot" => DeviceSessionKind.HisiSeboot,
+            "hisi-update" => DeviceSessionKind.HisiUpdate,
             "dfu" => DeviceSessionKind.Dfu,
             "windowsphone" => DeviceSessionKind.WindowsPhone,
             "ipoverusb" => DeviceSessionKind.IpOverUsb,

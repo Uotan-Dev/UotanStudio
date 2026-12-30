@@ -158,9 +158,11 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
                 nameof(ListHasDiagnosticConnection), nameof(ListDiagnosticBadge),
                 nameof(ListIsSunxi), nameof(ListSunxiBadge), nameof(ListIsAmlogic), nameof(ListAmlogicBadge),
                 nameof(ListIsMtk), nameof(ListMtkBadge), nameof(LinkPort), nameof(UsbIds),
+                nameof(IsHisi), nameof(IsHisiUpdate), nameof(IsKirin), nameof(KirinMode),
+                nameof(KirinUsbIds), nameof(KirinInterface), nameof(KirinTransport),
                 nameof(VendorName), nameof(HasDistinctVendorName), nameof(IsAdb), nameof(IsHdc), nameof(HasSystemInfo),
                 nameof(IsFastboot), nameof(SupportsFastbootd), nameof(FastbootStage), nameof(FastbootBadge),
-                nameof(IsEdl), nameof(IsEdlFirehose), nameof(SupportsRecoveryAndEdl), nameof(IsRkdl), nameof(RkdlBadge),
+                nameof(IsEdl), nameof(IsEdlFirehose), nameof(SupportsRecovery), nameof(SupportsEdlReboot), nameof(IsRkdl), nameof(RkdlBadge),
                 nameof(IsDiagnostic), nameof(HasDiagnosticConnection), nameof(DiagnosticBadge), nameof(DiagPortPath),
                 nameof(DiagTransport), nameof(DiagState), nameof(DiagSerial), nameof(DiagUsbIds), nameof(DiagEndpointKey),
                 nameof(DiagBasebandSummary), nameof(DiagNvSummary), nameof(DiagEfsSummary), nameof(DiagLogSummary),
@@ -921,10 +923,11 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
 
     /// <summary>Show the standard protocol badge in the list.<para>在列表显示通用协议徽章。</para></summary>
     public bool ListShowsModeBadge => ListHasSystemInfo || ListIsWindowsPhone ||
-        PrimaryDevice.Protocol == DeviceProtocolKind.Hisi;
+        PrimaryDevice.Protocol is DeviceProtocolKind.Hisi or DeviceProtocolKind.HisiUpdate;
 
     /// <summary>Show the selected connection’s protocol badge.<para>显示所选连接的通用协议徽章。</para></summary>
-    public bool ShowsModeBadge => HasSystemInfo || IsWindowsPhone || Device.Protocol == DeviceProtocolKind.Hisi;
+    public bool ShowsModeBadge => HasSystemInfo || IsWindowsPhone ||
+        Device.Protocol is DeviceProtocolKind.Hisi or DeviceProtocolKind.HisiUpdate;
 
     /// <summary>Whether the primary endpoint is a Windows Phone (Nokia Lumia) phone in normal mode.
     /// <para>主导端点是否为正常模式下的 Windows Phone（诺基亚 Lumia）手机。</para>
@@ -1039,7 +1042,7 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     {
         DeviceTransportKind.Tcp or DeviceTransportKind.Udp => "Network",
         DeviceTransportKind.Serial => "Serial",
-        DeviceTransportKind.Usb when PrimaryDevice.Protocol is DeviceProtocolKind.Hisi or DeviceProtocolKind.Mtk &&
+        DeviceTransportKind.Usb when PrimaryDevice.Protocol is DeviceProtocolKind.Hisi or DeviceProtocolKind.HisiUpdate or DeviceProtocolKind.Mtk &&
             PrimaryDevice.BoundSerialPort is { Length: > 0 } port =>
             $"{Services.LanguageService.Instance.GetString("Device_TransportSerial")} ({port})",
         DeviceTransportKind.Usb when IsPrimarySelected && EdlSerialPort.Length > 0 =>
@@ -1067,7 +1070,7 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     {
         DeviceTransportKind.Tcp or DeviceTransportKind.Udp => LinkSource.NetworkAlias ?? LinkSource.Serial,
         DeviceTransportKind.Serial => LinkSource.Key,
-        DeviceTransportKind.Usb when LinkSource.Protocol is DeviceProtocolKind.Hisi or DeviceProtocolKind.Mtk &&
+        DeviceTransportKind.Usb when LinkSource.Protocol is DeviceProtocolKind.Hisi or DeviceProtocolKind.HisiUpdate or DeviceProtocolKind.Mtk &&
             LinkSource.BoundSerialPort is { Length: > 0 } port => port,
         DeviceTransportKind.Usb when ReferenceEquals(LinkSource, Device) && EdlSerialPort.Length > 0 => EdlSerialPort,
         DeviceTransportKind.Usb when LinkSource.IsQualcommComposite => LinkSource.BoundSerialPort ?? UsbDevicePath(),
@@ -1141,6 +1144,103 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     public string UsbIds => Device.VendorId == 0
         ? string.Empty
         : $"{Device.VendorId:X04}:{Device.ProductId:X04}";
+
+    private const string UnavailableValue = "—";
+
+    private const byte KirinInterfaceClass = 0xff;
+
+    private const byte KirinInterfaceSubClass = 0x13;
+
+    private const byte KirinUpdateInterfaceProtocol = 0x23;
+
+    /// <summary>Whether the selected endpoint is the Kirin VCOM download endpoint.
+    /// <para>所选端点是否为麒麟 VCOM 下载端点。</para></summary>
+    public bool IsHisi => Device.Protocol == DeviceProtocolKind.Hisi;
+
+    /// <summary>Whether the selected endpoint is the Kirin USB Update download endpoint.
+    /// <para>所选端点是否为麒麟 USB Update 下载端点。</para></summary>
+    public bool IsHisiUpdate => Device.Protocol == DeviceProtocolKind.HisiUpdate;
+
+    /// <summary>Whether the selected endpoint is one of the two Kirin download modes.
+    /// <para>所选端点是否为麒麟下载模式（VCOM 或 USB Update）。</para></summary>
+    public bool IsKirin => IsHisi || IsHisiUpdate;
+
+    /// <summary>Kirin download mode label, reusing the endpoint protocol label.
+    /// <para>麒麟下载模式标签，复用端点协议标签。</para></summary>
+    public string KirinMode => Device.ProtocolLabel;
+
+    /// <summary>USB vendor/product id of the selected Kirin endpoint, or the unavailable marker.
+    /// <para>所选麒麟端点的 USB 厂商/产品 ID；不可用时显示不可用标记。</para></summary>
+    public string KirinUsbIds
+    {
+        get
+        {
+            var info = Device.UsbInfo;
+            var vendor = Device.VendorId != 0 ? Device.VendorId : info?.VendorId ?? 0;
+            var product = Device.ProductId != 0 ? Device.ProductId : info?.ProductId ?? 0;
+            return vendor == 0 ? UnavailableValue : $"{vendor:X04}:{product:X04}";
+        }
+    }
+
+    /// <summary>USB interface triple of a Kirin USB Update endpoint, read from the discovered descriptors without
+    /// opening the device; the unavailable marker for VCOM or when unobserved.
+    /// <para>麒麟 USB Update 端点的 USB 接口三元组，取自发现阶段的描述符而不打开设备；VCOM 或未观测到时显示不可用标记。</para></summary>
+    public string KirinInterface
+    {
+        get
+        {
+            if (!IsHisiUpdate)
+            {
+                return UnavailableValue;
+            }
+
+            if (Device.UsbInfo is { } info)
+            {
+                foreach (var iface in info.Interfaces.Concat(info.EnumeratedInterfaces))
+                {
+                    if (iface.Class == KirinInterfaceClass && iface.SubClass == KirinInterfaceSubClass &&
+                        iface.Protocol == KirinUpdateInterfaceProtocol)
+                    {
+                        return FormatInterfaceTriple(iface.Class, iface.SubClass, iface.Protocol);
+                    }
+                }
+            }
+
+            var usb = Device.Endpoint?.Usb;
+            if (usb is { InterfaceClass: { } interfaceClass, InterfaceSubClass: { } interfaceSubClass, InterfaceProtocol: { } interfaceProtocol })
+            {
+                return FormatInterfaceTriple(interfaceClass, interfaceSubClass, interfaceProtocol);
+            }
+
+            return UnavailableValue;
+        }
+    }
+
+    /// <summary>Observed transport of a Kirin endpoint (native USB, the serial fallback with its port, or the plain
+    /// transport name); it reports only discovered fields and never implies an open path that has not happened.
+    /// <para>麒麟端点的已观测传输（USB 原生、带端口的串口回退，或传输原名）；只报告发现得到的字段，不推断尚未发生的打开路径。</para></summary>
+    public string KirinTransport
+    {
+        get
+        {
+            if (Device.Transport == DeviceTransportKind.Serial)
+            {
+                var serial = Services.LanguageService.Instance.GetString("Device_KirinTransportSerial");
+                return Device.Key.Length > 0 ? $"{serial} ({Device.Key})" : serial;
+            }
+
+            if (Device.Transport == DeviceTransportKind.Usb)
+            {
+                var usb = Services.LanguageService.Instance.GetString("Device_KirinTransportUsb");
+                return Device.BoundSerialPort is { Length: > 0 } port ? $"{usb} · {port}" : usb;
+            }
+
+            return Device.Transport.ToString();
+        }
+    }
+
+    private static string FormatInterfaceTriple(byte interfaceClass, byte subClass, byte protocol)
+        => $"{interfaceClass:x2}/{subClass:x2}/{protocol:x2}";
 
     /// <summary>
     /// USB vendor name from the built-in VID table.
@@ -1313,16 +1413,21 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
     /// <summary>Whether this endpoint has entered Firehose. <para>此端点是否已进入 Firehose。</para></summary>
     public bool IsEdlFirehose => IsEdl && EdlProtocol == EdlProtocolState.Firehose;
 
-    /// <summary>Whether the endpoint supports Recovery and EDL reboot targets.
-    /// <para>当前端点是否支持重启到 Recovery 和 EDL。</para></summary>
-    public bool SupportsRecoveryAndEdl => IsAdb || IsFastboot || IsHdc || IsEdlFirehose;
+    /// <summary>Whether the endpoint supports the Recovery reboot target.
+    /// <para>当前端点是否支持重启到 Recovery。</para></summary>
+    public bool SupportsRecovery => IsAdb || IsFastboot || IsHdc || IsEdlFirehose;
+
+    /// <summary>Whether the endpoint supports the EDL reboot target; HDC is excluded because its reboot command has no EDL mode.
+    /// <para>当前端点是否支持重启到 EDL；HDC 的重启命令没有 EDL 模式，因此不计入。</para></summary>
+    public bool SupportsEdlReboot => IsAdb || IsFastboot || IsEdlFirehose;
 
     internal bool SupportsReboot(string? mode) => mode switch
     {
         "system" => true,
         "bootloader" => IsAdb || IsFastboot || IsHdc,
         "fastbootd" => SupportsFastbootd,
-        "recovery" or "edl" => SupportsRecoveryAndEdl,
+        "recovery" => SupportsRecovery,
+        "edl" => SupportsEdlReboot,
         "poweroff" => IsEdlFirehose,
         _ => false
     };
@@ -1347,7 +1452,8 @@ public partial class DeviceInfo(IReadOnlyList<DetectedDevice> endpoints, DeviceV
                 OnPropertyChanged();
                 OnPropertyChanged(nameof(HasEdlProtocol));
                 OnPropertyChanged(nameof(IsEdlFirehose));
-                OnPropertyChanged(nameof(SupportsRecoveryAndEdl));
+                OnPropertyChanged(nameof(SupportsRecovery));
+                OnPropertyChanged(nameof(SupportsEdlReboot));
                 OnPropertyChanged(nameof(SupportsFastbootd));
                 OnPropertyChanged(nameof(EdlBadge));
                 OnPropertyChanged(nameof(ListEdlBadge));

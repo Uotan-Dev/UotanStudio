@@ -3,6 +3,7 @@ using UotanStudio.Comm.Devices.Discovery;
 using UotanStudio.Comm.Devices.Services;
 using UotanStudio.Comm.Devices.Services.Sessions;
 using UotanStudio.Comm.Protocols.Hisi;
+using UotanStudio.Comm.Protocols.HisiUpdate;
 using UotanStudio.Comm.Transports.Usb.Backend.Windows;
 using UotanStudio.Services.Devices;
 using UotanStudio.Tests.TestInfrastructure;
@@ -242,6 +243,268 @@ public sealed class HisiManagerTests
         await controller.ReleaseSettledDeviceAsync(replacement, token);
         Assert.Empty(controller.SettledDevices);
     }
+
+    [Fact]
+    public void Scan_HisiUpdateComPort_ShowsKirinUpdateBadgesWithoutOpeningDevices()
+    {
+        var bus = new Bus
+        {
+            Ports =
+            [
+                new("COM10", 0x12D1, 0x107E, "hisi-update") { DeviceInstanceId = "adapter-A" },
+                new("COM11", 0x12D1, 0x107E, "hisi"),
+                new("COM12", 0x12D1, 0x3609, "other")
+            ]
+        };
+        using var monitor = bus.CreateMonitor();
+
+        var devices = monitor.Scan();
+
+        var device = Assert.Single(devices);
+        Assert.Equal("COM10", device.Key);
+        Assert.Equal("COM10", device.Serial);
+        Assert.Equal("adapter-A", device.PhysicalId);
+        Assert.Equal(DeviceProtocolKind.HisiUpdate, device.Protocol);
+        Assert.Equal(DeviceTransportKind.Serial, device.Transport);
+        Assert.Equal("connected", device.State);
+        Assert.Equal((ushort)0x12D1, device.VendorId);
+        Assert.Equal((ushort)0x107E, device.ProductId);
+        var card = new DeviceInfo([device]);
+        Assert.True(card.IsKirin);
+        Assert.True(card.IsHisiUpdate);
+        Assert.False(card.IsHisi);
+        Assert.True(card.ListShowsModeBadge);
+        Assert.True(card.ShowsModeBadge);
+        Assert.Equal("Kirin USB Update", card.ListMode);
+        Assert.Equal("Kirin USB Update", card.Mode);
+        Assert.Equal("Kirin USB Update", card.KirinMode);
+        Assert.Equal("12D1:107E", card.KirinUsbIds);
+        Assert.Equal("—", card.KirinInterface);
+        var serialLabel = UotanStudio.Services.LanguageService.Instance.GetString("Device_KirinTransportSerial");
+        Assert.Equal($"{serialLabel} (COM10)", card.KirinTransport);
+        Assert.Equal("COM10", card.LinkPort);
+        Assert.Empty(bus.Opened);
+    }
+
+    [Fact]
+    public void DeviceInfo_KirinUsbUpdateComposite_ExposesModeUsbIdInterfaceAndTransport()
+    {
+        var usb = KirinUpdateUsbInfo();
+        var endpoint = new DeviceEndpoint
+        {
+            Source = UsbDiscoverySource.SourceName,
+            Transport = "Native",
+            Address = usb.DeviceKey,
+            Protocol = "hisi-update",
+            UsbInfo = usb,
+            Usb = new UsbEndpointDetails(UsbApiKind.Native, usb.DevicePath, usb.VendorId, usb.ProductId, 0xff, 0x13, 0x23)
+        };
+        var device = new DetectedDevice
+        {
+            Key = usb.DeviceKey,
+            Serial = "unit",
+            PhysicalId = "usb:unit",
+            Protocol = DeviceProtocolKind.HisiUpdate,
+            Transport = DeviceTransportKind.Usb,
+            Endpoint = endpoint,
+            VendorId = usb.VendorId,
+            ProductId = usb.ProductId
+        };
+
+        var card = new DeviceInfo([device]);
+
+        Assert.True(card.IsKirin);
+        Assert.True(card.IsHisiUpdate);
+        Assert.False(card.IsHisi);
+        Assert.Equal("Kirin USB Update", card.KirinMode);
+        Assert.Equal("12D1:107E", card.KirinUsbIds);
+        Assert.Equal("ff/13/23", card.KirinInterface);
+        var usbLabel = UotanStudio.Services.LanguageService.Instance.GetString("Device_KirinTransportUsb");
+        Assert.Equal(usbLabel, card.KirinTransport);
+        Assert.True(card.ShowsModeBadge);
+        Assert.True(card.ListShowsModeBadge);
+    }
+
+    [Fact]
+    public void DeviceInfo_KirinVcomEndpoint_ShowsVcomModeUsbIdAndNoUpdateInterface()
+    {
+        var device = new DetectedDevice
+        {
+            Key = "usb#vid_12d1&pid_3609#unit",
+            Serial = "unit",
+            PhysicalId = "usb:unit",
+            Protocol = DeviceProtocolKind.Hisi,
+            Transport = DeviceTransportKind.Usb,
+            BoundSerialPort = "COM7",
+            VendorId = 0x12D1,
+            ProductId = 0x3609
+        };
+
+        var card = new DeviceInfo([device]);
+
+        Assert.True(card.IsKirin);
+        Assert.True(card.IsHisi);
+        Assert.False(card.IsHisiUpdate);
+        Assert.Equal("Kirin VCOM", card.KirinMode);
+        Assert.Equal("12D1:3609", card.KirinUsbIds);
+        Assert.Equal("—", card.KirinInterface);
+        var usbLabel = UotanStudio.Services.LanguageService.Instance.GetString("Device_KirinTransportUsb");
+        Assert.Equal($"{usbLabel} · COM7", card.KirinTransport);
+        Assert.Equal("COM7", card.LinkPort);
+    }
+
+    [Fact]
+    public void SelectedConnection_KirinVcomAndUsbUpdate_SwitchesKirinCardFields()
+    {
+        var vcom = new DetectedDevice
+        {
+            Key = "COM7",
+            Serial = "COM7",
+            PhysicalId = "board-A",
+            Protocol = DeviceProtocolKind.Hisi,
+            Transport = DeviceTransportKind.Serial,
+            VendorId = 0x12D1,
+            ProductId = 0x3609
+        };
+        var usb = KirinUpdateUsbInfo();
+        var update = new DetectedDevice
+        {
+            Key = usb.DeviceKey,
+            Serial = "unit",
+            PhysicalId = "board-A",
+            Protocol = DeviceProtocolKind.HisiUpdate,
+            Transport = DeviceTransportKind.Usb,
+            Endpoint = new DeviceEndpoint
+            {
+                Source = UsbDiscoverySource.SourceName,
+                Transport = "Native",
+                Address = usb.DeviceKey,
+                Protocol = "hisi-update",
+                UsbInfo = usb,
+                Usb = new UsbEndpointDetails(UsbApiKind.Native, usb.DevicePath, usb.VendorId, usb.ProductId, 0xff, 0x13, 0x23)
+            },
+            VendorId = usb.VendorId,
+            ProductId = usb.ProductId
+        };
+        var card = new DeviceInfo([vcom, update]);
+
+        Assert.Same(vcom, card.Device);
+        Assert.True(card.IsHisi);
+        Assert.Equal("Kirin VCOM", card.KirinMode);
+        Assert.Equal("12D1:3609", card.KirinUsbIds);
+
+        var changed = new List<string>();
+        card.PropertyChanged += (_, args) => changed.Add(args.PropertyName ?? string.Empty);
+        card.SelectedConnection = update;
+
+        Assert.Same(update, card.Device);
+        Assert.True(card.IsKirin);
+        Assert.True(card.IsHisiUpdate);
+        Assert.False(card.IsHisi);
+        Assert.Equal("Kirin USB Update", card.KirinMode);
+        Assert.Equal("12D1:107E", card.KirinUsbIds);
+        Assert.Equal("ff/13/23", card.KirinInterface);
+        Assert.Contains(nameof(DeviceInfo.KirinMode), changed);
+        Assert.Contains(nameof(DeviceInfo.KirinUsbIds), changed);
+        Assert.Contains(nameof(DeviceInfo.KirinInterface), changed);
+
+        card.SelectedConnection = vcom;
+
+        Assert.True(card.IsHisi);
+        Assert.False(card.IsHisiUpdate);
+        Assert.Equal("—", card.KirinInterface);
+    }
+
+    [Fact]
+    public void ProtocolMappings_HisiUpdateToken_MapsEndpointAndLabel()
+    {
+        Assert.Equal(DeviceProtocolKind.HisiUpdate, DeviceMonitorService.ProtocolKindFromToken("hisi-update"));
+        Assert.Equal("hisi-update", DeviceMonitorService.ExpectedEndpointProtocol(DeviceProtocolKind.HisiUpdate));
+        Assert.Equal("Kirin USB Update", new DetectedDevice
+        {
+            Key = "unit",
+            Serial = "unit",
+            Protocol = DeviceProtocolKind.HisiUpdate,
+            Transport = DeviceTransportKind.Usb
+        }.ProtocolLabel);
+    }
+
+    [Fact]
+    public async Task RunHisiUpdateAsync_SerialOnly_BorrowsExactSettledUpdatePort()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var target = new FastBootPort("COM10", 0x12D1, 0x107E, "hisi-update") { DeviceInstanceId = "adapter-A" };
+        var bus = new Bus { Ports = [target] };
+        using var monitor = bus.CreateMonitor();
+        var selected = Assert.Single(monitor.Scan());
+        Assert.Equal(DeviceProtocolKind.HisiUpdate, selected.Protocol);
+        var endpoint = new DeviceEndpoint
+        {
+            Source = UsbDiscoverySource.SourceName,
+            Transport = "Serial",
+            Address = "COM10",
+            Protocol = "hisi-update"
+        };
+        using var transport = new ScriptedCommTransport();
+        var session = new HisiUpdateSession(transport);
+        var controller = monitor.Controller;
+        var settled = controller.SettleLease(controller.AdoptSession(endpoint, session), DeviceSessionKind.HisiUpdate);
+
+        var count = await monitor.RunHisiUpdateAsync(selected, (current, _) =>
+        {
+            Assert.Same(session, current);
+            return Task.FromResult(settled.ActiveBorrows);
+        }, token);
+
+        Assert.Equal(1, count);
+        Assert.Equal(0, settled.ActiveBorrows);
+        Assert.Empty(transport.Writes);
+        await controller.ReleaseSettledDeviceAsync(settled.Id, token);
+        Assert.Empty(controller.SettledDevices);
+    }
+
+    [Fact]
+    public async Task HandleHisiPortRemovalAsync_HisiUpdatePort_ReleasesSettledUpdateSession()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var bus = new Bus { Ports = [new("COM10", 0x12D1, 0x107E, "hisi-update") { DeviceInstanceId = "adapter-A" }] };
+        using var monitor = bus.CreateMonitor();
+        Assert.Single(monitor.Scan());
+        var version = monitor.CurrentScanVersion;
+        var endpoint = new DeviceEndpoint
+        {
+            Source = UsbDiscoverySource.SourceName,
+            Transport = "Serial",
+            Address = "COM10",
+            Protocol = "hisi-update"
+        };
+        using var transport = new ScriptedCommTransport();
+        var controller = monitor.Controller;
+        controller.SettleLease(controller.AdoptSession(endpoint, new HisiUpdateSession(transport)), DeviceSessionKind.HisiUpdate);
+
+        await monitor.HandleHisiPortRemovalAsync("com10").WaitAsync(token);
+
+        Assert.Equal(version + 1, monitor.CurrentScanVersion);
+        Assert.Empty(controller.SettledDevices);
+    }
+
+    private static UsbDeviceInfo KirinUpdateUsbInfo() => new()
+    {
+        DeviceKey = "usb#vid_12d1&pid_107e&mi_00#unit",
+        DevicePath = "usb#vid_12d1&pid_107e&mi_00#unit",
+        VendorId = 0x12D1,
+        ProductId = 0x107E,
+        SerialNumber = "unit",
+        InterfaceClass = 0xff,
+        InterfaceSubClass = 0x13,
+        InterfaceProtocol = 0x23,
+        InterfaceMetadataObserved = true,
+        Interfaces =
+        [
+            new UsbInterfaceInfo { InterfaceNumber = 0, Class = 0xff, SubClass = 0x13, Protocol = 0x23 }
+        ]
+    };
+
 
     private static DeviceEndpoint Usb(string key, ushort productId = 0x3609, string? instance = null, string? serial = null) => new()
     {

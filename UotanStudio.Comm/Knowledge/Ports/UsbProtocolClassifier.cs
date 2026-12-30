@@ -119,10 +119,19 @@ public static class UsbProtocolClassifier
         if (windowsPhone is not null)
             return windowsPhone;
 
+        var declared = device.InterfaceMetadataObserved
+            ? ClassifyDeviceInterface(device.VendorId, device.InterfaceClass, device.InterfaceSubClass, device.InterfaceProtocol)
+            : null;
+        if (string.Equals(declared, "hisi-update", StringComparison.Ordinal))
+        {
+            return declared;
+        }
+
         string? dfuCandidate = null;
+        string? hisiUpdateCandidate = null;
         foreach (var iface in device.Interfaces)
         {
-            var protocol = ClassifyInterface(iface.Class, iface.SubClass, iface.Protocol);
+            var protocol = ClassifyDeviceInterface(device.VendorId, iface.Class, iface.SubClass, iface.Protocol);
             if (protocol is null)
             {
                 continue;
@@ -134,18 +143,24 @@ public static class UsbProtocolClassifier
                 continue;
             }
 
+            if (string.Equals(protocol, "hisi-update", StringComparison.Ordinal))
+            {
+                hisiUpdateCandidate ??= protocol;
+                continue;
+            }
+
             return protocol;
         }
 
-        var fallback = device.InterfaceMetadataObserved
-            ? ClassifyInterface(device.InterfaceClass, device.InterfaceSubClass, device.InterfaceProtocol)
-            : null;
-        if (fallback is not null && !string.Equals(fallback, "dfu", StringComparison.Ordinal))
+        if (declared is not null && !string.Equals(declared, "dfu", StringComparison.Ordinal))
         {
-            return fallback;
+            return declared;
         }
 
-        return ClassifyKnownFastboot(device.VendorId, device.ProductId) ?? dfuCandidate ?? fallback;
+        return ClassifyKnownFastboot(device.VendorId, device.ProductId)
+            ?? hisiUpdateCandidate
+            ?? dfuCandidate
+            ?? declared;
     }
 
     /// <summary>Classifies from an explicit VID/PID pair and one interface triple, using the same rules as <see cref="Classify(UsbDeviceInfo)"/>, so topology nodes and endpoint inventory never disagree. Without an interface number the normal-mode Windows Phone NewCombi interface is not claimed.
@@ -208,8 +223,18 @@ public static class UsbProtocolClassifier
         return WindowsPhoneNormalModeTable.IsNewCombiInterface(vendorId, productId, interfaceNumber)
             || WindowsPhoneNormalModeTable.IsOldCombiInterface(vendorId, productId, interfaceNumber)
             ? WindowsPhoneNormalModeTable.ProtocolToken
-            : ClassifyInterface(interfaceClass, interfaceSubClass, interfaceProtocol)
+            : ClassifyDeviceInterface(vendorId, interfaceClass, interfaceSubClass, interfaceProtocol)
                 ?? ClassifyKnownFastboot(vendorId, productId);
+    }
+
+    private static string? ClassifyDeviceInterface(ushort vendorId, byte? interfaceClass, byte? interfaceSubClass,
+        byte? interfaceProtocol)
+    {
+        var protocol = ClassifyInterface(interfaceClass, interfaceSubClass, interfaceProtocol);
+        return string.Equals(protocol, "hisi-update", StringComparison.Ordinal) &&
+            vendorId != BootPortTable.HuaweiVendorId
+            ? null
+            : protocol;
     }
 
     private static string? ClassifyKnownFastboot(ushort vendorId, ushort? productId)
@@ -226,8 +251,8 @@ public static class UsbProtocolClassifier
     /// <param name="interfaceClass">bInterfaceClass.<para>bInterfaceClass。</para></param>
     /// <param name="interfaceSubClass">bInterfaceSubClass.<para>bInterfaceSubClass。</para></param>
     /// <param name="interfaceProtocol">bInterfaceProtocol.<para>bInterfaceProtocol。</para></param>
-    /// <returns><c>hdc</c>, <c>adb</c>, <c>fastboot</c> or <c>dfu</c>, or <see langword="null"/> for any other triple.
-    /// <para><c>hdc</c>、<c>adb</c>、<c>fastboot</c> 或 <c>dfu</c>；其它三元组返回 <see langword="null"/>。</para></returns>
+    /// <returns><c>hdc</c>, <c>adb</c>, <c>fastboot</c>, <c>hisi-update</c> or <c>dfu</c>, or <see langword="null"/> for any other triple.
+    /// <para><c>hdc</c>、<c>adb</c>、<c>fastboot</c>、<c>hisi-update</c> 或 <c>dfu</c>；其它三元组返回 <see langword="null"/>。</para></returns>
     public static string? ClassifyInterface(byte? interfaceClass, byte? interfaceSubClass,
         byte? interfaceProtocol) =>
         (interfaceClass, interfaceSubClass, interfaceProtocol) switch
@@ -236,6 +261,7 @@ public static class UsbProtocolClassifier
             (0xff, 0x42, 1) => "adb",
             (0xDC, 0x02, 1) => "adb",
             (0xff, 0x42, 3) => "fastboot",
+            (0xff, 0x13, 0x23) => "hisi-update",
             (0xFE, 0x01, 0x01) => "dfu",
             (0xFE, 0x01, 0x02) => "dfu",
             _ => null

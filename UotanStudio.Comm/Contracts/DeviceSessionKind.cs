@@ -89,5 +89,8 @@ public enum DeviceSessionKind
     HisiSeboot,
     /// <summary>USB Device Firmware Upgrade session over a DFU class interface.
     /// <para>运行在 DFU 类接口上的 USB 设备固件升级会话。</para></summary>
-    Dfu
+    Dfu,
+    /// <summary>HiSilicon USB Update session over the DBAdapter serial port or its direct USB bulk interface.
+    /// <para>运行在 DBAdapter 串口或其直连 USB 批量接口上的海思 USB Update 会话。</para></summary>
+    HisiUpdate
 }

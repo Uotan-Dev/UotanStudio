@@ -1,3 +1,4 @@
+using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Knowledge.Ports;
 using UotanStudio.Comm.Transports.Usb.Abstractions;
 using UotanStudio.Comm.Transports.Usb.Backend.Linux;
@@ -23,7 +24,75 @@ public sealed class HisiUsbTests
         Assert.Equal(HardwareId, Assert.Single(profile.HardwareIds));
         Assert.DoesNotContain(tree.InterfaceProfiles, item => item.Token != "hisi" &&
             item.HardwareIds.Contains(HardwareId, StringComparer.OrdinalIgnoreCase));
+        Assert.DoesNotContain(tree.InterfaceProfiles, item => item.Token == "hisi-update");
+        Assert.DoesNotContain(tree.InterfaceProfiles, item =>
+            item.HardwareIds.Contains(@"USB\VID_12D1&PID_107E", StringComparer.OrdinalIgnoreCase));
     }
+
+    [Fact]
+    public void ClassifyInterface_UsbUpdateTriple_AnswersHisiUpdate()
+    {
+        Assert.Equal("hisi-update", UsbProtocolClassifier.ClassifyInterface(0xff, 0x13, 0x23));
+        Assert.Equal("adb", UsbProtocolClassifier.ClassifyInterface(0xff, 0x42, 0x01));
+        Assert.Equal("hdc", UsbProtocolClassifier.ClassifyInterface(0xff, 0x50, 0x01));
+    }
+
+    [Fact]
+    public void TryParseDescriptor_UsbUpdateInterfaceFilter_SelectsFf1323BulkPair()
+    {
+        var descriptor = BuildUsbUpdateDescriptor();
+        var filter = new UsbDeviceFilter
+        {
+            VendorId = 0x12D1,
+            ProductId = 0x107E,
+            InterfaceClass = 0xff,
+            InterfaceSubClass = 0x13,
+            InterfaceProtocol = 0x23
+        };
+
+        var parsed = Assert.IsType<LinuxUsbFinder.LinuxUsbDescriptorInfo>(
+            LinuxUsbFinder.TryParseDescriptor(descriptor, descriptor.Length, filter));
+        var unfiltered = Assert.IsType<LinuxUsbFinder.LinuxUsbDescriptorInfo>(
+            LinuxUsbFinder.TryParseDescriptor(descriptor, descriptor.Length, new UsbDeviceFilter
+            {
+                VendorId = 0x12D1,
+                ProductId = 0x107E
+            }));
+
+        Assert.Equal((byte)2, parsed.InterfaceId);
+        Assert.Equal((byte)0xff, parsed.InterfaceClass);
+        Assert.Equal((byte)0x13, parsed.InterfaceSubClass);
+        Assert.Equal((byte)0x23, parsed.InterfaceProtocol);
+        Assert.Equal((byte)0x82, parsed.EndpointIn);
+        Assert.Equal((byte)0x02, parsed.EndpointOut);
+        Assert.Equal(3, parsed.Interfaces.Count);
+        Assert.Equal((byte)0x42, unfiltered.InterfaceSubClass);
+        Assert.Equal((byte)0x01, unfiltered.InterfaceProtocol);
+    }
+
+    private static byte[] BuildUsbUpdateDescriptor()
+    {
+        var bytes = new List<byte>
+        {
+            18, 1, 0x00, 0x02, 0, 0, 0, 0x40,
+            0xD1, 0x12, 0x7E, 0x10, 0, 0, 0, 0, 0, 1
+        };
+        AppendInterface(bytes, 0, 0xff, 0x13, 0x21, (0x81, 2), (0x01, 2));
+        AppendInterface(bytes, 1, 0xff, 0x42, 0x01, (0x83, 2), (0x03, 2));
+        AppendInterface(bytes, 2, 0xff, 0x13, 0x23, (0x82, 2), (0x02, 2));
+        return [.. bytes];
+    }
+
+    private static void AppendInterface(List<byte> bytes, byte number, byte cls, byte sub, byte proto,
+        (byte Address, byte Attributes) inEndpoint, (byte Address, byte Attributes) outEndpoint)
+    {
+        bytes.AddRange([9, 4, number, 0, 2, cls, sub, proto, 0]);
+        AppendEndpoint(bytes, inEndpoint);
+        AppendEndpoint(bytes, outEndpoint);
+    }
+
+    private static void AppendEndpoint(List<byte> bytes, (byte Address, byte Attributes) endpoint)
+        => bytes.AddRange([7, 5, endpoint.Address, endpoint.Attributes, 0x00, 0x02, 0]);
 
     [Fact]
     public void Retain_VcomAndUnrelatedDevices_OnlyOffersKirinTakeoverForVcom()

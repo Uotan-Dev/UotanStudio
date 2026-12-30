@@ -37,6 +37,8 @@ internal static class DownloadSerialPortLease
             return (evidence with { Decision = DownloadDriverRoute.FailClosed, FailureReason = "Serial transport is not supported." }, null);
         }
 
+        var linePolicy = policy as ISerialLinePolicy;
+
         var owner = evidence.InstanceIdentity;
         for (var attempt = 1; attempt < OpenAttempts && evidence.Decision == DownloadDriverRoute.FailClosed
             && evidence.EvidenceLevel == DownloadDriverEvidenceLevel.BindingObserved && evidence.CandidatePorts.Count == 0; attempt++)
@@ -63,17 +65,19 @@ internal static class DownloadSerialPortLease
                 && string.Equals(evidence.PortName, current.PortName, comparison);
         }
 
-        var serial = await TryOpenAsync(evidence.PortName, token, baudRate, policy as ISerialLinePolicy, usb,
+        var effectiveBaudRate = baudRate > 0 ? baudRate : linePolicy?.BaudRate ?? DefaultBaudRate;
+        var serial = await TryOpenAsync(evidence.PortName, token, effectiveBaudRate, linePolicy, usb,
             StillBound, connect).ConfigureAwait(false);
         return (evidence, serial);
     }
 
     internal static async Task<SerialTransport?> TryOpenAsync(string portName, CancellationToken cancellationToken,
-        int baudRate = DefaultBaudRate, ISerialLinePolicy? policy = null, UsbEndpointDetails? usb = null,
+        int baudRate = 0, ISerialLinePolicy? policy = null, UsbEndpointDetails? usb = null,
         Func<bool>? stillBound = null, Action<SerialTransport>? connect = null)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        policy?.ValidateArrival(usb, baudRate);
+        var effectiveBaudRate = baudRate > 0 ? baudRate : policy?.BaudRate ?? DefaultBaudRate;
+        policy?.ValidateArrival(usb, effectiveBaudRate);
         for (var attempt = 1; ; attempt++)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -82,7 +86,7 @@ internal static class DownloadSerialPortLease
                 throw new IOException($"The binding of serial port '{portName}' changed before retry.");
             }
             Exception? failure = null;
-            var transport = new SerialTransport(portName, baudRate, Parity.None, 8, StopBits.One,
+            var transport = new SerialTransport(portName, effectiveBaudRate, Parity.None, 8, StopBits.One,
                 policy?.FlowControl ?? Handshake.None)
             {
                 DtrEnable = policy?.DtrEnable ?? false
@@ -134,7 +138,7 @@ internal static class DownloadSerialPortLease
                 {
                     throw new IOException($"The binding of serial port '{portName}' changed during open.");
                 }
-                UsbTrace.LogFormatted($"Download arbitration: leased '{portName}' exclusively at {baudRate} baud (attempt {attempt}).");
+                UsbTrace.LogFormatted($"Download arbitration: leased '{portName}' exclusively at {effectiveBaudRate} baud (attempt {attempt}).");
                 cancellationToken.ThrowIfCancellationRequested();
                 return transport;
             }

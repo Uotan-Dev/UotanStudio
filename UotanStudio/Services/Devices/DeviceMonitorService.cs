@@ -76,6 +76,11 @@ public enum DeviceProtocolKind
     Ftdi,
     /// <summary>Huawei Kirin VCOM download endpoint.<para>华为麒麟 VCOM 下载端点。</para></summary>
     Hisi,
+    /// <summary>
+    /// Huawei Kirin USB Update download endpoint (USB interface <c>ff/13/23</c> or the DBAdapter serial fallback).
+    /// <para>华为麒麟 USB Update 下载端点（USB 接口 <c>ff/13/23</c> 或 DBAdapter 串口回退）。</para>
+    /// </summary>
+    HisiUpdate,
     /// <summary>USB Device Firmware Upgrade class endpoint.<para>USB 设备固件升级类端点。</para></summary>
     Dfu,
 }
@@ -199,6 +204,7 @@ public sealed class DetectedDevice
         DeviceProtocolKind.IpOverUsb => "IpOverUsb",
         DeviceProtocolKind.Ftdi => "FTDI",
         DeviceProtocolKind.Hisi => "Kirin VCOM",
+        DeviceProtocolKind.HisiUpdate => "Kirin USB Update",
         DeviceProtocolKind.Dfu => "DFU",
         _ => throw new ArgumentOutOfRangeException(nameof(Protocol), Protocol, "Unexpected protocol kind.")
     };

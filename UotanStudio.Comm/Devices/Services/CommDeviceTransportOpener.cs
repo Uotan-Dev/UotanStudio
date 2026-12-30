@@ -110,8 +110,10 @@ internal sealed class CommDeviceTransportOpener(
         string? instance = null;
         for (var attempt = 1; attempt <= NativeOpenAttempts; attempt++)
         {
+            var declaredBaudRate = (DeviceBringUpPolicyRegistry.Default.Find(endpoint.Protocol) as ISerialLinePolicy)
+                ?.BaudRate ?? DownloadSerialPortLease.DefaultBaudRate;
             var (binding, serial) = await DownloadSerialPortLease.ResolveAsync(_arbiter, endpoint.Protocol, usb,
-                DownloadSerialPortLease.DefaultBaudRate, token, expectedInstance: instance).ConfigureAwait(false);
+                declaredBaudRate, token, expectedInstance: instance).ConfigureAwait(false);
             if (serial is not null)
             {
                 return new OwnedDeviceTransport<SerialTransport>(serial);

@@ -4,8 +4,12 @@ using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Devices.BringUp;
 using UotanStudio.Comm.Devices.Discovery;
 using UotanStudio.Comm.Devices.Services;
+using UotanStudio.Comm.Devices.Services.DriverArbitration;
+using UotanStudio.Comm.Devices.Services.Sessions;
 using UotanStudio.Comm.Knowledge.Ports;
 using UotanStudio.Comm.Protocols.Hisi;
+using UotanStudio.Comm.Protocols.HisiUpdate;
+using UotanStudio.Comm.Transports.Serial;
 using UotanStudio.Comm.Transports.Usb.Abstractions;
 using UotanStudio.Comm.Transports.Usb.Backend;
 using UotanStudio.Comm.Transports.Usb.Core;
@@ -25,12 +29,51 @@ public sealed class HisiRouteTests
         var policy = Assert.IsType<HisiBringUpPolicy>(DeviceBringUpPolicyRegistry.Default.Find(protocol));
         Assert.Equal(DeviceSessionKind.Hisi, policy.SessionKind);
         Assert.True(policy.SupportsSerialTransport);
-        Assert.True(policy.DtrEnable);
-        Assert.Equal(Handshake.RequestToSend, policy.FlowControl);
+        Assert.Equal(115200, policy.BaudRate);
+        var windows = new HisiBringUpPolicy(() => false);
+        Assert.True(windows.DtrEnable);
+        Assert.Equal(Handshake.RequestToSend, windows.FlowControl);
+        var linux = new HisiBringUpPolicy(() => true);
+        Assert.False(linux.DtrEnable);
+        Assert.Equal(Handshake.None, linux.FlowControl);
         var usb = new UsbEndpointDetails(UsbApiKind.Native, "device", 0x12D1, 0x3609, null, null, null);
         policy.ValidateArrival(usb, 115200);
         Assert.Throws<NotSupportedException>(() => policy.ValidateArrival(usb with { ProductId = 0x107E }, 115200));
         Assert.Throws<NotSupportedException>(() => policy.ValidateArrival(usb, 9600));
+    }
+
+    [Fact]
+    public void Policy_LinuxInjected_SkipsModemLineRequestsWhileWindowsKeepsThem()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var device = new Link();
+        using var session = new UsbDeviceSession("test", UsbApiKind.Native, device);
+
+        var linux = new HisiBringUpPolicy(() => true);
+        linux.PrepareUsb(session, 4, token);
+        Assert.Empty(device.Controls);
+
+        var windows = new HisiBringUpPolicy(() => false);
+        windows.PrepareUsb(session, 4, token);
+        Assert.Equal(2, device.Controls.Count);
+        Assert.Equal((0x21, 0x20, 0, 4, 7), device.Controls[0]);
+        Assert.Equal((0x21, 0x22, 3, 4, 0), device.Controls[1]);
+        Assert.Equal(new byte[] { 0x00, 0xC2, 0x01, 0, 0, 0, 8 }, device.Coding);
+    }
+
+    [Fact]
+    public async Task TryOpenAsync_PolicyDeclaredBaud_UsedWhenSpeedUnset()
+    {
+        var token = TestContext.Current.CancellationToken;
+        var policy = new HisiUpdateBringUpPolicy();
+        SerialTransport? opened = null;
+
+        using var lease = await DownloadSerialPortLease.TryOpenAsync("COM7", token, 0, policy,
+            connect: port => opened = port);
+
+        Assert.NotNull(lease);
+        Assert.Same(lease, opened);
+        Assert.Equal(9600, lease!.BaudRate);
     }
 
     [Fact]
@@ -50,7 +93,8 @@ public sealed class HisiRouteTests
     {
         var token = TestContext.Current.CancellationToken;
         var device = new Link();
-        await using var controller = new DeviceController([device], device);
+        await using var controller = new DeviceController([device], device,
+            [new HisiDeviceSessionFactory(new HisiBringUpPolicy(() => false))]);
         var snapshot = await controller.RefreshAsync(token);
         var id = Assert.Single(snapshot.Endpoints).Id;
         await using (var lease = await controller.OpenAsync(snapshot, id, DeviceSessionKind.Hisi, token))
@@ -83,7 +127,8 @@ public sealed class HisiRouteTests
         var device = new Link();
         var iface = Assert.Single(device.Interfaces);
         device.Interfaces = [iface, new UsbInterfaceInfo { InterfaceNumber = 5, Endpoints = iface.Endpoints }];
-        await using var controller = new DeviceController([device], device);
+        await using var controller = new DeviceController([device], device,
+            [new HisiDeviceSessionFactory(new HisiBringUpPolicy(() => false))]);
         var snapshot = await controller.RefreshAsync(token);
         var id = Assert.Single(snapshot.Endpoints).Id;
         await Assert.ThrowsAsync<NotSupportedException>(() => controller.OpenAsync(snapshot, id, DeviceSessionKind.Hisi, token));
@@ -100,7 +145,8 @@ public sealed class HisiRouteTests
     {
         var token = TestContext.Current.CancellationToken;
         var device = new Link { ShortControl = true };
-        await using var controller = new DeviceController([device], device);
+        await using var controller = new DeviceController([device], device,
+            [new HisiDeviceSessionFactory(new HisiBringUpPolicy(() => false))]);
         var snapshot = await controller.RefreshAsync(token);
         await using var lease = await controller.OpenAsync(snapshot, Assert.Single(snapshot.Endpoints).Id, DeviceSessionKind.Hisi, token);
         var session = Assert.IsType<HisiSession>(lease.Session);

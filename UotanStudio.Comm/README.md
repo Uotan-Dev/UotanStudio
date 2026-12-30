@@ -62,7 +62,7 @@ the knowledge tables classify observed devices and driver bindings.
 | --- | --- | --- |
 | OS adapters | `Transports/Usb/Backend/` | Native enumeration, handles, endpoint I/O and hotplug. The root carries the platform-neutral session base (`UsbDevice`, descriptor parsing, speed inference) that every adapter derives from; subdirectories are **operating-system names only** (`Windows`, `Linux`, `MacOS`, `Android`, `Harmony`). Vendor behaviour never lives here: it belongs to `Protocols/<Vendor>/`. |
 | Bearers | `Transports/{Usb,Serial,Tcp,Udp}` | Bounded I/O, timeouts, cancellation and disposal; USB session extensions and `UsbStream` live beside the sessions they wrap. |
-| Protocols | `Protocols/{Adb,Hdc,Fastboot,Edl,Bootrom,Mtk,Sunxi,Unisoc,Amlogic,Hisi,HisiSeboot,Dfu,HisiComDfu,WindowsPhone,SpacemiT,Tegra,Diag,Ftdi,Common}` | Implementation only: framing, authentication, command and session state. Fastboot network transports and framing live under `Protocols/Fastboot/Transport`; flash-time image helpers under `Protocols/Fastboot/Images`; `Protocols/Common` holds the session contract and shared evidence types. A vendor/port knowledge table is **not** a protocol implementation and belongs to `Knowledge/`. Screen mirroring is handled outside this layer. |
+| Protocols | `Protocols/{Adb,Hdc,Fastboot,Edl,Bootrom,Mtk,Sunxi,Unisoc,Amlogic,Hisi,HisiSeboot,HisiUpdate,Dfu,HisiComDfu,WindowsPhone,SpacemiT,Tegra,Diag,Ftdi,Common}` | Implementation only: framing, authentication, command and session state. Fastboot network transports and framing live under `Protocols/Fastboot/Transport`; flash-time image helpers under `Protocols/Fastboot/Images`; `Protocols/Common` holds the session contract and shared evidence types. A vendor/port knowledge table is **not** a protocol implementation and belongs to `Knowledge/`. Screen mirroring is handled outside this layer. |
 | Contracts | `Contracts/` | Host-facing interfaces (`IAdbDeviceSession`, `IHdcDeviceSession`), endpoints, session kinds and USB descriptors (`UsbDeviceInfo`, `UsbEndpointDetails`, `UsbApiKind`). |
 | Routing | `Routing/` | TCP server liveness probes (`DebugBridgeRoute`), server endpoint facts (`DebugBridgeEndpoints`), the route epoch (`RouteEpoch`) and route-local identity correlation (`PhysicalObservationCorrelation`). Routed session opening stays in `Devices/Services/DebugBridgeSessionOpener`, which consumes this leaf. |
 | Knowledge | `Knowledge/` | Vendor, port and stage facts that upper layers read: the boot-port table (`BootPortTable`), its range rules (`RockchipBootromRule`, `NvidiaRcmRule`), the descriptor classifier (`UsbProtocolClassifier`) and the driver-binding observation (`DriverBindingObservation`). Data lives here once and consumers delegate to it. |
@@ -81,13 +81,14 @@ Discovery is one lifecycle with five stages, and none of them holds a vendor tab
 | Bring-up | `DeviceController.BringUpAsync` opens the resolved transport, runs the protocol handshake and registers one lease. | The registered `IDeviceBringUpPolicy` for the token: session kind, whether a serial transport is legal, and the wire preparation that must precede the handshake. |
 | Settled | The lease is held under the endpoint reservation until an explicit release event. | The policy again, through its session factory. |
 
-`DefaultDeviceSessionFactories.All` registers 16 session factories. `DeviceBringUpPolicyRegistry.Default`
-selects 11 policies through explicit factory-type cases without reflection:
+`DefaultDeviceSessionFactories.All` registers 17 session factories. `DeviceBringUpPolicyRegistry.Default`
+selects 12 policies through explicit factory-type cases without reflection:
 `EdlBringUpPolicy`, `MtkBringUpPolicy`, `DiagBringUpPolicy`, `SunxiBringUpPolicy`, `UnisocBringUpPolicy`,
-`AmlogicBringUpPolicy`, `HisiBringUpPolicy`, `HisiSebootBringUpPolicy`, `DfuBringUpPolicy`,
-`WindowsPhoneBringUpPolicy` and `IpOverUsbBringUpPolicy`. ADB, HDC, Fastboot, Bootrom and Tegra have
-factories but no policy in this registry. `ISerialLinePolicy` selects serial line settings;
-`ISerialArrivalPolicy` handles immediate wire preparation when a serial port opens.
+`AmlogicBringUpPolicy`, `HisiBringUpPolicy`, `HisiSebootBringUpPolicy`, `HisiUpdateBringUpPolicy`,
+`DfuBringUpPolicy`, `WindowsPhoneBringUpPolicy` and `IpOverUsbBringUpPolicy`. ADB, HDC, Fastboot, Bootrom
+and Tegra have factories but no policy in this registry. `ISerialLinePolicy` selects serial line settings
+(including the policy's declared baud rate); `ISerialArrivalPolicy` handles immediate wire preparation when a
+serial port opens.
 
 On Qualcomm 05C6:90DB, only MI_00 (DIAG) and MI_05 (ADB) are communication endpoints. DIAG uses the
 exact bound serial port when present, otherwise its own native USB interface. Other functions are topology only.
@@ -510,15 +511,52 @@ vendor COM driver are alternative bindings, not concurrent connections. No drive
 
 `HisiBringUpPolicy` and `HisiDeviceSessionFactory` create `DeviceSessionKind.Hisi` without a download probe.
 Use a discovered snapshot endpoint for driver arbitration, or an explicitly selected serial port with
-`BringUpAsync`. Serial uses 115200 8N1, RTS/CTS and DTR. Native USB requires one observed bulk IN/OUT
-interface pair; the session defers CDC line setup until the first validated, confirmed transfer.
+`BringUpAsync`. Serial uses 115200 8N1: Windows keeps RTS/CTS and DTR, while Linux uses bulk-only
+(no handshake, no DTR) because the captured `12d1:3609` BootROM stalls `SET_CONTROL_LINE_STATE` on its
+Linux option driver. Native USB requires one observed bulk IN/OUT interface pair; Windows defers CDC line
+setup until the first validated, confirmed transfer, while Linux skips those modem-line control requests.
+The policy's optional opener fallback to modem-line settings after a failed Linux open is not implemented;
+Linux hardware timing and driver behaviour remain unverified.
 
 `HisiSession.DownloadImageAsync` accepts only the caller-verified HiKey960 secure USB xloader target.
 Supply an exact 1-byte to 1-MiB stream and an independently trusted SHA-256 digest. The digest does not
 establish board compatibility or replace device signature verification. No image is bundled. A failed
 wire transfer invalidates the session; release it and reconnect rather than replaying an uncertain write.
-An ACK confirms transport only. Phone-specific loaders, automatic boot, unlocking, partition flashing
-and USB Update are not supported by this session. Hardware interoperability remains unverified.
+An ACK confirms transport only. Phone-specific loaders, automatic boot, unlocking and partition flashing
+are not supported by this session; USB Update is the separate protocol below. Hardware interoperability
+remains unverified.
+
+## HiSilicon USB Update (DBAdapter / DLOAD)
+
+`hisi-update` is the DBAdapter USB Update download protocol. It is a separate protocol from `hisi` VCOM and
+`hisi-seboot`: the device selector exposes a Kirin USB Update endpoint when either the direct USB interface
+`ff/13/23` (vendor `12D1`) or a Windows `DBAdapter Reserved Interface`/compatible-ID COM port is present.
+`12D1:107E` is shared with HDC/ADB composite devices, so it is deliberately not added to `BootPortTable` as a
+whole-device VID/PID row; classification uses the interface triple. `UsbDiscoverySource` projects an
+additional `hisi-update` direct-USB endpoint for a composite device that exposes `ff/13/23` without
+displacing the primary ADB/HDC/Fastboot endpoint, and `FastBootPortEnumerator` reads the PnP compatible-ID
+triple to classify the serial fallback.
+
+`HisiUpdateBringUpPolicy` and `HisiUpdateDeviceSessionFactory` create `DeviceSessionKind.HisiUpdate` and
+register with `DefaultDeviceSessionFactories.All` and `DeviceBringUpPolicyRegistry.Default`. Serial uses
+9600 8N1 with no handshake and no DTR. The shared opener keeps native USB first and falls back to the exact
+serial port when `DownloadDriverArbiter` observes a bound serial driver; the factory requires exactly one
+`ff/13/23` interface with exactly one bulk IN and one bulk OUT endpoint and rejects ambiguous interfaces.
+Linux native USB uses the existing usbfs backend; no kernel module or libusb bridge is added.
+
+`HisiUpdateSession` uses `0x7E`-delimited frames with `0x7D 0x5E`/`0x7D 0x5D` escaping and little-endian
+CRC-16/X-25 (`UotanStudio.Hash.Crc16X25`). The handshake `0x26` is the one trailing-delimiter-only frame and
+expects the reply prefix `7E 26 00 00 25 A7`; all other commands use both delimiters and expect
+`7E 02 6A D3 7E` (a `7E 03` frame is a device error). Unlock (`0x0B`, exactly eight bytes), header (`0x41`),
+data (`0x0F`, `0x20000`-byte raw blocks compressed as zlib through `CompressionService`), tail (`0x43`) and
+reboot (`0x0A`) / force-reboot (`0x32`) commands are implemented. `HisiUpdateSession` requires `confirmed: true`
+for handshake, unlock, partition write and reboot; an unconfirmed call performs no device I/O. Once a confirmed
+operation has started writing, any transport, timeout, protocol or cancellation failure invalidates the session
+and the caller must open a new lease. Responses, writes and attempt loops are bounded by
+`HisiUpdateSessionOptions`. Partition headers are normalized by clearing bytes 92/93 and appending a zero;
+the image length and stream contents are bounded to `uint.MaxValue` and the file sequence comes from the
+header's low-order bytes. `UpdateAppUnlockCodeReader` and `UpdateAppUsbHeader` in `UotanStudio.Firmware`
+provide the corresponding bounded UPDATE.APP helpers. No real Huawei device validation has been performed.
 
 ## HiSilicon SEBOOT / Ymodem
 
@@ -738,6 +776,8 @@ opted-in single Firehose image; a multi-image exchange requires the next `HELLO`
   same two bytes during initialization, so no separate control surfaces them.
 - `HisiSebootSession`, `HisiComDfuOrchestrator` and `HisiDfuSession` require caller-selected transports.
   The caller must handle COM→DFU re-enumeration and open the DFU endpoint.
+- `HisiUpdateSession` runs over a leased `hisi-update` transport (native USB `ff/13/23` or the 9600 DBAdapter
+  serial fallback). Every write operation requires explicit confirmation; a failed write invalidates the session.
 
 Dangerous operations require explicit authorization. Available device operations include reads through
 `FirehoseProtocol.PeekAsync`, target-memory reads and writes through `StreamingProtocol.MemPeekAsync`,

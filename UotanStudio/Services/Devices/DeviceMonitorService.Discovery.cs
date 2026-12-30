@@ -279,7 +279,7 @@ public sealed partial class DeviceMonitorService
                 Serial = serial ?? $"{info.VendorId:X4}:{info.ProductId:X4}",
                 PhysicalId = PhysicalIdFor(info, serial),
                 Endpoint = usbEndpoint,
-                BoundSerialPort = protocol is DeviceProtocolKind.Hisi or DeviceProtocolKind.Mtk || protocol == DeviceProtocolKind.Diagnostic &&
+                BoundSerialPort = protocol is DeviceProtocolKind.Hisi or DeviceProtocolKind.HisiUpdate or DeviceProtocolKind.Mtk || protocol == DeviceProtocolKind.Diagnostic &&
                     UsbProtocolClassifier.IsQualcommComposite(info.VendorId, info.ProductId)
                     ? _controller.ResolveBoundSerialPort(info) : null,
                 Protocol = protocol.Value,
@@ -296,6 +296,7 @@ public sealed partial class DeviceMonitorService
                     DeviceProtocolKind.Sunxi => "sunxi",
                     DeviceProtocolKind.Unisoc => "connected",
                     DeviceProtocolKind.Hisi => "connected",
+                    DeviceProtocolKind.HisiUpdate => "connected",
                     DeviceProtocolKind.Dfu => "connected",
                     DeviceProtocolKind.Ftdi => "bridge",
                     DeviceProtocolKind.Amlogic => "connected",
@@ -573,6 +574,7 @@ public sealed partial class DeviceMonitorService
         DeviceProtocolKind.Sunxi => "sunxi",
         DeviceProtocolKind.Unisoc => "unisoc",
         DeviceProtocolKind.Hisi => "hisi",
+        DeviceProtocolKind.HisiUpdate => "hisi-update",
         DeviceProtocolKind.Dfu => "dfu",
         DeviceProtocolKind.Tegra => "tegra",
         DeviceProtocolKind.Diagnostic => "diag",
@@ -599,6 +601,7 @@ public sealed partial class DeviceMonitorService
         "sunxi" => DeviceProtocolKind.Sunxi,
         "unisoc" => DeviceProtocolKind.Unisoc,
         "hisi" => DeviceProtocolKind.Hisi,
+        "hisi-update" => DeviceProtocolKind.HisiUpdate,
         "dfu" => DeviceProtocolKind.Dfu,
         "tegra" => DeviceProtocolKind.Tegra,
         "diag" => DeviceProtocolKind.Diagnostic,

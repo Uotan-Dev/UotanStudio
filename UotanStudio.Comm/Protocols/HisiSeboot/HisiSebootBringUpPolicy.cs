@@ -6,7 +6,7 @@ namespace UotanStudio.Comm.Protocols.HisiSeboot;
 
 internal sealed class HisiSebootBringUpPolicy : IDeviceBringUpPolicy, ISerialLinePolicy
 {
-    internal const int BaudRate = 115200;
+    internal const int FixedBaudRate = 115200;
 
     /// <inheritdoc/>
     public string ProtocolToken => ProtocolId.HisiSeboot.Value;
@@ -16,6 +16,9 @@ internal sealed class HisiSebootBringUpPolicy : IDeviceBringUpPolicy, ISerialLin
 
     /// <inheritdoc/>
     public bool SupportsSerialTransport => true;
+
+    /// <inheritdoc/>
+    public int BaudRate => FixedBaudRate;
 
     /// <inheritdoc/>
     public Handshake FlowControl => Handshake.None;
@@ -34,7 +37,7 @@ internal sealed class HisiSebootBringUpPolicy : IDeviceBringUpPolicy, ISerialLin
     /// <para>波特率不是 115200。</para></exception>
     public void ValidateArrival(UsbEndpointDetails? usb, int baudRate)
     {
-        if (baudRate != BaudRate)
+        if (baudRate != FixedBaudRate)
         {
             throw new NotSupportedException("HiSilicon SEBOOT requires its exact 115200 baud download line.");
         }

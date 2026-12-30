@@ -315,7 +315,7 @@ public sealed partial class DeviceMonitorService
         {
             ScheduleChange();
         }
-        if (protocol == DeviceProtocolKind.Hisi)
+        if (protocol is DeviceProtocolKind.Hisi or DeviceProtocolKind.HisiUpdate)
         {
             ScheduleChange();
             return;

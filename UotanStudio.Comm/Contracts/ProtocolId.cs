@@ -37,6 +37,8 @@ public readonly record struct ProtocolId
     public static ProtocolId Hisi { get; } = new("hisi");
     /// <summary>HiSilicon SEBOOT/Ymodem flashing protocol.<para>海思 SEBOOT/Ymodem 烧录协议。</para></summary>
     public static ProtocolId HisiSeboot { get; } = new("hisi-seboot");
+    /// <summary>HiSilicon USB Update (DLOAD/UAPP) flashing protocol.<para>海思麒麟 USB Update（DLOAD/UAPP）烧录协议。</para></summary>
+    public static ProtocolId HisiUpdate { get; } = new("hisi-update");
     /// <summary>USB Device Firmware Upgrade class protocol.<para>USB 设备固件升级类协议。</para></summary>
     public static ProtocolId Dfu { get; } = new("dfu");
     /// <summary>Gets the Windows Phone (NewCombi JSON-RPC) protocol identity.<para>获取 Windows Phone（NewCombi JSON-RPC）协议身份。</para></summary>
@@ -95,6 +97,7 @@ public readonly record struct ProtocolId
         DeviceSessionKind.Amlogic => Amlogic,
         DeviceSessionKind.Hisi => Hisi,
         DeviceSessionKind.HisiSeboot => HisiSeboot,
+        DeviceSessionKind.HisiUpdate => HisiUpdate,
         DeviceSessionKind.Dfu => Dfu,
         DeviceSessionKind.WindowsPhone => WindowsPhone,
         DeviceSessionKind.IpOverUsb => IpOverUsb,
@@ -106,5 +109,5 @@ public readonly record struct ProtocolId
 
     private static bool IsKnown(string value) => value is
         "adb" or "hdc" or "fastboot" or "edl" or "mtk" or "rkdl" or "diag" or "sunxi" or "unisoc" or "tegra"
-            or "amlogic" or "windowsphone" or "ipoverusb" or "hisi" or "hisi-seboot" or "dfu";
+            or "amlogic" or "windowsphone" or "ipoverusb" or "hisi" or "hisi-seboot" or "dfu" or "hisi-update";
 }

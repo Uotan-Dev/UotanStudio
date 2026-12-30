@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Knowledge.Ports;
 using UotanStudio.Comm.Routing;
+using UotanStudio.Comm.Transports.Usb.Abstractions;
 
 
 
@@ -70,10 +71,23 @@ public sealed class UsbDiscoverySource : IDeviceDiscoverySource
         }
 
         var probedSerials = await ProbeMissingFastbootSerialsAsync(devices, cancellationToken).ConfigureAwait(false);
-        var projected = devices
-            .Select(device => Project(device, probedSerials.GetValueOrDefault(device.DevicePath), routeEpoch))
-            .Where(endpoint => !IsSuppressed(endpoint.Protocol, adbSuppressed, hdcSuppressed))
-            .ToArray();
+        var projected = new List<DeviceEndpoint>(devices.Count);
+        foreach (var device in devices)
+        {
+            var probedSerial = probedSerials.GetValueOrDefault(device.DevicePath);
+            var primary = Project(device, probedSerial, routeEpoch);
+            if (!IsSuppressed(primary.Protocol, adbSuppressed, hdcSuppressed))
+            {
+                projected.Add(primary);
+            }
+
+            if (ProjectHisiUpdate(device, probedSerial, routeEpoch, primary.Protocol) is { } update &&
+                !IsSuppressed(update.Protocol, adbSuppressed, hdcSuppressed))
+            {
+                projected.Add(update);
+            }
+        }
+
         return SuppressShadowedOldCombi(projected);
     }
 
@@ -118,6 +132,68 @@ public sealed class UsbDiscoverySource : IDeviceDiscoverySource
             Usb = new(device.SourceApiKind, device.DevicePath, device.VendorId, device.ProductId,
                 device.InterfaceClass, device.InterfaceSubClass, device.InterfaceProtocol)
         };
+    }
+
+    private static DeviceEndpoint? ProjectHisiUpdate(UsbDeviceInfo device, string? probedSerial, long routeEpoch,
+        string? primaryProtocol)
+    {
+        if (device.VendorId != BootPortTable.HuaweiVendorId ||
+            string.Equals(primaryProtocol, ProtocolId.HisiUpdate.Value, StringComparison.Ordinal) ||
+            (!HasHisiUpdateInterface(device.Interfaces) && !HasHisiUpdateInterface(device.EnumeratedInterfaces)))
+        {
+            return null;
+        }
+
+        var clone = new UsbDeviceInfo
+        {
+            ApiName = device.ApiName,
+            SourceApiKind = device.SourceApiKind,
+            SourceDeviceType = device.SourceDeviceType,
+            DevicePath = device.DevicePath,
+            SerialNumber = device.SerialNumber,
+            ContainerId = device.ContainerId,
+            PhysicalPortPath = device.PhysicalPortPath,
+            DeviceInstanceId = device.DeviceInstanceId,
+            VendorId = device.VendorId,
+            ProductId = device.ProductId,
+            BcdUsb = device.BcdUsb,
+            InterfaceClass = 0xff,
+            InterfaceSubClass = 0x13,
+            InterfaceProtocol = 0x23,
+            InterfaceMetadataObserved = true,
+            Speed = device.Speed,
+            Interfaces = device.Interfaces,
+            EnumeratedInterfaces = device.EnumeratedInterfaces
+        };
+        clone.DeviceKey = UsbDeviceIdentity.BuildKey(clone);
+        var serial = probedSerial ?? device.SerialNumber;
+        return new DeviceEndpoint
+        {
+            Source = SourceName,
+            Transport = clone.SourceApiKind.ToString(),
+            Address = clone.DeviceKey,
+            DisplayName = serial,
+            Serial = serial,
+            Route = "direct-usb",
+            Protocol = ProtocolId.HisiUpdate.Value,
+            RouteEpoch = routeEpoch,
+            UsbInfo = clone,
+            Usb = new(clone.SourceApiKind, clone.DevicePath, clone.VendorId, clone.ProductId, 0xff, 0x13, 0x23)
+        };
+    }
+
+    private static bool HasHisiUpdateInterface(IReadOnlyList<UsbInterfaceInfo> interfaces)
+    {
+        foreach (var iface in interfaces)
+        {
+            if (string.Equals(UsbProtocolClassifier.ClassifyInterface(iface.Class, iface.SubClass, iface.Protocol),
+                    ProtocolId.HisiUpdate.Value, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>

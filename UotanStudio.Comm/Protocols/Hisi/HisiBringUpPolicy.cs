@@ -9,17 +9,25 @@ namespace UotanStudio.Comm.Protocols.Hisi;
 
 internal sealed class HisiBringUpPolicy : IDeviceBringUpPolicy, ISerialLinePolicy
 {
-    private const int BaudRate = 115200;
+    private const int FixedBaudRate = 115200;
+
+    private readonly Func<bool> _isLinux;
+
+    internal HisiBringUpPolicy(Func<bool>? isLinux = null)
+        => _isLinux = isLinux ?? OperatingSystem.IsLinux;
+
+    private bool IsLinux => _isLinux();
 
     public string ProtocolToken => ProtocolId.Hisi.Value;
     public DeviceSessionKind SessionKind => DeviceSessionKind.Hisi;
     public bool SupportsSerialTransport => true;
-    public Handshake FlowControl => Handshake.RequestToSend;
-    public bool DtrEnable => true;
+    public int BaudRate => FixedBaudRate;
+    public Handshake FlowControl => IsLinux ? Handshake.None : Handshake.RequestToSend;
+    public bool DtrEnable => !IsLinux;
 
     public void ValidateArrival(UsbEndpointDetails? usb, int baudRate)
     {
-        if (baudRate != BaudRate || (usb is not null && !BootPortTable.IsPortOf(usb.VendorId, usb.ProductId, ProtocolToken)))
+        if (baudRate != FixedBaudRate || (usb is not null && !BootPortTable.IsPortOf(usb.VendorId, usb.ProductId, ProtocolToken)))
         {
             throw new NotSupportedException("Kirin VCOM requires its exact download port and 115200 baud.");
         }
@@ -54,11 +62,16 @@ internal sealed class HisiBringUpPolicy : IDeviceBringUpPolicy, ISerialLinePolic
         return selected ?? throw new NotSupportedException("Kirin VCOM requires a verified bulk interface pair.");
     }
 
-    internal static void PrepareUsb(IUsbDeviceSession usb, byte number, CancellationToken cancellationToken)
+    internal void PrepareUsb(IUsbDeviceSession usb, byte number, CancellationToken cancellationToken)
     {
         const int timeoutMs = 2000;
         cancellationToken.ThrowIfCancellationRequested();
-        if (usb.ControlWrite(0x21, 0x20, 0, number, UsbControlRequestExtensions.BuildLineCodingPayload(BaudRate, 0, 0, 8), timeoutMs) != 7)
+        if (IsLinux)
+        {
+            return;
+        }
+
+        if (usb.ControlWrite(0x21, 0x20, 0, number, UsbControlRequestExtensions.BuildLineCodingPayload(FixedBaudRate, 0, 0, 8), timeoutMs) != 7)
         {
             throw new IOException("Incomplete Kirin VCOM line coding transfer.");
         }

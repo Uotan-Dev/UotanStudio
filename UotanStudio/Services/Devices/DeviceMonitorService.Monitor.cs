@@ -395,6 +395,7 @@ public sealed partial class DeviceMonitorService
         }
 
         DisposeSharedAdbSessions();
+        HdcDirectSessionPool.DisposePool();
         return _controller.ReleaseAllLeases(timeout);
     }
 
@@ -441,6 +442,7 @@ public sealed partial class DeviceMonitorService
         _edlConnections.Dispose();
         _arrivalPipeline.Dispose();
         DisposeSharedAdbSessions();
+        HdcDirectSessionPool.DisposePool();
         _controller.Dispose();
     }
 }
