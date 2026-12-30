@@ -155,6 +155,7 @@ internal sealed class MorphingToolTipService : IDisposable
     private TimeSpan _scheduledDeadline;
     private bool _isRafPending;
     private bool _isDisposed;
+    private bool _isDismissed = true;
 
     public MorphingToolTipService(Window ownerWindow, Panel popupHostPanel, Func<TimeSpan>? monotonicClock = null)
     {
@@ -340,6 +341,12 @@ internal sealed class MorphingToolTipService : IDisposable
 
     internal void DismissImmediately()
     {
+        if (_isDismissed)
+        {
+            return;
+        }
+
+        _isDismissed = true;
         CancelDeadline();
         StopAllAnimations();
         DetachTrackedTarget();
@@ -505,6 +512,7 @@ internal sealed class MorphingToolTipService : IDisposable
 
     private void HandleResolvedTarget(TopLevel root, Control target, object content, Point pointerPos)
     {
+        _isDismissed = false;
         if (ReferenceEquals(target, _activeTarget)
             && Equals(content, _currentContent)
             && ReferenceEquals(ResolveContentTemplate(target), _currentContentTemplate))
