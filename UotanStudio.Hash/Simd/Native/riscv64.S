@@ -39,7 +39,7 @@ rv_sum:
     vsetvli t4, t0, e16, m4, ta, ma
     vmv.v.i v12, 0
     vwaddu.vv v24, v8, v12
-    vsetvli t4, t0, e32, m8, ta, ma
+    vsetvli t4, t0, e32, m8, tu, ma
     vadd.vv v16, v16, v24
     add a0, a0, t0
     sub a1, a1, t0
@@ -54,7 +54,7 @@ rv_sum:
 rv_xor_fold:
     vsetvli t4, zero, e16, m8, ta, ma
     vmv.v.i v16, 0
-1:  vsetvli t0, a1, e16, m8, ta, ma
+1:  vsetvli t0, a1, e16, m8, tu, ma
     vle16.v v0, (a0)
     vxor.vv v16, v16, v0
     slli t3, t0, 1
@@ -72,7 +72,7 @@ rv_xor_fold:
 rv_sum_words32:
     vsetvli t4, zero, e32, m1, ta, ma
     vmv.v.i v8, 0
-1:  vsetvli t0, a1, e32, m1, ta, ma
+1:  vsetvli t0, a1, e32, m1, tu, ma
     vle32.v v0, (a0)
     vadd.vv v8, v8, v0
     slli t3, t0, 2
