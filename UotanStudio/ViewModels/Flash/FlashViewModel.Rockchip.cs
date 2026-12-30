@@ -820,9 +820,11 @@ public sealed partial class FlashViewModel
         SetBusy(true);
         try
         {
+            var progress = new Progress<RockchipProgress>(ApplyRkEraseProgress);
             var erased = await App.DeviceMonitor.RunRkdlAsync(device,
                 session => RockchipOperations.EraseWholeFlashAsync(session,
-                    RockchipOperations.WipeConfirmationPhrase, progress: null, cancellationToken: cancellation.Token),
+                    RockchipOperations.WipeConfirmationPhrase, progress: progress,
+                    cancellationToken: cancellation.Token),
                 cancellation.Token).ConfigureAwait(true);
             AppendLog($"{language.GetString("Flash_RkEraseFlash")}: {erased}");
         }
@@ -967,9 +969,11 @@ public sealed partial class FlashViewModel
         SetBusy(true);
         try
         {
+            var progress = new Progress<RockchipProgress>(ApplyRkEraseProgress);
             var badBlocks = await App.DeviceMonitor.RunRkdlAsync(device,
                 session => RockchipOperations.EraseRangeAsync(session, address, sectors,
-                    RockchipOperations.WipeConfirmationPhrase, progress: null, cancellationToken: cancellation.Token),
+                    RockchipOperations.WipeConfirmationPhrase, progress: progress,
+                    cancellationToken: cancellation.Token),
                 cancellation.Token).ConfigureAwait(true);
             AppendLog($"{language.GetString("Flash_RkEraseSectors")}: LBA 0x{address:X}, {sectors}, " +
                 $"{language.GetString("Flash_RkBadBlocks")}: {badBlocks}");
@@ -982,6 +986,26 @@ public sealed partial class FlashViewModel
             _flashCancellation = null;
             UpdateEdlButton();
         }
+    }
+
+    /// <summary>
+    /// Reflects one erase progress report in the busy overlay: a reported total drives the overall percentage and the
+    /// busy statistics, while a report without a total only names the erase in progress.
+    /// <para>把一条擦除进度报告反映到忙碌遮罩：有总量时驱动总体百分比与忙碌统计，没有总量时只标出正在进行的擦除。</para>
+    /// </summary>
+    /// <param name="update">Progress the erase operation reported.
+    /// <para>擦除操作上报的进度。</para></param>
+    private void ApplyRkEraseProgress(RockchipProgress update)
+    {
+        OverallText = _localizer.GetString("Flash_Status_Erasing");
+        if (update.Total <= 0)
+        {
+            return;
+        }
+
+        IsOverallIndeterminate = false;
+        OverallPercent = Math.Clamp(update.Completed * 100d / update.Total, 0d, 100d);
+        UpdateBusyProgress();
     }
 
     /// <summary>

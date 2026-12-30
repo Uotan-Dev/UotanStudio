@@ -208,11 +208,18 @@ public sealed partial class FlashViewModel
                 await ReadSunxiBootFileAsync(files.Dtb, token).ConfigureAwait(true),
                 await ReadSunxiBootFileAsync(files.SysConfig, token).ConfigureAwait(true),
                 await ReadSunxiBootFileAsync(files.BoardConfig, token).ConfigureAwait(true));
-            var progress = new Progress<string>(phase => SunxiStatusText = phase switch
+            var progress = new Progress<SunxiFlashProgress>(report =>
             {
-                "fes1" => language.GetString("Flash_SunxiPhaseFes1"),
-                "service" => language.GetString("Flash_SunxiPhaseService"),
-                _ => language.GetString("Flash_SunxiPhaseStatus"),
+                SunxiStatusText = report.Phase switch
+                {
+                    "fes1" => language.GetString("Flash_SunxiPhaseFes1"),
+                    "service" => language.GetString("Flash_SunxiPhaseService"),
+                    _ => language.GetString("Flash_SunxiPhaseStatus"),
+                };
+                if (report is { BytesCompleted: { } done, BytesTotal: { } total } && total > 0)
+                {
+                    ReportBusyTransfer(done, total);
+                }
             });
             var status = await App.DeviceMonitor.RunSunxiBootServiceAsync(device, fes1, images, progress,
                 cancellation.Token).ConfigureAwait(true);

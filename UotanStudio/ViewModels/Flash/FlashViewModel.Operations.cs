@@ -3833,25 +3833,51 @@ public sealed partial class FlashViewModel
 
             var progress = new Progress<FlashBundleProgress>(update =>
             {
-                if (update.Phase is FlashBundlePhase.Programming or FlashBundlePhase.Erasing or FlashBundlePhase.Patching)
+                if (update.Phase is FlashBundlePhase.Programming or FlashBundlePhase.Erasing
+                    or FlashBundlePhase.Patching or FlashBundlePhase.Verifying)
                 {
                     var matched = MatchBundleRow(rowsByName, update.Message);
-                    if (matched is not null && !ReferenceEquals(matched, bundleActiveRow))
+                    if (matched is not null)
                     {
-                        if (bundleActiveRow is { State: FlashRowState.Running })
+                        var statusKey = update.Phase switch
                         {
-                            SetRowFinished(bundleActiveRow, success: true);
+                            FlashBundlePhase.Verifying => "Flash_Status_Verifying",
+                            FlashBundlePhase.Erasing => "Flash_Status_Erasing",
+                            _ => "Flash_Status_Flashing"
+                        };
+                        if (!ReferenceEquals(matched, bundleActiveRow))
+                        {
+                            if (bundleActiveRow is { State: FlashRowState.Running })
+                            {
+                                SetRowFinished(bundleActiveRow, success: true);
+                            }
+
+                            bundleActiveRow = matched;
+                            SetRowRunning(matched, statusKey);
+                        }
+                        else if (matched.State == FlashRowState.Running)
+                        {
+                            matched.StatusText = language.GetString(statusKey);
                         }
 
-                        bundleActiveRow = matched;
-                        SetRowRunning(matched, "Flash_Status_Flashing");
-                    }
-
-                    if (bundleActiveRow is { State: FlashRowState.Running } running && update.Total > 0 &&
-                        running.Percent == 0)
-                    {
-                        running.Percent = (int)Math.Clamp(update.Current * 100d / update.Total, 0d, 100d);
-                        UpdateOverall();
+                        if ((update.Phase is FlashBundlePhase.Programming or FlashBundlePhase.Erasing
+                                or FlashBundlePhase.Patching)
+                            && update.Total > 0
+                            && matched.State == FlashRowState.Running)
+                        {
+                            var hasByteProgress = update.Phase == FlashBundlePhase.Programming
+                                && matched.TransferBytes > 0
+                                && matched.TransferredBytes > 0;
+                            if (!hasByteProgress)
+                            {
+                                var percent = (int)Math.Clamp(update.Current * 100d / update.Total, 0d, 100d);
+                                if (percent > matched.Percent)
+                                {
+                                    matched.Percent = percent;
+                                    UpdateOverall();
+                                }
+                            }
+                        }
                     }
                 }
 
@@ -3868,6 +3894,8 @@ public sealed partial class FlashViewModel
                     return;
                 }
 
+                var statusKey = update.IsVerification ? "Flash_Status_Verifying" : "Flash_Status_Flashing";
+                var statusText = _localizer.GetString(statusKey);
                 if (!ReferenceEquals(chunkRow, bundleActiveRow))
                 {
                     if (bundleActiveRow is { State: FlashRowState.Running })
@@ -3876,22 +3904,25 @@ public sealed partial class FlashViewModel
                     }
 
                     bundleActiveRow = chunkRow;
-                    SetRowRunning(chunkRow, "Flash_Status_Flashing");
+                    SetRowRunning(chunkRow, statusKey);
                 }
 
-                if (chunkRow is { State: FlashRowState.Running } chunkRunning && update.TotalBytes > 0)
+                if (chunkRow is { State: FlashRowState.Running } chunkRunning)
                 {
-                    var percent = (int)Math.Clamp(update.BytesWritten * 100d / update.TotalBytes, 0d, 100d);
-                    chunkRunning.Percent = percent;
-                    chunkRunning.TransferBytes = update.TotalBytes;
-                    chunkRunning.TransferredBytes = update.BytesWritten;
-                    UpdateOverall();
-                    if (progressThrottle.ShouldReport(update.EntryKey, percent, "Flash_Status_Flashing",
-                            Environment.TickCount64))
+                    chunkRunning.StatusText = statusText;
+                    if (update.TotalBytes > 0)
                     {
-                        WeakReferenceMessenger.Default.Send(new FlashProgressMessage(update.EntryKey, percent,
-                            _localizer.GetString("Flash_Status_Flashing"), update.EntryKey, update.BytesWritten,
-                            update.TotalBytes));
+                        var percent = (int)Math.Clamp(update.BytesWritten * 100d / update.TotalBytes, 0d, 100d);
+                        chunkRunning.Percent = percent;
+                        chunkRunning.TransferBytes = update.TotalBytes;
+                        chunkRunning.TransferredBytes = update.BytesWritten;
+                        UpdateOverall();
+                        if (progressThrottle.ShouldReport(update.EntryKey, percent, statusText,
+                                Environment.TickCount64))
+                        {
+                            WeakReferenceMessenger.Default.Send(new FlashProgressMessage(update.EntryKey, percent,
+                                statusText, update.EntryKey, update.BytesWritten, update.TotalBytes));
+                        }
                     }
                 }
             });
@@ -3902,6 +3933,7 @@ public sealed partial class FlashViewModel
                     return;
                 }
 
+                ReportBusyTransfer(update.BytesUploaded, imageBytes);
                 var percent = (int)Math.Clamp(update.BytesUploaded * 100d / imageBytes, 0d, 100d);
                 if (progressThrottle.ShouldReport(null, percent, "Flash_EdlLoaderUploading", Environment.TickCount64))
                 {
@@ -4197,6 +4229,7 @@ public sealed partial class FlashViewModel
         using var cancellation = new CancellationTokenSource();
         _flashCancellation = cancellation;
         SetBusy(true);
+        SetRowsQueued(selected);
         SetControlEnabled("EraseSelectedButton", false);
         var target = new DeviceInfo(device);
         try
@@ -4209,9 +4242,34 @@ public sealed partial class FlashViewModel
                     break;
                 }
 
+                if (entry.SizeBytes > 0)
+                {
+                    entry.TransferBytes = entry.SizeBytes;
+                }
+
+                var rowProgress = new Progress<FlashProgress>(update =>
+                {
+                    if (entry.State != FlashRowState.Running)
+                    {
+                        return;
+                    }
+
+                    if (update.BytesCompleted is { } completed)
+                    {
+                        entry.TransferredBytes = completed;
+                    }
+
+                    if (update.TotalBytes is { } transferTotal)
+                    {
+                        entry.TransferBytes = transferTotal;
+                    }
+
+                    entry.Percent = Math.Clamp(update.Percent, 0, 100);
+                    UpdateOverall();
+                });
                 SetRowRunning(entry, "Flash_Status_Erasing");
                 var result = await FlashService.EraseRkdlAsync(target, entry.Name, parameterPath,
-                    EffectiveRkLoaderPath, cancellation.Token).ConfigureAwait(true);
+                    EffectiveRkLoaderPath, cancellation.Token, rowProgress).ConfigureAwait(true);
                 AppendLog(result.Summary);
                 SetRowFinished(entry, result.Success);
                 if (!result.Success)
@@ -4559,6 +4617,16 @@ public sealed partial class FlashViewModel
                 if (update.Partition is { } name && rowsByName.TryGetValue(name, out var row) &&
                     row.State == FlashRowState.Running)
                 {
+                    if (update.BytesCompleted is { } completed)
+                    {
+                        row.TransferredBytes = completed;
+                    }
+
+                    if (update.TotalBytes is { } transferTotal)
+                    {
+                        row.TransferBytes = transferTotal;
+                    }
+
                     row.Percent = update.Percent;
                     UpdateOverall();
                 }
@@ -4615,6 +4683,29 @@ public sealed partial class FlashViewModel
                             }
 
                             SetRowRunning(row, "Flash_Status_Flashing");
+                            var rowChunkProgress = new Action<EdlProgramChunkProgress>(chunk =>
+                            {
+                                var status = language.GetString(chunk.IsVerification
+                                    ? "Flash_Status_Verifying"
+                                    : "Flash_Status_Flashing");
+                                var percent = chunk.TotalBytes > 0
+                                    ? (int)Math.Clamp(chunk.BytesWritten * 100d / chunk.TotalBytes, 0d, 100d)
+                                    : 0;
+                                if (chunk.TotalBytes > 0)
+                                {
+                                    row.TransferBytes = chunk.TotalBytes;
+                                    row.TransferredBytes = chunk.BytesWritten;
+                                    row.Percent = percent;
+                                    row.StatusText = status;
+                                    UpdateOverall();
+                                }
+
+                                if (chunkThrottle.ShouldReport(row.Name, percent, status, Environment.TickCount64))
+                                {
+                                    ((IProgress<FlashProgress>)progress).Report(new FlashProgress(
+                                        row.Name, percent, status));
+                                }
+                            });
                             FlashResult result;
                             if (manifestEntry is { } entry)
                             {
@@ -4623,12 +4714,12 @@ public sealed partial class FlashViewModel
                                     ? await FlashService.Default.FlashEdlPartitionAsync(
                                         edl, CloneEntryWithStagedSource(entry, edlSources.GetValueOrDefault(row)),
                                         Path.GetDirectoryName(row.FilePath)!, imageSet, progress, cancellation.Token,
-                                        verify, initialization)
+                                        verify, initialization, chunkProgress: rowChunkProgress)
                                     : await FlashService.Default.FlashEdlPartitionAsync(
                                         edl, CloneEntryWithStagedSource(entry, edlSources.GetValueOrDefault(row)),
                                         Path.GetDirectoryName(row.FilePath)!,
                                         EffectiveEdlProgrammer, progress, cancellation.Token, verify,
-                                        initialization);
+                                        initialization, chunkProgress: rowChunkProgress);
                             }
                             else
                             {
@@ -4639,25 +4730,8 @@ public sealed partial class FlashViewModel
                                     cancellation.Token).ConfigureAwait(true);
                                 result = await ProgramEdlGptRowAsync(firehose, snapshot, row.Name,
                                     edlSources.GetValueOrDefault(row, row.FilePath), language, verify,
-                                    cancellation.Token, chunk =>
-                                    {
-                                        if (chunk.TotalBytes > 0)
-                                        {
-                                            row.TransferBytes = chunk.TotalBytes;
-                                            row.TransferredBytes = chunk.BytesWritten;
-                                        }
-
-                                        var percent = chunk.TotalBytes > 0
-                                            ? (int)Math.Clamp(chunk.BytesWritten * 100 / chunk.TotalBytes, 0, 99)
-                                            : 0;
-                                        if (chunkThrottle.ShouldReport(row.Name, percent,
-                                                language.GetString("Flash_Status_Flashing"),
-                                                Environment.TickCount64))
-                                        {
-                                            ((IProgress<FlashProgress>)progress).Report(new FlashProgress(
-                                                row.Name, percent, language.GetString("Flash_Status_Flashing")));
-                                        }
-                                    }).ConfigureAwait(true);
+                                    cancellation.Token, chunkProgress: rowChunkProgress,
+                                    verifyProgress: rowChunkProgress).ConfigureAwait(true);
                             }
 
                             AppendLog(result.Summary);
@@ -4672,9 +4746,32 @@ public sealed partial class FlashViewModel
                     foreach (var row in selected)
                     {
                         cancellation.Token.ThrowIfCancellationRequested();
+                        row.TransferBytes = File.Exists(row.FilePath)
+                            ? new FileInfo(row.FilePath).Length
+                            : row.SizeBytes;
+                        var rowProgress = new Progress<FlashProgress>(update =>
+                        {
+                            if (row.State != FlashRowState.Running)
+                            {
+                                return;
+                            }
+
+                            if (update.BytesCompleted is { } completed)
+                            {
+                                row.TransferredBytes = completed;
+                            }
+
+                            if (update.TotalBytes is { } transferTotal)
+                            {
+                                row.TransferBytes = transferTotal;
+                            }
+
+                            row.Percent = update.Percent;
+                            UpdateOverall();
+                        });
                         SetRowRunning(row, "Flash_Status_Flashing");
                         var result = await FlashSuService.FlashAsync(device, row.Name, row.FilePath,
-                            adbRootMode, cancellation.Token);
+                            adbRootMode, cancellation.Token, rowProgress);
                         AppendLog(result);
                         SetRowFinished(row, success: true);
                     }
@@ -4853,11 +4950,42 @@ public sealed partial class FlashViewModel
                     var stagedSource = prepared.GetValueOrDefault(entry, entry.FilePath);
                     entry.TransferBytes = File.Exists(stagedSource) ? new FileInfo(stagedSource).Length : 0;
                 }
+                if (command == "erase" && entry.SizeBytes > 0)
+                {
+                    entry.TransferBytes = entry.SizeBytes;
+                }
 
                 SetRowRunning(entry, erase ? "Flash_Status_Erasing" : "Flash_Status_Flashing");
                 if (command == "wipe_super")
                 {
-                    await FlashSuperEmptyService.WipeAsync(device, preparedSuper[entry], cancellation.Token);
+                    var wipeProgress = new Progress<FlashProgress>(update =>
+                    {
+                        if (entry.State != FlashRowState.Running)
+                        {
+                            return;
+                        }
+
+                        if (update.TotalBytes is { } total && total > 0)
+                        {
+                            entry.TransferBytes = total;
+                        }
+
+                        if (update.BytesCompleted is { } completed)
+                        {
+                            entry.TransferredBytes = completed;
+                        }
+
+                        var percent = Math.Clamp(update.Percent, 0, 100);
+                        if (update is { BytesCompleted: { } done, TotalBytes: { } transfer } && transfer > 0)
+                        {
+                            percent = (int)Math.Clamp(done * 100d / transfer, 0d, 100d);
+                        }
+
+                        entry.Percent = percent;
+                        UpdateOverall();
+                    });
+                    await FlashSuperEmptyService.WipeAsync(device, preparedSuper[entry], cancellation.Token,
+                        wipeProgress);
                     AppendLog(string.Format(language.GetString("Flash_OkResult"), command));
                     SetRowFinished(entry, success: true);
                 }
@@ -5028,10 +5156,15 @@ public sealed partial class FlashViewModel
     /// <param name="language">Localizer supplying the result text. <para>提供结果文本的本地化器。</para></param>
     /// <param name="verify">Read back raw writes. <para>回读校验原始镜像。</para></param>
     /// <param name="cancellationToken">Token cancelling the write. <para>取消写入的令牌。</para></param>
+    /// <param name="chunkProgress">Optional per-chunk progress callback for the program transfer.
+    /// <para>可选的编程传输逐块进度回调。</para></param>
+    /// <param name="verifyProgress">Optional per-chunk progress callback for the verification read-back.
+    /// <para>可选的回读校验逐块进度回调。</para></param>
     /// <returns>The flash result of the single row. <para>该行的刷写结果。</para></returns>
     private static async Task<FlashResult> ProgramEdlGptRowAsync(FirehoseProtocol firehose,
         FirehoseGptSnapshot snapshot, string partitionName, string source, ILocalizer language, bool verify,
-        CancellationToken cancellationToken, Action<EdlProgramChunkProgress>? chunkProgress = null)
+        CancellationToken cancellationToken, Action<EdlProgramChunkProgress>? chunkProgress = null,
+        Action<EdlProgramChunkProgress>? verifyProgress = null)
     {
         if (IsAndroidSparseImageFile(source))
         {
@@ -5061,7 +5194,8 @@ public sealed partial class FlashViewModel
         }
 
         var written = await firehose.ProgramRawPartitionFromFileAsync(snapshot, partitionName, source,
-            verify: verify, cancellationToken: cancellationToken, chunkProgress: chunkProgress)
+            verify: verify, cancellationToken: cancellationToken, chunkProgress: chunkProgress,
+            verifyProgress: verifyProgress)
             .ConfigureAwait(true);
         return new FlashResult
         {
@@ -5174,10 +5308,28 @@ public sealed partial class FlashViewModel
                             language.GetString("Flash_EdlEraseRangeUnknown"), displayName));
                     }
 
+                    var transferBytes = entry.NumPartitionSectors *
+                        (entry.SectorSizeInBytes > 0 ? entry.SectorSizeInBytes : 512);
+                    if (transferBytes > 0)
+                    {
+                        row.TransferBytes = transferBytes;
+                    }
+
+                    var rowProgress = new Progress<EdlMaintenanceProgress>(update =>
+                    {
+                        if (row.State != FlashRowState.Running)
+                        {
+                            return;
+                        }
+
+                        row.Percent = Math.Clamp(update.Percent, 0, 100);
+                        row.StatusText = language.GetString("Flash_Status_Erasing");
+                        UpdateOverall();
+                    });
                     SetRowRunning(row, "Flash_Status_Erasing");
                     var outcome = await EdlMaintenanceOperations.EraseRangesAsync(edl,
                         [new EdlEraseRange(displayName, entry.StartSector, entry.NumPartitionSectors,
-                            entry.PhysicalPartitionNumber)], progress: null, cancellation.Token).ConfigureAwait(true);
+                            entry.PhysicalPartitionNumber)], progress: rowProgress, cancellation.Token).ConfigureAwait(true);
                     if (!outcome.Success)
                     {
                         throw new InvalidOperationException(string.Format(
@@ -5236,8 +5388,11 @@ public sealed partial class FlashViewModel
     /// </summary>
     /// <param name="body">The operation to run, returning the summary line to log.
     /// <para>要执行的操作，返回写入日志的摘要行。</para></param>
+    /// <param name="statusKey">Localization key of the status the page shows while the operation runs.
+    /// <para>操作运行期间页面显示的状态文案所用的本地化键。</para></param>
     private async Task RunEdlRegionOperationAsync(
-        Func<EdlSession, IProgress<FlashProgress>, CancellationToken, Task<string>> body)
+        Func<EdlSession, IProgress<EdlMaintenanceProgress>, CancellationToken, Task<string>> body,
+        string statusKey)
     {
         if (_busy || _confirming || SelectedDevice is not { Protocol: DeviceProtocolKind.Edl } device ||
             !TryBuildEdlInitialization(out var initialization))
@@ -5251,7 +5406,21 @@ public sealed partial class FlashViewModel
         SetBusy(true);
         try
         {
-            var progress = new Progress<FlashProgress>(update => AppendLog(update.Status));
+            var progress = new Progress<EdlMaintenanceProgress>(update =>
+            {
+                var percent = Math.Clamp(update.Percent, 0, 100);
+                OverallText = _localizer.GetString(statusKey);
+                if (update.BytesCompleted is { } completed && update.TotalBytes is { } total && total > 0)
+                {
+                    ReportBusyTransfer(completed, total);
+                    OverallPercent = Math.Clamp(completed * 100d / total, 0d, 100d);
+                }
+                else
+                {
+                    OverallPercent = percent;
+                    UpdateBusyProgress();
+                }
+            });
             var summary = await App.DeviceMonitor.RunEdlAsync(device, async edl =>
             {
                 await EdlMaintenanceOperations.InitializeSessionAsync(edl, EffectiveEdlProgrammer, initialization,
@@ -5425,16 +5594,16 @@ public sealed partial class FlashViewModel
         var destination = Path.Combine(directory, $"lun-{lun}.bin");
         var detail = language.GetString("Flash_EdlReadLunConfirm", device.DisplayName, lun, destination);
         if (!await ConfirmEdlActionAsync(device, "Flash_EdlReadLun", detail) || SelectedEdlLun != lun) return;
-        await RunEdlRegionOperationAsync(async (session, _, token) =>
+        await RunEdlRegionOperationAsync(async (session, progress, token) =>
         {
             var result = await EdlMaintenanceOperations.ReadLunRegionToFileAsync(session, lun, destination,
-                progress: null, token).ConfigureAwait(true);
+                progress, token).ConfigureAwait(true);
             return string.Format(System.Globalization.CultureInfo.CurrentCulture,
                 language.GetString("Flash_EdlReadLunResult"),
                 Path.GetFileName(destination),
                 result.BytesTransferred.ToString(System.Globalization.CultureInfo.InvariantCulture),
                 result.Sha256Hex);
-        });
+        }, "Flash_EdlReadLun");
     }
 
     /// <summary>

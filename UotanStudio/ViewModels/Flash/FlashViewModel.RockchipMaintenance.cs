@@ -19,22 +19,25 @@ public sealed partial class FlashViewModel
     /// <para>经危险操作确认后，通过设备固件擦除系统盘。</para></summary>
     internal async void OnRkEraseSystemClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e) =>
         await RunRkFirmwareEraseAsync("Flash_RkEraseSystem", "Flash_RkEraseSystemConfirm",
-            static (session, token) => RockchipOperations.EraseSystemDiskAsync(session,
-                RockchipOperations.WipeConfirmationPhrase, cancellationToken: token)).ConfigureAwait(true);
+            static (session, progress, token) => RockchipOperations.EraseSystemDiskAsync(session,
+                RockchipOperations.WipeConfirmationPhrase, progress: progress,
+                cancellationToken: token)).ConfigureAwait(true);
 
     /// <summary>Lower-formats the storage through the device firmware after the dangerous confirmation.
     /// <para>经危险操作确认后，通过设备固件对存储执行低级格式化。</para></summary>
     internal async void OnRkLowerFormatClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e) =>
         await RunRkFirmwareEraseAsync("Flash_RkLowerFormat", "Flash_RkLowerFormatConfirm",
-            static (session, token) => RockchipOperations.LowerFormatAsync(session,
-                RockchipOperations.WipeConfirmationPhrase, cancellationToken: token)).ConfigureAwait(true);
+            static (session, progress, token) => RockchipOperations.LowerFormatAsync(session,
+                RockchipOperations.WipeConfirmationPhrase, progress: progress,
+                cancellationToken: token)).ConfigureAwait(true);
 
     /// <summary>Erases the user-data area through the device firmware after the dangerous confirmation.
     /// <para>经危险操作确认后，通过设备固件擦除用户数据区。</para></summary>
     internal async void OnRkEraseUserDataClick(object? sender, Avalonia.Interactivity.RoutedEventArgs e) =>
         await RunRkFirmwareEraseAsync("Flash_RkEraseUserData", "Flash_RkEraseUserDataConfirm",
-            static (session, token) => RockchipOperations.EraseUserDataAsync(session,
-                RockchipOperations.WipeConfirmationPhrase, cancellationToken: token)).ConfigureAwait(true);
+            static (session, progress, token) => RockchipOperations.EraseUserDataAsync(session,
+                RockchipOperations.WipeConfirmationPhrase, progress: progress,
+                cancellationToken: token)).ConfigureAwait(true);
 
     /// <summary>
     /// Asks the firmware whether the user-data area is addressable and reports the answer.
@@ -77,10 +80,10 @@ public sealed partial class FlashViewModel
     /// </summary>
     /// <param name="titleKey">Resource key of the action name. <para>动作名对应的资源键。</para></param>
     /// <param name="detailKey">Resource key of the warning detail. <para>警示说明对应的资源键。</para></param>
-    /// <param name="operation">The Comm operation to run once confirmed.
-    /// <para>确认后执行的 Comm 操作。</para></param>
+    /// <param name="operation">The Comm operation to run once confirmed; it receives the progress sink the busy
+    /// overlay listens to. <para>确认后执行的 Comm 操作；它接收忙碌遮罩监听的进度接收器。</para></param>
     private async Task RunRkFirmwareEraseAsync(string titleKey, string detailKey,
-        Func<RkdlSession, CancellationToken, Task> operation)
+        Func<RkdlSession, IProgress<RockchipProgress>, CancellationToken, Task> operation)
     {
         if (_busy || _confirming) return;
         if (SelectedDevice is not { Protocol: DeviceProtocolKind.Rkdl } device ||
@@ -112,9 +115,10 @@ public sealed partial class FlashViewModel
         SetBusy(true);
         try
         {
+            var progress = new Progress<RockchipProgress>(ApplyRkEraseProgress);
             await App.DeviceMonitor.RunRkdlAsync(device, async session =>
             {
-                await operation(session, cancellation.Token).ConfigureAwait(false);
+                await operation(session, progress, cancellation.Token).ConfigureAwait(false);
                 return true;
             }, cancellation.Token).ConfigureAwait(true);
             AppendLog($"{title}: {language.GetString("Flash_Done")}");

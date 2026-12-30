@@ -905,7 +905,7 @@ public sealed partial class FlashBundleOrchestrator
     }
 
 
-    private static async Task VerifyProgramEntryAsync(
+    private async Task VerifyProgramEntryAsync(
         FlashBundleOptions options, IProgress<FlashBundleProgress>? progress, FirehoseProtocol firehose,
         RawProgramEntry entry, Stream source, long sectorSize, string displayName, int index, int total,
         FlashBundleResult result, CancellationToken cancellationToken)
@@ -924,8 +924,14 @@ public sealed partial class FlashBundleOrchestrator
         RaiseProgress(progress, FlashBundlePhase.Verifying,
             $"Verifying {displayName}... 校验 {displayName}...", index, total);
         source.Position = 0;
+        var entryKey = string.IsNullOrEmpty(entry.Label) ? entry.Filename : entry.Label;
         await firehose.VerifyProgramOwnedAsync(source, address.Value,
-            entry.NumPartitionSectors, entry.Filename, entry.PhysicalPartitionNumber, cancellationToken).ConfigureAwait(false);
+            entry.NumPartitionSectors, entry.Filename, entry.PhysicalPartitionNumber, cancellationToken,
+            bytes => ProgramChunkProgress?.Invoke(this, new EdlProgramChunkProgress(entryKey, entry.Filename,
+                entry.PhysicalPartitionNumber, bytes, source.Length)
+            {
+                IsVerification = true
+            })).ConfigureAwait(false);
         result.VerifiedEntries++;
     }
 

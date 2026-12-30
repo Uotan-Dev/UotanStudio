@@ -1,6 +1,7 @@
 using UotanStudio.Comm.Contracts;
 using UotanStudio.Comm.Devices.Services;
 using UotanStudio.Comm.Protocols.Sunxi;
+using UotanStudio.Services.Flash;
 
 namespace UotanStudio.Services.Devices;
 
@@ -270,7 +271,7 @@ public sealed partial class DeviceMonitorService
     /// <param name="images">Service payload and the optional device tree, system configuration and board
     /// configuration uploaded into the post-U-Boot memory slots.
     /// <para>服务负载，以及上传到 U-Boot 之后内存槽位的可选设备树、系统配置与板级配置。</para></param>
-    /// <param name="progress">Optional phase text sink. <para>可选的阶段文本接收器。</para></param>
+    /// <param name="progress">Optional phase and byte progress sink. <para>可选的阶段与字节进度接收器。</para></param>
     /// <param name="cancellationToken">Cancels the uploads, the waits and the status query.
     /// <para>取消上传、等待与状态查询。</para></param>
     /// <returns>The status of the freshly opened FES session.
@@ -280,7 +281,7 @@ public sealed partial class DeviceMonitorService
     /// <exception cref="TimeoutException">The device did not answer the FES handshake in time.
     /// <para>设备未及时应答 FES 握手。</para></exception>
     internal async Task<SunxiDeviceStatus> RunSunxiBootServiceAsync(DetectedDevice device,
-        ReadOnlyMemory<byte> fes1Image, SunxiServiceImages images, IProgress<string>? progress,
+        ReadOnlyMemory<byte> fes1Image, SunxiServiceImages images, IProgress<SunxiFlashProgress>? progress,
         CancellationToken cancellationToken = default)
     {
         if (device.Protocol != DeviceProtocolKind.Sunxi)
@@ -312,17 +313,26 @@ public sealed partial class DeviceMonitorService
                 fesIdentity = fresh.Identity;
                 return fresh.Session;
             });
-            progress?.Report("fes1");
-            await handoff.InitialiseDramAsync(session.Fel, fes1Image, cancellationToken).ConfigureAwait(false);
-            progress?.Report("service");
-            await handoff.StartServiceAsync(session.Fel, images, SunxiServiceAttempts, cancellationToken)
-                .ConfigureAwait(false);
+            var serviceBytes = (long)images.Uboot.Length + images.DeviceTree.Length + images.SysConfig.Length
+                + images.BoardConfig.Length;
+            progress?.Report(new SunxiFlashProgress("fes1", "fes1", null, fes1Image.Length, string.Empty));
+            await handoff.InitialiseDramAsync(session.Fel, fes1Image, cancellationToken: cancellationToken,
+                progress: progress is null
+                    ? null
+                    : new SynchronousFlashProgress(written => progress.Report(new SunxiFlashProgress("fes1",
+                        "fes1", written, fes1Image.Length, string.Empty)))).ConfigureAwait(false);
+            progress?.Report(new SunxiFlashProgress("service", "service", null, serviceBytes, string.Empty));
+            await handoff.StartServiceAsync(session.Fel, images, SunxiServiceAttempts,
+                cancellationToken: cancellationToken, progress: progress is null
+                    ? null
+                    : new SynchronousFlashProgress(written => progress.Report(new SunxiFlashProgress("service",
+                        "service", written, serviceBytes, string.Empty)))).ConfigureAwait(false);
             if (fesSession is null)
             {
                 throw new TimeoutException("The device did not answer the FES handshake.");
             }
 
-            progress?.Report("status");
+            progress?.Report(new SunxiFlashProgress("status", "status", null, null, string.Empty));
             var storage = await fesSession.QueryStorageAsync(cancellationToken).ConfigureAwait(false);
             uint? sectors = null;
             try

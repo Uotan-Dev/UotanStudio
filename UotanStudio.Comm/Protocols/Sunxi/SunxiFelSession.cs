@@ -59,12 +59,15 @@ public sealed class SunxiFelSession : SunxiEfexSession
     /// <param name="address">First destination address. <para>首个目标地址。</para></param>
     /// <param name="data">Bytes to write. <para>待写入的字节。</para></param>
     /// <param name="cancellationToken">Cancels the write. <para>取消本次写入。</para></param>
+    /// <param name="progress">Optional receiver of the cumulative bytes written for this call after each
+    /// acknowledged 64 KiB stage. <para>可选接收器；每个 64 KiB 阶段被确认后收到本次调用已写入的累计字节数。</para></param>
     /// <returns>A task that completes when every stage is acknowledged. <para>所有阶段都被确认后完成的任务。</para></returns>
     /// <exception cref="OverflowException">The address range passes the 32-bit address space.
     /// <para>地址范围越过 32 位地址空间。</para></exception>
     /// <exception cref="SunxiEfexException">A stage was answered with a non-zero status.
     /// <para>某个阶段以非零状态应答。</para></exception>
-    public async Task WriteAsync(uint address, ReadOnlyMemory<byte> data, CancellationToken cancellationToken = default)
+    public async Task WriteAsync(uint address, ReadOnlyMemory<byte> data, CancellationToken cancellationToken = default,
+        IProgress<long>? progress = null)
     {
         var offset = 0;
         var current = address;
@@ -77,6 +80,7 @@ public sealed class SunxiFelSession : SunxiEfexSession
             await ReadStatusAsync(cancellationToken).ConfigureAwait(false);
             current = checked(current + (uint)length);
             offset += length;
+            progress?.Report(offset);
         }
     }
 

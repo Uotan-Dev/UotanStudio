@@ -99,16 +99,18 @@ public enum FlashServiceStage
 /// <param name="Percent">Completion percent from 0 through 100. <para>0 到 100 的完成百分比。</para></param>
 /// <param name="Completed">Stage-specific completed quantity: transferred bytes for
 /// <see cref="FlashServiceStage.SideloadProgress"/>, <see cref="FlashServiceStage.RkdlPartitionProgress"/> and
-/// <see cref="FlashServiceStage.RkdlLbaProgress"/>, the erased block count for <see cref="FlashServiceStage.RkdlErase"/>
+/// <see cref="FlashServiceStage.RkdlLbaProgress"/>, the erased block or sector count for
+/// <see cref="FlashServiceStage.RkdlErase"/>
 /// and the bad block count for <see cref="FlashServiceStage.RkdlBadBlocks"/>; zero otherwise.
 /// <para>阶段相关的已完成数量：<see cref="FlashServiceStage.SideloadProgress"/>、
 /// <see cref="FlashServiceStage.RkdlPartitionProgress"/> 与 <see cref="FlashServiceStage.RkdlLbaProgress"/> 为已传输
-/// 字节数，<see cref="FlashServiceStage.RkdlErase"/> 为擦除的块数，<see cref="FlashServiceStage.RkdlBadBlocks"/> 为坏块
+/// 字节数，<see cref="FlashServiceStage.RkdlErase"/> 为已擦除的块数或扇区数，<see cref="FlashServiceStage.RkdlBadBlocks"/> 为坏块
 /// 数；其余阶段为零。</para></param>
-/// <param name="Total">Stage-specific total quantity: the byte count a transfer or block count refers to, or the first
-/// erased block for <see cref="FlashServiceStage.RkdlErase"/>; zero when the stage has no total.
-/// <para>阶段相关的总量：传输或块计数对应的总字节数，<see cref="FlashServiceStage.RkdlErase"/> 则为首个擦除块；该阶段没有
-/// 总量时为零。</para></param>
+/// <param name="Total">Stage-specific total quantity: the byte count a transfer or block count refers to, the first
+/// erased block before a block erase, or the sector count of an LBA erase for
+/// <see cref="FlashServiceStage.RkdlErase"/>; zero when the stage has no total.
+/// <para>阶段相关的总量：传输或块计数对应的总字节数，<see cref="FlashServiceStage.RkdlErase"/> 则为按块擦除前的首个擦除块，
+/// 或按 LBA 擦除的扇区总数；该阶段没有总量时为零。</para></param>
 /// <param name="Detail">Stage-specific text the caller renders, currently the command line of
 /// <see cref="FlashServiceStage.AdbCommand"/>; <see langword="null"/> otherwise.
 /// <para>由调用方渲染的阶段相关文本，目前为 <see cref="FlashServiceStage.AdbCommand"/> 的命令行；其余阶段为
@@ -633,6 +635,9 @@ public static class FlashServiceOperations
     /// <para>取消几何读取、编程与回读。</para></param>
     /// <param name="verify">Whether to read the programmed range back and compare it with the source file.
     /// <para>是否回读已编程范围并与源文件比对。</para></param>
+    /// <param name="chunkProgress">Optional per-chunk progress callback for the raw or sparse program and for the
+    /// read-back verification, where it carries <c>IsVerification = true</c>.
+    /// <para>可选的逐块进度回调，覆盖原始或稀疏编程与回读校验；校验时携带 <c>IsVerification = true</c>。</para></param>
     /// <returns>What the program left behind and how the read-back ended.
     /// <para>编程留下的结果以及回读如何结束。</para></returns>
     /// <exception cref="ArgumentNullException"><paramref name="session"/> or <paramref name="entry"/> is
@@ -644,14 +649,16 @@ public static class FlashServiceOperations
     /// <para><paramref name="cancellationToken"/> 已触发。</para></exception>
     public static async Task<EdlPartitionProgramOutcome> FlashPartitionAsync(EdlSession session,
         RawProgramEntry entry, string imageDir, IProgress<FlashServiceProgress>? progress,
-        CancellationToken cancellationToken, bool verify = false)
+        CancellationToken cancellationToken, bool verify = false,
+        Action<EdlProgramChunkProgress>? chunkProgress = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         await EdlMaintenanceOperations.InitializeSessionAsync(session, programmerPath: null, initialization: null,
             programmerImages: null, cancellationToken).ConfigureAwait(false);
         var firehose = session.Firehose
             ?? throw new FlashServiceOperationException(FlashServiceFailure.NoFirehose);
-        return await FlashPartitionAsync(firehose, entry, imageDir, progress, cancellationToken, verify)
+        return await FlashPartitionAsync(firehose, entry, imageDir, progress, cancellationToken, verify,
+            chunkProgress)
             .ConfigureAwait(false);
     }
 
@@ -669,6 +676,9 @@ public static class FlashServiceOperations
     /// <para>取消几何读取、编程与回读。</para></param>
     /// <param name="verify">Whether to read the programmed range back and compare it with the source file.
     /// <para>是否回读已编程范围并与源文件比对。</para></param>
+    /// <param name="chunkProgress">Optional per-chunk progress callback for the raw or sparse program and for the
+    /// read-back verification, where it carries <c>IsVerification = true</c>.
+    /// <para>可选的逐块进度回调，覆盖原始或稀疏编程与回读校验；校验时携带 <c>IsVerification = true</c>。</para></param>
     /// <returns>What the program left behind and how the read-back ended.
     /// <para>编程留下的结果以及回读如何结束。</para></returns>
     /// <exception cref="ArgumentNullException"><paramref name="firehose"/> or <paramref name="entry"/> is
@@ -680,7 +690,8 @@ public static class FlashServiceOperations
     /// <para><paramref name="cancellationToken"/> 已触发。</para></exception>
     public static async Task<EdlPartitionProgramOutcome> FlashPartitionAsync(FirehoseProtocol firehose,
         RawProgramEntry entry, string imageDir, IProgress<FlashServiceProgress>? progress,
-        CancellationToken cancellationToken, bool verify = false)
+        CancellationToken cancellationToken, bool verify = false,
+        Action<EdlProgramChunkProgress>? chunkProgress = null)
     {
         ArgumentNullException.ThrowIfNull(firehose);
         ArgumentNullException.ThrowIfNull(entry);
@@ -744,7 +755,7 @@ public static class FlashServiceOperations
             }
 
             var sparseResponse = await firehose.ProgramSparseAsync(stream, startSector, entry.Filename,
-                entry.PhysicalPartitionNumber, maximumSectors, cancellationToken).ConfigureAwait(false);
+                entry.PhysicalPartitionNumber, maximumSectors, cancellationToken, chunkProgress).ConfigureAwait(false);
             if (!sparseResponse.IsAck)
             {
                 throw new FlashServiceOperationException(FlashServiceFailure.SparseProgramRejected,
@@ -779,7 +790,7 @@ public static class FlashServiceOperations
 
             var resolvedStart = geometry.ResolveRange(startSector, numSectors);
             var response = await firehose.ProgramAsync(stream, startSector, numSectors, entry.Filename,
-                entry.PhysicalPartitionNumber, cancellationToken).ConfigureAwait(false);
+                entry.PhysicalPartitionNumber, cancellationToken, chunkProgress).ConfigureAwait(false);
             if (!response.IsAck)
             {
                 throw new FlashServiceOperationException(FlashServiceFailure.ProgramRejected,
@@ -822,8 +833,20 @@ public static class FlashServiceOperations
         try
         {
             using var verificationStream = File.OpenRead(sourceFile);
+            var verifyBytesTotal = verifyNumSectors.Value * sectorSize;
+            IProgress<long>? verifyProgress = null;
+            if (chunkProgress is { } reportChunkProgress)
+            {
+                verifyProgress = new DelegateProgress<long>(bytes => reportChunkProgress(
+                    new EdlProgramChunkProgress(displayName, entry.Filename, entry.PhysicalPartitionNumber,
+                        bytes, verifyBytesTotal)
+                    {
+                        IsVerification = true
+                    }));
+            }
+
             await firehose.VerifyProgramAsync(verificationStream, verifyStartSector, verifyNumSectors.Value,
-                entry.Filename, entry.PhysicalPartitionNumber, cancellationToken).ConfigureAwait(false);
+                entry.Filename, entry.PhysicalPartitionNumber, cancellationToken, verifyProgress).ConfigureAwait(false);
         }
         catch (Exception failure) when (failure is not OperationCanceledException)
         {
@@ -1072,6 +1095,11 @@ public static class FlashServiceOperations
     /// <param name="sectorCount">Number of 512-byte sectors to erase. <para>要擦除的 512 字节扇区数。</para></param>
     /// <param name="cancellationToken">Cancels the erase between commands.
     /// <para>在命令之间取消擦除。</para></param>
+    /// <param name="progress">Optional progress sink receiving one
+    /// <see cref="FlashServiceStage.RkdlErase"/> entry per completed erase step, with sector-based completed and total
+    /// counts and a final 100 percent report.
+    /// <para>可选的进度接收器；每个擦除步骤完成后收到一条 <see cref="FlashServiceStage.RkdlErase"/> 进度，已完成与
+    /// 总量按扇区计数，并在完成时报告 100 百分比。</para></param>
     /// <returns>A task completing when the device acknowledged the erase.
     /// <para>设备确认擦除后完成的任务。</para></returns>
     /// <exception cref="ArgumentNullException"><paramref name="session"/> is <see langword="null"/>.
@@ -1084,14 +1112,40 @@ public static class FlashServiceOperations
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was signalled.
     /// <para><paramref name="cancellationToken"/> 已触发。</para></exception>
     public static async Task EraseLbaRangeAsync(RkdlSession session, long address, long sectorCount,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, IProgress<FlashServiceProgress>? progress = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentOutOfRangeException.ThrowIfNegative(address);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(sectorCount);
         EnsureLoaderStage(session);
-        await Task.Run(() => session.EraseLbaRange(address, sectorCount, null, cancellationToken), cancellationToken)
-            .ConfigureAwait(false);
+        var lastCompleted = -1L;
+        var lastPercent = -1;
+        IProgress<long>? sessionProgress = null;
+        if (progress is { } report)
+        {
+            sessionProgress = new DelegateProgress<long>(erased =>
+            {
+                var completed = Math.Clamp(erased, 0, sectorCount);
+                if (completed <= lastCompleted)
+                {
+                    return;
+                }
+
+                lastCompleted = completed;
+                lastPercent = (int)Math.Clamp(
+                    Math.Round(completed / (double)sectorCount * 100, MidpointRounding.AwayFromZero), 0, 100);
+                report.Report(new FlashServiceProgress(FlashServiceStage.RkdlErase, null, lastPercent, completed,
+                    sectorCount));
+            });
+        }
+
+        await Task.Run(() => session.EraseLbaRange(address, sectorCount, sessionProgress, cancellationToken),
+            cancellationToken).ConfigureAwait(false);
+        if (progress is not null && lastPercent < 100)
+        {
+            progress.Report(new FlashServiceProgress(FlashServiceStage.RkdlErase, null, 100, sectorCount,
+                sectorCount));
+        }
     }
 
     /// <summary>
@@ -1279,91 +1333,6 @@ public static class FlashServiceOperations
         }
 
         return true;
-    }
-
-    private sealed class ProgressReportingStream : Stream
-    {
-        private readonly Stream _inner;
-        private readonly Action<long> _onRead;
-        private long _position;
-
-        /// <summary>Wraps one source stream. <para>包装一个源流。</para></summary>
-        /// <param name="inner">The stream reads are served from. <para>提供读取的流。</para></param>
-        /// <param name="onRead">Callback invoked with the cumulative read byte count.
-        /// <para>按累计读取字节数调用的回调。</para></param>
-        internal ProgressReportingStream(Stream inner, Action<long> onRead)
-        {
-            _inner = inner;
-            _onRead = onRead;
-        }
-
-        /// <inheritdoc/>
-        public override bool CanRead => _inner.CanRead;
-
-        /// <inheritdoc/>
-        public override bool CanSeek => _inner.CanSeek;
-
-        /// <inheritdoc/>
-        public override bool CanWrite => false;
-
-        /// <inheritdoc/>
-        public override long Length => _inner.Length;
-
-        /// <inheritdoc/>
-        public override long Position
-        {
-            get => _inner.Position;
-            set => _inner.Position = value;
-        }
-
-        /// <inheritdoc/>
-        public override int Read(byte[] buffer, int offset, int count)
-        {
-            var read = _inner.Read(buffer, offset, count);
-            if (read > 0)
-            {
-                _position += read;
-                _onRead(_position);
-            }
-
-            return read;
-        }
-
-        /// <inheritdoc/>
-        public override int Read(Span<byte> buffer)
-        {
-            var read = _inner.Read(buffer);
-            if (read > 0)
-            {
-                _position += read;
-                _onRead(_position);
-            }
-
-            return read;
-        }
-
-        /// <inheritdoc/>
-        public override void Flush() => _inner.Flush();
-
-        /// <inheritdoc/>
-        public override long Seek(long offset, SeekOrigin origin) => _inner.Seek(offset, origin);
-
-        /// <inheritdoc/>
-        public override void SetLength(long value) => throw new NotSupportedException();
-
-        /// <inheritdoc/>
-        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
-
-        /// <inheritdoc/>
-        protected override void Dispose(bool disposing)
-        {
-            if (disposing)
-            {
-                _inner.Dispose();
-            }
-
-            base.Dispose(disposing);
-        }
     }
 
     private sealed class RkdlReadbackStream(RkdlSession session, long startLba, long length) : Stream

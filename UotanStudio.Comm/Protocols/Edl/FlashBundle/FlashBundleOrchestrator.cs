@@ -124,8 +124,10 @@ public sealed partial class FlashBundleOrchestrator(EdlSession session)
 
     /// <summary>
     /// Raised after each raw program payload block is accepted by the transport, carrying the bundle
-    /// entry key, the target file, and the cumulative accepted byte count.
-    /// <para>传输层每接受一块原始编程载荷后触发，携带刷写包条目键、目标文件与累计已接受字节数。</para>
+    /// entry key, the target file, and the cumulative accepted byte count; also raised during verification
+    /// read-back with <see cref="EdlProgramChunkProgress.IsVerification"/> set.
+    /// <para>传输层每接受一块原始编程载荷后触发，携带刷写包条目键、目标文件与累计已接受字节数；校验回读时也会触发，
+    /// 并将 <see cref="EdlProgramChunkProgress.IsVerification"/> 置为 true。</para>
     /// </summary>
     public event EventHandler<EdlProgramChunkProgress>? ProgramChunkProgress;
 

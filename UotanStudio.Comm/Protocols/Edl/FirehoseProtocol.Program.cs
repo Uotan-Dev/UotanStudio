@@ -7,9 +7,9 @@ using UotanStudio.Hash.Digests;
 namespace UotanStudio.Comm.Protocols.Edl;
 
 /// <summary>
-/// Carries the per-chunk progress of one Firehose program transfer, reported after each raw payload
-/// block has been accepted by the transport.
-/// <para>携带一次 Firehose 编程传输的逐块进度；在传输层接受每块原始载荷后上报。</para>
+/// Carries the per-chunk progress of one Firehose program transfer or verification read-back, reported after each
+/// raw payload block has been accepted by the transport or read back.
+/// <para>携带一次 Firehose 编程传输或校验回读的逐块进度；在传输层接受每块原始载荷或回读每块数据后上报。</para>
 /// </summary>
 /// <param name="EntryKey">The caller-defined entry key (for example the bundle label), or <see langword="null"/>
 /// when the caller has none.
@@ -27,7 +27,14 @@ public sealed record EdlProgramChunkProgress(
     string? Filename,
     int PhysicalPartitionNumber,
     long BytesWritten,
-    long TotalBytes);
+    long TotalBytes)
+{
+    /// <summary>
+    /// Gets whether the progress describes a verification read-back rather than a program payload write.
+    /// <para>指示该进度描述的是校验回读而不是编程负载写入。</para>
+    /// </summary>
+    public bool IsVerification { get; init; }
+}
 
 /// <summary>
 /// Firehose protocol program, erase, patch and wipe operations.
@@ -208,9 +215,12 @@ public sealed partial class FirehoseProtocol
     /// <param name="filename">The target filename. <para>目标文件名。</para></param>
     /// <param name="physicalPartition">The physical partition number. <para>物理分区编号。</para></param>
     /// <param name="cancellationToken">Cancellation token. <para>取消令牌。</para></param>
+    /// <param name="chunkProgress">Optional per-chunk progress callback raised after each raw payload block
+    /// is accepted; <see langword="null"/> keeps the previous silent behaviour.
+    /// <para>可选的逐块进度回调；每块原始载荷被接受后触发，为 <see langword="null"/> 时保持原有的无回调行为。</para></param>
     /// <returns>The Firehose response. <para>Firehose 响应。</para></returns>
-    public Task<FirehoseResponse> ProgramSparseAsync(Stream sparseStream, long startSector, string filename = "sparse.img", int physicalPartition = 0, CancellationToken cancellationToken = default)
-        => ProgramSparseCoreAsync(sparseStream, new FirehoseSectorAddress(startSector, false), filename, physicalPartition, null, cancellationToken);
+    public Task<FirehoseResponse> ProgramSparseAsync(Stream sparseStream, long startSector, string filename = "sparse.img", int physicalPartition = 0, CancellationToken cancellationToken = default, Action<EdlProgramChunkProgress>? chunkProgress = null)
+        => ProgramSparseCoreAsync(sparseStream, new FirehoseSectorAddress(startSector, false), filename, physicalPartition, null, cancellationToken, chunkProgress);
 
     /// <summary>Writes sparse data ranges to a constant or disk-relative address, preserving DONT_CARE contents.
     /// <para>将 sparse 数据范围写入常量或磁盘相对地址，保留 DONT_CARE 范围内的既有内容。</para></summary>
@@ -224,18 +234,23 @@ public sealed partial class FirehoseProtocol
     /// <param name="maximumSectors">Optional declared partition capacity, including skipped ranges.
     /// <para>可选的声明分区容量，包含被跳过的范围。</para></param>
     /// <param name="cancellationToken">The operation cancellation token.<para>操作取消令牌。</para></param>
+    /// <param name="chunkProgress">Optional per-chunk progress callback raised after each raw payload block
+    /// is accepted; <see langword="null"/> keeps the previous silent behaviour.
+    /// <para>可选的逐块进度回调；每块原始载荷被接受后触发，为 <see langword="null"/> 时保持原有的无回调行为。</para></param>
     /// <returns>The last actual target acknowledgement, or a health-probe response for an all-skipped image.
     /// <para>最后一次真实的目标确认；若镜像全部被跳过，则返回健康探测响应。</para></returns>
     public Task<FirehoseResponse> ProgramSparseAsync(Stream sparseStream, string startSector, string filename = "sparse.img",
-        int physicalPartition = 0, long? maximumSectors = null, CancellationToken cancellationToken = default)
-        => ProgramSparseCoreAsync(sparseStream, FirehoseSectorAddress.Parse(startSector), filename, physicalPartition, maximumSectors, cancellationToken);
+        int physicalPartition = 0, long? maximumSectors = null, CancellationToken cancellationToken = default,
+        Action<EdlProgramChunkProgress>? chunkProgress = null)
+        => ProgramSparseCoreAsync(sparseStream, FirehoseSectorAddress.Parse(startSector), filename, physicalPartition, maximumSectors, cancellationToken, chunkProgress);
 
     private async Task<FirehoseResponse> ProgramSparseCoreAsync(Stream sparseStream, FirehoseSectorAddress startSector,
-        string filename, int physicalPartition, long? maximumSectors, CancellationToken cancellationToken)
+        string filename, int physicalPartition, long? maximumSectors, CancellationToken cancellationToken,
+        Action<EdlProgramChunkProgress>? chunkProgress = null)
     {
         using var operation = await EnterOperationAsync(cancellationToken).ConfigureAwait(false);
         return await ProgramSparseOwnedAsync(sparseStream, startSector, filename, physicalPartition,
-            maximumSectors, cancellationToken).ConfigureAwait(false);
+            maximumSectors, cancellationToken, chunkProgress: chunkProgress).ConfigureAwait(false);
     }
 
     /// <summary>Programs sparse ranges under the caller's lease, reporting bytes only after each final ACK.</summary>
@@ -303,11 +318,16 @@ public sealed partial class FirehoseProtocol
     /// <param name="filename">The target filename. <para>目标文件名。</para></param>
     /// <param name="physicalPartition">The physical partition number. <para>物理分区编号。</para></param>
     /// <param name="cancellationToken">Cancellation token. <para>取消令牌。</para></param>
+    /// <param name="progress">Optional cumulative byte progress reported by the read-back comparison; the on-target
+    /// digest path reports no byte progress.
+    /// <para>可选的累计字节进度，由回读比对上报；目标摘要路径不上报字节进度。</para></param>
     /// <returns>A task representing the asynchronous operation. <para>表示异步操作的任务。</para></returns>
-    public async Task VerifyProgramAsync(Stream dataStream, long startSector, long numSectors, string filename = "partition.bin", int physicalPartition = 0, CancellationToken cancellationToken = default)
+    public async Task VerifyProgramAsync(Stream dataStream, long startSector, long numSectors, string filename = "partition.bin", int physicalPartition = 0, CancellationToken cancellationToken = default, IProgress<long>? progress = null)
     {
         using var operation = await EnterOperationAsync(cancellationToken).ConfigureAwait(false);
-        await VerifyProgramOwnedAsync(dataStream, startSector, numSectors, filename, physicalPartition, cancellationToken).ConfigureAwait(false);
+        Action<long>? byteProgress = progress is null ? null : progress.Report;
+        await VerifyProgramOwnedAsync(dataStream, startSector, numSectors, filename, physicalPartition, cancellationToken,
+            byteProgress).ConfigureAwait(false);
     }
 
     /// <summary>
@@ -320,8 +340,11 @@ public sealed partial class FirehoseProtocol
     /// <param name="filename">The target filename. <para>目标文件名。</para></param>
     /// <param name="physicalPartition">The physical partition number. <para>物理分区编号。</para></param>
     /// <param name="cancellationToken">Cancellation token. <para>取消令牌。</para></param>
+    /// <param name="progress">Optional cumulative byte progress reported by the read-back comparison; the on-target
+    /// digest path reports no byte progress.
+    /// <para>可选的累计字节进度，由回读比对上报；目标摘要路径不上报字节进度。</para></param>
     /// <returns>A task representing the asynchronous operation. <para>表示异步操作的任务。</para></returns>
-    internal async Task VerifyProgramOwnedAsync(Stream dataStream, long startSector, long numSectors, string filename, int physicalPartition, CancellationToken cancellationToken)
+    internal async Task VerifyProgramOwnedAsync(Stream dataStream, long startSector, long numSectors, string filename, int physicalPartition, CancellationToken cancellationToken, Action<long>? progress = null)
     {
         if (dataStream == null)
         {
@@ -343,7 +366,9 @@ public sealed partial class FirehoseProtocol
         Log($"Starting read-back verification for {filename}, sectors={numSectors}");
 
         using var comparison = new ReadBackComparisonStream(dataStream, filename);
-        var response = await ReadToStreamCoreAsync(comparison, startSector, numSectors, filename, physicalPartition, cancellationToken).ConfigureAwait(false);
+        IProgress<long>? readProgress = progress is null ? null : new DelegateProgress<long>(progress);
+        var response = await ReadToStreamCoreAsync(comparison, startSector, numSectors, filename, physicalPartition,
+            cancellationToken, readProgress).ConfigureAwait(false);
         if (!response.IsAck)
         {
             throw new EdlException(EdlErrorCode.OnTargetVerificationFailed,

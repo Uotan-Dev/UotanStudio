@@ -1,4 +1,5 @@
 using System.Buffers.Binary;
+using System.Diagnostics;
 using UotanStudio.Comm.Protocols.Edl;
 using UotanStudio.Comm.Protocols.Edl.Programmer;
 using UotanStudio.Core.IO;
@@ -18,7 +19,20 @@ namespace UotanStudio.Comm.Devices.Operations;
 /// <param name="Percent">Completion percent from 0 through 100. <para>0 到 100 的完成百分比。</para></param>
 /// <param name="Status">Status text of the phase that just started or finished.
 /// <para>刚开始或刚结束的阶段的状态文本。</para></param>
-public sealed record EdlMaintenanceProgress(string? Partition, int Percent, string Status);
+public sealed record EdlMaintenanceProgress(string? Partition, int Percent, string Status)
+{
+    /// <summary>
+    /// Gets the cumulative bytes transferred for a byte-oriented phase, or <see langword="null"/> when the phase
+    /// reports no byte count. <para>按字节推进阶段的累计已传输字节；该阶段不上报字节数时为 <see langword="null"/>。</para>
+    /// </summary>
+    public long? BytesCompleted { get; init; }
+
+    /// <summary>
+    /// Gets the total bytes a byte-oriented phase covers, or <see langword="null"/> when the phase reports no total.
+    /// <para>按字节推进阶段覆盖的总字节数；该阶段不上报总量时为 <see langword="null"/>。</para>
+    /// </summary>
+    public long? TotalBytes { get; init; }
+}
 
 /// <summary>
 /// The outcome of one EDL maintenance operation: whether it succeeded and the summary the caller shows.
@@ -1351,7 +1365,11 @@ public static class EdlMaintenanceOperations
 
                 lastPercent = percent;
                 progress?.Report(new EdlMaintenanceProgress(partition, percent,
-                    $"Programmed {chunk.BytesWritten} of {chunk.TotalBytes} bytes..."));
+                    $"Programmed {chunk.BytesWritten} of {chunk.TotalBytes} bytes...")
+                {
+                    BytesCompleted = chunk.BytesWritten,
+                    TotalBytes = chunk.TotalBytes
+                });
             }).ConfigureAwait(false);
         progress?.Report(new EdlMaintenanceProgress(partition, 100,
             $"Published {written.AcknowledgedBytes} bytes of '{partition}' on LUN " +
@@ -2268,10 +2286,13 @@ public static class EdlMaintenanceOperations
     private sealed class EdlByteProgress(IProgress<EdlMaintenanceProgress>? sink, string label, long totalBytes)
         : IProgress<long>
     {
+        private static readonly TimeSpan ReportInterval = TimeSpan.FromMilliseconds(250);
         private int _lastPercent = -1;
+        private long _lastBytes = -1;
+        private long _lastTimestamp = Stopwatch.GetTimestamp();
 
-        /// <summary>Forwards one cumulative byte count, dropping an unchanged percentage.
-        /// <para>转发一次累计字节数，丢弃未变化的百分比。</para>
+        /// <summary>Forwards one cumulative byte count, dropping an unchanged percentage inside the reporting interval.
+        /// <para>转发一次累计字节数，在报告间隔内丢弃百分比未变化的更新。</para>
         /// </summary>
         /// <param name="value">The cumulative bytes transferred so far.
         /// <para>迄今已传输的累计字节数。</para></param>
@@ -2283,13 +2304,21 @@ public static class EdlMaintenanceOperations
             }
 
             var percent = Percent(value, totalBytes);
-            if (percent == _lastPercent)
+            var now = Stopwatch.GetTimestamp();
+            if (percent == _lastPercent
+                && (value <= _lastBytes || Stopwatch.GetElapsedTime(_lastTimestamp, now) < ReportInterval))
             {
                 return;
             }
 
             _lastPercent = percent;
-            sink.Report(new EdlMaintenanceProgress(label, percent, $"Read {value} of {totalBytes} bytes..."));
+            _lastBytes = value;
+            _lastTimestamp = now;
+            sink.Report(new EdlMaintenanceProgress(label, percent, $"Read {value} of {totalBytes} bytes...")
+            {
+                BytesCompleted = value,
+                TotalBytes = totalBytes
+            });
         }
     }
 

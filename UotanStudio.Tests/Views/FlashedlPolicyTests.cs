@@ -67,6 +67,45 @@ public sealed class FlashedlPolicyTests
         }
     }
 
+    [Fact]
+    public void SupportsReboot_HdcCannotEnterEdlButKeepsRecovery()
+    {
+        var info = new DeviceInfo(new DetectedDevice
+        {
+            Key = "hdc:test",
+            Serial = "test",
+            Protocol = DeviceProtocolKind.Hdc,
+            Transport = DeviceTransportKind.Usb
+        });
+
+        Assert.True(info.SupportsRecovery);
+        Assert.False(info.SupportsEdlReboot);
+        Assert.True(info.SupportsReboot("system"));
+        Assert.True(info.SupportsReboot("bootloader"));
+        Assert.True(info.SupportsReboot("recovery"));
+        Assert.False(info.SupportsReboot("edl"));
+        Assert.False(info.SupportsReboot("fastbootd"));
+        Assert.False(info.SupportsReboot("poweroff"));
+    }
+
+    [Fact]
+    public void SupportsReboot_AdbAndFastbootStillSupportEdl()
+    {
+        foreach (var protocol in new[] { DeviceProtocolKind.Adb, DeviceProtocolKind.Fastboot })
+        {
+            var info = new DeviceInfo(new DetectedDevice
+            {
+                Key = $"{protocol.ToString().ToLowerInvariant()}:test",
+                Serial = "test",
+                Protocol = protocol,
+                Transport = DeviceTransportKind.Usb
+            });
+
+            Assert.True(info.SupportsEdlReboot);
+            Assert.True(info.SupportsReboot("edl"));
+        }
+    }
+
     [Theory]
     [InlineData(EdlRebootTarget.Recovery, "boot-recovery", false)]
     [InlineData(EdlRebootTarget.Fastbootd, "boot-fastboot", false)]

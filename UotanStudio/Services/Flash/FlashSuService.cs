@@ -52,9 +52,11 @@ public static class FlashSuService
     /// <param name="partition">The by-name partition node to write. <para>要写入的 by-name 分区节点。</para></param>
     /// <param name="path">Local image file to push and write. <para>要推送并写入的本地镜像文件。</para></param>
     /// <param name="ct">Cancellation for push, write and cleanup. <para>推送、写入与清理的取消令牌。</para></param>
+    /// <param name="progress">Optional flash progress reporter for the upload and write phases. <para>可选的刷写进度报告器，接收上传与写入阶段的进度。</para></param>
     /// <returns>A single-line status for the completed write. <para>完成写入后的单行状态文本。</para></returns>
-    public static Task<string> FlashAsync(DetectedDevice device, string partition, string path, CancellationToken ct)
-        => FlashCoreAsync(device, partition, path, rootMode: null, ct);
+    public static Task<string> FlashAsync(DetectedDevice device, string partition, string path, CancellationToken ct,
+        IProgress<FlashProgress>? progress = null)
+        => FlashCoreAsync(device, partition, path, rootMode: null, progress, ct);
 
     /// <summary>Writes one image with an already resolved root mode, so a multi-partition batch probes once.
     /// <para>使用已解析的 root 模式写入一个镜像，使多分区批次只探测一次。</para></summary>
@@ -64,13 +66,14 @@ public static class FlashSuService
     /// <param name="rootMode">The mode resolved for this device; <see cref="AdbRootMode.None"/> is rejected.
     /// <para>为该设备解析出的模式；拒绝 <see cref="AdbRootMode.None"/>。</para></param>
     /// <param name="ct">Cancellation for push, write and cleanup. <para>推送、写入与清理的取消令牌。</para></param>
+    /// <param name="progress">Optional flash progress reporter for the upload and write phases. <para>可选的刷写进度报告器，接收上传与写入阶段的进度。</para></param>
     /// <returns>A single-line status for the completed write. <para>完成写入后的单行状态文本。</para></returns>
     internal static Task<string> FlashAsync(DetectedDevice device, string partition, string path,
-        AdbRootMode rootMode, CancellationToken ct)
-        => FlashCoreAsync(device, partition, path, rootMode, ct);
+        AdbRootMode rootMode, CancellationToken ct, IProgress<FlashProgress>? progress = null)
+        => FlashCoreAsync(device, partition, path, rootMode, progress, ct);
 
     private static async Task<string> FlashCoreAsync(DetectedDevice device, string partition, string path,
-        AdbRootMode? rootMode, CancellationToken ct)
+        AdbRootMode? rootMode, IProgress<FlashProgress>? progress, CancellationToken ct)
     {
         ArgumentNullException.ThrowIfNull(device);
         if (device.Protocol != DeviceProtocolKind.Adb || device.State != "device" ||
@@ -117,12 +120,21 @@ public static class FlashSuService
             }
 
             var remote = "/data/local/tmp/uotan-" + Guid.NewGuid().ToString("N") + ".img";
+            var displayName = Path.GetFileName(path);
             try
             {
                 ct.ThrowIfCancellationRequested();
-                await AdbFileOperations.PushFileAsync(adb, path, remote, ct).ConfigureAwait(false);
+                var pushProgress = progress is null
+                    ? null
+                    : new SynchronousFlashProgress(written => progress.Report(new FlashProgress(partition,
+                        imageBytes > 0 ? (int)Math.Clamp(written * 90L / imageBytes, 0, 90) : 0,
+                        FlashLogText.Format("Flash_Progress_PushingToTemp", displayName), written, imageBytes)));
+                await AdbFileOperations.PushFileAsync(adb, path, remote, ct, progress: pushProgress)
+                    .ConfigureAwait(false);
 
                 ct.ThrowIfCancellationRequested();
+                progress?.Report(new FlashProgress(partition, 95,
+                    FlashLogText.Format("Flash_Progress_RunningCommand", "dd"), imageBytes, imageBytes));
                 var result = await AdbFileOperations.RunShellAsync(adb,
                     AdbRootCommand.Build(mode, $"dd if={remote} of={target} bs=1048576 conv=fsync"),
                     AdbRootCommand.WriteReadTimeoutMs, ct).ConfigureAwait(false);
@@ -131,6 +143,8 @@ public static class FlashSuService
                     throw new IOException($"Root dd failed: {Encoding.UTF8.GetString(result.Stderr).Trim()}");
                 }
 
+                progress?.Report(new FlashProgress(partition, 100, FlashLogText.Get("Flash_Progress_AdbDone"),
+                    imageBytes, imageBytes));
                 return $"ADB su dd {partition}: OK";
             }
             finally

@@ -310,6 +310,7 @@ internal static class EdlMaintenanceProgressBridge
     internal static IProgress<EdlMaintenanceProgress>? Relay(IProgress<FlashProgress>? progress)
         => progress is { } sink
             ? new EdlMaintenanceProgressRelay(value =>
-                sink.Report(new FlashProgress(value.Partition, value.Percent, value.Status)))
+                sink.Report(new FlashProgress(value.Partition, value.Percent, value.Status,
+                    value.BytesCompleted, value.TotalBytes)))
             : null;
 }

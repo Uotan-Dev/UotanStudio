@@ -23,6 +23,10 @@ public static class AdbFileOperations
     /// <param name="remotePath">Destination path on the device. <para>设备上的目标路径。</para></param>
     /// <param name="cancellationToken">Checked before the sync stream opens and between packets.
     /// <para>在打开 sync 流之前以及数据包之间检查。</para></param>
+    /// <param name="progress">Optional cumulative read progress; when provided the file streams through a
+    /// progress-reporting wrapper and is pushed through the <see cref="IAdbSyncClient"/> stream entry, otherwise
+    /// the existing path push is kept.
+    /// <para>可选的累计读取进度；提供时文件经进度上报包装流推送，否则保持原有的按路径推送。</para></param>
     /// <returns>A task completing when the device acknowledged the final packet.
     /// <para>设备确认最后一个数据包后完成的任务。</para></returns>
     /// <exception cref="ArgumentNullException">An argument is <see langword="null"/>.
@@ -34,14 +38,24 @@ public static class AdbFileOperations
     /// <exception cref="OperationCanceledException"><paramref name="cancellationToken"/> was signalled.
     /// <para><paramref name="cancellationToken"/> 已触发。</para></exception>
     public static async Task PushFileAsync(IAdbDeviceSession session, string localPath, string remotePath,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, IProgress<long>? progress = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         ArgumentNullException.ThrowIfNull(localPath);
         ArgumentNullException.ThrowIfNull(remotePath);
         cancellationToken.ThrowIfCancellationRequested();
-        await using var sync = session.CreateSyncClient();
-        await sync.PushAsync(localPath, remotePath, cancellationToken: cancellationToken).ConfigureAwait(false);
+        if (progress is null)
+        {
+            await using var sync = session.CreateSyncClient();
+            await sync.PushAsync(localPath, remotePath, cancellationToken: cancellationToken).ConfigureAwait(false);
+            return;
+        }
+
+        using var source = File.OpenRead(localPath);
+        await using var reporting = new ProgressReportingStream(source, progress.Report);
+        await using var pushSync = session.CreateSyncClient();
+        await pushSync.PushStreamAsync(reporting, remotePath, cancellationToken: cancellationToken)
+            .ConfigureAwait(false);
     }
 
     /// <summary>Pulls a remote file into a local path over the sync service, one acknowledged packet at a time.

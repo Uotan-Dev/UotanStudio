@@ -126,8 +126,13 @@ public sealed partial class FlashViewModel
 
         if (_busyManualTransfer)
         {
-            PublishByteStats();
-            return;
+            if (!HasRunningRow())
+            {
+                PublishByteStats();
+                return;
+            }
+
+            _busyManualTransfer = false;
         }
 
         if (TryComputeRowTransfer(out var done, out var total))
@@ -138,6 +143,19 @@ public sealed partial class FlashViewModel
         }
 
         PublishPercentStats();
+    }
+
+    private bool HasRunningRow()
+    {
+        foreach (var row in _overallRows)
+        {
+            if (row.State == FlashRowState.Running)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     private bool TryComputeRowTransfer(out long done, out long total)

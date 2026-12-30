@@ -259,6 +259,8 @@ public sealed class SunxiFesHandoff
     /// <para>一级加载器镜像，含其 <c>eGON.BT0</c> 头部。</para></param>
     /// <param name="cancellationToken">Cancels the upload, the polling and the delays.
     /// <para>取消上传、轮询与等待。</para></param>
+    /// <param name="progress">Optional receiver of the cumulative bytes uploaded for <paramref name="fes1Image"/>.
+    /// <para>可选接收器；收到 <paramref name="fes1Image"/> 的累计已上传字节数。</para></param>
     /// <returns>The DRAM state the loader reported. <para>加载器上报的 DRAM 状态。</para></returns>
     /// <exception cref="ArgumentNullException"><paramref name="session"/> is <see langword="null"/>.
     /// <para><paramref name="session"/> 为 <see langword="null"/>。</para></exception>
@@ -271,7 +273,7 @@ public sealed class SunxiFesHandoff
     /// <exception cref="TimeoutException">The loader never reported a completed initialisation.
     /// <para>加载器始终没有报告初始化完成。</para></exception>
     public async Task<SunxiDramStatus> InitialiseDramAsync(SunxiFelSession session, ReadOnlyMemory<byte> fes1Image,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default, IProgress<long>? progress = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         if (fes1Image.IsEmpty)
@@ -282,7 +284,7 @@ public sealed class SunxiFesHandoff
         var header = SunxiBootImageHeader.ReadEgonBoot(fes1Image);
         await session.WriteAsync(header.ReturnAddress, new byte[DramParameterLength], cancellationToken)
             .ConfigureAwait(false);
-        await session.WriteAsync(header.RunAddress, fes1Image, cancellationToken).ConfigureAwait(false);
+        await session.WriteAsync(header.RunAddress, fes1Image, cancellationToken, progress).ConfigureAwait(false);
         await session.ExecuteAsync(header.RunAddress, cancellationToken).ConfigureAwait(false);
 
         var attempts = _dramPollInterval <= TimeSpan.Zero || _dramPollTimeout <= TimeSpan.Zero
@@ -341,6 +343,9 @@ public sealed class SunxiFesHandoff
     /// <c>serviceRetryDelay</c>。</para></param>
     /// <param name="cancellationToken">Cancels the upload, the waits and the reconnect.
     /// <para>取消上传、等待与重连。</para></param>
+    /// <param name="progress">Optional receiver of the cumulative bytes uploaded across the device tree, system
+    /// configuration, board configuration and U-Boot images.
+    /// <para>可选接收器；收到设备树、系统配置、板级配置与 U-Boot 镜像的累计已上传字节数。</para></param>
     /// <returns>The FES session the reconnect produced. <para>重连产生的 FES 会话。</para></returns>
     /// <exception cref="ArgumentNullException"><paramref name="session"/> is <see langword="null"/>.
     /// <para><paramref name="session"/> 为 <see langword="null"/>。</para></exception>
@@ -353,7 +358,7 @@ public sealed class SunxiFesHandoff
     /// <exception cref="TimeoutException">No attempt produced a device answering the FES handshake.
     /// <para>没有任何一次尝试得到应答 FES 握手的设备。</para></exception>
     public async Task<SunxiFesSession> StartServiceAsync(SunxiFelSession session, SunxiServiceImages images,
-        int attempts, CancellationToken cancellationToken = default)
+        int attempts, CancellationToken cancellationToken = default, IProgress<long>? progress = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         if (images.Uboot.IsEmpty)
@@ -373,16 +378,21 @@ public sealed class SunxiFesHandoff
         var componentBase = AddComponentBase(header.RunAddress, UbootSlotLength);
         var systemConfigBase = AddComponentBase(componentBase, DeviceTreeSlotLength);
         var boardConfigBase = AddComponentBase(systemConfigBase, SysConfigSlotLength);
+        var uploadedBytes = 0L;
         await WriteComponentAsync(session, componentBase, images.DeviceTree, DeviceTreeSlotLength, "device tree",
-            cancellationToken).ConfigureAwait(false);
+            cancellationToken, OffsetProgress(progress, uploadedBytes)).ConfigureAwait(false);
+        uploadedBytes += images.DeviceTree.Length;
         await WriteComponentAsync(session, systemConfigBase, images.SysConfig, SysConfigSlotLength,
-            "system configuration", cancellationToken).ConfigureAwait(false);
+            "system configuration", cancellationToken, OffsetProgress(progress, uploadedBytes)).ConfigureAwait(false);
+        uploadedBytes += images.SysConfig.Length;
         await WriteComponentAsync(session, boardConfigBase, images.BoardConfig, BoardConfigSlotLength,
-            "board configuration", cancellationToken).ConfigureAwait(false);
+            "board configuration", cancellationToken, OffsetProgress(progress, uploadedBytes)).ConfigureAwait(false);
+        uploadedBytes += images.BoardConfig.Length;
 
         var image = images.Uboot.ToArray();
         BinaryPrimitives.WriteInt32LittleEndian(image.AsSpan(WorkModeOffset), UsbProductWorkMode);
-        await session.WriteAsync(header.RunAddress, image, cancellationToken).ConfigureAwait(false);
+        await session.WriteAsync(header.RunAddress, image, cancellationToken, OffsetProgress(progress, uploadedBytes))
+            .ConfigureAwait(false);
         await ExecuteTolerantlyAsync(session, header.RunAddress, cancellationToken).ConfigureAwait(false);
 
         Exception? lastFailure = null;
@@ -405,7 +415,7 @@ public sealed class SunxiFesHandoff
     }
 
     private static async Task WriteComponentAsync(SunxiFelSession session, uint address, ReadOnlyMemory<byte> data,
-        int slotLength, string name, CancellationToken cancellationToken)
+        int slotLength, string name, CancellationToken cancellationToken, IProgress<long>? progress = null)
     {
         if (data.IsEmpty)
         {
@@ -417,7 +427,17 @@ public sealed class SunxiFesHandoff
             throw new InvalidDataException($"The {name} is {data.Length} bytes, above its {slotLength}-byte slot.");
         }
 
-        await session.WriteAsync(address, data, cancellationToken).ConfigureAwait(false);
+        await session.WriteAsync(address, data, cancellationToken, progress).ConfigureAwait(false);
+    }
+
+    private static IProgress<long>? OffsetProgress(IProgress<long>? progress, long offset)
+    {
+        if (progress is not { } sink)
+        {
+            return null;
+        }
+
+        return new DelegateProgress<long>(value => sink.Report(checked(offset + value)));
     }
 
     private static uint AddComponentBase(uint baseAddress, int offset)

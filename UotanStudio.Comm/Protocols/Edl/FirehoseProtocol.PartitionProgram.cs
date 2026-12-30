@@ -37,6 +37,9 @@ public sealed partial class FirehoseProtocol
     /// <param name="chunkProgress">Optional per-chunk progress callback raised after each raw payload block is
     /// accepted by the target, or null to keep the transfer silent.
     /// <para>可选的逐块进度回调；目标每接受一个原始负载块后触发一次，为 null 时传输保持无回调。</para></param>
+    /// <param name="verifyProgress">Optional verification progress callback raised during read-back comparison
+    /// with cumulative bytes and the source length as total; the on-target digest path reports no progress.
+    /// <para>可选校验进度回调，在回读比对期间以累计字节和源文件长度作为总量触发；目标摘要路径不上报进度。</para></param>
     /// <returns>Final-ACK byte count and optional readback byte count.
     /// <para>最终 ACK 的字节数以及可选的回读字节数。</para></returns>
     /// <exception cref="ArgumentNullException"><paramref name="snapshot"/> is null.
@@ -62,7 +65,8 @@ public sealed partial class FirehoseProtocol
     public async Task<FirehosePartitionWriteResult> ProgramRawPartitionFromFileAsync(FirehoseGptSnapshot snapshot,
         string partitionName, string sourcePath, long partitionOffset = 0, bool verify = false,
         bool skipMatchedRegions = false, CancellationToken cancellationToken = default,
-        Action<EdlProgramChunkProgress>? chunkProgress = null)
+        Action<EdlProgramChunkProgress>? chunkProgress = null,
+        Action<EdlProgramChunkProgress>? verifyProgress = null)
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         ArgumentException.ThrowIfNullOrWhiteSpace(sourcePath);
@@ -120,8 +124,18 @@ public sealed partial class FirehoseProtocol
             else
             {
                 using var comparison = new ReadBackComparisonStream(source, partitionName);
+                IProgress<long>? verifyBytes = null;
+                if (verifyProgress is { } reportVerifyProgress)
+                {
+                    verifyBytes = new DelegateProgress<long>(bytes => reportVerifyProgress(
+                        new EdlProgramChunkProgress(null, "partition.bin", region, bytes, length)
+                        {
+                            IsVerification = true
+                        }));
+                }
+
                 await ReadToStreamCoreAsync(comparison, start, sectors, "partition.bin", region,
-                    cancellationToken).ConfigureAwait(false);
+                    cancellationToken, verifyBytes).ConfigureAwait(false);
                 await comparison.CompleteAsync(cancellationToken).ConfigureAwait(false);
             }
         }

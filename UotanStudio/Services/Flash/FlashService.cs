@@ -580,11 +580,14 @@ public sealed class FlashService : IFlashService
     /// <param name="imageDir">The image file directory. <para>镜像文件所在目录。</para></param>
     /// <param name="progress">Optional flash progress reporter. <para>可选的刷写进度报告器。</para></param>
     /// <param name="ct">Cancellation token. <para>取消令牌。</para></param>
+    /// <param name="chunkProgress">Optional per-chunk reporter of the Firehose program transfer. <para>可选的 Firehose program 逐块进度回调。</para></param>
     /// <returns>The flash result. <para>刷写结果。</para></returns>
     public async Task<FlashResult> FlashEdlPartitionAsync(
         EdlSession session, RawProgramEntry entry, string imageDir,
-        IProgress<FlashProgress>? progress, CancellationToken ct)
-        => await FlashEdlPartitionAsync(session, entry, imageDir, null, progress, ct).ConfigureAwait(false);
+        IProgress<FlashProgress>? progress, CancellationToken ct,
+        Action<EdlProgramChunkProgress>? chunkProgress = null)
+        => await FlashEdlPartitionAsync(session, entry, imageDir, null, progress, ct,
+            chunkProgress: chunkProgress).ConfigureAwait(false);
 
     /// <summary>
     /// Uploads a package-supplied Firehose programmer before programming a manifest entry.
@@ -596,11 +599,14 @@ public sealed class FlashService : IFlashService
     /// <param name="programmerPath">Path of the Firehose programmer, or null to skip the upload. <para>Firehose programmer 路径，为 null 时跳过上传。</para></param>
     /// <param name="progress">Optional flash progress reporter. <para>可选的刷写进度报告器。</para></param>
     /// <param name="ct">Cancellation token. <para>取消令牌。</para></param>
+    /// <param name="chunkProgress">Optional per-chunk reporter of the Firehose program transfer. <para>可选的 Firehose program 逐块进度回调。</para></param>
     /// <returns>The flash result. <para>刷写结果。</para></returns>
     public async Task<FlashResult> FlashEdlPartitionAsync(
         EdlSession session, RawProgramEntry entry, string imageDir, string? programmerPath,
-        IProgress<FlashProgress>? progress, CancellationToken ct)
-        => await FlashEdlPartitionAsync(session, entry, imageDir, programmerPath, progress, ct, verify: false).ConfigureAwait(false);
+        IProgress<FlashProgress>? progress, CancellationToken ct,
+        Action<EdlProgramChunkProgress>? chunkProgress = null)
+        => await FlashEdlPartitionAsync(session, entry, imageDir, programmerPath, progress, ct, verify: false,
+            chunkProgress: chunkProgress).ConfigureAwait(false);
 
     /// <summary>Uploads a package-supplied Firehose programmer before programming a manifest entry, with an optional read-back verification after a successful write.
     /// <para>上传包内 Firehose programmer（可选）后编程清单条目，并可在写入成功后执行回读校验。</para></summary>
@@ -615,11 +621,14 @@ public sealed class FlashService : IFlashService
     /// <para>是否回读已编程范围并与源文件比对。</para></param>
     /// <param name="initialization">Options governing session initialization, or null for the defaults.
     /// <para>控制会话初始化的选项，为 null 时使用默认值。</para></param>
+    /// <param name="chunkProgress">Optional per-chunk reporter of the Firehose program transfer.
+    /// <para>可选的 Firehose program 逐块进度回调。</para></param>
     /// <returns>The flash result.<para>刷写结果。</para></returns>
     public async Task<FlashResult> FlashEdlPartitionAsync(
         EdlSession session, RawProgramEntry entry, string imageDir, string? programmerPath,
         IProgress<FlashProgress>? progress, CancellationToken ct, bool verify,
-        EdlInitializationOptions? initialization = null)
+        EdlInitializationOptions? initialization = null,
+        Action<EdlProgramChunkProgress>? chunkProgress = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         if (programmerPath is not null && !File.Exists(programmerPath))
@@ -629,7 +638,8 @@ public sealed class FlashService : IFlashService
         await EdlMaintenanceOperations.InitializeSessionAsync(session, programmerPath, initialization, null, ct).ConfigureAwait(false);
         var firehose = session.Firehose
             ?? throw new InvalidOperationException(FlashLogText.Get("Flash_Exception_NoFirehose"));
-        return await FlashEdlPartitionAsync(firehose, entry, imageDir, progress, ct, verify).ConfigureAwait(false);
+        return await FlashEdlPartitionAsync(firehose, entry, imageDir, progress, ct, verify, chunkProgress)
+            .ConfigureAwait(false);
     }
 
     /// <summary>Uploads the supplied programmer image set before programming a manifest entry, with an optional
@@ -648,18 +658,22 @@ public sealed class FlashService : IFlashService
     /// <para>是否回读已编程范围并与源文件比对。</para></param>
     /// <param name="initialization">Options governing session initialization, or null for the defaults.
     /// <para>控制会话初始化的选项，为 null 时使用默认值。</para></param>
+    /// <param name="chunkProgress">Optional per-chunk reporter of the Firehose program transfer.
+    /// <para>可选的 Firehose program 逐块进度回调。</para></param>
     /// <returns>The flash result.<para>刷写结果。</para></returns>
     public async Task<FlashResult> FlashEdlPartitionAsync(
         EdlSession session, RawProgramEntry entry, string imageDir, EdlProgrammerImageSet? programmerImages,
         IProgress<FlashProgress>? progress, CancellationToken ct, bool verify,
-        EdlInitializationOptions? initialization = null)
+        EdlInitializationOptions? initialization = null,
+        Action<EdlProgramChunkProgress>? chunkProgress = null)
     {
         ArgumentNullException.ThrowIfNull(session);
         await EdlMaintenanceOperations.InitializeSessionAsync(session, null, initialization, programmerImages, ct)
             .ConfigureAwait(false);
         var firehose = session.Firehose
             ?? throw new InvalidOperationException(FlashLogText.Get("Flash_Exception_NoFirehose"));
-        return await FlashEdlPartitionAsync(firehose, entry, imageDir, progress, ct, verify).ConfigureAwait(false);
+        return await FlashEdlPartitionAsync(firehose, entry, imageDir, progress, ct, verify, chunkProgress)
+            .ConfigureAwait(false);
     }
 
     /// <summary>
@@ -672,11 +686,14 @@ public sealed class FlashService : IFlashService
     /// <param name="imageDir">The image file directory. <para>镜像文件所在目录。</para></param>
     /// <param name="progress">Optional flash progress reporter. <para>可选的刷写进度报告器。</para></param>
     /// <param name="ct">Cancellation token. <para>取消令牌。</para></param>
+    /// <param name="chunkProgress">Optional per-chunk reporter of the Firehose program transfer. <para>可选的 Firehose program 逐块进度回调。</para></param>
     /// <returns>The flash result. <para>刷写结果。</para></returns>
     public async Task<FlashResult> FlashEdlPartitionAsync(
         FirehoseProtocol firehose, RawProgramEntry entry, string imageDir,
-        IProgress<FlashProgress>? progress, CancellationToken ct)
-        => await FlashEdlPartitionAsync(firehose, entry, imageDir, progress, ct, verify: false).ConfigureAwait(false);
+        IProgress<FlashProgress>? progress, CancellationToken ct,
+        Action<EdlProgramChunkProgress>? chunkProgress = null)
+        => await FlashEdlPartitionAsync(firehose, entry, imageDir, progress, ct, verify: false,
+            chunkProgress: chunkProgress).ConfigureAwait(false);
 
     /// <summary>
     /// EDL single-partition flash core with an optional read-back gate: programs one Firehose range
@@ -689,16 +706,18 @@ public sealed class FlashService : IFlashService
     /// <param name="progress">Optional flash progress reporter. <para>可选的刷写进度报告器。</para></param>
     /// <param name="ct">Cancellation token. <para>取消令牌。</para></param>
     /// <param name="verify">Whether to read the programmed range back and compare it with the source file. <para>写入成功后是否回读已编程范围并与源文件逐字节比对。</para></param>
+    /// <param name="chunkProgress">Optional per-chunk reporter of the Firehose program transfer. <para>可选的 Firehose program 逐块进度回调。</para></param>
     /// <returns>The flash result. <para>刷写结果。</para></returns>
     public async Task<FlashResult> FlashEdlPartitionAsync(
         FirehoseProtocol firehose, RawProgramEntry entry, string imageDir,
-        IProgress<FlashProgress>? progress, CancellationToken ct, bool verify)
+        IProgress<FlashProgress>? progress, CancellationToken ct, bool verify,
+        Action<EdlProgramChunkProgress>? chunkProgress = null)
     {
         ArgumentNullException.ThrowIfNull(firehose);
         ArgumentNullException.ThrowIfNull(entry);
         var outcome = await RunMappedResultAsync(
             () => FlashServiceOperations.FlashPartitionAsync(firehose, entry, imageDir, ProgressRelay(progress), ct,
-                verify),
+                verify, chunkProgress),
             DisplayNameOf(entry), null).ConfigureAwait(false);
         return ComposeEdlResult(entry, outcome);
     }
@@ -951,13 +970,14 @@ public sealed class FlashService : IFlashService
     /// <para>承载分区表的既有 parameter 文件。</para></param>
     /// <param name="loaderPath">Unused; kept for call-site compatibility. <para>未使用；仅为调用点兼容保留。</para></param>
     /// <param name="ct">Cancellation token.<para>取消令牌。</para></param>
+    /// <param name="progress">Optional erase progress reporter. <para>可选的擦除进度报告器。</para></param>
     /// <returns>The erase result; <see cref="FlashResult.Success"/> is false when the device refused the erase.
     /// <para>擦除结果；设备拒绝擦除时 <see cref="FlashResult.Success"/> 为 false。</para></returns>
     /// <exception cref="InvalidOperationException">The partition is absent from the parameter table or the device is
     /// proven to be in mask ROM.
     /// <para>分区不在 parameter 表中，或设备被证实处于 mask ROM 模式。</para></exception>
     public static async Task<FlashResult> EraseRkdlAsync(DeviceTarget device, string partition,
-        string parameterPath, string? loaderPath, CancellationToken ct)
+        string parameterPath, string? loaderPath, CancellationToken ct, IProgress<FlashProgress>? progress = null)
     {
         ArgumentNullException.ThrowIfNull(device);
         ArgumentNullException.ThrowIfNull(parameterPath);
@@ -971,13 +991,16 @@ public sealed class FlashService : IFlashService
                 FlashLogText.Format("Flash_Exception_RkPartitionMissing", partition,
                     string.Join(", ", partitions.Select(p => p.Name))));
         }
-        return await App.DeviceMonitor.RunRkdlAsync(device.Endpoint, async rkdl =>
+        Report(progress, partition, 0, FlashLogText.Format("Flash_Progress_Erasing", partition));
+        var relay = EraseProgressRelay(progress, partition);
+        var result = await App.DeviceMonitor.RunRkdlAsync(device.Endpoint, async rkdl =>
         {
             if (target is null)
             {
                 await RunMappedAsync(
                     () => FlashServiceOperations.EraseLbaRangeAsync(rkdl,
-                        RockchipParmContainer.FirmwareParameterStartLba, RockchipParmContainer.MaxParameterSectors, ct),
+                        RockchipParmContainer.FirmwareParameterStartLba, RockchipParmContainer.MaxParameterSectors,
+                        cancellationToken: ct, progress: relay),
                     partition, null).ConfigureAwait(false);
                 return new FlashResult
                 {
@@ -988,7 +1011,8 @@ public sealed class FlashService : IFlashService
             }
 
             await RunMappedAsync(
-                () => FlashServiceOperations.EraseLbaRangeAsync(rkdl, target.OffsetSectors, target.SizeSectors, ct),
+                () => FlashServiceOperations.EraseLbaRangeAsync(rkdl, target.OffsetSectors, target.SizeSectors,
+                    cancellationToken: ct, progress: relay),
                 partition, null).ConfigureAwait(false);
             return new FlashResult
             {
@@ -997,6 +1021,8 @@ public sealed class FlashService : IFlashService
                     target.Name, target.OffsetSectors, target.SizeSectors)
             };
         }, ct).ConfigureAwait(false);
+        Report(progress, partition, 100, FlashLogText.Format("Flash_Progress_EraseDone", partition));
+        return result;
     }
 
     /// <summary>
@@ -1079,10 +1105,34 @@ public sealed class FlashService : IFlashService
                 var status = DescribeCommProgress(value, fileName, address, medium);
                 if (status is not null)
                 {
-                    Report(progress, value.Partition, value.Percent, status);
+                    var carriesBytes = value.Stage is FlashServiceStage.SideloadProgress
+                        or FlashServiceStage.RkdlPartitionProgress or FlashServiceStage.RkdlLbaProgress;
+                    Report(progress, value.Partition, value.Percent, status,
+                        carriesBytes ? value.Completed : null, carriesBytes ? value.Total : null);
                 }
             });
     }
+
+    /// <summary>
+    /// Wraps the reporter so an RKDL erase stage entry becomes a percent-only host entry; sector counts are not
+    /// forwarded as bytes.
+    /// <para>包装报告器，把 RKDL 擦除阶段条目转成只含百分比的宿主条目；扇区计数不作为字节转发。</para>
+    /// </summary>
+    /// <param name="progress">The host reporter, which may be null. <para>宿主报告器，可为 null。</para></param>
+    /// <param name="partition">The partition name the host entry renders. <para>宿主条目渲染的分区名。</para></param>
+    /// <returns>The relay, or null when no reporter was supplied. <para>中继；未提供报告器时为 null。</para></returns>
+    private static IProgress<FlashServiceProgress>? EraseProgressRelay(IProgress<FlashProgress>? progress,
+        string partition)
+        => progress is null
+            ? null
+            : new FlashServiceProgressRelay(value =>
+            {
+                if (value.Stage == FlashServiceStage.RkdlErase)
+                {
+                    Report(progress, partition, value.Percent,
+                        FlashLogText.Format("Flash_Progress_Erasing", partition));
+                }
+            });
 
     /// <summary>
     /// Renders the localized status text for one Comm stage entry, or null for a stage this call site does not show.
@@ -1400,11 +1450,15 @@ public sealed class FlashService : IFlashService
     /// <param name="partition">The partition the entry refers to, or null. <para>该条进度对应的分区，可为 null。</para></param>
     /// <param name="percent">The progress percent from 0 to 100. <para>0 到 100 的进度百分比。</para></param>
     /// <param name="status">The status text to show. <para>要显示的状态文本。</para></param>
-    private static void Report(IProgress<FlashProgress>? progress, string? partition, int percent, string status)
+    /// <param name="bytesCompleted">Cumulative bytes completed for the transfer, or null when unavailable. <para>当前传输已完成的累计字节；不适用时为 null。</para></param>
+    /// <param name="totalBytes">Total bytes of the transfer, or null when unknown. <para>当前传输的总字节；未知时为 null。</para></param>
+    private static void Report(IProgress<FlashProgress>? progress, string? partition, int percent, string status,
+        long? bytesCompleted = null, long? totalBytes = null)
     {
         if (!ProgressThrottle.ShouldReport(partition, percent, status, Environment.TickCount64)) return;
-        progress?.Report(new FlashProgress(partition, percent, status));
-        WeakReferenceMessenger.Default.Send(new FlashProgressMessage(partition, percent, status));
+        progress?.Report(new FlashProgress(partition, percent, status, bytesCompleted, totalBytes));
+        WeakReferenceMessenger.Default.Send(new FlashProgressMessage(partition, percent, status,
+            bytesWritten: bytesCompleted, totalBytes: totalBytes));
     }
 
     /// <summary>
@@ -1913,7 +1967,12 @@ public sealed class FlashResult
 /// <param name="partition">The partition being flashed, or null. <para>正在刷写的分区，可为 null。</para></param>
 /// <param name="percent">The progress percent from 0 to 100. <para>0 到 100 的进度百分比。</para></param>
 /// <param name="status">The status text. <para>状态文本。</para></param>
-public sealed class FlashProgress(string? partition, int percent, string status)
+/// <param name="bytesCompleted">Cumulative bytes completed for the current transfer, or null when byte counters are unavailable.
+/// <para>当前传输已完成的累计字节数；无字节计数时为 null。</para></param>
+/// <param name="totalBytes">Total bytes of the current transfer, or null when byte counters are unavailable.
+/// <para>当前传输的总字节数；无字节计数时为 null。</para></param>
+public sealed class FlashProgress(string? partition, int percent, string status,
+    long? bytesCompleted = null, long? totalBytes = null)
 {
     /// <summary>
     /// Gets the partition being flashed; null when not partition-specific.
@@ -1935,6 +1994,20 @@ public sealed class FlashProgress(string? partition, int percent, string status)
     /// </summary>
     /// <value>The status text describing the current phase. <para>描述当前阶段的状态文本。</para></value>
     public string Status { get; } = status;
+
+    /// <summary>
+    /// Gets the cumulative bytes completed for the current transfer; null when byte counters are unavailable.
+    /// <para>获取当前传输已完成的累计字节数；无字节计数时为 null。</para>
+    /// </summary>
+    /// <value>The completed byte count, or null. <para>已完成的字节数，或 null。</para></value>
+    public long? BytesCompleted { get; } = bytesCompleted;
+
+    /// <summary>
+    /// Gets the total bytes of the current transfer; null when byte counters are unavailable.
+    /// <para>获取当前传输的总字节数；无字节计数时为 null。</para>
+    /// </summary>
+    /// <value>The total byte count, or null. <para>总字节数，或 null。</para></value>
+    public long? TotalBytes { get; } = totalBytes;
 }
 
 /// <summary>Identifies which on-device layout a partition-table probe matched.
