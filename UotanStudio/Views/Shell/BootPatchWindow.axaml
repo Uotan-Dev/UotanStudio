@@ -30,7 +30,6 @@
         </Style>
         <Style Selector="Button.browse"><Setter Property="MinWidth" Value="108" /><Setter Property="Height" Value="32" /></Style>
         <Style Selector="CheckBox.compact-check">
-            <Setter Property="Margin" Value="0,0,8,0" />
             <Setter Property="HorizontalContentAlignment" Value="Left" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
             <Setter Property="MinHeight" Value="28" />
@@ -90,22 +89,22 @@
                                       SelectedIndex="-1" IsVisible="False" />
                         </UniformGrid>
                         <WrapPanel Grid.Row="1" Name="MagiskOptionsRow" Orientation="Horizontal"
-                                   ItemWidth="190" MaxHeight="84"
+                                   ItemSpacing="8" MaxHeight="84"
                                    HorizontalAlignment="Left" VerticalAlignment="Top">
-                            <CheckBox Classes="compact-check" Name="ForceRootfsBox" IsChecked="False">
-                                <TextBlock Text="{DynamicResource BootPatch_ForceRootfs}" TextWrapping="Wrap" />
+                            <CheckBox Classes="compact-check" Name="ForceRootfsBox" Width="180" IsChecked="False">
+                                <TextBlock Text="{DynamicResource BootPatch_ForceRootfs}" TextWrapping="NoWrap" />
                             </CheckBox>
-                            <CheckBox Classes="compact-check" Name="KeepEncryptionBox" IsChecked="True">
-                                <TextBlock Text="{DynamicResource BootPatch_KeepEncryption}" TextWrapping="Wrap" />
+                            <CheckBox Classes="compact-check" Name="KeepEncryptionBox" Width="180" IsChecked="True">
+                                <TextBlock Text="{DynamicResource BootPatch_KeepEncryption}" TextWrapping="NoWrap" />
                             </CheckBox>
-                            <CheckBox Classes="compact-check" Name="InstallRecoveryBox">
-                                <TextBlock Text="{DynamicResource BootPatch_InstallRecovery}" TextWrapping="Wrap" />
+                            <CheckBox Classes="compact-check" Name="InstallRecoveryBox" Width="180">
+                                <TextBlock Text="{DynamicResource BootPatch_InstallRecovery}" TextWrapping="NoWrap" />
                             </CheckBox>
                             <CheckBox Classes="compact-check" Name="KeepAvbBox" IsChecked="True">
-                                <TextBlock Text="{DynamicResource BootPatch_KeepAvb}" TextWrapping="Wrap" />
+                                <TextBlock Text="{DynamicResource BootPatch_KeepAvb}" TextWrapping="NoWrap" />
                             </CheckBox>
-                            <CheckBox Classes="compact-check" Name="PatchVBMetaBox">
-                                <TextBlock Text="{DynamicResource BootPatch_PatchVBMeta}" TextWrapping="Wrap" />
+                            <CheckBox Classes="compact-check" Name="PatchVBMetaBox" Width="180">
+                                <TextBlock Text="{DynamicResource BootPatch_PatchVBMeta}" TextWrapping="NoWrap" />
                             </CheckBox>
                         </WrapPanel>
                     </Grid>
