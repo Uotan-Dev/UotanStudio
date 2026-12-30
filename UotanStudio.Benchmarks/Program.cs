@@ -16,5 +16,10 @@ if (args.Length > 0 && string.Equals(args[0], "--fs-build", StringComparison.Ord
     return FileSystemBuildRunner.Run(args);
 }
 
+if (args.Length > 0 && string.Equals(args[0], "--node-drag", StringComparison.Ordinal))
+{
+    return NodeDragRunner.Run(args);
+}
+
 BenchmarkSwitcher.FromAssembly(typeof(Program).Assembly).Run(args);
 return 0;

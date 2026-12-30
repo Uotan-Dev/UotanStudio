@@ -16,6 +16,7 @@
 - 普通基准：`--filter <BenchmarkName>`。`PayloadExtractBenchmarks` 和 `OperationProcessorBenchmarks` 需要将 `UOTAN_PERF_RAW` 指向含 `odm` 分区的原始 Payload；`OtaZipExtractBenchmarks` 使用 `UOTAN_PERF_ZIP` 指向 OTA ZIP。视频解码需要 `UOTAN_BENCH_H264` 指向至少含 30 个访问单元的 Annex-B H.264 码流，`UOTAN_BENCH_H264_SIZE` 指定编码尺寸，如 `1600x896`。
 - 运行时剖析：`--profile [--workload <name>] [--repeats N] [--files N] [--megabytes N] [--out <path>]`。默认 `erofs-zstd-pack`、3 次、384 个 4 KiB 文件和一个 4 MiB 大文件。EROFS 支持 `erofs-{zstd|lz4|lzma}-{pack|unpack}`，以 `ext4` 开头的名称均执行 Ext4 构建。控制台输出镜像 SHA-256，`--out` 指定 JSON 报告文件。
 - 真实 EROFS 镜像：`--image-run <facts|read|read-parallel|extract|pack|compare|all> --image <path> [--work <dir>] [--worker-counts 1,8] [--repeats N] [--level N] [--no-compress]`。各模式先输出镜像信息；`all` 依次读取、解包、重打包，不含 `read-parallel` 和 `compare`。`pack` 使用工作目录中最后一个指定线程数对应的 `extract-wN`，`compare` 需要 `--rebuilt <path>`。请使用独立临时工作目录，默认目录为 `%TEMP%/uotan-real-image`；最终解包树和重建镜像须手动清理。
+- 节点拖拽渲染：`--node-drag [--nodes N] [--links N] [--inputs N] [--outputs N] [--moves N] [--warmup N] [--no-minimap] [--no-align] [--disable-align] [--pending] [--isolate-drag] [--spread]`。在无头 UI 调度器上创建节点编辑器并模拟拖动，输出每次移动的平均/95 分位耗时、每次移动分配、GC 次数与布局耗时；`--pending` 只保留输入事件作为基线，`--disable-align` 关闭对齐吸附，`--no-minimap` 关闭小地图，`--no-align` 按住 Shift 跳过对齐，`--isolate-drag` 让被拖节点不带连线，`--spread` 拉开节点间距。该工具不覆盖真实 GPU 合成帧率，性能数字只能与同机同参数的另一次运行比较。
 
 ### 文件系统构建器
 
