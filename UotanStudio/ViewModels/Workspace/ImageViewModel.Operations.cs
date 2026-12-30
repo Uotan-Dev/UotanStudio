@@ -14,6 +14,8 @@ namespace UotanStudio.ViewModels.Workspace;
 
 internal partial class ImageViewModel
 {
+    private static readonly Firmware.Formats.BootImage.BootImageFormatHandler BootImageHandler = new();
+
     private readonly ProgressMeter _meter = new();
 
     /// <summary>
@@ -278,7 +280,7 @@ internal partial class ImageViewModel
         Firmware.Application.Formats.FirmwareFormatRegistry.RegisterAll();
         var format = ImageInputService.ParseFormatLabel(entry.Format);
         var handler = ImageInputService.IsBootFamilyFormat(format)
-            ? new Firmware.Formats.BootImage.BootImageFormatHandler()
+            ? BootImageHandler
             : FormatDetector.Detect(paths.Source);
         if (handler is null && (!standalone || !ArchiveBrowser.SupportsPath(paths.Source)))
         {
@@ -393,21 +395,29 @@ internal partial class ImageViewModel
     }
 
     /// <summary>
-    /// Unpacks the imported images into the project directory for the new-project flow.
-    /// <para>供新建项目流程使用，把导入的镜像解包到工程目录。</para>
+    /// Unpacks the imported images into the project directory for the new-project flow. Per-image
+    /// unpack failures are logged and returned as a warning summary instead of aborting project creation.
+    /// <para>供新建项目流程使用，把导入的镜像解包到工程目录。单个镜像解包失败只记日志并作为警告摘要返回，
+    /// 不中断项目创建流程。</para>
     /// </summary>
     /// <param name="entries">The image entries to unpack. <para>要解包的镜像条目。</para></param>
     /// <param name="unpackFully">Whether to unpack nested images recursively. <para>是否递归解包嵌套镜像。</para></param>
-    public async Task UnpackFromProjectCreationAsync(IReadOnlyList<ImageEntryViewModel> entries, bool unpackFully, CancellationToken cancellationToken = default)
+    /// <param name="cancellationToken">Cancels unpacking. <para>取消解包。</para></param>
+    /// <returns>
+    /// The localized failure summary when one or more images failed to unpack, or <see langword="null"/> when
+    /// nothing failed. <para>一个或多个镜像解包失败时的本地化摘要；没有失败时为 <see langword="null"/>。</para>
+    /// </returns>
+    public async Task<string?> UnpackFromProjectCreationAsync(IReadOnlyList<ImageEntryViewModel> entries, bool unpackFully, CancellationToken cancellationToken = default)
     {
-        if (IsOperating || entries.Count == 0) return;
+        if (IsOperating || entries.Count == 0) return null;
         var context = ProjectContextService.Instance;
         var project = context.ActiveSubProject;
-        if (project is null) return;
+        if (project is null) return null;
 
         IsOperating = true;
         var succeeded = 0;
         var failed = 0;
+        string? summary = null;
         ProgressPercent = 0;
         _meter.Reset();
         try
@@ -465,9 +475,10 @@ internal partial class ImageViewModel
             }
             StatusText = string.Format(LanguageService.Instance.GetString("Image_OperationSummary"), succeeded, failed, 0);
             LogService.Instance.Write(failed > 0 ? LogLevel.Warn : LogLevel.Info, "Images", StatusText);
+            if (failed > 0) summary = StatusText;
         }
         finally { IsOperating = false; }
-        if (failed > 0) throw new UserFacingSummaryException(StatusText);
+        return summary;
     }
 
     /// <summary>

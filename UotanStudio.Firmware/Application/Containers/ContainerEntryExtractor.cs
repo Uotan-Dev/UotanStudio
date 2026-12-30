@@ -50,13 +50,16 @@ public static class ContainerEntryExtractor
     /// <param name="byteProgress">Cumulative processed bytes and total.<para>累计已处理字节与总量。</para></param>
     /// <param name="maximumOutputBytes">Decompressed output byte budget; exceeded is rejected so an untrusted container cannot fill the disk.
     /// <para>解压输出字节上限；超过即拒绝，防止不可信容器耗尽磁盘。</para></param>
+    /// <param name="knownKind">Optional precomputed container kind; when supplied the analyzer is not run again.
+    /// <para>可选的预分析容器类型；提供时不再重新运行分析器。</para></param>
     /// <returns>The extraction result.<para>提取结果。</para></returns>
     public static async Task<ContainerExtractionResult> ExtractAsync(
         string containerPath,
         IReadOnlyList<string> selectedNames,
         bool fromPayloadOnly = false,
         CancellationToken cancellationToken = default, string? outputDirectory = null, IProgress<double>? progress = null,
-        IProgress<(long Processed, long Total)>? byteProgress = null, long maximumOutputBytes = DefaultMaximumOutputBytes)
+        IProgress<(long Processed, long Total)>? byteProgress = null, long maximumOutputBytes = DefaultMaximumOutputBytes,
+        ContainerKind? knownKind = null)
     {
         if (string.IsNullOrWhiteSpace(containerPath) || !File.Exists(containerPath)
             || selectedNames is null || selectedNames.Count == 0)
@@ -66,7 +69,7 @@ public static class ContainerEntryExtractor
 
         outputDirectory ??= Path.GetDirectoryName(containerPath) ?? ".";
         Directory.CreateDirectory(outputDirectory);
-        var kind = ContainerStructureAnalyzer.Analyze(containerPath).Kind;
+        var kind = knownKind ?? ContainerStructureAnalyzer.Analyze(containerPath).Kind;
         return kind switch
         {
             ContainerKind.Super => await ExtractSuperAsync(containerPath, selectedNames, cancellationToken, outputDirectory, progress, byteProgress, maximumOutputBytes).ConfigureAwait(false),

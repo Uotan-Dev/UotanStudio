@@ -44,6 +44,7 @@ public enum NewProjectWindowMode
 /// <param name="UnpackImages">Whether to unpack images. <para>是否解压镜像。</para></param>
 /// <param name="UnpackFully">Whether to unpack extracted supported imgs into same-name folders. <para>是否把解出的受支持 img 继续解压为同名文件夹。</para></param>
 /// <param name="MergeMyPartitions">Whether my_* partition trees are merged into system after unpacking. <para>解包完成后是否把 my_* 分区树合并进 system。</para></param>
+/// <param name="Structure">The container structure already analyzed for the selected container, or null when none was analyzed. <para>已为所选容器分析出的容器结构；未分析时为 null。</para></param>
 public sealed record NewProjectFormResult(
     string ProjectName,
     string Location,
@@ -56,4 +57,5 @@ public sealed record NewProjectFormResult(
     bool UnpackFully,
     bool CopyOriginal = true,
     string? RemoteUrl = null,
-    bool MergeMyPartitions = false);
+    bool MergeMyPartitions = false,
+    ContainerStructure? Structure = null);

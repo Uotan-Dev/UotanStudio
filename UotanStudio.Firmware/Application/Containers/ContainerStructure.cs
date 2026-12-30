@@ -123,4 +123,12 @@ public sealed record ContainerStructure(
     /// <see langword="true"/>；列表完整时（包括 <see cref="Empty"/> 结果）为 <see langword="false"/>。</para>
     /// </value>
     public bool IsTruncated { get; init; }
+
+    /// <summary>
+    /// Gets the uncompressed byte length of the ZIP <c>payload.bin</c> member when the analyzer found one.
+    /// <para>获取分析器找到的 ZIP 内 <c>payload.bin</c> 成员的未压缩字节长度。</para>
+    /// </summary>
+    /// <value>The payload member length, or <see langword="null"/> when it is absent or unknown.
+    /// <para>负载成员长度；不存在或未知时为 <see langword="null"/>。</para></value>
+    public long? PayloadMemberBytes { get; init; }
 }

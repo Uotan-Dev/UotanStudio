@@ -152,6 +152,7 @@ public static class ContainerStructureAnalyzer
         var hasCoreEntry = false;
         var hasPayload = false;
         string? payloadMemberPath = null;
+        long? payloadMemberBytes = null;
         System.IO.Compression.ZipArchiveEntry? updateBinEntry = null;
         var isTruncated = false;
 
@@ -165,7 +166,11 @@ public static class ContainerStructureAnalyzer
             if (string.Equals(entry.Name, PayloadMarker, StringComparison.OrdinalIgnoreCase))
             {
                 hasPayload = true;
-                if (payloadMemberPath is null || entry.FullName == PayloadMarker) payloadMemberPath = entry.FullName;
+                if (payloadMemberPath is null || entry.FullName == PayloadMarker)
+                {
+                    payloadMemberPath = entry.FullName;
+                    payloadMemberBytes = entry.Length;
+                }
                 continue;
             }
 
@@ -264,7 +269,11 @@ public static class ContainerStructureAnalyzer
             }));
         }
 
-        return new ContainerStructure(ContainerKind.Zip, entries) { IsTruncated = isTruncated };
+        return new ContainerStructure(ContainerKind.Zip, entries)
+        {
+            IsTruncated = isTruncated,
+            PayloadMemberBytes = payloadMemberBytes
+        };
     }
 
     /// <summary>

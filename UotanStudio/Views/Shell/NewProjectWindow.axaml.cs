@@ -36,6 +36,7 @@ public partial class NewProjectWindow : Window, INewProjectDialog
     private string _baseDirectory;
     private int _analysisGeneration;
     private ContainerKind _containerKind;
+    private ContainerStructure? _containerStructure;
     private string? _containerPath;
     private bool _isAnalyzing;
     private bool _isCreating;
@@ -356,6 +357,7 @@ public partial class NewProjectWindow : Window, INewProjectDialog
             }
             _remoteUrl = analysis.Url.ToString();
             _containerKind = analysis.Kind;
+            _containerStructure = new ContainerStructure(analysis.Kind, analysis.Entries);
             _containerPath = null;
             _containerEntries = analysis.Entries;
             DetachImageHandlers();
@@ -378,6 +380,7 @@ public partial class NewProjectWindow : Window, INewProjectDialog
                 $"Remote container analysis failed: {ex.Message}");
             _remoteUrl = null;
             _containerKind = ContainerKind.None;
+            _containerStructure = null;
             _containerEntries = [];
             await ShowPickerErrorAsync(ex);
         }
@@ -414,6 +417,7 @@ public partial class NewProjectWindow : Window, INewProjectDialog
         UpdateSelectAll();
 
         _containerKind = ContainerKind.None;
+        _containerStructure = null;
         _containerPath = null;
         _containerEntries = [];
         _remoteUrl = null;
@@ -484,6 +488,7 @@ public partial class NewProjectWindow : Window, INewProjectDialog
     {
         DetachImageHandlers();
         _containerKind = structure.Kind;
+        _containerStructure = structure;
         _containerPath = containerPath;
         _containerEntries = structure.Entries;
         var duplicateZipNames = structure.Kind == ContainerKind.Zip
@@ -723,7 +728,8 @@ public partial class NewProjectWindow : Window, INewProjectDialog
             UnpackFullyBox.IsChecked == true,
             selected.Any(image => image.FilePath == containerPath || image.IsRemoteSource),
             _remoteUrl,
-            MergeMyPartitionsBox.IsChecked == true);
+            MergeMyPartitionsBox.IsChecked == true,
+            _containerStructure);
         _isCreating = true;
         UpdateCreateEnabled();
         _creationCancellation = new CancellationTokenSource();
@@ -761,7 +767,7 @@ public partial class NewProjectWindow : Window, INewProjectDialog
             CancelButton.IsEnabled = true;
             CancelButton.Content = LanguageService.Instance.GetString("Editor_Cancel");
             ResetProgressStats();
-            var detail = ProjectCreationErrorText(ex);
+            var detail = UserError.Describe(ex);
             ReportProgress(detail, 0);
             await DialogService.ShowAsync(this, LanguageService.Instance.GetString("NewProject_CreateFailed"),
                 detail, Ursa.Controls.MessageBoxIcon.Error);
@@ -779,9 +785,6 @@ public partial class NewProjectWindow : Window, INewProjectDialog
         }
     }
 
-    private static string ProjectCreationErrorText(Exception exception) => exception is UserFacingSummaryException
-        ? exception.Message
-        : UserError.Describe(exception);
 
     private async Task<bool> ConfirmCreationSpaceAsync(NewProjectFormResult form)
     {
@@ -796,7 +799,8 @@ public partial class NewProjectWindow : Window, INewProjectDialog
         var shortages = await Task.Run(() =>
         {
             var estimate = ProjectCreationSpaceEstimator.Estimate(copyPaths, selected,
-                plainImages && form.UnpackImages, form.UnpackImages && form.UnpackFully, payloadZip);
+                plainImages && form.UnpackImages, form.UnpackImages && form.UnpackFully, payloadZip,
+                form.Structure?.PayloadMemberBytes);
             return ProjectCreationSpaceEstimator.FindShortages(form.Location, estimate, AvailableSpace);
         });
         if (shortages.Count == 0) return true;

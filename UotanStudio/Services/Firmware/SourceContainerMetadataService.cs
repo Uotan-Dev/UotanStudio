@@ -212,14 +212,14 @@ internal static class SourceContainerMetadataService
         }
     }
 
-    internal static async Task SaveAsync(string source, ContainerKind kind)
+    internal static async Task SaveAsync(string source, ContainerKind kind, ContainerStructure? structure = null)
     {
         var root = ProjectContextService.Instance.ActiveSubProject?.RootPath
             ?? throw new InvalidOperationException("No active sub-project.");
         if (kind is not (ContainerKind.Super or ContainerKind.Payload or ContainerKind.Zip)) return;
         await Task.Run(async () =>
         {
-            if (kind == ContainerKind.Zip && !ContainerStructureAnalyzer.Analyze(source).Entries.Any(entry => entry.FromPayload)) return;
+            if (kind == ContainerKind.Zip && !(structure ?? ContainerStructureAnalyzer.Analyze(source)).Entries.Any(entry => entry.FromPayload)) return;
             var settings = Capture(source, kind);
             var bytes = JsonSerializer.SerializeToUtf8Bytes(settings, SourceContainerJsonContext.Default.DeliverySourceContainerSettings);
             if (bytes.Length > MaximumBytes) throw new InvalidDataException("Source configuration exceeds its size limit.");

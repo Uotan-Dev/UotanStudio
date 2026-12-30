@@ -265,10 +265,17 @@ internal partial class ImageViewModel : Tool
     {
         var version = ++_refreshVersion;
         var context = ProjectContextService.Instance;
-        ImageEntryViewModel[] retained = IsPackMode
-            ? []
-            : [.. Images.Where(entry => !entry.IsDirectory
-                && ImageInputService.ParseFormatLabel(entry.Format) != ImageFormatKind.Unknown)];
+        var retained = new Dictionary<string, ImageEntryViewModel>(StringComparer.OrdinalIgnoreCase);
+        if (!IsPackMode)
+        {
+            foreach (var entry in Images)
+            {
+                if (!entry.IsDirectory && ImageInputService.ParseFormatLabel(entry.Format) != ImageFormatKind.Unknown)
+                {
+                    retained[entry.RelativePath] = entry;
+                }
+            }
+        }
         Images.Clear();
         SelectedImage = null;
 
@@ -282,13 +289,13 @@ internal partial class ImageViewModel : Tool
         try
         {
             if (IsPackMode) await RefreshPackEntriesAsync(context, version);
-            else await RefreshFileEntriesAsync(context, version, IsOutputMode);
+            else await RefreshFileEntriesAsync(context, version, IsOutputMode, retained);
             if (version != _refreshVersion || !context.IsProjectOpen || IsPackMode)
             {
                 return;
             }
 
-            foreach (var entry in retained)
+            foreach (var entry in retained.Values)
             {
                 if (Images.Any(existing => string.Equals(existing.RelativePath, entry.RelativePath, StringComparison.OrdinalIgnoreCase)))
                 {
@@ -316,7 +323,8 @@ internal partial class ImageViewModel : Tool
     /// 内部包含文件系统的镜像、boot 系列镜像与 HarmonyOS <c>update.bin</c>、酷派 <c>cpb</c> 容器（与后缀无关的内容探测，见
     /// <see cref="ImageInputService.ContainsFileSystem"/> 与 <see cref="ImageInputService.IsBootFamilyFormat"/>）。</para>
     /// </summary>
-    private async Task RefreshFileEntriesAsync(ProjectContextService context, int version, bool outputMode)
+    private async Task RefreshFileEntriesAsync(ProjectContextService context, int version, bool outputMode,
+        Dictionary<string, ImageEntryViewModel> retained)
     {
         var root = context.RootDirectory;
         if (root is null) return;
@@ -368,13 +376,23 @@ internal partial class ImageViewModel : Tool
                 continue;
             }
 
-            Images.Add(new ImageEntryViewModel
+            if (!retained.Remove(relative, out var entry))
             {
-                DisplayName = Path.GetFileName(relative),
-                RelativePath = relative,
-                SizeBytes = size,
-                Format = format
-            });
+                entry = new ImageEntryViewModel
+                {
+                    DisplayName = Path.GetFileName(relative),
+                    RelativePath = relative,
+                    SizeBytes = size,
+                    Format = format
+                };
+            }
+            else
+            {
+                if (entry.SizeBytes != size) entry.SizeBytes = size;
+                if (!string.Equals(entry.Format, format, StringComparison.Ordinal)) entry.Format = format;
+            }
+
+            Images.Add(entry);
         }
 
         LogService.Instance.Write(LogLevel.Info, "Images", $"Auto-registered {discovered.Count} known image(s)  自动注册 {discovered.Count} 个已知镜像");
@@ -490,14 +508,17 @@ internal partial class ImageViewModel : Tool
             return;
         }
 
-        var items = new ObservableCollection<string>(subProjects.Select(sp => sp.Name));
-        if (SubProjectItems is null || !SubProjectItems.SequenceEqual(items)) SubProjectItems = items;
+        var names = subProjects.Select(sp => sp.Name).ToArray();
+        if (SubProjectItems is null || !SubProjectItems.SequenceEqual(names))
+        {
+            SubProjectItems = new ObservableCollection<string>(names);
+        }
         IsSubProjectVisible = true;
 
         var activeName = context.ActiveSubProject?.Name;
         if (SelectedSubProject != activeName)
         {
-            SelectedSubProject = activeName ?? items[0];
+            SelectedSubProject = activeName ?? names[0];
         }
     }
 

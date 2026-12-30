@@ -17,10 +17,11 @@ internal static class ProjectCreationSpaceEstimator
     /// <param name="unpackCopiedImages">Whether copied images are also expanded in place.<para>是否同时原地展开被复制的镜像。</para></param>
     /// <param name="unpackFully">Whether unpacking depth is treated as recursive.<para>是否按递归解包计算。</para></param>
     /// <param name="payloadZipPath">Optional ZIP archive scanned for its payload member.<para>要扫描其负载条目的可选 ZIP 包。</para></param>
+    /// <param name="payloadZipMemberBytes">Optional known payload member length from an earlier container analysis, avoiding another ZIP open.<para>早先容器分析已知的负载成员长度，用于避免再次打开 ZIP。</para></param>
     /// <returns>The estimated target and temporary demand.<para>估算的目标与临时空间需求。</para></returns>
     internal static CreationSpaceEstimate Estimate(IReadOnlyList<string> copyPaths,
         IReadOnlyList<ContainerEntry> extractedEntries, bool unpackCopiedImages, bool unpackFully,
-        string? payloadZipPath = null)
+        string? payloadZipPath = null, long? payloadZipMemberBytes = null)
     {
         long target = MetadataReserve, temporary = 0;
         var approximate = false;
@@ -56,11 +57,18 @@ internal static class ProjectCreationSpaceEstimator
         {
             try
             {
-                using var zip = ZipContainer.OpenRead(payloadZipPath);
-                var member = zip.Entries.FirstOrDefault(e =>
-                    Path.GetFileName(e.FullName).Equals("payload.bin", StringComparison.OrdinalIgnoreCase));
-                if (member is not null) temporary = member.Length;
-                else approximate = true;
+                if (payloadZipMemberBytes is { } knownBytes)
+                {
+                    temporary = knownBytes;
+                }
+                else
+                {
+                    using var zip = ZipContainer.OpenRead(payloadZipPath);
+                    var member = zip.Entries.FirstOrDefault(e =>
+                        Path.GetFileName(e.FullName).Equals("payload.bin", StringComparison.OrdinalIgnoreCase));
+                    if (member is not null) temporary = member.Length;
+                    else approximate = true;
+                }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
             {

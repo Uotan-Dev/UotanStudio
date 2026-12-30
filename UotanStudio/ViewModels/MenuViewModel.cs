@@ -207,6 +207,8 @@ public partial class MenuViewModel : ViewModelBase, IDisposable
     {
         if (!_windows.HasOwnerWindow) return;
         var window = _windows.CreateNewProjectDialog(NewProjectWindowMode.Solution, null, null);
+        string? completedUnpackWarning = null;
+        var created = false;
         window.CreateWithCancellationAsync = async (form, cancellationToken) =>
         {
 
@@ -218,13 +220,14 @@ public partial class MenuViewModel : ViewModelBase, IDisposable
             RecordRecentProject(solutionPath);
 
             var images = ImageViewModel.EnsureInstance();
+            string? unpackWarning = null;
             if (!string.IsNullOrWhiteSpace(form.RemoteUrl))
             {
-                await ImportRemoteRomAsync(form, images, window, cancellationToken);
+                unpackWarning = await ImportRemoteRomAsync(form, images, window, cancellationToken);
             }
             else if (form.ContainerPath is not null)
             {
-                await ImportContainerWithSelectionAsync(form, images, window, cancellationToken);
+                unpackWarning = await ImportContainerWithSelectionAsync(form, images, window, cancellationToken);
             }
             else if (form.SelectedImagePaths.Length > 0)
             {
@@ -237,7 +240,8 @@ public partial class MenuViewModel : ViewModelBase, IDisposable
 
             if (form.ContainerPath is null)
             {
-                await UnpackSelectedPlainImagesAsync(form, images, window, cancellationToken);
+                unpackWarning = JoinUnpackWarnings(unpackWarning,
+                    await UnpackSelectedPlainImagesAsync(form, images, window, cancellationToken));
             }
 
             if (form.MergeMyPartitions)
@@ -248,11 +252,15 @@ public partial class MenuViewModel : ViewModelBase, IDisposable
             await images.RefreshAfterProjectCreationAsync();
             if (!await _projectOps.SaveAsync(saveActiveDocument: false))
                 throw new IOException("Could not save the imported project.");
+            completedUnpackWarning = unpackWarning;
+            created = true;
         };
         await window.ShowDialogAsync();
+        if (created && completedUnpackWarning is not null)
+            await ShowUnpackResultAsync(completedUnpackWarning);
     }
 
-    private async Task ImportRemoteRomAsync(NewProjectFormResult form, ImageViewModel images,
+    private async Task<string?> ImportRemoteRomAsync(NewProjectFormResult form, ImageViewModel images,
         INewProjectDialog window, CancellationToken cancellationToken)
     {
         var uri = new Uri(form.RemoteUrl!, UriKind.Absolute);
@@ -273,7 +281,7 @@ public partial class MenuViewModel : ViewModelBase, IDisposable
                 try
                 {
                     await service.ExtractPayloadPartitionsAsync(uri, form.SelectedPartitions, outputDirectory, progress: progress, cancellationToken: cancellationToken);
-                    return;
+                    return null;
                 }
                 catch (InvalidOperationException)
                 {
@@ -283,14 +291,14 @@ public partial class MenuViewModel : ViewModelBase, IDisposable
             if (form.ContainerKind == ContainerKind.Zip && form.SelectedZipMembers.Length > 0 && !form.CopyOriginal)
             {
                 await service.DownloadZipEntriesAsync(uri, form.SelectedZipMembers, outputDirectory, progress, cancellationToken);
-                return;
+                return null;
             }
             if (form.ContainerKind == ContainerKind.Zip && form.SelectedPartitions.Length > 0 && !form.CopyOriginal)
             {
                 try
                 {
                     await service.ExtractZipPayloadPartitionsAsync(uri, form.SelectedPartitions, outputDirectory, progress, cancellationToken);
-                    return;
+                    return null;
                 }
                 catch (InvalidOperationException)
                 {
@@ -300,14 +308,12 @@ public partial class MenuViewModel : ViewModelBase, IDisposable
             await service.DownloadAsync(uri, temp, progress, cancellationToken);
             if (form.ContainerKind != ContainerKind.None && form.SelectedPartitions.Length + form.SelectedZipMembers.Length > 0)
             {
-                await ImportContainerWithSelectionAsync(form with { ContainerPath = temp, CopyOriginal = form.CopyOriginal }, images, window, cancellationToken);
+                return await ImportContainerWithSelectionAsync(form with { ContainerPath = temp, CopyOriginal = form.CopyOriginal }, images, window, cancellationToken);
             }
-            else
-            {
-                var destination = Path.Combine(outputDirectory, fileName);
-                AtomicPublish.Publish(temp, destination);
-                images.AddExtractedImage(destination);
-            }
+            var destination = Path.Combine(outputDirectory, fileName);
+            AtomicPublish.Publish(temp, destination);
+            images.AddExtractedImage(destination);
+            return null;
         }
         finally
         {
@@ -321,17 +327,19 @@ public partial class MenuViewModel : ViewModelBase, IDisposable
     /// <para>普通多选镜像的解包（新建解决方案与新增子项目共用）：只解包导入成功的镜像条目，
     /// 勾选完全解压时递归解包嵌套镜像。</para>
     /// </summary>
-    private async Task UnpackSelectedPlainImagesAsync(NewProjectFormResult form, ImageViewModel images, INewProjectDialog window, CancellationToken cancellationToken = default)
+    /// <returns>The unpack-failure warning summary, or <see langword="null"/> when nothing failed.
+    /// <para>解包失败的警告摘要；没有失败时为 <see langword="null"/>。</para></returns>
+    private async Task<string?> UnpackSelectedPlainImagesAsync(NewProjectFormResult form, ImageViewModel images, INewProjectDialog window, CancellationToken cancellationToken = default)
     {
-        if (!form.UnpackImages || form.SelectedImagePaths.Length == 0) return;
+        if (!form.UnpackImages || form.SelectedImagePaths.Length == 0) return null;
 
         var entries = images.Images
             .Where(entry => !entry.IsDirectory && form.SelectedImagePaths
                 .Any(path => string.Equals(Path.GetFileName(path), entry.DisplayName,
                     OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)))
             .ToList();
-        if (entries.Count == 0) return;
-        await UnpackWithCreationProgressAsync(images, entries, form.UnpackFully, window, cancellationToken);
+        if (entries.Count == 0) return null;
+        return await UnpackWithCreationProgressAsync(images, entries, form.UnpackFully, window, cancellationToken);
     }
 
     /// <summary>
@@ -342,7 +350,9 @@ public partial class MenuViewModel : ViewModelBase, IDisposable
     /// <para>容器导入与定向提取（新建解决方案与新增子项目共用）：复制容器到 images/ 后按勾选
     /// 原地提取；勾选完全解压时对提取产物执行递归解包。提取在后台线程执行并写入日志。</para>
     /// </summary>
-    private static async Task UnpackWithCreationProgressAsync(ImageViewModel images,
+    /// <returns>The unpack-failure warning summary, or <see langword="null"/> when nothing failed.
+    /// <para>解包失败的警告摘要；没有失败时为 <see langword="null"/>。</para></returns>
+    private static async Task<string?> UnpackWithCreationProgressAsync(ImageViewModel images,
         IReadOnlyList<ImageEntryViewModel> entries, bool fully, INewProjectDialog window, CancellationToken cancellationToken = default)
     {
         void Push() => window.ReportProgress(images.StatusText, images.ProgressPercent, groups: images.Busy);
@@ -356,7 +366,7 @@ public partial class MenuViewModel : ViewModelBase, IDisposable
         window.ResetProgressStats();
         images.PropertyChanged += Update;
         images.Busy.Updated += UpdateGroups;
-        try { await images.UnpackFromProjectCreationAsync(entries, fully, cancellationToken); }
+        try { return await images.UnpackFromProjectCreationAsync(entries, fully, cancellationToken); }
         finally
         {
             images.PropertyChanged -= Update;
@@ -364,12 +374,38 @@ public partial class MenuViewModel : ViewModelBase, IDisposable
         }
     }
 
-    private async Task ImportContainerWithSelectionAsync(NewProjectFormResult form, ImageViewModel images, INewProjectDialog window, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Combines the warning summaries of multiple unpack stages; when only one stage reported a
+    /// warning it is returned unchanged and when none did the result is <see langword="null"/>.
+    /// <para>合并多个解包阶段的警告摘要；只有一个阶段报告警告时原样返回，没有警告时为 <see langword="null"/>。</para>
+    /// </summary>
+    /// <param name="first">The warning summary of the first unpack stage. <para>首个解包阶段的警告摘要。</para></param>
+    /// <param name="second">The warning summary of the second unpack stage. <para>第二个解包阶段的警告摘要。</para></param>
+    /// <returns>The combined warning summary, or <see langword="null"/> when both are empty. <para>合并后的警告摘要；两者都为空时为 <see langword="null"/>。</para></returns>
+    private static string? JoinUnpackWarnings(string? first, string? second) =>
+        string.IsNullOrWhiteSpace(first) ? second
+        : string.IsNullOrWhiteSpace(second) ? first
+        : first + Environment.NewLine + second;
+
+    /// <summary>
+    /// Shows the unpack-result warning after the creation window has closed; the summary is already
+    /// written to the unified log by the unpack operation and the prompt is skipped without an owner window.
+    /// <para>在创建窗口关闭后显示解包结果警告；摘要已由解包操作写入统一日志，没有所有者窗口时跳过提示。</para>
+    /// </summary>
+    /// <param name="summary">The localized unpack-failure summary. <para>本地化的解包失败摘要。</para></param>
+    private async Task ShowUnpackResultAsync(string summary)
+    {
+        if (DialogService.GetOwnerWindow() is not { } owner) return;
+        await DialogService.ShowAsync(owner, _localizer.GetString("NewProject_UnpackResultTitle"),
+            summary, Ursa.Controls.MessageBoxIcon.Warning);
+    }
+
+    private async Task<string?> ImportContainerWithSelectionAsync(NewProjectFormResult form, ImageViewModel images, INewProjectDialog window, CancellationToken cancellationToken = default)
     {
         var source = form.ContainerPath;
-        if (source is null) return;
+        if (source is null) return null;
         var outputDirectory = ProjectContextService.Instance.EnsureImagesDirectory();
-        await SourceContainerMetadataService.SaveAsync(source, form.ContainerKind);
+        await SourceContainerMetadataService.SaveAsync(source, form.ContainerKind, form.Structure);
         var containerPath = source;
         if (form.CopyOriginal)
         {
@@ -390,9 +426,11 @@ public partial class MenuViewModel : ViewModelBase, IDisposable
         if (!form.UnpackImages
             || (form.SelectedZipMembers.Length == 0 && form.SelectedPartitions.Length == 0))
         {
-            return;
+            return null;
         }
 
+        var extractionKind = form.Structure?.Kind is { } analyzedKind ? analyzedKind
+            : form.ContainerKind == ContainerKind.None ? (ContainerKind?)null : form.ContainerKind;
         List<string> extractedPaths = [];
         try
         {
@@ -401,7 +439,7 @@ public partial class MenuViewModel : ViewModelBase, IDisposable
                 var byteProgress = window.BeginByteProgress(_localizer.GetString("NewProject_Extracting"));
                 var zipMembers = form.SelectedZipMembers;
                 var result = await Task.Run(() => ContainerEntryExtractor.ExtractAsync(
-                    containerPath, zipMembers, fromPayloadOnly: false, outputDirectory: outputDirectory, byteProgress: byteProgress, cancellationToken: cancellationToken)).ConfigureAwait(true);
+                    containerPath, zipMembers, fromPayloadOnly: false, outputDirectory: outputDirectory, byteProgress: byteProgress, cancellationToken: cancellationToken, knownKind: extractionKind)).ConfigureAwait(true);
                 extractedPaths.AddRange(result.OutputPaths);
             }
 
@@ -411,7 +449,7 @@ public partial class MenuViewModel : ViewModelBase, IDisposable
                 var byteProgress = window.BeginByteProgress(_localizer.GetString("NewProject_Extracting"));
                 var result = await Task.Run(() => ContainerEntryExtractor.ExtractAsync(
                     containerPath, form.SelectedPartitions,
-                    fromPayloadOnly: form.ContainerKind == ContainerKind.Zip, outputDirectory: outputDirectory, byteProgress: byteProgress, cancellationToken: cancellationToken)).ConfigureAwait(true);
+                    fromPayloadOnly: form.ContainerKind == ContainerKind.Zip, outputDirectory: outputDirectory, byteProgress: byteProgress, cancellationToken: cancellationToken, knownKind: extractionKind)).ConfigureAwait(true);
                 extractedPaths.AddRange(result.OutputPaths);
             }
 
@@ -425,20 +463,22 @@ public partial class MenuViewModel : ViewModelBase, IDisposable
             throw;
         }
 
-        if (extractedPaths.Count == 0) return;
+        if (extractedPaths.Count == 0) return null;
 
         var extractedEntries = extractedPaths
             .Select(path => images.AddExtractedImage(path, SourceFormatOf(path)))
             .OfType<ImageEntryViewModel>()
             .ToList();
+        string? unpackWarning = null;
         if (form.UnpackFully && extractedEntries.Count > 0)
         {
             var unpackable = extractedEntries.Where(entry => entry.Format is not "raw" and not "gpt").ToList();
             if (unpackable.Count > 0)
             {
-                await UnpackWithCreationProgressAsync(images, unpackable, true, window);
+                unpackWarning = await UnpackWithCreationProgressAsync(images, unpackable, true, window, cancellationToken);
             }
         }
+        return unpackWarning;
     }
 
     /// <summary>
@@ -816,6 +856,8 @@ public partial class MenuViewModel : ViewModelBase, IDisposable
             context.RootDirectory,
             context.SubProjects.Select(sp => sp.Name));
         if (initialImagePaths is { Count: > 0 }) window.SetInitialImages(initialImagePaths);
+        string? completedUnpackWarning = null;
+        var created = false;
         window.CreateWithCancellationAsync = async (form, cancellationToken) =>
         {
 
@@ -826,15 +868,16 @@ public partial class MenuViewModel : ViewModelBase, IDisposable
             if (!await _projectOps.SwitchSubProjectAsync(form.ProjectName)) return;
 
             var images = ImageViewModel.EnsureInstance();
+            string? unpackWarning = null;
             if (form.ContainerPath is not null)
             {
-                await ImportContainerWithSelectionAsync(form, images, window, cancellationToken);
+                unpackWarning = await ImportContainerWithSelectionAsync(form, images, window, cancellationToken);
             }
             else if (form.SelectedImagePaths.Length > 0)
             {
                 await images.ImportAsync(form.SelectedImagePaths,
                     byteProgress: window.BeginByteProgress(_localizer.GetString("NewProject_Copying")), cancellationToken: cancellationToken);
-                await UnpackSelectedPlainImagesAsync(form, images, window, cancellationToken);
+                unpackWarning = await UnpackSelectedPlainImagesAsync(form, images, window, cancellationToken);
             }
 
             if (form.MergeMyPartitions)
@@ -845,8 +888,12 @@ public partial class MenuViewModel : ViewModelBase, IDisposable
             await images.RefreshAfterProjectCreationAsync();
             if (!await _projectOps.SaveAsync(saveActiveDocument: false))
                 throw new IOException("Could not save the imported project.");
+            completedUnpackWarning = unpackWarning;
+            created = true;
         };
         await window.ShowDialogAsync();
+        if (created && completedUnpackWarning is not null)
+            await ShowUnpackResultAsync(completedUnpackWarning);
     }
 
     /// <summary>
@@ -1334,13 +1381,6 @@ public partial class MenuViewModel : ViewModelBase, IDisposable
     /// <summary>Show or hide the AI assistant. <para>显示或隐藏 AI 助手。</para></summary>
     [RelayCommand]
     private void ToggleAiAssistant() => WorkspacePanelService.Instance.Toggle(WorkspacePanelService.AiAssistant);
-
-    /// <summary>
-    /// Show or hide the Windows image directory tree panel.
-    /// <para>显示或隐藏 Windows 镜像目录树面板。</para>
-    /// </summary>
-    [RelayCommand]
-    private void ToggleWindowsImageTree() => WorkspacePanelService.Instance.Toggle(WorkspacePanelService.WindowsImageTree);
 
     /// <summary>Show or hide the properties panel. <para>显示或隐藏属性面板。</para></summary>
     [RelayCommand]
