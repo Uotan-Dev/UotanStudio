@@ -95,13 +95,13 @@ public sealed record ScrcpyServerInstall(
 /// </remarks>
 public sealed class ScrcpyServerService
 {
-    /// <summary>Version of the bundled jar that ships as a zstd frame in the asset bundle.
-    /// <para>以资源包中 zstd 帧随包的 jar 版本。</para></summary>
-    public const string BundledVersion = "5.0.1";
+    /// <summary>Version attributed to the local fallback jar placed next to the executable.
+    /// <para>放在可执行文件旁的本地兜底 jar 所对应的版本。</para></summary>
+    public const string BundledVersion = "5.2";
 
-    /// <summary>SHA-256 of the bundled jar, as recorded in the asset manifest.
-    /// <para>随包 jar 的 SHA-256，与资源清单记录一致。</para></summary>
-    public const string BundledSha256 = "764eb6f79811d5211fe9df341120882ba9994c7a61b897d7bf3fb662e53bc536";
+    /// <summary>SHA-256 of the local fallback jar placed next to the executable.
+    /// <para>放在可执行文件旁的本地兜底 jar 的 SHA-256。</para></summary>
+    public const string BundledSha256 = "24c077cb675b72adfa759e9d46a561585201a999fba172e196de85c71aae7e56";
 
     /// <summary>File name the provisioned jar is stored under, inside a per-version directory.
     /// <para>已供给 jar 的存储文件名，位于按版本分的目录内。</para></summary>
@@ -170,11 +170,11 @@ public sealed class ScrcpyServerService
     /// <summary>Candidate paths of a jar placed next to the executable by a portable install, in lookup order.
     /// <para>便携安装放在可执行文件旁的 jar 的候选路径，按查找顺序。</para></summary>
     /// <remarks>
-    /// The bundled jar ships inside the <c>mirroring</c> pack frame and is resolved through
-    /// <see cref="AssetCatalog.Mirroring"/>; these paths keep a portable install working when the jar is put
-    /// next to the executable instead of being packed.
-    /// <para>随包 jar 在 <c>mirroring</c> 资源包帧内分发，并经 <see cref="AssetCatalog.Mirroring"/> 解析；这些路径服务把
-    /// jar 直接放在可执行文件旁的便携安装。</para>
+    /// The server jar is normally provisioned from the latest release; these paths keep a portable install
+    /// working when a jar is placed next to the executable, and are checked after a jar offered by the loaded
+    /// asset catalog or a runtime overlay.
+    /// <para>服务端 jar 通常由最新发布供给；这些路径服务把 jar 直接放在可执行文件旁的便携安装，并在已装载资源目录或
+    /// 运行期覆盖层提供的 jar 之后检查。</para>
     /// </remarks>
     /// <value>Two absolute paths; the first existing one is used. <para>两个绝对路径，使用首个存在的那个。</para></value>
     public static IReadOnlyList<string> BundledCandidates { get; } =
@@ -459,8 +459,8 @@ public sealed class ScrcpyServerService
     /// <para>在设置允许时于后台更新缓存。</para></summary>
     /// <remarks>
     /// Failures are reported through <see cref="LogService"/> only: a launch must
-    /// never depend on a reachable release feed, and the bundled jar keeps mirroring working meanwhile.
-    /// <para>失败只经由 <see cref="LogService"/> 上报：启动绝不能依赖可达的 Release 源，期间随包 jar 仍可投屏。</para>
+    /// never depend on a reachable release feed, and a previously provisioned jar keeps mirroring working meanwhile.
+    /// <para>失败只经由 <see cref="LogService"/> 上报：启动绝不能依赖可达的 Release 源，期间已供给的 jar 仍可投屏。</para>
     /// </remarks>
     /// <param name="startupDelay">Delay before the first request.<para>首次请求前的延迟。</para></param>
     /// <param name="cancellationToken">Cancels the wait and the update.<para>取消等待与更新。</para></param>

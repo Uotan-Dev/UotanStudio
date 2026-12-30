@@ -32,7 +32,7 @@ public sealed class ScrcpyServerOptions
 
             field = value;
         }
-    } = "5.0.1";
+    } = "5.2";
 
     /// <summary>Random session identifier shared with the socket name.
     /// <para>与 socket 名称共享的随机会话 ID。</para></summary>
