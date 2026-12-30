@@ -29,7 +29,7 @@
 
 - 交叉原生脚本位于 `build/cross-natives/`：`build.sh` 构建正则引擎与终端原生桥，`build-porta-pty.sh` 单独构建终端原生桥。具体调用见 `onig-native.yml` 与 `ci.yml`。
 - 发布以 `.github/workflows/ci.yml`（Release (NativeAOT)）为准：八个 RID（`win-x64`、`win-arm64`、`linux-x64`、`linux-arm64`、`linux-musl-x64`、`linux-musl-arm64`、`osx-x64`、`osx-arm64`），`dotnet publish ... -c Release -r <rid> --self-contained`。musl 两个 RID 在 .NET SDK 的 Linux musl 容器内发布（glibc runner 缺 musl 工具链）。`PublishAot` 由 csproj 声明，不要再用命令行 `-p:PublishAot=true` 传入：那会把属性变成全局属性传给所有被引用项目。Release 默认 `DebugType=none`（不产 PDB），与 CI 一致。四个 x64 RID 使用 `IlcInstructionSet=x86-64-v3`。
-- `prepare` job 解析八个稳定 RID 的 `include` 矩阵与版本/渠道交给 `build`；`workflow_dispatch` 的输入是 `version`、`channel`、`sdk_release` 与 `runtime_tag`，不提供 RID 选择；pull request 只跑 `gate`。
+- `prepare` job 解析八个稳定 RID 的 `include` 矩阵与版本/渠道交给 `build`；`workflow_dispatch` 的输入是 `version`、`channel`、`sdk_release` 与 `runtime_tag`，不提供 RID 选择；pull request 只跑 `gate`。`osx-arm64` 的构建与 DMG 打包都在 `macos-26-intel` 上执行，由 x64 宿主交叉编译 arm64，避免 arm64 macOS runner 排队缺失。
 - `cross` 作业另行构建 `linux-riscv64` 和 `linux-loongarch64`，使用对应架构的交叉编译镜像。交叉构建从 `Private.SourceBuilt.Artifacts` 前缀与 RID 后缀匹配资产，不能用 SDK 版本拼接资产版本。
 - 自包含发布使用项目配置的低延迟垃圾回收器，`riscv64` 与 `loongarch64` 使用默认垃圾回收器。`Program.Main` 通过 `GC.GetConfigurationVariables()` 检测低延迟回收器，并在 `DOTNET_GCLatencyMode` 未设置或为空时启用 `GCLatencyMode.LowLatency`。`NETCoreSdkVersion` 写入 `AssemblyMetadata.DotNetSdkVersion` 供设置页展示。
 - 桌面启动分发需要单独验收。改动后必须 Release 构建 + 对应 RID 发布，并手工冒烟 GUI、`--managed-device-shell`、`--mcp-cli`、`--mcp-headless`、`--mcp` 五种模式；不能写成“已测试”。
