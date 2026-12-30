@@ -136,8 +136,8 @@ jobs:
             [linux-arm64]=ubuntu-24.04-arm
             [linux-musl-x64]=ubuntu-24.04
             [linux-musl-arm64]=ubuntu-24.04-arm
-            [osx-x64]=macos-15-intel
-            [osx-arm64]=macos-15
+            [osx-x64]=macos-26-intel
+            [osx-arm64]=macos-26-intel
           )
           declare -A platforms=(
             [win-x64]=windows
@@ -179,8 +179,8 @@ jobs:
           emit_matrix windows "$(IFS=,; printf '%s' "${win[*]}")"
 
           mac=()
-          mac+=('{"rid":"osx-arm64","arch":"arm64","runner":"macos-15"}')
-          mac+=('{"rid":"osx-x64","arch":"x86_64","runner":"macos-15-intel"}')
+          mac+=('{"rid":"osx-arm64","arch":"arm64","runner":"macos-26-intel"}')
+          mac+=('{"rid":"osx-x64","arch":"x86_64","runner":"macos-26-intel"}')
           emit_matrix macos "$(IFS=,; printf '%s' "${mac[*]}")"
 
           lin=()
