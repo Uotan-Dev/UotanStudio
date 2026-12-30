@@ -13,8 +13,7 @@ internal static partial class NodeCatalogSeed
         .. Files(),
         .. Data(),
         .. Validation(),
-        .. Flow(),
-        .. Interaction()
+        .. Flow()
     ];
 
     private static NodeDescriptor Node(string typeKey, string category, Func<FlowNodeViewModel> factory,

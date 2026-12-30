@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Interactivity;
+using Avalonia.Layout;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using NodifyM.Avalonia.Controls;
@@ -29,15 +30,26 @@ public partial class NodeEditorView
 
     private void OnEditorSurfaceSizeChanged(object? sender, SizeChangedEventArgs e) => SyncCanvasViewportSize();
 
+    /// <summary>
+    /// Keeps the viewport size aligned with the surface and the zoom whenever either changes. The node canvas engine
+    /// rewrites its own size from the parent size it cached before a re-host, so a size change is corrected immediately
+    /// instead of waiting for the deferred sync that runs after the next layout and render pass.
+    /// <para>任一画布尺寸或缩放变化时保持视口尺寸一致。节点画布引擎会按重新挂载前缓存的父级尺寸重写自身大小，
+    /// 因此尺寸变化会立即校正，而不是等到下一轮布局与渲染之后的延迟同步。</para>
+    /// </summary>
     private void OnEditorPropertyChanged(object? sender, AvaloniaPropertyChangedEventArgs e)
     {
-        if (e.Property != NodifyEditor.ZoomProperty)
+        if (e.Property == NodifyEditor.ZoomProperty)
         {
+            SyncCanvasViewportSize();
+            ScheduleCanvasViewportSync();
             return;
         }
 
-        SyncCanvasViewportSize();
-        ScheduleCanvasViewportSync();
+        if (e.Property == Layoutable.WidthProperty || e.Property == Layoutable.HeightProperty)
+        {
+            SyncCanvasViewportSize();
+        }
     }
 
     /// <summary>

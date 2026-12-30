@@ -1,31 +1,14 @@
-using UotanStudio.Pipeline.Projects;
 using UotanStudio.Services;
-using UotanStudio.Services.VisualPlugins;
 using UotanStudio.Workflow.Execution;
 using UotanStudio.Workflow.Nodes;
-using UotanStudio.Workflow.Registry;
 using Xunit;
 
 namespace UotanStudio.Tests.Workflow;
 
 [Collection(WorkflowNodeRegistryCollection.Name)]
-public sealed class StructuredFlowTests : IDisposable
+public sealed class StructuredFlowTests
 {
-    private readonly HashSet<string> _previousKeys = NodeTypeRegistry.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase);
     private readonly List<string> _trace = [];
-    private string? _conditionKey;
-
-    public void Dispose()
-    {
-        if (_conditionKey is not null)
-        {
-            NodeFactoryRegistrar.UnregisterVisualPlugin(_conditionKey);
-        }
-        foreach (var key in NodeTypeRegistry.Keys.Where(key => !_previousKeys.Contains(key)))
-        {
-            NodeTypeRegistry.Unregister(key);
-        }
-    }
 
     [Fact]
     public async Task ExecuteAsync_LoopIndexDrivesIf_RecomputesConditionAndJoinsOncePerIteration()
@@ -112,43 +95,6 @@ public sealed class StructuredFlowTests : IDisposable
     }
 
     [Theory]
-    [InlineData(false, 0, "done")]
-    [InlineData(false, 1, "0 done")]
-    [InlineData(true, 0, "0 done")]
-    [InlineData(true, 1, "0 done")]
-    [InlineData(false, 2, "0 1 done")]
-    [InlineData(true, 2, "0 1 done")]
-    public async Task ExecuteAsync_ConditionalLoop_ChecksNextIndexAndAllowsExitAtLimit(bool postTest, int threshold, string expected)
-    {
-        var loop = ConditionalLoop(postTest, threshold, 2);
-        var body = new Probe(node => _trace.Add($"{node.ReadInput("Index")}"));
-        var done = Record("done");
-
-        var result = await RunAsync([loop, body, done],
-            [Link(loop, "Body", body), Link(loop, "Index", body, "Index"), Link(loop, "Completed", done)]);
-
-        Assert.Equal(ExecutionStatus.Succeeded, result.Status);
-        Assert.Equal(expected.Split(' '), _trace);
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task ExecuteAsync_ConditionStillTrueAtLimit_FailsWithoutRunningCompleted(bool postTest)
-    {
-        var loop = ConditionalLoop(postTest, 3, 2);
-        var body = Record("body");
-        var done = Record("done");
-
-        var result = await RunAsync([loop, body, done], [Link(loop, "Body", body), Link(loop, "Completed", done)]);
-
-        Assert.Contains(loop.InstanceId, result.FailedNodes);
-        Assert.Equal(NodeExecutionStatus.Failed, loop.ExecutionStatus);
-        Assert.Equal(LanguageService.Instance.GetString("Node_Graph_LoopLimit"), loop.ExecutionError);
-        Assert.Equal(["body", "body"], _trace);
-    }
-
-    [Theory]
     [InlineData(-1d)]
     [InlineData(0.5)]
     [InlineData(10001d)]
@@ -162,35 +108,6 @@ public sealed class StructuredFlowTests : IDisposable
 
         Assert.Equal(ExecutionStatus.Failed, result.Status);
         Assert.Contains(LanguageService.Instance.GetString("Node_Graph_InvalidLoopCount"), loop.ExecutionError);
-        Assert.Empty(_trace);
-    }
-
-    [Theory]
-    [InlineData(0d)]
-    [InlineData(1.5d)]
-    [InlineData(10001d)]
-    public async Task ExecuteAsync_InvalidDoWhileLimit_RejectsBeforeFirstBody(double limit)
-    {
-        var loop = ConditionalLoop(true, 1, limit);
-        var body = Record("body");
-
-        var result = await RunAsync([loop, body], [Link(loop, "Body", body)]);
-
-        Assert.Equal(ExecutionStatus.Failed, result.Status);
-        Assert.Contains(LanguageService.Instance.GetString("Node_Graph_InvalidLoopLimit"), loop.ExecutionError);
-        Assert.Empty(_trace);
-    }
-
-    [Fact]
-    public async Task ExecuteAsync_MissingDoWhileCondition_RejectsBeforeFirstBody()
-    {
-        var loop = LoopNodes.CreateDoWhileNode();
-        var body = Record("body");
-
-        var result = await RunAsync([loop, body], [Link(loop, "Body", body)]);
-
-        Assert.Equal(ExecutionStatus.Failed, result.Status);
-        Assert.Equal(NodeExecutionStatus.Failed, loop.ExecutionStatus);
         Assert.Empty(_trace);
     }
 
@@ -277,30 +194,79 @@ public sealed class StructuredFlowTests : IDisposable
         Assert.Equal(["independent"], _trace);
     }
 
-    [Fact]
-    public async Task ExecuteAsync_DeniedDoWhileCondition_DoesNotEnterBody()
+    [Theory]
+    [InlineData(false, 0, "done")]
+    [InlineData(false, 1, "0 done")]
+    [InlineData(true, 0, "0 done")]
+    [InlineData(true, 1, "0 done")]
+    [InlineData(false, 2, "0 1 done")]
+    [InlineData(true, 2, "0 1 done")]
+    public async Task ExecuteAsync_ConditionalLoop_ChecksNextIndexAndAllowsExitAtLimit(bool postTest, int threshold, string expected)
     {
-        var loop = ConditionalLoop(true, 2, 4, () => ["denied"]);
-        var body = Record("unexpected");
-        var result = await RunAsync([loop, body], [Link(loop, "Body", body)]);
+        var loop = ConditionalLoop(postTest, threshold, 2);
+        var body = new Probe(node => _trace.Add($"{node.ReadInput("Index")}"));
+        var done = Record("done");
+
+        var result = await RunAsync([loop, body, done],
+            [Link(loop, "Body", body), Link(loop, "Index", body, "Index"), Link(loop, "Completed", done)]);
+
+        Assert.Equal(ExecutionStatus.Succeeded, result.Status);
+        Assert.Equal(expected.Split(' '), _trace);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task ExecuteAsync_ConditionStillTrueAtLimit_FailsWithoutRunningCompleted(bool postTest)
+    {
+        var loop = ConditionalLoop(postTest, 3, 2);
+        var body = Record("body");
+        var done = Record("done");
+
+        var result = await RunAsync([loop, body, done], [Link(loop, "Body", body), Link(loop, "Completed", done)]);
+
         Assert.Contains(loop.InstanceId, result.FailedNodes);
-        Assert.Contains("denied", loop.ExecutionError);
+        Assert.Equal(NodeExecutionStatus.Failed, loop.ExecutionStatus);
+        Assert.Equal(LanguageService.Instance.GetString("Node_Graph_LoopLimit"), loop.ExecutionError);
+        Assert.Equal(["body", "body"], _trace);
+    }
+
+    [Theory]
+    [InlineData(0d)]
+    [InlineData(1.5d)]
+    [InlineData(10001d)]
+    public async Task ExecuteAsync_InvalidConditionalLimit_RejectsBeforeFirstBody(double limit)
+    {
+        var loop = ConditionalLoop(true, 1, limit);
+        var body = Record("body");
+
+        var result = await RunAsync([loop, body], [Link(loop, "Body", body)]);
+
+        Assert.Equal(ExecutionStatus.Failed, result.Status);
+        Assert.Contains(LanguageService.Instance.GetString("Node_Graph_InvalidLoopLimit"), loop.ExecutionError);
         Assert.Empty(_trace);
     }
 
-    private FlowNodeViewModel ConditionalLoop(bool postTest, int threshold, double limit,
-        Func<IReadOnlyList<string>>? validate = null)
+    [Fact]
+    public async Task ExecuteAsync_InvalidConditionOperator_RejectsBeforeFirstBody()
     {
-        NodeFactoryRegistrar.RegisterAll();
-        var compare = LessThan(threshold);
-        compare.Input.Single(port => port.Title == "Left").ExposeOnComposite = true;
-        compare.Output.Single(port => port.Title == "Result").ExposeOnComposite = true;
-        var package = VisualPluginPackageBuilder.Create("Index condition", $"test.flow.{Guid.NewGuid():N}",
-            VisualPluginKind.CompositeNode, [compare], []);
-        _conditionKey = package.NodeTypeKey;
-        NodeFactoryRegistrar.RegisterVisualPlugin(package, validate);
+        var loop = LoopNodes.CreateDoWhileNode();
+        Set(loop, "Condition", "Missing");
+        var body = Record("body");
+
+        var result = await RunAsync([loop, body], [Link(loop, "Body", body)]);
+
+        Assert.Equal(ExecutionStatus.Failed, result.Status);
+        Assert.Contains(LanguageService.Instance.GetString("Node_Error_ConditionOperator"),
+            (loop.ExecutionError ?? string.Empty) + (result.ErrorMessage ?? string.Empty));
+        Assert.Empty(_trace);
+    }
+
+    private static FlowNodeViewModel ConditionalLoop(bool postTest, double threshold, double limit)
+    {
         var loop = postTest ? LoopNodes.CreateDoWhileNode() : LoopNodes.CreateWhileNode();
-        Set(loop, "Condition", package.NodeTypeKey);
+        Set(loop, "Condition", "Less");
+        Set(loop, "Value", threshold);
         Set(loop, "Limit", limit);
         return loop;
     }

@@ -11,7 +11,7 @@ namespace UotanStudio.Tests.Workflow;
 public sealed class NodeResultIsolationTests : IDisposable
 {
     private readonly HashSet<string> _previousKeys = NodeTypeRegistry.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase);
-    private readonly NodeEditorViewModel _editor = new(showVisualPluginWorkspace: false);
+    private readonly NodeEditorViewModel _editor = new();
 
     public void Dispose()
     {
@@ -79,7 +79,7 @@ public sealed class NodeResultIsolationTests : IDisposable
     }
 
     [Fact]
-    public void Clear_AfterFailure_ClearsReviewOutcomeAndTruncation()
+    public void Clear_AfterFailure_ClearsReviewOutcome()
     {
         AddFailure();
 
@@ -154,8 +154,7 @@ public sealed class NodeResultIsolationTests : IDisposable
         _editor.PatchReview.Publish(new ExecutionResult
         {
             PatchOutcome = PatchRunOutcome.Conflict,
-            PatchChanges = [new PatchChange("data.txt", PatchChangeKind.Modified, 1, 2, null, null)],
-            CompositeReportTruncated = true
+            PatchChanges = [new PatchChange("data.txt", PatchChangeKind.Modified, 1, 2, null, null)]
         });
         Assert.True(_editor.HasPatchReview);
         return node;
@@ -171,6 +170,5 @@ public sealed class NodeResultIsolationTests : IDisposable
         Assert.False(_editor.HasFailures);
         Assert.Empty(_editor.PatchChanges);
         Assert.False(_editor.HasPatchReview);
-        Assert.False(_editor.CompositeReportTruncated);
     }
 }

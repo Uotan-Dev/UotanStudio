@@ -1,10 +1,10 @@
 using UotanStudio.Pipeline.Projects;
 using UotanStudio.Services;
 using UotanStudio.Services.Projects;
+using UotanStudio.ViewModels.Nodes;
 using UotanStudio.Workflow.Execution;
 using UotanStudio.Workflow.Nodes;
 using UotanStudio.Workflow.Registry;
-using UotanStudio.Workflow.Templates;
 using Xunit;
 using static UotanStudio.Workflow.Nodes.NodePortType;
 
@@ -112,6 +112,22 @@ public sealed class NodeContractTests : IDisposable
         });
     }
 
+    [Fact]
+    public void ToBoundedList_LazyInput_StopsAtFirstExcessItem()
+    {
+        var requested = 0;
+        IEnumerable<int> Values()
+        {
+            while (requested < 8)
+            {
+                yield return ++requested;
+            }
+        }
+
+        Assert.Throws<InvalidDataException>(() => NodeDataUtil.ToBoundedList(Values(), 3, TestContext.Current.CancellationToken));
+        Assert.Equal(4, requested);
+    }
+
     [Theory]
     [InlineData("Resource.Project.Image", "Path", ImagePath, "Container.Open", "Source", FilePath, true)]
     [InlineData("Resource.Project.Image", "Path", ImagePath, "Workspace.Directory.Open", "Root", DirectoryPath, false)]
@@ -148,33 +164,6 @@ public sealed class NodeContractTests : IDisposable
     }
 
     [Fact]
-    public void CreatePackage_AllTemplates_ReconstructWithValidBusinessConnections()
-    {
-        var expectedEdges = new Dictionary<string, (string Producer, string Output, string Consumer, string Input)>
-        {
-            ["image-repack"] = ("Container.Open", "Output Dir", "Container.Close", "Input Dir"),
-        };
-
-        Assert.Equal(expectedEdges.Keys.Order(StringComparer.Ordinal), WorkflowTemplateCatalog.Keys.Order(StringComparer.Ordinal));
-        Assert.All(WorkflowTemplateCatalog.Keys, key =>
-        {
-            var graph = WorkflowTemplateCatalog.CreatePackage(key).Graph;
-            var runtime = WorkflowRuntimeBuilder.Build(graph);
-
-            Assert.Empty(runtime.Errors);
-            Assert.Equal(graph.Nodes.Count, runtime.Nodes.Count);
-            Assert.Equal(graph.Connections.Count, runtime.ViewConnections.Count);
-            Assert.Empty(WorkflowGraphValidation.Validate(runtime.Nodes, runtime.ViewConnections, requireEntryExit: true));
-            Assert.Single(runtime.Nodes.OfType<StartNodeViewModel>());
-            Assert.NotEmpty(runtime.Nodes.OfType<EndNodeViewModel>());
-            var expected = expectedEdges[key];
-            Assert.Contains(runtime.ViewConnections, edge =>
-                edge.Source?.OwnerNode?.TypeKey == expected.Producer && edge.Source?.Title == expected.Output
-                && edge.Target?.OwnerNode?.TypeKey == expected.Consumer && edge.Target?.Title == expected.Input);
-        });
-    }
-
-    [Fact]
     public void NodeChoices_LocalizeKnownValuesAndPreserveDynamicLabels()
     {
         var language = LanguageService.Instance;
@@ -190,10 +179,13 @@ public sealed class NodeContractTests : IDisposable
             Assert.Equal("Example-Format (v2)", format.DisplayName);
             Assert.Equal("image.bin", resource.DisplayName);
             Assert.Equal("失败", new NodeConnectorViewModel { Title = "Failed" }.LocalizedTitle);
-            Assert.Equal("镜像扩展属性", Create("Image.Xattr").DisplayHeader);
+            Assert.Equal("扩展属性", Create("Image.Xattr").DisplayHeader);
+            var startOutput = Assert.Single(StartNodeViewModel.CreateStartNode().Output);
+            Assert.Equal("执行", startOutput.LocalizedTitle);
 
             language.ApplyLanguage("en-US");
             Assert.Equal("Open", operation.DisplayName);
+            Assert.Equal("Flow", startOutput.LocalizedTitle);
             Assert.Equal("Example-Format (v2)", format.DisplayName);
         }
         finally
@@ -203,48 +195,87 @@ public sealed class NodeContractTests : IDisposable
     }
 
     [Fact]
-    public void CreatePackage_ImageRepack_AlignsMainFlowWithImageBelowStart()
+    public void CreateConnection_StartWithoutEnd_AllowsFlowConnectionWhileExecutionStillRequiresEnd()
     {
-        var graph = WorkflowTemplateCatalog.CreatePackage("image-repack").Graph;
-        var nodes = graph.Nodes.ToDictionary(node => node.TypeKey);
-        var start = nodes[StartNodeViewModel.StartTypeKey];
-        var image = nodes["Resource.Project.Image"];
-        var open = nodes["Container.Open"];
-        var close = nodes["Container.Close"];
-        var end = nodes[EndNodeViewModel.EndTypeKey];
+        NodeFactoryRegistrar.RegisterAll();
+        using var editor = new NodeEditorViewModel();
+        var start = StartNodeViewModel.CreateStartNode();
+        var branch = FlowControlNodeViewModel.CreateBranchNode();
+        editor.AddNode(start);
+        editor.AddNode(branch);
 
-        Assert.Equal(5, nodes.Count);
-        Assert.Equal(start.X, image.X);
-        Assert.InRange(image.Y - start.Y, 120d, 180d);
-        Assert.All(new[] { open, close, end }, node => Assert.Equal(start.Y, node.Y));
-        Assert.Equal([240d, 320d, 240d], new[] { open.X - start.X, close.X - open.X, end.X - close.X });
+        editor.CreateConnection(
+            Assert.Single(start.Output, port => port.Title == "Completed"),
+            Assert.Single(branch.Input, port => port.Title == "Flow"));
+
+        Assert.Single(editor.Connections);
+        Assert.DoesNotContain(WorkflowGraphValidation.Validate(editor.Nodes, editor.Connections, skipEntryExitPresence: true),
+            issue => issue.Message == LanguageService.Instance.GetString("Node_Graph_EndRequired"));
+        Assert.Contains(WorkflowGraphValidation.Validate(editor.Nodes, editor.Connections),
+            issue => issue.Message == LanguageService.Instance.GetString("Node_Graph_EndRequired"));
     }
 
     [Fact]
-    public void ChangeFieldKind_SameDefaultPort_UpdatesAllowedConnections()
+    public void LocalizedPortTypeDisplay_UsesSemanticTypeLabels()
     {
-        var field = Create("UI.Field.Create");
-        var kind = Assert.Single(field.Input, port => port.Title == "Kind");
-        var value = Assert.Single(field.Input, port => port.Title == "Default");
-        var directory = Assert.Single(Create("Container.Open").Output, port => port.Title == "Output Dir");
-        var file = Assert.Single(Create("Input.File").Output, port => port.Title == "Path");
+        var language = LanguageService.Instance;
+        var previous = language.CurrentLanguage;
+        try
+        {
+            language.ApplyLanguage("zh-CN");
+            Assert.Equal("文本", new NodeConnectorViewModel { PortType = NodePortType.Text }.LocalizedPortTypeDisplay);
+            Assert.Equal("布尔值", new NodeConnectorViewModel { PortType = NodePortType.Boolean }.LocalizedPortTypeDisplay);
+            Assert.Equal("数字", new NodeConnectorViewModel { PortType = NodePortType.Number }.LocalizedPortTypeDisplay);
+            Assert.Equal("组件", new NodeConnectorViewModel { PortType = NodePortType.Component }.LocalizedPortTypeDisplay);
+            Assert.Equal("流程", new NodeConnectorViewModel { PortType = NodePortType.Flow }.LocalizedPortTypeDisplay);
+            Assert.Equal("文件路径", new NodeConnectorViewModel { PortType = NodePortType.FilePath }.LocalizedPortTypeDisplay);
+            Assert.All(Enum.GetValues<NodePortType>(), type => Assert.True(language.ContainsKey("Node_PortType_" + type)));
 
-        kind.InitialValue = "DirectoryField";
-        Assert.Equal(NodePortType.Path, value.PortType);
-        Assert.Equal(DirectoryPath, value.SemanticType);
-        Assert.True(NodeDataUtil.CanConnect(directory, value));
-        Assert.False(NodeDataUtil.CanConnect(file, value));
+            language.ApplyLanguage("en-US");
+            Assert.Equal("UI", new NodeConnectorViewModel { PortType = NodePortType.Component }.LocalizedPortTypeDisplay);
+            Assert.Equal("Bool", new NodeConnectorViewModel { PortType = NodePortType.Boolean }.LocalizedPortTypeDisplay);
+            Assert.Equal("Text", new NodeConnectorViewModel { PortType = NodePortType.Text }.LocalizedPortTypeDisplay);
+        }
+        finally
+        {
+            language.ApplyLanguage(previous);
+        }
+    }
 
-        kind.InitialValue = "FileField";
-        Assert.Equal(NodePortType.Path, value.PortType);
-        Assert.Equal(FilePath, value.SemanticType);
-        Assert.False(NodeDataUtil.CanConnect(directory, value));
-        Assert.True(NodeDataUtil.CanConnect(file, value));
+    [Fact]
+    public void RefreshCanvasInputs_ShowsAllInputsInsteadOfCompactView()
+    {
+        var node = DataNodeViewModel.CreateEncodeNode();
 
-        kind.InitialValue = "MultiChoiceField";
-        Assert.Equal(NodePortType.List, value.PortType);
-        Assert.Equal(TextList, value.SemanticType);
-        Assert.False(NodeDataUtil.CanConnect(file, value));
+        node.RefreshCanvasInputs();
+
+        Assert.Equal(node.Input.Count, node.CanvasInputs.Count);
+        Assert.Contains(node.CanvasInputs, port => port.Title == "Format");
+        Assert.Contains(node.CanvasInputs, port => port.Title == "Text");
+    }
+
+    [Theory]
+    [InlineData("Flow.Applicability.Gate", "Patching")]
+    [InlineData("Validation.VBMeta.Sign", "Firmware")]
+    [InlineData("Validation.Data.Hash", "Validation")]
+    [InlineData("Validation.Signature.Verify", "Validation")]
+    [InlineData("Script.JavaScript", "Scripting")]
+    [InlineData("Data.Value.Encode", "Bytes")]
+    [InlineData("Data.Value.Convert", "Bytes")]
+    [InlineData("Data.Value.Compare", "Data")]
+    [InlineData("Data.Record.Collect", "Data")]
+    [InlineData("Data.List.FromDirectory", "Inputs")]
+    [InlineData("Data.Cipher.Encrypt", "Cipher")]
+    [InlineData("Data.Cipher.Decrypt", "Cipher")]
+    [InlineData("Data.Compression.Compress", "Compression")]
+    [InlineData("Data.Compression.Decompress", "Compression")]
+    public void Catalog_RefinedTaxonomy_MapsNodesToExpectedCategories(string typeKey, string category)
+    {
+        NodeFactoryRegistrar.RegisterAll();
+        var descriptor = Assert.Single(NodeFactoryRegistrar.Descriptors, item => item.TypeKey == typeKey);
+
+        Assert.Equal(category, descriptor.CategoryPath);
+        Assert.True(LanguageService.Instance.ContainsKey("Node_Category_" + category));
     }
 
     [Fact]
@@ -262,7 +293,6 @@ public sealed class NodeContractTests : IDisposable
     }
 
     [Theory]
-    [InlineData("UI.Content.Create", "Path")]
     [InlineData("Data.Value.Convert", "Input")]
     [InlineData("Validation.Signature.Verify", "Firmware")]
     [InlineData("Validation.Signature.Verify", "Public Key")]

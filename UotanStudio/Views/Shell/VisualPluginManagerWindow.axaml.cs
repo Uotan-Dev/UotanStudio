@@ -15,8 +15,8 @@ using Ursa.Controls;
 namespace UotanStudio.Views.Shell;
 
 /// <summary>
-/// Independent manager for portable JSON workflow templates and composite nodes.
-/// <para>面向可携带 JSON 工作流模板与复合节点的独立管理窗口。</para>
+/// Independent manager for portable JSON workflow templates.
+/// <para>面向可携带 JSON 工作流模板的独立管理窗口。</para>
 /// </summary>
 public partial class VisualPluginManagerWindow : Window
 {
@@ -154,7 +154,6 @@ public partial class VisualPluginManagerWindow : Window
 
     private void RefreshClick(object? sender, RoutedEventArgs e) => Model.Refresh();
 
-
     private void UseTemplateClick(object? sender, RoutedEventArgs e)
     {
         if (Model.SelectedPlugin is not { Package.Kind: VisualPluginKind.WorkflowTemplate } registration) return;
@@ -173,16 +172,6 @@ public partial class VisualPluginManagerWindow : Window
         {
             ShowFailure(ex);
         }
-    }
-
-    private async void EnableClick(object? sender, RoutedEventArgs e) => await SetEnabledAsync(true);
-
-    private async void DisableClick(object? sender, RoutedEventArgs e) => await SetEnabledAsync(false);
-
-    private async Task SetEnabledAsync(bool enabled)
-    {
-        if (Model.SelectedPlugin is not { Kind: VisualPluginKind.CompositeNode } registration) return;
-        await RunAsync(() => _manager.SetEnabledAsync(registration.Id, enabled));
     }
 
     private async void RemoveClick(object? sender, RoutedEventArgs e)

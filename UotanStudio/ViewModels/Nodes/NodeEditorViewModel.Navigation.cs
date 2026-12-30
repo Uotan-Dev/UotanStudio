@@ -109,7 +109,6 @@ public partial class NodeEditorViewModel
         }
         OnPropertyChanged(nameof(CanRun));
         RunCommand.NotifyCanExecuteChanged();
-        PreviewCommand.NotifyCanExecuteChanged();
     }
 
     /// <summary>Clears stale validation and execution errors on a node after a graph edit. <para>编辑图后清除节点上失效的校验与执行错误。</para></summary>

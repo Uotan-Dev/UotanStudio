@@ -3,25 +3,18 @@ using UotanStudio.Paths;
 
 namespace UotanStudio.Services.Patching;
 
-/// <summary>Shared staging for a graph and its composites. Files publish only after the root graph succeeds.<para>为节点图及其复合体提供共用暂存。只有根节点图成功后文件才发布。</para></summary>
-/// <param name="preview">When true, staged data is discarded instead of published.<para>为 true 时暂存数据被丢弃而不发布。</para></param>
-public sealed partial class PatchRun(bool preview = false) : IAsyncDisposable
+/// <summary>Shared staging for a graph. Files publish only after the root graph succeeds.<para>为节点图提供共用暂存。只有根节点图成功后文件才发布。</para></summary>
+public sealed partial class PatchRun : IAsyncDisposable
 {
     private static readonly SemaphoreSlim PublicationGate = new(1, 1);
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly Dictionary<string, PendingFile> _files = new(PatchPath.Comparer);
-    private readonly Dictionary<string, HashSet<int>> _stagingInvocations = new(PatchPath.Comparer);
-    private int _stagingAttributions;
     private readonly Dictionary<string, FileIdentity> _reads = new(PatchPath.Comparer);
     private readonly List<HashSet<string>> _expectedChanges = [];
     private readonly string _staging = Path.Combine(PathRoots.TempRoot, "uotan-patch-" + Guid.NewGuid().ToString("N"));
     private bool _finished;
     private bool _disposed;
     private bool _hadConflict;
-
-    /// <summary>Whether the root run must discard staged data instead of publishing it.<para>根执行是否必须丢弃暂存数据而不发布。</para></summary>
-    /// <value>True for a preview-only run.<para>仅预览的运行为 true。</para></value>
-    public bool Preview { get; } = preview;
 
     /// <summary>Current publication outcome.<para>当前的发布结果。</para></summary>
     /// <value>The outcome recorded for this execution.<para>为该执行记录的结果。</para></value>
@@ -273,11 +266,6 @@ public sealed partial class PatchRun(bool preview = false) : IAsyncDisposable
                     }
                 }
                 ValidateQueries(token);
-                if (Preview)
-                {
-                    Outcome = PatchRunOutcome.Previewed;
-                    return;
-                }
                 await PublishAsync(token).ConfigureAwait(false);
             }
             finally { PublicationGate.Release(); }
@@ -492,7 +480,6 @@ public sealed partial class PatchRun(bool preview = false) : IAsyncDisposable
             : !file.After.Exists ? PatchChangeKind.Deleted : PatchChangeKind.Modified,
             file.Before.Length, file.After.Length, file.Before.Sha256, file.After.Sha256, file.BeforePreview, file.AfterPreview)
         {
-            StagingInvocations = [.. _stagingInvocations[file.Path].Order()],
             BinaryPreviews = _binaryPreviews.TryGetValue(file.Path, out var previews) ? previews.ToArray() : [],
             BinaryPreviewTruncated = _truncatedBinaryPreviews.Contains(file.Path)
         })];
@@ -501,19 +488,6 @@ public sealed partial class PatchRun(bool preview = false) : IAsyncDisposable
 
     private void SetPending(PendingFile pending)
     {
-        var invocation = _currentComposite.Value ?? 0;
-        var owners = _stagingInvocations.GetValueOrDefault(pending.Path);
-        if (owners is null || !owners.Contains(invocation))
-        {
-            if (_stagingAttributions >= 100000)
-            {
-                throw new InvalidDataException(LanguageService.Instance.GetString("Node_Patch_AttributionLimit"));
-            }
-            owners ??= [];
-            owners.Add(invocation);
-            _stagingInvocations[pending.Path] = owners;
-            _stagingAttributions++;
-        }
         if (_files.TryGetValue(pending.Path, out var previous) && previous.StagedPath is not null)
         {
             TryDelete(previous.StagedPath);

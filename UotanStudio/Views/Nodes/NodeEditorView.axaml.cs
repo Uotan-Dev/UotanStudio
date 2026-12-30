@@ -1,3 +1,4 @@
+using System.Text;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
@@ -5,7 +6,9 @@ using Avalonia.Interactivity;
 using Avalonia.Platform.Storage;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
+using UotanStudio.Hash.Digests;
 using UotanStudio.Pipeline.Projects;
+using UotanStudio.Services.Ui;
 using UotanStudio.Services.VisualPlugins;
 using UotanStudio.ViewModels.Nodes;
 using UotanStudio.Workflow.Nodes;
@@ -45,6 +48,7 @@ public partial class NodeEditorView : UserControl
     private bool _selectionBoxMoved;
     private string? _dropPreviewTypeKey;
     private FlowNodeViewModel? _dropPreviewNode;
+    private readonly CoalescedAlignmentLineList _alignmentLines = new();
 
     internal bool CanvasHintVisible
     {
@@ -55,6 +59,7 @@ public partial class NodeEditorView : UserControl
     public NodeEditorView()
     {
         InitializeComponent();
+        Editor.AlignmentLine = _alignmentLines;
         _executionLogPresenter = CreateExecutionLogPresenter();
         AddHandler(KeyDownEvent, OnLocalEditorKeyDown, RoutingStrategies.Bubble);
 
@@ -243,26 +248,6 @@ public partial class NodeEditorView : UserControl
         row.RowSpacing = stacked ? 6 : 0;
         Grid.SetColumn(row.Children[1], stacked ? 0 : 1);
         Grid.SetRow(row.Children[1], stacked ? 1 : 0);
-    }
-
-    private void OnPathEditorRowSizeChanged(object? sender, SizeChangedEventArgs e)
-    {
-        if (sender is not Grid row || row.Bounds.Width <= 0 || row.Children.LastOrDefault() is not Button button)
-        {
-            return;
-        }
-
-        var stacked = row.Bounds.Width < 300;
-        if (stacked == (row.ColumnDefinitions.Count == 1))
-        {
-            return;
-        }
-
-        row.ColumnDefinitions = new ColumnDefinitions(stacked ? "*" : "*,Auto");
-        row.RowDefinitions = new RowDefinitions(stacked ? "Auto,Auto" : "Auto");
-        Grid.SetColumn(button, stacked ? 0 : 1);
-        Grid.SetRow(button, stacked ? 1 : 0);
-        button.Margin = stacked ? new Thickness(0, 8, 0, 0) : new Thickness(8, 0, 0, 0);
     }
 
     /// <summary>Applies the effective minimums to the column definitions (called when the pane size changes). <para>把当前生效的最小宽度应用到列定义（面板尺寸变化时调用）。</para></summary>
@@ -503,28 +488,36 @@ public partial class NodeEditorView : UserControl
         }
     }
 
-    private NodifyM.Avalonia.Controls.Connection? FindConnectionAt(PointerEventArgs e)
+    private NodeConnectionViewModel? FindConnectionAt(PointerEventArgs e)
     {
-        foreach (var connection in Editor.GetVisualDescendants()
-                     .OfType<NodifyM.Avalonia.Controls.Connection>()
-                     .Reverse())
+        if (DataContext is not NodeEditorViewModel vm)
         {
-            var tolerance = ConnectionHitTestThickness / (2 * Math.Max(Editor.Zoom, 0.01));
-            if (IsConnectionHit(connection, e.GetPosition(connection), tolerance)) return connection;
+            return null;
+        }
+
+        var tolerance = ConnectionHitTestThickness / (2 * Math.Max(Editor.Zoom, 0.01));
+        var point = e.GetPosition(Editor) - new Vector(Editor.OffsetX, Editor.OffsetY);
+        for (var index = vm.Connections.Count - 1; index >= 0; index--)
+        {
+            var connection = vm.Connections[index];
+            if (connection.Source is not { } source || connection.Target is not { } target)
+            {
+                continue;
+            }
+
+            if (IsConnectionHit(source.Anchor, target.Anchor, point, tolerance))
+            {
+                return connection;
+            }
         }
 
         return null;
     }
 
-    internal static bool IsConnectionHit(
-        NodifyM.Avalonia.Controls.Connection connection,
-        Point point,
-        double tolerance)
+    internal static bool IsConnectionHit(Point source, Point target, Point point, double tolerance)
     {
-        var direction = connection.Direction == NodifyM.Avalonia.Controls.ConnectionDirection.Forward ? 1d : -1d;
-        var spacing = new Vector(connection.Spacing * direction, 0);
-        var source = connection.Source;
-        var target = connection.Target;
+        const double direction = 1d;
+        var spacing = new Vector(20d * direction, 0);
         var start = source + spacing;
         var end = target - spacing;
         var delta = target - source;
@@ -896,30 +889,11 @@ public partial class NodeEditorView : UserControl
                 SetPathPickerUnavailableStatus();
                 return;
             }
-            var package = await VisualPluginFile.LoadAsync(path);
-            if (!IsCurrent())
+            await vm.ImportTemplateToLibraryAsync(path);
+            if (DataContext == vm)
             {
-                return;
+                vm.ExecutionStatus = Services.LanguageService.Instance.GetString("Node_ImportSucceeded");
             }
-            if (package.Kind == VisualPluginKind.CompositeNode)
-            {
-                if (VisualPluginBundle.EnumerateScopes(package).Any(scope => scope.Assets.Count > 0))
-                {
-                    package = (await VisualPluginManager.Instance.InstallAsync(path)).Package;
-                    if (!IsCurrent())
-                    {
-                        return;
-                    }
-                }
-                var node = new CompositeNodeViewModel(package);
-                vm.AddNode(node);
-                vm.SetSelection([node]);
-            }
-            else
-            {
-                vm.ImportTemplate(package);
-            }
-            vm.ExecutionStatus = Services.LanguageService.Instance.GetString("Node_ImportSucceeded");
         }
         catch (OperationCanceledException)
         {
@@ -937,12 +911,9 @@ public partial class NodeEditorView : UserControl
 
     private void OnExportTemplateClick(object? sender, RoutedEventArgs e) => _ = ExportDraftAsync();
 
-    private Task ExportDraftAsync() => ExportPackageAsync(VisualPluginKind.WorkflowTemplate);
+    private Task ExportDraftAsync() => ExportPackageAsync();
 
-    private void OnExportCompositeClick(object? sender, RoutedEventArgs e)
-        => _ = ExportPackageAsync(VisualPluginKind.CompositeNode);
-
-    private async Task ExportPackageAsync(VisualPluginKind kind)
+    private async Task ExportPackageAsync()
     {
         if (DataContext is not NodeEditorViewModel vm)
         {
@@ -950,20 +921,29 @@ public partial class NodeEditorView : UserControl
         }
         try
         {
-            if (TopLevel.GetTopLevel(this) is not { } topLevel || !topLevel.StorageProvider.CanSave)
+            if (TopLevel.GetTopLevel(this) is not { } topLevel || topLevel is not Window owner
+                || !topLevel.StorageProvider.CanSave)
             {
                 SetPathPickerUnavailableStatus();
                 return;
             }
             var document = vm.ActiveDocument;
-            var composite = kind == VisualPluginKind.CompositeNode;
-            var fallbackName = Services.LanguageService.Instance.GetString(
-                composite ? "Node_DefaultCompositeName" : "Node_DefaultTemplateName");
+            var defaultName = string.IsNullOrWhiteSpace(vm.ActiveDocumentName)
+                ? Services.LanguageService.Instance.GetString("Node_DefaultTemplateName")
+                : vm.ActiveDocumentName;
+            var metadata = new WorkflowTemplateExportWindow(defaultName);
+            var confirmed = await ModalOverlayProvider.Current.ShowAsync<bool>(metadata,
+                new ModalOverlayOptions { Owner = owner });
+            if (!confirmed || DataContext != vm || vm.ActiveDocument != document)
+            {
+                return;
+            }
+            var templateName = metadata.TemplateName;
+            var packageId = CreateTemplatePackageId(templateName);
             var file = await topLevel.StorageProvider.SaveFilePickerAsync(new FilePickerSaveOptions
             {
-                Title = Services.LanguageService.Instance.GetString(
-                    composite ? "Node_ExportComposite" : "Node_ExportTemplate"),
-                SuggestedFileName = VisualPluginPackageBuilder.NormalizeId(fallbackName) + ".uotanplugin.json",
+                Title = Services.LanguageService.Instance.GetString("Node_ExportTemplate"),
+                SuggestedFileName = packageId + ".uotanplugin.json",
                 DefaultExtension = "json",
                 FileTypeChoices = [VisualPluginFileType()]
             });
@@ -976,28 +956,36 @@ public partial class NodeEditorView : UserControl
                 SetPathPickerUnavailableStatus();
                 return;
             }
-            var rawName = Path.GetFileName(path);
-            var suffix = ".uotanplugin.json";
-            var name = rawName.EndsWith(suffix, StringComparison.OrdinalIgnoreCase)
-                ? rawName[..^suffix.Length]
-                : Path.GetFileNameWithoutExtension(rawName);
-            var package = vm.CreateVisualPluginPackage(name,
-                VisualPluginPackageBuilder.NormalizeId(name), kind);
+            var package = vm.CreateVisualPluginPackage(templateName, packageId, VisualPluginKind.WorkflowTemplate,
+                description: metadata.TemplateDescription, version: metadata.TemplateVersion);
             await VisualPluginFile.SaveAsync(path, package);
-            if (composite)
+            if (DataContext == vm)
             {
-                await VisualPluginManager.Instance.InstallAsync(path);
+                vm.ExecutionStatus = Services.LanguageService.Instance.GetString("Node_TemplateExported");
             }
-            vm.ExecutionStatus = Services.LanguageService.Instance.GetString(
-                composite ? "Node_CompositeExported" : "Node_TemplateExported");
         }
         catch (OperationCanceledException)
         {
         }
         catch (Exception ex)
         {
-            vm.ExecutionStatus = Services.UserError.DescribeAndLog(ex, "NodeEditor", "UserError_SaveFailed");
+            var message = Services.UserError.DescribeAndLog(ex, "NodeEditor", "UserError_SaveFailed");
+            if (DataContext == vm)
+            {
+                vm.ExecutionStatus = message;
+            }
         }
+    }
+
+    private static string CreateTemplatePackageId(string name)
+    {
+        var normalized = VisualPluginPackageBuilder.NormalizeId(name);
+        if (normalized.Length > 118)
+        {
+            normalized = normalized[..118].TrimEnd('.', '_', '-');
+        }
+        var digest = Sha256.ComputeHash(Encoding.UTF8.GetBytes(name.Trim()));
+        return normalized + "." + Convert.ToHexStringLower(digest.AsSpan(0, 4));
     }
 
     private static FilePickerFileType VisualPluginFileType() => new("Uotan visual plugin JSON")

@@ -2,7 +2,6 @@ using System.Xml.Linq;
 using UotanStudio.Locale;
 using UotanStudio.Workflow.Nodes;
 using UotanStudio.Workflow.Registry;
-using UotanStudio.Workflow.Templates;
 using Xunit;
 
 namespace UotanStudio.Tests.Workflow;
@@ -156,23 +155,6 @@ public class NodeMetadataTests
             && port.FlowRole == NodeFlowRole.Failed);
         Assert.Equal("Failed", failed.Title);
         Assert.Contains(node.Output, port => port.Title == "Completed" && port.PortType == NodePortType.Flow);
-    }
-
-    [Fact]
-    public void WorkflowTemplates_ExposeUsableTemplates()
-    {
-        var expected = new[]
-        {
-            "image-repack"
-        };
-
-        Assert.Equal(expected, WorkflowTemplates.All.Select(template => template.Key));
-        Assert.All(WorkflowTemplates.All, template =>
-        {
-            Assert.False(string.IsNullOrWhiteSpace(template.Name));
-            Assert.NotEmpty(template.Steps);
-        });
-        Assert.False(WorkflowTemplates.TryGet("missing-template", out _));
     }
 
     private static string[] ReadResxNames(string module)

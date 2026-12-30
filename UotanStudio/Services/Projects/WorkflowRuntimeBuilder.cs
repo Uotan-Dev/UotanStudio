@@ -45,7 +45,6 @@ internal static class WorkflowRuntimeBuilder
             }
         }
 
-        Interactions.InteractionSchemaResolver.RefreshFromSnapshot(nodes, created, snapshot);
         var connections = new List<NodeConnection>(snapshot.Connections.Count);
         var viewConnections = new List<NodeConnectionViewModel>(snapshot.Connections.Count);
         foreach (var dto in snapshot.Connections)

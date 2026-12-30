@@ -6,6 +6,9 @@ namespace UotanStudio.Workflow.Nodes;
 
 internal static class LoopNodes
 {
+    internal static readonly string[] ConditionOperators =
+        ["Equal", "NotEqual", "Less", "LessOrEqual", "Greater", "GreaterOrEqual"];
+
     internal static FlowNodeViewModel CreateForEachNode()
     {
         var node = CreateLoop("For Each", "Flow.Collection.ForEach", NodeFlowKind.ForEach);
@@ -26,25 +29,59 @@ internal static class LoopNodes
     internal static FlowNodeViewModel CreateContinueNode() =>
         new LoopNode("Continue", "Flow.Loop.Continue", NodeFlowKind.Continue);
 
-    internal static async Task<bool> EvaluateAsync(FlowNodeViewModel node, int index, INodeExecutionContext context)
+    internal static string? GetError(FlowNodeViewModel node)
     {
-        context.CancellationToken.ThrowIfCancellationRequested();
-        var result = await CompositeOperation.InvokeAsync(node, true, (double)index, context).ConfigureAwait(false);
-        context.CancellationToken.ThrowIfCancellationRequested();
-        return result is bool condition
-            ? condition
-            : throw new InvalidDataException(LanguageService.Instance.GetString("Node_Graph_InvalidConditionResult"));
+        var condition = node.Input.FirstOrDefault(port => port.Title == "Condition");
+        return condition is { InitialValue: string value } && ConditionOperators.Contains(value, StringComparer.Ordinal)
+            ? null
+            : LanguageService.Instance.GetString("Node_Error_ConditionOperator");
+    }
+
+    internal static bool Evaluate(FlowNodeViewModel node, int index)
+    {
+        var operation = node.ReadInput("Condition") as string;
+        var value = NodeDataUtil.ToDouble(node.ReadInput("Value"), double.NaN);
+        if (!double.IsFinite(value))
+        {
+            throw new InvalidDataException(LanguageService.Instance.GetString("Node_Error_LoopOperand"));
+        }
+        return operation switch
+        {
+            "Equal" => index == value,
+            "NotEqual" => index != value,
+            "Less" => index < value,
+            "LessOrEqual" => index <= value,
+            "Greater" => index > value,
+            "GreaterOrEqual" => index >= value,
+            _ => throw new InvalidOperationException(LanguageService.Instance.GetString("Node_Error_ConditionOperator"))
+        };
     }
 
     private static FlowNodeViewModel CreateConditionalLoop(string title, string typeKey, NodeFlowKind kind)
     {
         var node = CreateLoop(title, typeKey, kind);
-        node.Input.Add(CompositeOperation.CreateSelector("Condition", condition: true));
+        node.Input.Add(new NodeConnectorViewModel
+        {
+            Title = "Condition",
+            PortType = NodePortType.Text,
+            InitialValue = "Less",
+            Choices = [.. ConditionOperators.Select(value => new NodePortChoice(value))],
+            IsConfiguration = true,
+            DisplayResourceKey = "Node_Conn_Operator"
+        });
+        node.Input.Add(new NodeConnectorViewModel
+        {
+            Title = "Value",
+            PortType = NodePortType.Number,
+            InitialValue = 2d,
+            DisplayResourceKey = "Node_Conn_Value"
+        });
         node.Input.Add(new NodeConnectorViewModel
         {
             Title = "Limit",
             PortType = NodePortType.Number,
-            InitialValue = (double)NodeExecutionEngine.MaxLoopIterations
+            InitialValue = (double)NodeExecutionEngine.MaxLoopIterations,
+            DisplayResourceKey = "Node_Conn_Limit"
         });
         return node;
     }
@@ -73,12 +110,6 @@ internal static class LoopNodes
         public override Task ExecuteAsync(INodeExecutionContext context)
         {
             context.CancellationToken.ThrowIfCancellationRequested();
-            if (FlowKind is NodeFlowKind.While or NodeFlowKind.DoWhile
-                && CompositeOperation.GetError(this, condition: true, validateExecution: FlowKind == NodeFlowKind.DoWhile) is { } error)
-            {
-                throw new InvalidOperationException(error);
-            }
-
             return Task.CompletedTask;
         }
     }

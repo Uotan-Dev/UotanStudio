@@ -1,4 +1,3 @@
-using UotanStudio.Pipeline.Projects;
 using UotanStudio.Services.Projects;
 using UotanStudio.ViewModels.Nodes;
 using UotanStudio.Workflow.Nodes;
@@ -10,7 +9,7 @@ namespace UotanStudio.Tests.Workflow;
 public sealed class DynamicSwitchTests : IDisposable
 {
     private readonly HashSet<string> _previousKeys = NodeTypeRegistry.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase);
-    private readonly NodeEditorViewModel _editor = new(showVisualPluginWorkspace: false);
+    private readonly NodeEditorViewModel _editor = new();
 
     public void Dispose()
     {
@@ -132,32 +131,6 @@ public sealed class DynamicSwitchTests : IDisposable
         _editor.Undo();
         Assert.Same(restored.Output[0], Assert.Single(_editor.Connections).Source);
         Assert.Equal(invalid, SwitchNodeViewModel.GetError(restored) is not null);
-    }
-
-    [Theory]
-    [InlineData("Data.List.Map", "Operation")]
-    [InlineData("Flow.Loop.While", "Condition")]
-    [InlineData("Flow.Loop.DoWhile", "Condition")]
-    public void Build_UninstalledComposite_PreservesExactSelectionWithoutSubstitution(string type, string title)
-    {
-        const string key = "visual.Uninstalled.MixedCase";
-        var node = NodeTypeRegistry.Create(type)!;
-        var selector = node.Input.Single(port => port.Title == title);
-        selector.InitialValue = key;
-        var snapshot = WorkflowPersistenceService.CloneForEditing(new WorkflowSnapshot
-        {
-            Nodes = WorkflowPersistenceService.BuildNodeDtos([node])
-        });
-        var dto = Assert.Single(snapshot.Nodes);
-        Assert.Equal(key, dto.InputInitialValuesByPortId![selector.StableId]);
-        dto.InputInitialValues = null;
-
-        var runtime = WorkflowRuntimeBuilder.Build(snapshot);
-
-        Assert.Empty(runtime.Errors);
-        var restored = Assert.Single(runtime.Nodes);
-        Assert.Equal(key, restored.Input.Single(port => port.Title == title).InitialValue);
-        Assert.NotNull(CompositeOperation.GetError(restored, condition: title == "Condition"));
     }
 
     private SwitchNodeViewModel AddSwitch()

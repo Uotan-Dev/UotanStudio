@@ -1,95 +1,259 @@
 using Avalonia.Controls;
+using Avalonia.Layout;
+using Avalonia.Markup.Xaml.MarkupExtensions;
+using Avalonia.Media;
 using Avalonia.Threading;
 using UotanStudio.Pipeline.Projects.Interactions;
 using UotanStudio.Services.Interactions;
-using UotanStudio.Views.Controls;
 
 namespace UotanStudio.Services.Ui.Interactions;
 
-/// <summary>Presents a form and closes it before completing cancellation.
-/// <para>呈现表单，并在取消完成之前将其关闭。</para></summary>
-public sealed class AvaloniaWorkflowInteractionService : IWorkflowInteractionService, IWorkflowFeedbackService
+/// <summary>
+/// Presents workflow surfaces on the desktop UI thread and closes each surface before any wait completes.
+/// <para>在桌面 UI 线程上呈现工作流界面，并在任何等待完成前关闭对应界面。</para>
+/// </summary>
+public sealed class AvaloniaWorkflowInteractionService : IWorkflowInteractionService
 {
     private readonly Func<Window?> _owner;
-    private readonly ContentControl? _embeddedHost;
     private readonly bool _hasOwnerProvider;
 
-    public AvaloniaWorkflowInteractionService(Func<Window?>? owner = null, ContentControl? embeddedHost = null)
+    /// <summary>
+    /// Initializes the service with an optional owner-window provider.
+    /// <para>以可选的所属窗口提供程序初始化该服务。</para>
+    /// </summary>
+    /// <param name="owner">Resolves the window that owns new surfaces; defaults to the running host window.
+    /// <para>解析新界面的所属窗口；默认使用正在运行的宿主窗口。</para></param>
+    public AvaloniaWorkflowInteractionService(Func<Window?>? owner = null)
     {
         _owner = owner ?? (() => HostLifetimeProvider.Current?.MainWindow);
-        _embeddedHost = embeddedHost;
         _hasOwnerProvider = owner is not null;
     }
 
-    public bool IsSupported => _embeddedHost is not null || _hasOwnerProvider || HostLifetimeProvider.Current is not null;
-    public bool SupportsFeedback => _hasOwnerProvider || HostLifetimeProvider.Current is not null;
+    /// <inheritdoc />
+    public bool IsSupported => _hasOwnerProvider || HostLifetimeProvider.Current is not null;
 
-    public async Task NotifyAsync(string title, string message, CancellationToken cancellationToken)
+    /// <inheritdoc />
+    public async Task<WorkflowPanelEvent> ShowPanelAsync(WorkflowPanelRequest request, CancellationToken cancellationToken)
     {
+        WorkflowInteractionLimits.ValidatePanelRequest(request);
         cancellationToken.ThrowIfCancellationRequested();
-        await Dispatcher.UIThread.InvokeAsync(() =>
+        var panel = await Dispatcher.UIThread.InvokeAsync(() =>
         {
-            var owner = _owner() ?? throw new NotSupportedException("No feedback window is available.");
-            var progress = new AvaloniaInteractionProgress(owner, title, message, cancellationToken, showProgress: false);
-            var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(5) };
-            timer.Tick += (_, _) => { timer.Stop(); progress.Close(); };
-            timer.Start();
+            cancellationToken.ThrowIfCancellationRequested();
+            var owner = _owner() ?? throw new NotSupportedException("No display window is available.");
+            return new AvaloniaWorkflowPanel(owner, request.Title, cancellationToken);
+        });
+        try
+        {
+            return await panel.ShowAsync(request.Rows, request.Timeout, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            await panel.DisposeAsync().ConfigureAwait(false);
+        }
+    }
+
+    /// <inheritdoc />
+    public async Task<IWorkflowProgress> OpenProgressAsync(WorkflowProgressRequest request, CancellationToken cancellationToken)
+    {
+        WorkflowInteractionLimits.ValidateProgressRequest(request);
+        cancellationToken.ThrowIfCancellationRequested();
+        return await Dispatcher.UIThread.InvokeAsync<IWorkflowProgress>(() =>
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            var owner = _owner() ?? throw new NotSupportedException("No progress window is available.");
+            return new AvaloniaWorkflowProgress(owner, request.Title, request.Message, request.Progress, cancellationToken);
         });
     }
 
-    public async Task<IInteractionProgress> OpenProgressAsync(string title, string message, CancellationToken cancellationToken)
+    /// <inheritdoc />
+    public async Task<WorkflowDialogResult> ShowDialogAsync(WorkflowDialogRequest request, CancellationToken cancellationToken)
     {
+        WorkflowInteractionLimits.ValidateDialogRequest(request);
         cancellationToken.ThrowIfCancellationRequested();
-        return await Dispatcher.UIThread.InvokeAsync(() => (IInteractionProgress)new AvaloniaInteractionProgress(
-            _owner() ?? throw new NotSupportedException("No feedback window is available."), title, message, cancellationToken));
+        return await Dispatcher.UIThread.InvokeAsync(() => PresentDialogAsync(request, cancellationToken));
     }
 
-    public async Task<InteractionResult> ShowAsync(InteractionRequest request, CancellationToken cancellationToken)
+    /// <inheritdoc />
+    public async Task<bool> ShowAlertAsync(WorkflowAlertRequest request, CancellationToken cancellationToken)
     {
+        WorkflowInteractionLimits.ValidateAlertRequest(request);
         cancellationToken.ThrowIfCancellationRequested();
-        return await Dispatcher.UIThread.InvokeAsync(() => PresentAsync(request, cancellationToken));
+        return await Dispatcher.UIThread.InvokeAsync(() => PresentAlertAsync(request, cancellationToken));
     }
 
-    private async Task<InteractionResult> PresentAsync(InteractionRequest request, CancellationToken cancellationToken)
+    private async Task<WorkflowDialogResult> PresentDialogAsync(WorkflowDialogRequest request, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var completion = new TaskCompletionSource<InteractionResult>(TaskCreationOptions.RunContinuationsAsynchronously);
-        var view = new InteractionFormView(new InteractionFormState(request.Form));
+        var owner = _owner() ?? throw new NotSupportedException("No interaction window is available.");
+        var completion = new TaskCompletionSource<WorkflowDialogResult>(TaskCreationOptions.RunContinuationsAsynchronously);
         Window? window = null;
-        object? previous = null;
-        if (_embeddedHost is null)
+        var content = new StackPanel { Spacing = 12, Margin = new Avalonia.Thickness(20) };
+        if (!string.IsNullOrWhiteSpace(request.Title))
         {
-            var owner = _owner() ?? throw new NotSupportedException("No interaction window is available.");
-            window = new Window
+            content.Children.Add(new TextBlock
             {
-                Title = string.IsNullOrEmpty(request.Source) ? request.Form.Title : $"{request.Form.Title} — {request.Source}",
-                Width = 560,
-                Height = 560,
-                MinWidth = 320,
-                MinHeight = 240,
-                Content = view,
-                WindowStartupLocation = WindowStartupLocation.CenterOwner
-            };
-            window.Closed += (_, _) => completion.TrySetResult(new InteractionResult { Outcome = InteractionOutcome.Cancelled });
-            _ = ModalOverlayProvider.Current.ShowAsync<object>(window, new ModalOverlayOptions { Owner = owner });
+                Text = request.Title,
+                FontWeight = FontWeight.SemiBold,
+                FontSize = 16,
+                TextWrapping = TextWrapping.Wrap
+            });
         }
-        else
+        if (request.Message.Length > 0)
         {
-            previous = _embeddedHost.Content;
-            _embeddedHost.Content = view;
-            _embeddedHost.IsVisible = true;
+            content.Children.Add(new TextBlock { Text = request.Message, TextWrapping = TextWrapping.Wrap });
         }
-        view.Completed += (_, result) => completion.TrySetResult(result);
-        using var registration = cancellationToken.Register(() => Dispatcher.UIThread.Post(() => completion.TrySetCanceled(cancellationToken)));
+        var buttons = new StackPanel
+        {
+            Orientation = Orientation.Horizontal,
+            Spacing = 8,
+            HorizontalAlignment = HorizontalAlignment.Right
+        };
+        window = new Window
+        {
+            Title = request.Title,
+            Width = 460,
+            SizeToContent = SizeToContent.Height,
+            MinWidth = 320,
+            MaxWidth = 720,
+            CanResize = false,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            ShowInTaskbar = false,
+            Content = content
+        };
+        foreach (var button in request.Buttons)
+        {
+            var buttonId = button.Id;
+            var control = CreateButton(button.Label, button.Style);
+            control.Click += (_, _) =>
+            {
+                completion.TrySetResult(new WorkflowDialogResult
+                {
+                    Outcome = WorkflowDialogOutcome.Button,
+                    ButtonId = buttonId
+                });
+                CloseSurface(window);
+            };
+            buttons.Children.Add(control);
+        }
+        content.Children.Add(buttons);
+        window.Closed += (_, _) => completion.TrySetResult(new WorkflowDialogResult { Outcome = WorkflowDialogOutcome.Closed });
+        _ = ModalOverlayProvider.Current.ShowAsync<object>(window, new ModalOverlayOptions { Owner = owner });
+        using var registration = cancellationToken.Register(() => Dispatcher.UIThread.Post(() =>
+        {
+            completion.TrySetCanceled(cancellationToken);
+            CloseSurface(window);
+        }));
         try
         {
             return await completion.Task;
         }
         finally
         {
-            window?.Close();
-            _embeddedHost?.Content = previous;
-            _embeddedHost?.IsVisible = previous is not null;
+            CloseSurface(window);
         }
+    }
+
+    private async Task<bool> PresentAlertAsync(WorkflowAlertRequest request, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        var owner = _owner() ?? throw new NotSupportedException("No alert window is available.");
+        var completion = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        Window? window = null;
+        var content = new StackPanel { Spacing = 12, Margin = new Avalonia.Thickness(20) };
+        content.Children.Add(new TextBlock
+        {
+            Text = SeverityHeading(request.Severity),
+            FontWeight = FontWeight.SemiBold,
+            FontSize = 16,
+            TextWrapping = TextWrapping.Wrap
+        });
+        if (!string.IsNullOrWhiteSpace(request.Title))
+        {
+            content.Children.Add(new TextBlock
+            {
+                Text = request.Title,
+                FontWeight = FontWeight.SemiBold,
+                TextWrapping = TextWrapping.Wrap
+            });
+        }
+        if (request.Message.Length > 0)
+        {
+            content.Children.Add(new TextBlock { Text = request.Message, TextWrapping = TextWrapping.Wrap });
+        }
+        var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+        var acknowledge = CreateButton(LanguageService.Instance.GetString("Interaction_Ok"), WorkflowButtonStyle.Primary);
+        acknowledge.Click += (_, _) =>
+        {
+            completion.TrySetResult(true);
+            CloseSurface(window);
+        };
+        actions.Children.Add(acknowledge);
+        content.Children.Add(actions);
+        window = new Window
+        {
+            Title = request.Title,
+            Width = 440,
+            SizeToContent = SizeToContent.Height,
+            MinWidth = 320,
+            MaxWidth = 700,
+            CanResize = false,
+            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            ShowInTaskbar = false,
+            Content = content
+        };
+        window.Closed += (_, _) => completion.TrySetResult(false);
+        _ = ModalOverlayProvider.Current.ShowAsync<object>(window, new ModalOverlayOptions { Owner = owner });
+        using var registration = cancellationToken.Register(() => Dispatcher.UIThread.Post(() =>
+        {
+            completion.TrySetCanceled(cancellationToken);
+            CloseSurface(window);
+        }));
+        try
+        {
+            return await completion.Task;
+        }
+        finally
+        {
+            CloseSurface(window);
+        }
+    }
+
+    private static string SeverityHeading(WorkflowAlertSeverity severity) => LanguageService.Instance.GetString(severity switch
+    {
+        WorkflowAlertSeverity.Info => "Interaction_Alert_Info",
+        WorkflowAlertSeverity.Warning => "Interaction_Alert_Warning",
+        _ => "Interaction_Alert_Error"
+    });
+
+    private static Button CreateButton(string label, WorkflowButtonStyle style)
+    {
+        var button = new Button { Content = label, MinWidth = 88 };
+        if (style == WorkflowButtonStyle.Primary)
+        {
+            button.Classes.Add("accent");
+        }
+        else if (style == WorkflowButtonStyle.Danger)
+        {
+            button.Bind(Button.ForegroundProperty, new DynamicResourceExtension("LogErrorBrush"));
+        }
+        return button;
+    }
+
+    private static void CloseSurface(Window? window)
+    {
+        if (window is null)
+        {
+            return;
+        }
+        if (HostLifetimeProvider.Current is { IsDesktop: true } || window.IsVisible)
+        {
+            if (window.IsVisible)
+            {
+                window.Close();
+            }
+            return;
+        }
+        ModalOverlayProvider.Current.Close(null);
     }
 }

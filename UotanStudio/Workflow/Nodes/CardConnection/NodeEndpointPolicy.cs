@@ -10,6 +10,8 @@ internal static class NodeEndpointPolicy
             ["Flow.Condition.Boolean"] = Titles("Left", "Right"),
             ["Flow.Condition.Switch"] = Titles("Value"),
             ["Flow.Collection.Loop"] = Titles("Count"),
+            ["Flow.Loop.While"] = Titles("Value"),
+            ["Flow.Loop.DoWhile"] = Titles("Value"),
             ["Data.Value.Encode"] = Titles("Text"),
             ["Flow.Applicability.Gate"] = Titles("Compatible", "Original State Matches", "Desired State Matches"),
             ["File.Text.Publish"] = Titles("Text"),
@@ -18,7 +20,14 @@ internal static class NodeEndpointPolicy
             ["Validation.Data.Hash"] = Titles("Text"),
             ["Workspace.Document.ReplaceText"] = Titles("Text"),
             ["Workspace.Text.Stage"] = Titles("Text"),
-            ["Feedback.Progress.Report"] = Titles("Progress", "Status"),
+            ["UI.Panel.Text"] = Titles("Value"),
+            ["UI.Panel.Progress"] = Titles("Message", "Progress"),
+            ["UI.Panel.Button"] = Titles("Enabled"),
+            ["UI.Panel.Show"] = Titles("Timeout Seconds"),
+            ["UI.Dialog"] = Titles("Message", "Timeout Seconds"),
+            ["UI.Alert"] = Titles("Message"),
+            ["UI.Progress.Open"] = Titles("Message", "Progress"),
+            ["UI.Progress.Update"] = Titles("Message", "Progress"),
         };
 
     /// <summary>
@@ -64,11 +73,12 @@ internal static class NodeEndpointPolicy
     }
 
     internal static bool IsStaticSetting(NodeConnectorViewModel port)
-        => UotanStudio.Workflow.Execution.WorkflowEffects.IsSelector(port) || (port.OwnerNode?.TypeKey, port.Title) is
-            ("Flow.Condition.Switch", "Cases")
-            or ("Flow.Condition.Compare" or "Flow.Condition.Boolean", "Operator")
-            or ("Flow.Loop.While" or "Flow.Loop.DoWhile", "Condition")
-            or ("Data.List.Map", "Operation");
+        => UotanStudio.Workflow.Execution.WorkflowEffects.IsSelector(port)
+            || port.IsConfiguration && port.OwnerNode is InteractionNodeViewModel
+            || (port.OwnerNode?.TypeKey, port.Title) is
+                ("Flow.Condition.Switch", "Cases")
+                or ("Flow.Condition.Compare" or "Flow.Condition.Boolean", "Operator")
+                or ("Flow.Loop.While" or "Flow.Loop.DoWhile", "Condition");
 
     private static IReadOnlySet<string> Titles(params string[] titles)
         => new HashSet<string>(titles, StringComparer.Ordinal);

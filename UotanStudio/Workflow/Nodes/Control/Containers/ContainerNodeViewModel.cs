@@ -155,10 +155,6 @@ public abstract class ContainerNodeViewModel : FlowNodeViewModel
     /// <inheritdoc />
     public sealed override async Task ExecuteAsync(INodeExecutionContext context)
     {
-        if (TypeKey != "Container.Inspect")
-        {
-            WorkflowEffects.RequireNonPreview(context);
-        }
         foreach (var port in Output)
         {
             port.Data = port.PortType == NodePortType.Flow ? false : null;

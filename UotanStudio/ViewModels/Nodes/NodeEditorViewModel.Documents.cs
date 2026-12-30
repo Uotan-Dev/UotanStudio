@@ -236,7 +236,6 @@ public partial class NodeEditorViewModel
     {
         OnPropertyChanged(nameof(CanRun));
         RunCommand.NotifyCanExecuteChanged();
-        PreviewCommand.NotifyCanExecuteChanged();
     }
 
     internal bool TryPromoteDraft(string name, NodeProjectSnapshot snapshot)
@@ -359,10 +358,8 @@ public partial class NodeEditorViewModel
         OnPropertyChanged(nameof(ActiveDocumentTitle));
         OnPropertyChanged(nameof(CanUndo));
         OnPropertyChanged(nameof(CanRedo));
-        OnPropertyChanged(nameof(CanCollapseExpandedComposite));
         UndoEditCommand.NotifyCanExecuteChanged();
         RedoEditCommand.NotifyCanExecuteChanged();
-        CollapseCompositeCommand.NotifyCanExecuteChanged();
         NotifyDirtyChanged();
     }
 }

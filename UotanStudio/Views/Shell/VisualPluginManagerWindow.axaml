@@ -106,14 +106,6 @@
                                                            Foreground="{DynamicResource SemiColorPrimaryPointerover}" />
                                             </Border>
                                             <Border Classes="ModeChip"
-                                                    Background="{DynamicResource SemiColorPrimaryLight}"
-                                                    BorderBrush="{DynamicResource SemiColorPrimaryPointerover}"
-                                                    BorderThickness="1"
-                                                    IsVisible="{Binding IsEnabled}">
-                                                <TextBlock Text="{DynamicResource Plugin_Enabled}" FontSize="10"
-                                                           Foreground="{DynamicResource SemiColorPrimaryPointerover}" />
-                                            </Border>
-                                            <Border Classes="ModeChip"
                                                     Background="{StaticResource PluginCardBackgroundBrush}"
                                                     BorderBrush="{StaticResource PluginCardBorderBrush}"
                                                     BorderThickness="1"
@@ -221,10 +213,6 @@
                             <Button Classes="plugin-action" Content="{DynamicResource Plugin_UseTemplate}"
                                     Click="UseTemplateClick" IsEnabled="{Binding SelectedPlugin.IsAvailable}"
                                     IsVisible="{Binding SelectedPlugin.IsTemplate}" />
-                            <Button Classes="plugin-action" Content="{DynamicResource Plugin_Disable}"
-                                    Click="DisableClick" IsVisible="{Binding SelectedPlugin.ShowDisableAction}" />
-                            <Button Classes="plugin-action" Content="{DynamicResource Plugin_Enable}"
-                                    Click="EnableClick" IsVisible="{Binding SelectedPlugin.ShowEnableAction}" />
                             <Button Classes="plugin-action" Content="{DynamicResource Plugin_TrustPublisher}"
                                     Click="TrustPublisherClick" IsVisible="{Binding SelectedPlugin.ShowTrustAction}" />
                             <Button Classes="plugin-action" Content="{DynamicResource Plugin_UntrustPublisher}"

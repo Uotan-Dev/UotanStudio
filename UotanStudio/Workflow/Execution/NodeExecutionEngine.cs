@@ -98,8 +98,7 @@ public sealed partial class NodeExecutionEngine
         {
             throw new InvalidOperationException("The workflow engine is already running.");
         }
-        var ownsPatches = options.SharedPatches is null;
-        _patches = options.SharedPatches ?? new PatchRun(options.Preview);
+        _patches = new PatchRun();
         _package = options.Package;
         _interactions = options.Interactions;
         _documents = options.Documents;
@@ -112,7 +111,7 @@ public sealed partial class NodeExecutionEngine
         try
         {
             ResetRuntimeState(nodes);
-            var result = await RunSingleGraphAsync(nodes, connections, options, ownsPatches, token).ConfigureAwait(false);
+            var result = await RunSingleGraphAsync(nodes, connections, options, token).ConfigureAwait(false);
             _log.Write(result.Status == ExecutionStatus.Succeeded ? LogLevel.Info : LogLevel.Warn,
                 "Engine", $"Execution completed: {result.Status}");
             ExecutionCompleted?.Invoke(this, new ExecutionCompletedEventArgs(result));
@@ -131,7 +130,7 @@ public sealed partial class NodeExecutionEngine
                     _log.Write(LogLevel.Error, "Engine", $"Runtime resource cleanup failed: {error.Message}");
                 }
             }
-            if (ownsPatches && _patches is not null)
+            if (_patches is not null)
             {
                 try { await _patches.DisposeAsync().ConfigureAwait(false); }
                 catch (IOException error) { _log.Write(LogLevel.Warn, "Engine", error.Message); }
@@ -171,7 +170,6 @@ public sealed partial class NodeExecutionEngine
         IReadOnlyList<FlowNodeViewModel> nodes,
         IReadOnlyList<NodeConnection>? connections,
         NodeExecutionOptions options,
-        bool ownsPatches,
         CancellationToken token)
     {
         ExecutionResult result;
@@ -183,10 +181,9 @@ public sealed partial class NodeExecutionEngine
         catch (OperationCanceledException)
         {
             _log.Write(LogLevel.Warn, "Engine", "Execution cancelled");
-            RecordUnreachedComposites(nodes, CompositeSkipReason.NotReached);
             result = ExecutionResult.Cancelled();
         }
-        return await CompletePatchesAsync(result, ownsPatches, token).ConfigureAwait(false);
+        return await CompletePatchesAsync(result, token).ConfigureAwait(false);
     }
 
     private async Task<ExecutionResult> ExecuteGraphAsync(
@@ -203,11 +200,9 @@ public sealed partial class NodeExecutionEngine
                 return RejectPreflight(nodes, string.Join(Environment.NewLine, errors));
             }
         }
-        var graphIssues = WorkflowGraphValidation.ValidateRuntime(nodes, connections ?? [], _patches!.Preview,
-            options.SharedPatches is null ? null : options.EntryActivation?.Keys);
+        var graphIssues = WorkflowGraphValidation.ValidateRuntime(nodes, connections ?? []);
         if (graphIssues.Count > 0)
         {
-            RecordUnreachedComposites(nodes, CompositeSkipReason.PreflightRejected);
             foreach (var node in nodes)
             {
                 node.ExecutionError = string.Join(Environment.NewLine,
@@ -252,15 +247,14 @@ public sealed partial class NodeExecutionEngine
         }
 
         using var stop = CancellationTokenSource.CreateLinkedTokenSource(token);
-        var dispatch = new Dispatch(this, options, GetInactiveEntryNodes(options.EntryActivation, connections),
-            Budgets.GetValue(_patches!, static _ => new ExecutionBudget()), stop);
+        var dispatch = new Dispatch(this, options, Budgets.GetValue(_patches!, static _ => new ExecutionBudget()), stop);
         try
         {
             var signal = await dispatch.RunAsync(root).ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
             if (signal == Signal.End)
             {
-                SkipPending(order, CompositeSkipReason.NotReached);
+                SkipPending(order);
             }
             return dispatch.Result(signal);
         }
@@ -269,41 +263,29 @@ public sealed partial class NodeExecutionEngine
             _log.Write(LogLevel.Warn, "Engine", $"Execution terminated: {termination.Message}");
             return ExecutionResult.Terminated(termination.Reason);
         }
-        finally
-        {
-            if (!token.IsCancellationRequested)
-            {
-                RecordUnreachedComposites(nodes, CompositeSkipReason.NotReached);
-            }
-        }
     }
 
-    private async Task<ExecutionResult> CompletePatchesAsync(ExecutionResult result, bool ownsPatches, CancellationToken token)
+    private async Task<ExecutionResult> CompletePatchesAsync(ExecutionResult result, CancellationToken token)
     {
         if (_patches is null)
         {
             return result;
         }
-        if (ownsPatches)
+        try
         {
-            try
-            {
-                await _patches.CompleteAsync(result.Status == ExecutionStatus.Succeeded, token).ConfigureAwait(false);
-            }
-            catch (OperationCanceledException)
-            {
-                result = ExecutionResult.Cancelled();
-            }
-            catch (Exception error)
-            {
-                result = ExecutionResult.Failed(error.Message, result.FailedNodes);
-                _log.Write(LogLevel.Error, "Engine", error.Message);
-            }
+            await _patches.CompleteAsync(result.Status == ExecutionStatus.Succeeded, token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            result = ExecutionResult.Cancelled();
+        }
+        catch (Exception error)
+        {
+            result = ExecutionResult.Failed(error.Message, result.FailedNodes);
+            _log.Write(LogLevel.Error, "Engine", error.Message);
         }
         result.PatchChanges = _patches.Changes;
         result.PatchOutcome = _patches.Outcome;
-        result.CompositeExecutions = _patches.CompositeExecutions;
-        result.CompositeReportTruncated = _patches.CompositeReportTruncated;
         return result;
     }
 
@@ -357,9 +339,7 @@ public sealed partial class NodeExecutionEngine
             FailedNodes = [.. results.SelectMany(result => result.FailedNodes)],
             ErrorMessage = results.Select(result => result.ErrorMessage).FirstOrDefault(message => !string.IsNullOrEmpty(message)),
             PatchChanges = [.. results.SelectMany(result => result.PatchChanges)],
-            PatchOutcome = CombinePatchOutcome(results),
-            CompositeExecutions = [.. results.SelectMany(result => result.CompositeExecutions)],
-            CompositeReportTruncated = results.Any(result => result.CompositeReportTruncated)
+            PatchOutcome = CombinePatchOutcome(results)
         };
     }
 
@@ -379,7 +359,6 @@ public sealed partial class NodeExecutionEngine
             PatchRunOutcome.Discarded,
             PatchRunOutcome.Applied,
             PatchRunOutcome.AlreadyApplied,
-            PatchRunOutcome.Previewed,
             PatchRunOutcome.Staged,
             PatchRunOutcome.NotApplicable,
             PatchRunOutcome.NoChanges
@@ -434,26 +413,15 @@ public sealed partial class NodeExecutionEngine
         node.ExecutionStatus = NodeExecutionStatus.Running;
         NodeStatusChanged?.Invoke(this, new NodeStatusChangedEventArgs(node));
 
-        int? compositeInvocation = null;
-        string? compositeError = null;
-
         try
         {
-            if (node is CompositeNodeViewModel composite && _patches is not null)
-            {
-                compositeInvocation = _patches.BeginComposite(composite);
-            }
             token.ThrowIfCancellationRequested();
             budget.Charge();
             FlowInputs(step);
             var effect = WorkflowEffects.Classify(node, true);
-            if (node is not CompositeNodeViewModel && effect != WorkflowEffects.Classify(node))
+            if (effect != WorkflowEffects.Classify(node))
             {
                 throw new InvalidOperationException(LanguageService.Instance.GetString("Node_Graph_StaticSetting"));
-            }
-            if (_patches!.Preview && node is not CompositeNodeViewModel && !effect.CanPreview())
-            {
-                throw new InvalidOperationException(LanguageService.Instance.GetString("Node_Patch_UnsupportedGraph"));
             }
             foreach (var input in node.Input)
             {
@@ -494,27 +462,18 @@ public sealed partial class NodeExecutionEngine
         }
         catch (WorkflowTerminatedException)
         {
-            compositeError = null;
             node.ExecutionStatus = NodeExecutionStatus.Succeeded;
             NodeStatusChanged?.Invoke(this, new NodeStatusChangedEventArgs(node));
             throw;
         }
         catch (Exception ex)
         {
-            compositeError = ex.Message;
             node.ExecutionError = ex.Message;
             _patches?.RecordFailure(ex);
             node.ExecutionStatus = NodeExecutionStatus.Failed;
             NodeStatusChanged?.Invoke(this, new NodeStatusChangedEventArgs(node));
             _log.Write(LogLevel.Error, "Engine", $"Node '{node.InstanceId}' failed: {ex.Message}");
             return false;
-        }
-        finally
-        {
-            if (compositeInvocation is { } invocation)
-            {
-                _patches!.EndComposite(invocation, node.ExecutionStatus, compositeError);
-            }
         }
     }
 
@@ -536,67 +495,10 @@ public sealed partial class NodeExecutionEngine
         }
     }
 
-    private static HashSet<string> GetInactiveEntryNodes(IReadOnlyDictionary<string, bool>? entries,
-        IReadOnlyList<NodeConnection>? connections)
-    {
-        if (entries is null || entries.Count == 0)
-        {
-            return [];
-        }
-        var outgoing = (connections ?? []).GroupBy(edge => edge.SourceInstanceId)
-            .ToDictionary(group => group.Key, group => group.Select(edge => edge.TargetInstanceId).ToArray());
-        HashSet<string> Reach(bool active)
-        {
-            HashSet<string> result = [];
-            var pending = new Queue<string>(entries.Where(entry => entry.Value == active).Select(entry => entry.Key));
-            while (pending.TryDequeue(out var current))
-            {
-                if (!result.Add(current))
-                {
-                    continue;
-                }
-                if (outgoing.TryGetValue(current, out var targets))
-                {
-                    foreach (var target in targets)
-                    {
-                        pending.Enqueue(target);
-                    }
-                }
-            }
-            return result;
-        }
-        var skipped = Reach(false);
-        skipped.ExceptWith(Reach(true));
-        return skipped;
-    }
-
-    private void RecordSkippedComposite(FlowNodeViewModel node, CompositeSkipReason reason)
-    {
-        if (node is CompositeNodeViewModel composite)
-        {
-            _patches?.RecordSkippedComposite(composite, reason);
-        }
-    }
-
-    private void RecordUnreachedComposites(IReadOnlyList<FlowNodeViewModel> nodes, CompositeSkipReason reason)
-    {
-        foreach (var node in nodes)
-        {
-            if (node is CompositeNodeViewModel && node.ExecutionStatus is NodeExecutionStatus.Idle or NodeExecutionStatus.Pending)
-            {
-                RecordSkippedComposite(node, reason);
-            }
-        }
-    }
-
     private ExecutionResult RejectPreflight(IReadOnlyList<FlowNodeViewModel> nodes, string error)
     {
-        RecordUnreachedComposites(nodes, CompositeSkipReason.PreflightRejected);
-        var result = ExecutionResult.Failed(error, [.. nodes.Where(node => node.ExecutionStatus == NodeExecutionStatus.Failed)
+        return ExecutionResult.Failed(error, [.. nodes.Where(node => node.ExecutionStatus == NodeExecutionStatus.Failed)
             .Select(node => node.InstanceId)]);
-        result.CompositeExecutions = _patches!.CompositeExecutions;
-        result.CompositeReportTruncated = _patches.CompositeReportTruncated;
-        return result;
     }
 
     /// <summary>
@@ -758,20 +660,6 @@ public sealed class NodeConnection
 /// </summary>
 public sealed class ExecutionResult
 {
-    /// <summary>
-    /// Composite invocation evidence; recorded success does not imply file publication.
-    /// <para>组合节点调用记录；其中记录的成功并不表示文件已经发布。</para>
-    /// </summary>
-    /// <value>One entry per composite invocation of the run.<para>本次运行中每次组合节点调用的一条记录。</para></value>
-    public IReadOnlyList<PatchCompositeExecution> CompositeExecutions { get; internal set; } = [];
-
-    /// <summary>
-    /// Whether skipped composite rows were left out because of the report capacity.
-    /// <para>是否因报告容量上限而省略了被跳过的组合记录行。</para>
-    /// </summary>
-    /// <value><c>true</c> when composite rows were left out.<para>存在被省略的组合记录行时为 <c>true</c>。</para></value>
-    public bool CompositeReportTruncated { get; internal set; }
-
     /// <summary>
     /// Patch-owned file effects, including previewed or discarded changes.
     /// <para>由补丁持有的文件影响，包含仅预览或已丢弃的改动。</para>

@@ -62,7 +62,6 @@ public sealed class VBMetaSignNodeViewModel : FlowNodeViewModel
     /// <exception cref="InvalidDataException">The signer rejected the input. <para>签名器拒绝了输入。</para></exception>
     public override async Task ExecuteAsync(INodeExecutionContext context)
     {
-        WorkflowEffects.RequireNonPreview(context);
         if (!string.Equals(TypeKey, SignTypeKey, StringComparison.Ordinal))
         {
             await base.ExecuteAsync(context).ConfigureAwait(false);

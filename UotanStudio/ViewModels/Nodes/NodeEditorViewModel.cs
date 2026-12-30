@@ -28,8 +28,8 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
     /// </summary>
     public Services.Interactions.IWorkflowInteractionService Interactions { get; set; }
         = Services.Interactions.UnsupportedWorkflowInteractionService.Instance;
-    /// <summary>Resource scope supplied by the composite editor; ordinary project canvases have no package scope.
-    /// <para>由组合节点编辑器提供的资源作用域；普通项目画布没有包作用域。</para>
+    /// <summary>Package scope supplied by a template editor; ordinary project canvases have no package scope.
+    /// <para>由模板编辑器提供的包作用域；普通项目画布没有包作用域。</para>
     /// </summary>
     public VisualPluginPackage? ResourcePackage { get; set; }
 
@@ -43,18 +43,13 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
     private readonly ObservableCollection<FlowNodeViewModel> _selectedNodes = [];
     private readonly ObservableCollection<BatchNodeInputViewModel> _batchInputs = [];
 
-    /// <summary>Review state for the last patch execution or preview, extracted from the editor shell.
-    /// <para>最近一次补丁执行或预览的复核状态，由编辑器外壳提取。</para>
+    /// <summary>Review state for the last patch execution, extracted from the editor shell.
+    /// <para>最近一次补丁执行的复核状态，由编辑器外壳提取。</para>
     /// </summary>
     public PatchReviewViewModel PatchReview { get; } = new();
 
-    /// <summary>Individual invocation results; publication remains a root-run decision.
-    /// <para>单次调用结果；是否发布仍由根运行决定。</para>
-    /// </summary>
-    public IReadOnlyList<PatchCompositeExecutionViewModel> CompositeExecutions => PatchReview.CompositeExecutions;
-
-    /// <summary>Bounded review rows from the last execution or preview.
-    /// <para>最近一次执行或预览产生的有界复核行。</para>
+    /// <summary>Bounded review rows from the last execution.
+    /// <para>最近一次执行产生的有界复核行。</para>
     /// </summary>
     public IReadOnlyList<PatchChangeViewModel> PatchChanges => PatchReview.PatchChanges;
 
@@ -72,11 +67,6 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
     /// <para>本地化的发布结果，与节点执行是否成功无关。</para>
     /// </summary>
     public string PatchOutcomeText => PatchReview.PatchOutcomeText;
-
-    /// <summary>Whether the bounded report omitted additional skipped composites.
-    /// <para>有界报告是否省略了其它被跳过的组合节点。</para>
-    /// </summary>
-    public bool CompositeReportTruncated => PatchReview.CompositeReportTruncated;
 
     private Stack<IEditorCommand> _undoStack;
     private Stack<IEditorCommand> _redoStack;
@@ -177,7 +167,6 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
             MarkDirty();
         }
         ClearConnectionValidation(e);
-        Services.Interactions.InteractionSchemaResolver.Refresh(Nodes, Connections);
         RefreshParameterPresentation();
         if (_selectedConnection is not null && !Connections.Contains(_selectedConnection))
         {
@@ -326,21 +315,14 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
             OnPropertyChanged(nameof(CanEditGraph));
             OnPropertyChanged(nameof(CanRun));
             OnPropertyChanged(nameof(CanDeleteSelection));
-            OnPropertyChanged(nameof(CanEncapsulateSelection));
             OnPropertyChanged(nameof(CanUndo));
             OnPropertyChanged(nameof(CanRedo));
-            OnPropertyChanged(nameof(CanCollapseExpandedComposite));
             RunCommand.NotifyCanExecuteChanged();
-            PreviewCommand.NotifyCanExecuteChanged();
             SaveCommand.NotifyCanExecuteChanged();
             StopCommand.NotifyCanExecuteChanged();
             DeleteSelectedCommand.NotifyCanExecuteChanged();
             ImportTemplateFromFileCommand.NotifyCanExecuteChanged();
             ExportTemplateToFileCommand.NotifyCanExecuteChanged();
-            ExportCompositeToFileCommand.NotifyCanExecuteChanged();
-            EncapsulateSelectionDialogCommand.NotifyCanExecuteChanged();
-            ExpandCompositeCommand.NotifyCanExecuteChanged();
-            CollapseCompositeCommand.NotifyCanExecuteChanged();
             UndoEditCommand.NotifyCanExecuteChanged();
             RedoEditCommand.NotifyCanExecuteChanged();
             ActivateDraftCommand.NotifyCanExecuteChanged();
@@ -355,44 +337,8 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
     /// </summary>
     public ObservableCollection<LogEntry> ExecutionLog { get; } = [];
 
-    /// <summary>Installed composite nodes available for isolated graph editing.
-    /// <para>可用于独立图编辑的已安装组合节点。</para>
-    /// </summary>
-    public VisualPluginWorkspaceViewModel PluginWorkspace { get; }
-
-    /// <summary>Whether the property pane exposes the plugin workspace.
-    /// <para>属性面板是否显示插件工作区。</para>
-    /// </summary>
-    public bool ShowVisualPluginWorkspace => PluginWorkspace.ShowWorkspace;
-
-    /// <summary>Installed composite nodes available for isolated graph editing.
-    /// <para>可用于独立图编辑的已安装组合节点。</para>
-    /// </summary>
-    public ObservableCollection<VisualPluginRegistration> EditableVisualPlugins => PluginWorkspace.EditableVisualPlugins;
-
-    /// <summary>The composite node selected in the property-pane plugin workspace.
-    /// <para>属性面板插件工作区中选中的组合节点。</para>
-    /// </summary>
-    public VisualPluginRegistration? SelectedVisualPlugin
-    {
-        get => PluginWorkspace.SelectedVisualPlugin;
-        set => PluginWorkspace.SelectedVisualPlugin = value;
-    }
-
-    /// <summary>Whether the current publish form blocks any plugin kind in the property-pane workspace.
-    /// <para>当前发布形态是否在属性面板工作区中屏蔽了某些插件类型。</para>
-    /// </summary>
-    public bool CodeRuntimeDisabled => PluginWorkspace.CodeRuntimeDisabled;
-
-    /// <summary>Localized explanation shown while plugin kinds are blocked; empty otherwise.
-    /// <para>屏蔽插件类型时显示的本地化说明；其余情况为空。</para>
-    /// </summary>
-    public string CodeRuntimeDisabledText => PluginWorkspace.CodeRuntimeDisabledText;
-
-
     private Action? _executionLogUnsubscribe;
     private volatile int _resultVersion;
-    private bool _executionPreview;
 
     /// <summary>Allowed log sources for the execution log (Engine, NodeEditor, or any node Title).
     /// <para>执行日志允许的日志来源集合（Engine、NodeEditor 或任一节点 Title）。</para></summary>
@@ -416,9 +362,11 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
     /// Initializes the node editor view model, building the toolbox from the plugin registry, and initializing the search-filter view.
     /// <para>初始化节点编辑器视图模型，从插件注册表构建工具箱，并初始化搜索过滤视图。</para>
     /// </summary>
-    public NodeEditorViewModel(bool showVisualPluginWorkspace = true)
+    /// <param name="visualPluginManager">Template library manager, or <see langword="null"/> to use the shared manager.
+    /// <para>模板库管理器；为 <see langword="null"/> 时使用共享管理器。</para></param>
+    public NodeEditorViewModel(VisualPluginManager? visualPluginManager = null)
     {
-        PluginWorkspace = new VisualPluginWorkspaceViewModel(showVisualPluginWorkspace);
+        _visualPluginManager = visualPluginManager;
         PatchReview.PropertyChanged += (_, args) => OnPropertyChanged(args.PropertyName);
         SelectedNodes = new ReadOnlyObservableCollection<FlowNodeViewModel>(_selectedNodes);
         _draftDocument = new NodeProjectDocument(string.Empty, Nodes, Connections);
@@ -567,10 +515,8 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
         MarkDirty();
         OnPropertyChanged(nameof(CanUndo));
         OnPropertyChanged(nameof(CanRedo));
-        OnPropertyChanged(nameof(CanCollapseExpandedComposite));
         UndoEditCommand.NotifyCanExecuteChanged();
         RedoEditCommand.NotifyCanExecuteChanged();
-        CollapseCompositeCommand.NotifyCanExecuteChanged();
     }
 
     /// <summary>
@@ -604,10 +550,8 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
         RefreshSelectionProperties();
         OnPropertyChanged(nameof(CanUndo));
         OnPropertyChanged(nameof(CanRedo));
-        OnPropertyChanged(nameof(CanCollapseExpandedComposite));
         UndoEditCommand.NotifyCanExecuteChanged();
         RedoEditCommand.NotifyCanExecuteChanged();
-        CollapseCompositeCommand.NotifyCanExecuteChanged();
         _log.Write(LogLevel.Info, "NodeEditor", $"Undo: {command.DisplayName}");
     }
 
@@ -641,10 +585,8 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
         RefreshSelectionProperties();
         OnPropertyChanged(nameof(CanUndo));
         OnPropertyChanged(nameof(CanRedo));
-        OnPropertyChanged(nameof(CanCollapseExpandedComposite));
         UndoEditCommand.NotifyCanExecuteChanged();
         RedoEditCommand.NotifyCanExecuteChanged();
-        CollapseCompositeCommand.NotifyCanExecuteChanged();
         _log.Write(LogLevel.Info, "NodeEditor", $"Redo: {command.DisplayName}");
     }
 
@@ -761,8 +703,9 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
     /// <para>获取共有分类；所选节点不同时返回本地化的混合值标签。</para>
     /// </summary>
     public string SelectedCategoryDisplay => CommonSelectionDisplay(nodes => nodes.Select(node =>
-        LanguageService.Instance.GetString("Node_Category_" + (NodeFactoryRegistrar.Descriptors.FirstOrDefault(
-            descriptor => descriptor.TypeKey == node.TypeKey)?.CategoryPath ?? "Composite"))));
+        NodeFactoryRegistrar.Descriptors.FirstOrDefault(descriptor => descriptor.TypeKey == node.TypeKey) is { } descriptor
+            ? LanguageService.Instance.GetString("Node_Category_" + descriptor.CategoryPath)
+            : node.TypeKey));
 
     /// <summary>Gets the common type key or mixed label.<para>获取共同类型键或混合选区标签。</para></summary>
     public string SelectedTypeDisplay => CommonSelectionDisplay(nodes => nodes.Select(node => node.TypeKey));
@@ -862,8 +805,6 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
         OnPropertyChanged(nameof(HasSelectedNodes));
         OnPropertyChanged(nameof(HasSelection));
         OnPropertyChanged(nameof(CanDeleteSelection));
-        OnPropertyChanged(nameof(CanEncapsulateSelection));
-        EncapsulateSelectionDialogCommand.NotifyCanExecuteChanged();
         FocusSelectionCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(IsSingleSelection));
         OnPropertyChanged(nameof(IsMultipleSelection));
@@ -981,7 +922,6 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
     {
         if (target is NodeConnectorViewModel && propertyName == nameof(NodeConnectorViewModel.InitialValue))
         {
-            Services.Interactions.InteractionSchemaResolver.Refresh(Nodes, Connections);
             RefreshParameterPresentation();
         }
         else if (propertyName == nameof(FlowNodeViewModel.CustomName))
@@ -1090,7 +1030,7 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
             return;
         }
         var edge = new NodeConnectionViewModel(source, target);
-        var issues = WorkflowGraphValidation.Validate(Nodes, [.. Connections, edge]);
+        var issues = WorkflowGraphValidation.Validate(Nodes, [.. Connections, edge], skipEntryExitPresence: true);
         if (issues.Count > 0)
         {
             ExecutionStatus = issues[0].DisplayText;
@@ -1180,13 +1120,9 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
     /// <para>异步执行节点工作流。基于拓扑排序依次执行节点，并将输出值注入其连接的输入端口。</para>
     /// </summary>
     [RelayCommand(CanExecute = nameof(CanRun))]
-    private Task RunAsync() => ExecuteGraphAsync(false);
+    private Task RunAsync() => ExecuteGraphAsync();
 
-    /// <summary>Evaluates supported patch graphs without publishing staged files. <para>评估受支持的补丁图，不发布暂存文件。</para></summary>
-    [RelayCommand(CanExecute = nameof(CanRun))]
-    private Task PreviewAsync() => ExecuteGraphAsync(true);
-
-    private async Task ExecuteGraphAsync(bool preview)
+    private async Task ExecuteGraphAsync()
     {
         if (IsExecuting || _pendingDraft is not null)
         {
@@ -1206,9 +1142,8 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
         NodeArtifactRegistry.Reset();
         ExecutionStatus = LanguageService.Instance.GetString("Node_Run");
         _runCts = new CancellationTokenSource();
-        _executionPreview = preview;
 
-        AppendExecutionLog(LanguageService.Instance.GetString(preview ? "Node_Patch_Preview" : "Node_Run"));
+        AppendExecutionLog(LanguageService.Instance.GetString("Node_Run"));
         var sources = GetExecutionLogSources();
         var version = _resultVersion;
         _executionLogUnsubscribe?.Invoke();
@@ -1259,7 +1194,7 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
             await ProjectOperationsService.Instance.ExecuteFileOperationAsync(async () =>
             {
                 result = await _engine.ExecuteAsync(nodes, connections, _runCts.Token,
-                    new NodeExecutionOptions { Preview = preview, Package = ResourcePackage, ValidatePackage = ValidatePackage, Interactions = Interactions, Documents = Documents }).ConfigureAwait(false);
+                    new NodeExecutionOptions { Package = ResourcePackage, ValidatePackage = ValidatePackage, Interactions = Interactions, Documents = Documents }).ConfigureAwait(false);
             }, _runCts.Token);
             if (result is null) { throw new InvalidOperationException("Workflow returned no execution result."); }
 
@@ -1270,7 +1205,7 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
 
             ExecutionStatus = result.Status switch
             {
-                Workflow.Execution.ExecutionStatus.Succeeded => LanguageService.Instance.GetString(preview ? "Node_Patch_PreviewFinished" : "Node_Patch_RunFinished"),
+                Workflow.Execution.ExecutionStatus.Succeeded => LanguageService.Instance.GetString("Node_Patch_RunFinished"),
                 Workflow.Execution.ExecutionStatus.PartiallySucceeded => LanguageService.Instance.GetString("Node_Patch_RunPartial", result.FailedNodes.Count),
                 Workflow.Execution.ExecutionStatus.Cancelled => LanguageService.Instance.GetString("Node_Patch_RunCancelled"),
                 Workflow.Execution.ExecutionStatus.Failed => UserError.WithDetails(result.ErrorMessage, "Node_Patch_RunFailed"),
@@ -1343,7 +1278,6 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
         OnPropertyChanged(nameof(CanRedo));
         UndoEditCommand.NotifyCanExecuteChanged();
         RedoEditCommand.NotifyCanExecuteChanged();
-        CollapseCompositeCommand.NotifyCanExecuteChanged();
         ResetDocumentResults();
         _nextNodeLocation = DefaultNodeLocation;
         MarkDirty();
@@ -1456,7 +1390,7 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
         var summary = result.Status switch
         {
             Workflow.Execution.ExecutionStatus.Succeeded
-                => LanguageService.Instance.GetString(_executionPreview ? "Node_Patch_PreviewFinished" : "Node_Patch_RunFinished"),
+                => LanguageService.Instance.GetString("Node_Patch_RunFinished"),
             Workflow.Execution.ExecutionStatus.PartiallySucceeded
                 => LanguageService.Instance.GetString("Node_Patch_RunPartial", result.FailedNodes.Count),
             Workflow.Execution.ExecutionStatus.Cancelled
@@ -1621,18 +1555,25 @@ public partial class NodeEditorViewModel : ViewModelBase, IDisposable
     /// <summary>Captures the current canvas as a portable visual-plugin package.
     /// <para>把当前画布捕获为可携带的可视化插件包。</para>
     /// </summary>
+    /// <param name="name">Package display name. <para>包显示名称。</para></param>
+    /// <param name="id">Package identifier. <para>包标识。</para></param>
+    /// <param name="kind">Package kind. <para>包类型。</para></param>
+    /// <param name="author">Author attribution. <para>作者署名。</para></param>
+    /// <param name="description">Package description. <para>包描述。</para></param>
+    /// <param name="version">Package version. <para>包版本号。</para></param>
     public VisualPluginPackage CreateVisualPluginPackage(
-        string name, string id, VisualPluginKind kind, string author = "")
-        => VisualPluginPackageBuilder.Create(name, id, kind, Nodes, Connections, author);
+        string name, string id, VisualPluginKind kind, string author = "", string description = "", string version = "1.0.0")
+        => VisualPluginPackageBuilder.Create(name, id, kind, Nodes, Connections, author,
+            description: description, version: version);
 
     public void Dispose()
     {
+        DisposeWorkflowTemplates();
         Nodes.CollectionChanged -= OnNodesChanged;
         Connections.CollectionChanged -= OnConnectionsChanged;
         DetachAllPropertyTracking();
         LanguageService.Instance.LanguageChanged -= OnLanguageChanged;
         NodeFactoryRegistrar.DescriptorsChanged -= OnDescriptorsChanged;
-        PluginWorkspace.Dispose();
         WeakReferenceMessenger.Default.Unregister<NodeEditorActionMessage>(this);
         _searchDebounceCts?.Cancel();
         _searchDebounceCts?.Dispose();

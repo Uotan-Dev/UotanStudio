@@ -3,6 +3,7 @@ using System.Text.Json;
 using UotanStudio.Pipeline.Projects;
 using UotanStudio.Scripting;
 using UotanStudio.Services;
+using UotanStudio.Services.Projects;
 using UotanStudio.Workflow.Execution;
 using UotanStudio.Workflow.Nodes;
 using UotanStudio.Workflow.Registry;
@@ -10,8 +11,19 @@ using Xunit;
 
 namespace UotanStudio.Tests.Workflow;
 
-public sealed class JavaScriptNodeTests
+[Collection(WorkflowNodeRegistryCollection.Name)]
+public sealed class JavaScriptNodeTests : IDisposable
 {
+    private readonly HashSet<string> _previousKeys = NodeTypeRegistry.Keys.ToHashSet(StringComparer.OrdinalIgnoreCase);
+
+    public void Dispose()
+    {
+        foreach (var key in NodeTypeRegistry.Keys.Where(key => !_previousKeys.Contains(key)))
+        {
+            NodeTypeRegistry.Unregister(key);
+        }
+    }
+
     [Fact]
     public async Task ExecuteAsync_JsonComputation_ProducesStructuredAndTextOutput()
     {
@@ -75,15 +87,14 @@ public sealed class JavaScriptNodeTests
     }
 
     [Fact]
-    public async Task ExecuteAsync_EnginePreview_ExecutesPureScriptNode()
+    public async Task ExecuteAsync_Engine_ExecutesPureScriptNode()
     {
         var node = new JavaScriptNodeViewModel();
         SetInput(node, "Source", "function main(input) { return { value: input.value * 3 }; }");
         SetInput(node, "InputJson", "{\"value\":14}");
         var engine = new NodeExecutionEngine(new RecordingLog());
 
-        var result = await engine.ExecuteAsync([node], [], TestContext.Current.CancellationToken,
-            new NodeExecutionOptions { Preview = true });
+        var result = await engine.ExecuteAsync([node], [], TestContext.Current.CancellationToken);
 
         Assert.Equal(ExecutionStatus.Succeeded, result.Status);
         Assert.Equal("{\"value\":42}", node.Output.Single(port => port.Title == "OutputJson").Data);
@@ -97,6 +108,66 @@ public sealed class JavaScriptNodeTests
         var descriptor = Assert.Single(NodeFactoryRegistrar.Descriptors, item => item.TypeKey == JavaScriptNodeViewModel.ScriptTypeKey);
         Assert.NotNull(descriptor.Factory());
     }
+
+    [Fact]
+    public void Factory_CatalogNode_ExposesFlowEndpoints()
+    {
+        NodeFactoryRegistrar.RegisterAll();
+        var descriptor = Assert.Single(NodeFactoryRegistrar.Descriptors,
+            item => item.TypeKey == JavaScriptNodeViewModel.ScriptTypeKey);
+
+        var node = descriptor.Factory();
+
+        var flow = Assert.Single(node.Input, port => port.PortType == NodePortType.Flow);
+        Assert.Equal("Flow", flow.Title);
+        Assert.Equal("flow", flow.PortId);
+        var completed = Assert.Single(node.Output,
+            port => port.PortType == NodePortType.Flow && port.FlowRole == NodeFlowRole.Completed);
+        Assert.Equal("Completed", completed.Title);
+        Assert.Equal("completed", completed.PortId);
+        var failed = Assert.Single(node.Output,
+            port => port.PortType == NodePortType.Flow && port.FlowRole == NodeFlowRole.Failed);
+        Assert.Equal("Failed", failed.Title);
+        Assert.Equal("failed", failed.PortId);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_FlowGraph_RoutesThroughCompletedToEnd()
+    {
+        NodeFactoryRegistrar.RegisterAll();
+        var start = Create("Flow.Start");
+        var script = Assert.IsType<JavaScriptNodeViewModel>(Create(JavaScriptNodeViewModel.ScriptTypeKey));
+        var end = Create("Flow.End");
+        FlowNodeViewModel[] nodes = [start, script, end];
+        SetInput(script, "Source", "function main(input) { return { value: input.value * 3 }; }");
+        SetInput(script, "InputJson", "{\"value\":14}");
+        NodeConnectionViewModel[] connections =
+        [
+            new(start.Output.Single(port => port.Title == "Completed"), script.Input.Single(port => port.Title == "Flow")),
+            new(script.Output.Single(port => port.Title == "Completed"), end.Input.Single(port => port.Title == "Flow"))
+        ];
+
+        Assert.Empty(WorkflowGraphValidation.Validate(nodes, connections, forExecution: true, requireEntryExit: true));
+        var connectionDtos = WorkflowPersistenceService.BuildConnectionDtos(nodes, connections);
+        var engine = new NodeExecutionEngine(new RecordingLog());
+
+        var result = await engine.ExecuteAsync(nodes, connectionDtos.Select(item => new NodeConnection
+        {
+            SourceInstanceId = item.SourceInstanceId!,
+            SourceConnector = item.SourceConnectorTitle,
+            SourcePortId = item.SourcePortId,
+            TargetInstanceId = item.TargetInstanceId!,
+            TargetConnector = item.TargetConnectorTitle,
+            TargetPortId = item.TargetPortId
+        }).ToList(), TestContext.Current.CancellationToken);
+
+        Assert.Equal(ExecutionStatus.Succeeded, result.Status);
+        Assert.Equal(NodeExecutionStatus.Succeeded, end.ExecutionStatus);
+        Assert.Equal("{\"value\":42}", script.Output.Single(port => port.Title == "OutputJson").Data);
+    }
+
+    private static FlowNodeViewModel Create(string typeKey)
+        => NodeFactoryRegistrar.Descriptors.Single(descriptor => descriptor.TypeKey == typeKey).Factory();
 
     private static void SetInput(JavaScriptNodeViewModel node, string title, string value)
     {

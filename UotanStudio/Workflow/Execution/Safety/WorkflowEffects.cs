@@ -13,10 +13,6 @@ internal enum WorkflowEffect
 
 internal static class WorkflowEffects
 {
-    private const WorkflowEffect Allowed = WorkflowEffect.ReadsFile | WorkflowEffect.StagedWrite;
-
-    internal static bool CanPreview(this WorkflowEffect effect) => (effect & ~Allowed) == 0;
-
     internal static bool NeedsControl(this WorkflowEffect effect) =>
         (effect & ~WorkflowEffect.ReadsFile) != 0;
 
@@ -31,14 +27,8 @@ internal static class WorkflowEffects
     internal static string DescribeNode(FlowNodeViewModel node)
     {
         var language = LanguageService.Instance;
-        if (node is CompositeNodeViewModel)
-        {
-            return language.GetString("Node_Safety_Composite");
-        }
         var effect = Classify(node);
-        var text = effect.CanPreview()
-            ? effect.Describe() + " · " + language.GetString("Node_Safety_Allowed")
-            : language.GetString("Node_Safety_Preview", effect.Describe());
+        var text = effect.Describe();
         if (effect.NeedsControl())
         {
             text += " " + language.GetString("Node_Safety_Control");
@@ -63,7 +53,7 @@ internal static class WorkflowEffects
         {
             "Container.Open" or "Container.Close" or "Validation.VBMeta.Sign"
                 or "File.Artifact.Publish" or "File.Bytes.Write" or "Workspace.Document.ReplaceText" => WorkflowEffect.WritesFile,
-            "UI.Dialog" or "UI.Notification.Show" or "UI.Progress" => WorkflowEffect.Interaction,
+            _ when node is InteractionNodeViewModel => WorkflowEffect.Interaction,
             "Binary.Search" when operation is "Search" or "Find" => WorkflowEffect.ReadsFile,
             "Workspace.File" when operation is "Open" or "Exists" or "Find" => WorkflowEffect.ReadsFile,
             "Image.Text" or "Image.File.Attributes" or "Image.Xattr" when operation == "Read" => WorkflowEffect.ReadsFile,
@@ -73,24 +63,17 @@ internal static class WorkflowEffects
             "Input.File" or "Container.Inspect" or "File.Artifact.Open" or "File.Text.Read" or "File.Binary.Read"
                 or "Resource.Project.Image" or "Resource.Asset" or "Data.List.FromDirectory" or "Workspace.Directory.Open"
                 or "Workspace.Partition.Resolve" or "Workspace.Document.Resolve" or "Workspace.Document.ReadText"
-                or "Validation.Data.Hash" or "Data.Value.Compare" or "Data.List.Map" => WorkflowEffect.ReadsFile,
-            "Image.Edit.CollectText" or "Validation.Signature.Verify" or "Data.Record.Collect" or "Feedback.Progress.Report" or "Script.JavaScript" => WorkflowEffect.Pure,
+                or "Validation.Data.Hash" or "Data.Value.Compare" => WorkflowEffect.ReadsFile,
+            "Image.Edit.CollectText" or "Validation.Signature.Verify" or "Data.Record.Collect" or "Script.JavaScript" => WorkflowEffect.Pure,
+            "Data.Value.Encode" or "Data.Value.Convert" or "Data.List.FromText" or "Data.List.ElementAt"
+                or "Data.List.Count" => WorkflowEffect.Pure,
             "Data.List.Op" or "Data.Bytes.Transform" or "Data.Codec" or "Data.Cipher" or "Data.Bytes.Concat"
                 or "Data.Bytes.Slice" or "Data.Bytes.Swap" or "Data.Cipher.Encrypt" or "Data.Cipher.Decrypt"
                 or "Data.Compression.Compress" or "Data.Compression.Decompress" => WorkflowEffect.ReadsFile,
-            _ when CompositeOperation.IsReadOnlyNode(node.TypeKey) => WorkflowEffect.Pure,
             _ when NodeFactoryRegistrar.BuiltInTypeKeys.Contains(node.TypeKey)
-                && (node.TypeKey.StartsWith("Flow.", StringComparison.Ordinal) || node is InteractionNodeViewModel)
+                && node.TypeKey.StartsWith("Flow.", StringComparison.Ordinal)
                 => WorkflowEffect.Pure,
             _ => WorkflowEffect.Unknown
         };
-    }
-
-    internal static void RequireNonPreview(INodeExecutionContext context)
-    {
-        if (context.Patches?.Preview == true)
-        {
-            throw new InvalidOperationException(LanguageService.Instance.GetString("Node_Patch_UnsupportedGraph"));
-        }
     }
 }

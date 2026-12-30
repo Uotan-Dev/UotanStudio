@@ -57,8 +57,8 @@ public sealed partial class NodeExecutionEngine
         internal bool HasFailureRoute { get; set; }
         internal bool Serial { get; set; }
         internal bool Blocked { get; set; }
-        internal bool IsLoop => Node.FlowKind is NodeFlowKind.Loop or NodeFlowKind.ForEach
-            or NodeFlowKind.While or NodeFlowKind.DoWhile;
+        internal bool IsLoop => Node.FlowKind is NodeFlowKind.Loop or NodeFlowKind.ForEach or NodeFlowKind.While
+            or NodeFlowKind.DoWhile;
 
         internal Scope OutputScope(NodeConnectorViewModel port)
         {
@@ -227,7 +227,7 @@ public sealed partial class NodeExecutionEngine
     private enum Signal { Next, Continue, Break, End, Abort }
 
     private sealed class Dispatch(NodeExecutionEngine engine, NodeExecutionOptions options,
-        HashSet<string> inactive, ExecutionBudget budget, CancellationTokenSource stop)
+        ExecutionBudget budget, CancellationTokenSource stop)
     {
         private readonly System.Collections.Concurrent.ConcurrentQueue<string> _failed = new();
         private int _executed;
@@ -265,11 +265,10 @@ public sealed partial class NodeExecutionEngine
                 var node = step.Node;
                 step.Blocked = step.Inputs.Any(edge => edge.Source.Blocked);
                 scope.Blocked |= step.Blocked;
-                if (step.Blocked || inactive.Contains(node.InstanceId) || !IsActive(step))
+                if (step.Blocked || !IsActive(step))
                 {
-                    var reason = step.Blocked ? CompositeSkipReason.UpstreamFailure : CompositeSkipReason.Condition;
-                    engine.Skip(node, reason);
-                    SkipChildren(step, reason);
+                    engine.Skip(node);
+                    SkipChildren(step);
                     continue;
                 }
 
@@ -288,7 +287,7 @@ public sealed partial class NodeExecutionEngine
                 else
                 {
                     _failed.Enqueue(node.InstanceId);
-                    SkipChildren(step, CompositeSkipReason.UpstreamFailure);
+                    SkipChildren(step);
                     if (budget.Exhausted || !step.HasFailureRoute && options.FailurePolicy == ExecutionFailurePolicy.FailFast)
                     {
                         return Signal.Abort;
@@ -346,11 +345,11 @@ public sealed partial class NodeExecutionEngine
             return source.FlowKind == NodeFlowKind.Switch ? edge.Output.Data is true : edge.Output.Data is not false;
         }
 
-        private void SkipChildren(Step step, CompositeSkipReason reason)
+        private void SkipChildren(Step step)
         {
             foreach (var child in step.Branches.Values)
             {
-                engine.SkipPending(child.Members, reason);
+                engine.SkipPending(child.Members);
             }
         }
 
@@ -448,8 +447,7 @@ public sealed partial class NodeExecutionEngine
             for (var index = 0; ; index++)
             {
                 token.ThrowIfCancellationRequested();
-                if (conditional && (index != 0 || node.FlowKind == NodeFlowKind.While)
-                    && !await LoopNodes.EvaluateAsync(node, index, context).ConfigureAwait(false))
+                if (conditional && (index != 0 || node.FlowKind == NodeFlowKind.While) && !LoopNodes.Evaluate(node, index))
                 {
                     break;
                 }
@@ -491,7 +489,7 @@ public sealed partial class NodeExecutionEngine
                 }
             }
 
-            SkipChildren(step, CompositeSkipReason.Condition);
+            SkipChildren(step);
             if (completed is not null)
             {
                 completed.Data = !step.Blocked;
@@ -513,20 +511,19 @@ public sealed partial class NodeExecutionEngine
         }
     }
 
-    private void SkipPending(IEnumerable<FlowNodeViewModel> nodes, CompositeSkipReason reason)
+    private void SkipPending(IEnumerable<FlowNodeViewModel> nodes)
     {
         foreach (var node in nodes)
         {
             if (node.ExecutionStatus is NodeExecutionStatus.Idle or NodeExecutionStatus.Pending)
             {
-                Skip(node, reason);
+                Skip(node);
             }
         }
     }
 
-    private void Skip(FlowNodeViewModel node, CompositeSkipReason reason)
+    private void Skip(FlowNodeViewModel node)
     {
-        RecordSkippedComposite(node, reason);
         node.ExecutionStatus = NodeExecutionStatus.Skipped;
         NodeStatusChanged?.Invoke(this, new(node));
     }

@@ -67,6 +67,27 @@ public sealed class PluginPackageV1Tests
         Assert.Empty(VisualPluginValidation.Validate(package));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void PackageBuilder_SensitiveLiteral_OmitsValueFromSnapshot(bool sensitive)
+    {
+        var encoder = DataNodeViewModel.CreateEncodeNode();
+        var text = encoder.Input.Single(port => port.Title == "Text");
+        text.InitialValue = "sample";
+        var sink = sensitive
+            ? VBMetaSignNodeViewModel.CreateSignNode().Input.Single(port => port.Title == "Private Key")
+            : DataNodeViewModel.CreateChecksumNode().Input.Single(port => port.Title == "Data");
+        var connection = new NodeConnectionViewModel(encoder.Output.Single(), sink);
+
+        var package = VisualPluginPackageBuilder.Create("Encode", "test.encode", VisualPluginKind.WorkflowTemplate,
+            [encoder], [connection]);
+
+        var snapshot = Assert.Single(package.Graph.Nodes);
+        Assert.Equal(sensitive ? null : "sample", snapshot.InputInitialValues?.GetValueOrDefault("Text"));
+        Assert.Equal(sensitive ? null : "sample", snapshot.InputInitialValuesByPortId?.GetValueOrDefault(text.StableId));
+    }
+
     private static VisualPluginPackage CreatePackage(string id, VisualPluginKind kind)
     {
         var node = new JavaScriptNodeViewModel();

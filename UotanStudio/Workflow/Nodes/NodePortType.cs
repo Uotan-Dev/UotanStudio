@@ -35,10 +35,6 @@ public enum NodePortType
     PatchAsset,
     /// <summary>Immutable configuration edits for one image rebuild. <para>单次镜像重建的不可变配置修改集合。</para></summary>
     ImageEdits,
-    /// <summary>Declarative user-interface component, never a native control. <para>声明式界面组件，不包含原生控件。</para></summary>
-    UiComponent,
-    /// <summary>Validated declarative form layout and field schema. <para>已校验的声明式表单布局和字段架构。</para></summary>
-    UiForm,
     /// <summary>Named typed values returned by an operation. <para>操作返回的带名称和类型的值。</para></summary>
     Record,
     /// <summary>Ordered collection of values. <para>有序值集合。</para></summary>
@@ -73,4 +69,7 @@ public enum NodePortType
 
     /// <summary>Direct bytes only, never a file or stream.<para>仅直接字节值，不接受文件或流。</para></summary>
     ByteValue = 32,
+
+    /// <summary>Opaque UI component or display handle.<para>不透明的 UI 组件或显示句柄。</para></summary>
+    Component = 33,
 }

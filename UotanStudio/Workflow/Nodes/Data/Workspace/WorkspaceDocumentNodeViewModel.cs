@@ -34,10 +34,6 @@ public sealed class WorkspaceDocumentNodeViewModel : FlowNodeViewModel
 
     public override async Task ExecuteAsync(INodeExecutionContext context)
     {
-        if (TypeKey == "Workspace.Document.ReplaceText")
-        {
-            WorkflowEffects.RequireNonPreview(context);
-        }
         var documents = context.Documents
             ?? throw new InvalidOperationException(LanguageService.Instance.GetString("Node_Document_Unsupported"));
         WorkflowDocumentSnapshot snapshot;

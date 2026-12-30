@@ -1,14 +1,12 @@
 using UotanStudio.Pipeline.Projects;
 using UotanStudio.Pipeline.Projects.Schemes;
 using UotanStudio.Services;
-using UotanStudio.Services.Patching;
 using UotanStudio.Services.Projects;
 using UotanStudio.Services.VisualPlugins;
 using UotanStudio.ViewModels.Nodes;
 using UotanStudio.Workflow.Execution;
 using UotanStudio.Workflow.Nodes;
 using UotanStudio.Workflow.Registry;
-using UotanStudio.Workflow.Templates;
 using Xunit;
 
 namespace UotanStudio.Tests.Workflow;
@@ -39,17 +37,17 @@ public sealed class WorkflowSafetyTests : IDisposable
         new(source.Output.First(port => port.Title == "Completed"), target.Input.First(port => port.PortType == NodePortType.Flow));
 
     [Theory]
-    [InlineData("Workspace.File", "Operation", "Find", true)]
-    [InlineData("Workspace.File", "Operation", "Unknown", false)]
-    [InlineData("Workspace.File", "Operation", "Delete", true)]
-    public void Classify_Operation_UsesActualEffect(string key, string selector, string operation, bool allowed)
+    [InlineData("Workspace.File", "Operation", "Find", "ReadsFile")]
+    [InlineData("Workspace.File", "Operation", "Unknown", "Unknown")]
+    [InlineData("Workspace.File", "Operation", "Delete", "StagedWrite, ReadsFile")]
+    public void Classify_Operation_UsesActualEffect(string key, string selector, string operation, string expected)
     {
         var node = Create(key);
         Set(node, selector, operation);
-        Assert.Equal(allowed, WorkflowEffects.Classify(node).CanPreview());
+        Assert.Equal(Enum.Parse<WorkflowEffect>(expected), WorkflowEffects.Classify(node));
         var port = node.Input.Single(p => p.Title == selector);
         port.HasRuntimeSource = true;
-        Assert.False(WorkflowEffects.Classify(node, true).CanPreview());
+        Assert.Equal(WorkflowEffect.Unknown, WorkflowEffects.Classify(node));
         Assert.False(NodeDataUtil.CanConnect(new NodeConnectorViewModel { PortType = NodePortType.Text }, port));
     }
 
@@ -74,51 +72,11 @@ public sealed class WorkflowSafetyTests : IDisposable
     public void Validate_BypassAlongsideValidFlow_RejectsEffect()
     {
         var start = Create("Flow.Start");
-        var bypass = Create("Feedback.Progress.Report");
+        var bypass = Create("Validation.Data.Hash");
         var write = Create("File.Bytes.Write");
         List<WorkflowGraphIssue> issues = [];
-        WorkflowSafety.Validate([start, bypass, write], [Flow(start, write), Flow(bypass, write)], issues, false);
+        WorkflowSafety.Validate([start, bypass, write], [Flow(start, write), Flow(bypass, write)], issues);
         Assert.Same(write, Assert.Single(issues).Node);
-    }
-
-    [Fact]
-    public void Preview_CompositeWithForgedSafeCapability_InspectsInnerFileWrite()
-    {
-        var start = Create("Flow.Start");
-        var write = Create("File.Bytes.Write");
-        var package = VisualPluginPackageBuilder.Create("test", "test.preview", VisualPluginKind.CompositeNode, [write], []);
-        package.Manifest.Capabilities = ["PatchSafe"];
-        var composite = new CompositeNodeViewModel(package);
-        List<WorkflowGraphIssue> issues = [];
-        WorkflowSafety.Validate([start, composite], [Flow(start, composite)], issues, true);
-        Assert.Contains(issues, issue => issue.Node == composite && issue.Message.Contains(WorkflowEffect.WritesFile.Describe(), StringComparison.Ordinal));
-    }
-
-    [Theory]
-    [InlineData("File.Bytes.Write")]
-    [InlineData("Container.Open")]
-    public async Task ExecuteAsync_DirectPreview_RejectsBeforeIo(string type)
-    {
-        var node = Create(type);
-        await using var patches = new PatchRun(preview: true);
-        var context = new ExecutionContextImpl(LogService.Instance, Token, _ => { }, patches);
-        var error = await Assert.ThrowsAsync<InvalidOperationException>(() => node.ExecuteAsync(context));
-        Assert.Equal(LanguageService.Instance.GetString("Node_Patch_UnsupportedGraph"), error.Message);
-        Assert.Empty(_directory.EnumerateFileSystemInfos());
-    }
-
-    [Fact]
-    public void Composite_InnerWriteWithoutPublicControl_RejectsEvenWithAnOuterConnection()
-    {
-        var write = Create("File.Bytes.Write");
-        var report = Create("Feedback.Progress.Report");
-        var package = VisualPluginPackageBuilder.Create("nested", "test.nested", VisualPluginKind.CompositeNode, [write, report], []);
-        package.Inputs.RemoveAll(p => p.NodeInstanceId == write.InstanceId && p.PortType == "Flow");
-        var composite = new CompositeNodeViewModel(package);
-        var start = Create("Flow.Start");
-        List<WorkflowGraphIssue> issues = [];
-        WorkflowSafety.Validate([start, composite], [Flow(start, composite)], issues, false);
-        Assert.Contains(issues, issue => issue.Node == composite);
     }
 
     [Theory]
@@ -131,11 +89,14 @@ public sealed class WorkflowSafetyTests : IDisposable
         Assert.DoesNotContain(NodeFactoryRegistrar.BuiltInTypeKeys, type => VisualPluginValidation.IsNonLocalNode(type));
         Assert.Null(NodeTypeRegistry.Create(key));
         Assert.Throws<ArgumentException>(() => NodeTypeRegistry.Register(key, StartNodeViewModel.CreateStartNode));
-        var snapshot = WorkflowTemplateCatalog.CreatePackage("image-repack").Graph;
+        var start = Create("Flow.Start");
+        var end = Create("Flow.End");
+        var snapshot = VisualPluginPackageBuilder.Create("Snapshot", "test.snapshot", VisualPluginKind.WorkflowTemplate,
+            [start, end], [Flow(start, end)]).Graph;
         snapshot.Nodes.Add(new NodeDto { TypeKey = key, InstanceId = "removed" });
         var runtime = WorkflowRuntimeBuilder.Build(snapshot);
         Assert.Contains(runtime.Errors, error => error.Contains(key, StringComparison.Ordinal));
-        using var editor = new NodeEditorViewModel(showVisualPluginWorkspace: false);
+        using var editor = new NodeEditorViewModel();
         var original = Create("Input.File");
         editor.AddNode(original);
         await Assert.ThrowsAsync<InvalidDataException>(() => editor.LoadFromAsync(snapshot));
@@ -145,44 +106,30 @@ public sealed class WorkflowSafetyTests : IDisposable
     [Theory]
     [InlineData("Device.Read")]
     [InlineData("Network.File.Download")]
-    public void LocalOnly_EmbeddedNonLocalOperation_RejectsEntirePackage(string key)
+    public void LocalOnly_NonLocalOperation_IsRejectedByValidation(string key)
     {
-        var inner = VisualPluginPackageBuilder.Create("Inner", "local.inner", VisualPluginKind.CompositeNode,
+        var package = VisualPluginPackageBuilder.Create("Package", "local.operation", VisualPluginKind.WorkflowTemplate,
             [Create("Data.Value.Encode")], []);
-        var outer = VisualPluginPackageBuilder.Create("Outer", "local.outer", VisualPluginKind.CompositeNode,
-            [new CompositeNodeViewModel(inner)], []);
-        Assert.Empty(VisualPluginValidation.Validate(outer));
-        inner.Graph.Nodes[0].TypeKey = key;
-        inner.Manifest.RequiredNodeTypes = [key];
-        Assert.NotEmpty(VisualPluginValidation.Validate(outer));
-        Assert.Throws<InvalidDataException>(() => NodeFactoryRegistrar.RegisterVisualPlugin(outer));
-        Assert.False(NodeTypeRegistry.Contains(outer.NodeTypeKey));
-    }
-
-    [Theory]
-    [InlineData("safe-flash")]
-    [InlineData("partition-backup")]
-    [InlineData("ota-extract")]
-    public void LocalOnly_RemovedTemplates_CannotBeCreated(string key)
-    {
-        Assert.False(WorkflowTemplates.TryGet(key, out _));
-        Assert.False(WorkflowTemplateCatalog.TryCreatePackage(key, out var package, out _));
-        Assert.Null(package);
+        Assert.Empty(VisualPluginValidation.Validate(package));
+        package.Graph.Nodes[0].TypeKey = key;
+        package.Manifest.RequiredNodeTypes = [key];
+        Assert.Contains(VisualPluginValidation.Validate(package),
+            error => error.Contains("Only local workflow nodes", StringComparison.Ordinal));
     }
 
     [Theory]
     [InlineData("Network")]
     [InlineData("DeviceControl")]
     [InlineData("PackageInstall")]
-    public void LocalOnly_NonLocalPermission_IsRejectedBeforeRegistration(string permission)
+    public void LocalOnly_NonLocalPermission_IsRejectedByValidation(string permission)
     {
-        var package = VisualPluginPackageBuilder.Create("Local", "local.permission", VisualPluginKind.CompositeNode,
+        var package = VisualPluginPackageBuilder.Create("Local", "local.permission", VisualPluginKind.WorkflowTemplate,
             [Create("Data.Value.Encode")], []);
         package.Manifest.Permissions = ["FileWrite"];
         Assert.Empty(VisualPluginValidation.Validate(package));
         package.Manifest.Permissions = [permission];
-        Assert.Throws<InvalidDataException>(() => NodeFactoryRegistrar.RegisterVisualPlugin(package));
-        Assert.DoesNotContain(NodeFactoryRegistrar.Descriptors, descriptor => descriptor.TypeKey == package.NodeTypeKey);
+        Assert.Contains(VisualPluginValidation.Validate(package),
+            error => error.Contains("Only local workflow nodes", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -196,17 +143,4 @@ public sealed class WorkflowSafetyTests : IDisposable
         Assert.Empty(package.Validate());
     }
 
-    [Fact]
-    public void Templates_AllLocalSideEffectsHaveControlledEntry()
-    {
-        foreach (var key in WorkflowTemplateCatalog.Keys)
-        {
-            var runtime = WorkflowRuntimeBuilder.Build(WorkflowTemplateCatalog.CreatePackage(key).Graph);
-            Assert.Empty(runtime.Errors);
-            foreach (var node in runtime.Nodes.Where(n => WorkflowEffects.Classify(n).NeedsControl()))
-            {
-                Assert.Contains(runtime.ViewConnections, e => e.Target?.OwnerNode == node && e.Source?.PortType == NodePortType.Flow);
-            }
-        }
-    }
 }

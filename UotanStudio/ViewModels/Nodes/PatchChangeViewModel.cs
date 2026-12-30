@@ -15,12 +15,6 @@ public sealed record PatchChangeViewModel(PatchChange Change)
     /// <value>The localized label for the net operation kind.<para>净操作类型的本地化标签。</para></value>
     public string Kind => LanguageService.Instance.GetString("Node_PatchChange_" + Change.Kind);
 
-    /// <summary>Staging participants, independent of net effect and publication.<para>暂存参与者，与净效果和发布无关。</para></summary>
-    /// <value>The localized list of invocations that staged the change.<para>已暂存该变更的调用的本地化列表。</para></value>
-    public string StagedBy => LanguageService.Instance.GetString("Node_Patch_StagedBy",
-        string.Join(", ", Change.StagingInvocations.Select(invocation => invocation == 0
-            ? LanguageService.Instance.GetString("Node_Patch_CompositeRoot") : "#" + invocation)));
-
     /// <summary>Original SHA-256, or the localized absent marker.<para>原始 SHA-256，或本地化的缺失标记。</para></summary>
     /// <value>The original hash text or the absent marker.<para>原始哈希文本或缺失标记。</para></value>
     public string BeforeHash => Change.BeforeSha256 ?? LanguageService.Instance.GetString("Node_Patch_Absent");
@@ -45,7 +39,6 @@ public sealed record PatchChangeViewModel(PatchChange Change)
     /// <value>The formatted binary preview lines.<para>格式化后的二进制预览行。</para></value>
     public string BinaryPreview => string.Join(Environment.NewLine, Change.BinaryPreviews.Select(preview =>
         LanguageService.Instance.GetString("Node_Patch_BinaryPreviewRow", "0x" + preview.Offset.ToString("X"), preview.Length,
-            preview.Invocation == 0 ? LanguageService.Instance.GetString("Node_Patch_CompositeRoot") : "#" + preview.Invocation,
             preview.BeforeHex, preview.AfterHex, preview.Length > 64 ? LanguageService.Instance.GetString("Node_Patch_BytesTruncated") : string.Empty)))
         + (Change.BinaryPreviewTruncated ? Environment.NewLine + LanguageService.Instance.GetString("Node_Patch_WindowsTruncated") : string.Empty);
 }

@@ -53,18 +53,6 @@ internal static class WorkflowReconstruction
         node = null!;
         if (string.IsNullOrEmpty(dto.TypeKey)) return false;
         EnsureCatalogPublished();
-        if (dto.CompositePackage is { } embedded)
-        {
-            var errors = VisualPluginValidation.Validate(embedded);
-            if (errors.Count > 0 || embedded.NodeTypeKey != dto.TypeKey)
-            {
-                throw new InvalidDataException("Invalid embedded composite: " + string.Join(Environment.NewLine, errors));
-            }
-            node = new CompositeNodeViewModel(embedded);
-            node.CustomName = dto.CustomName ?? string.Empty;
-            RestoreInstanceId(node, dto, restoreInstanceId);
-            return true;
-        }
         if (!NodeTypeRegistry.Contains(dto.TypeKey))
         {
             return false;

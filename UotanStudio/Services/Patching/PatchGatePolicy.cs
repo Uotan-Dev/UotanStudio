@@ -1,4 +1,3 @@
-using UotanStudio.Pipeline.Projects;
 using UotanStudio.Services.Projects;
 using UotanStudio.Workflow.Execution;
 using UotanStudio.Workflow.Nodes;
@@ -69,10 +68,7 @@ internal static class PatchGatePolicy
         }
         foreach (var node in nodes)
         {
-            var mutates = node is CompositeNodeViewModel composite
-                ? PackageMutates(composite.Package, [], 0)
-                : TypeMutates(node.TypeKey, [], 0);
-            if (mutates && !guarded.Contains(node.InstanceId))
+            if (TypeMutates(node.TypeKey) && !guarded.Contains(node.InstanceId))
             {
                 return LanguageService.Instance.GetString("Node_Patch_UnguardedMutation", node.LocalizedTitle);
             }
@@ -80,32 +76,9 @@ internal static class PatchGatePolicy
         return null;
     }
 
-    private static bool TypeMutates(string type, HashSet<string> visiting, int depth)
-    {
-        if (NodeFactoryRegistrar.Descriptors.Any(descriptor => descriptor.TypeKey == type
-            && descriptor.Capabilities.HasFlag(NodeCapability.StagedWrite)))
-        {
-            return true;
-        }
-        if (NodeFactoryRegistrar.TryGetVisualPluginPackage(type, out var package))
-        {
-            return PackageMutates(package, visiting, depth);
-        }
-        return type.StartsWith("VisualPlugin.", StringComparison.OrdinalIgnoreCase);
-    }
-
-    private static bool PackageMutates(VisualPluginPackage package, HashSet<string> visiting, int depth)
-    {
-        if (depth >= 32 || !visiting.Add(package.NodeTypeKey))
-        {
-            return true;
-        }
-        var mutates = package.Graph.Nodes.Any(node => node.CompositePackage is { } embedded
-            ? PackageMutates(embedded, visiting, depth + 1)
-            : TypeMutates(node.TypeKey, visiting, depth + 1));
-        visiting.Remove(package.NodeTypeKey);
-        return mutates;
-    }
+    private static bool TypeMutates(string type) =>
+        NodeFactoryRegistrar.Descriptors.Any(descriptor => descriptor.TypeKey == type
+            && descriptor.Capabilities.HasFlag(NodeCapability.StagedWrite));
 
     private static IEnumerable<(string Connector, FlowNodeViewModel Target)> Edges(string id,
         Dictionary<string, List<(string Connector, FlowNodeViewModel Target)>> flow)

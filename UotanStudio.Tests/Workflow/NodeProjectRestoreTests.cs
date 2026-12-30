@@ -66,7 +66,7 @@ public sealed class NodeProjectRestoreTests : IDisposable
     [InlineData("Other")]
     public async Task RestoreWorkflowAsync_MissingEndpoint_PreservesCurrentDocumentAndHistory(string name)
     {
-        using var editor = new NodeEditorViewModel(showVisualPluginWorkspace: false);
+        using var editor = new NodeEditorViewModel();
         var workspace = new ProjectWorkspaceCoordinator { NodeEditor = editor };
         var original = new NodeProjectDocument("Current");
         editor.OpenDocument(original);
@@ -89,7 +89,7 @@ public sealed class NodeProjectRestoreTests : IDisposable
     [Fact]
     public async Task RestoreWorkflowAsync_ValidGraph_PresentsConnectedCleanDocumentWithFreshHistory()
     {
-        using var editor = new NodeEditorViewModel(showVisualPluginWorkspace: false);
+        using var editor = new NodeEditorViewModel();
         var workspace = new ProjectWorkspaceCoordinator { NodeEditor = editor };
 
         await workspace.RestoreWorkflowAsync("Flow", ConnectedGraph());
@@ -123,7 +123,7 @@ public sealed class NodeProjectRestoreTests : IDisposable
             broken.ProjectName = "Second";
             broken.Connections[0].TargetInstanceId = "missing";
             Assert.True(await writer.CreateNodeProjectFromSnapshotAsync(broken, token));
-            using var editor = new NodeEditorViewModel(false);
+            using var editor = new NodeEditorViewModel();
             var original = new NodeProjectDocument("Original");
             editor.OpenDocument(original);
             editor.AddNode(new StartNodeViewModel());

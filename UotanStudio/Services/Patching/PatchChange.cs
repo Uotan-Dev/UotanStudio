@@ -14,7 +14,6 @@ public enum PatchRunOutcome
 {
     None,
     Staged,
-    Previewed,
     Applied,
     AlreadyApplied,
     Discarded,
@@ -38,12 +37,6 @@ public sealed record PatchChange(
     string Path, PatchChangeKind Kind, long BeforeBytes, long AfterBytes,
     string? BeforeSha256, string? AfterSha256, string? BeforePreview = null, string? AfterPreview = null)
 {
-    /// <summary>Direct composite invocations that staged this path; zero denotes the root graph.
-    /// Includes no-op staging and does not imply that an invocation's bytes survived later edits.
-    /// <para>直接暂存该路径的组合调用序号，零表示根图；包含空操作暂存，不代表字节在后续编辑后仍然保留。</para></summary>
-    /// <value>Invocation numbers that staged this path.<para>已暂存该路径的调用序号。</para></value>
-    public IReadOnlyList<int> StagingInvocations { get; init; } = [];
-
     /// <summary>Bounded chronological replacement-window snapshots, not the final net byte diff.<para>按时间排列的有界替换窗口快照，不是最终的净字节差异。</para></summary>
     /// <value>Window snapshots taken while staging.<para>暂存期间取得的窗口快照。</para></value>
     public IReadOnlyList<PatchBinaryPreview> BinaryPreviews { get; init; } = [];
@@ -53,13 +46,12 @@ public sealed record PatchChange(
     public bool BinaryPreviewTruncated { get; init; }
 }
 
-/// <summary>First bytes of one replacement window; invocation zero denotes the root workflow.<para>单个替换窗口的起始字节；零序号表示根工作流。</para></summary>
+/// <summary>First bytes of one replacement window.<para>单个替换窗口的起始字节。</para></summary>
 /// <param name="Offset">Start offset of the window.<para>窗口的起始偏移。</para></param>
 /// <param name="Length">Byte length of the window.<para>窗口的字节长度。</para></param>
-/// <param name="Invocation">Composite invocation number.<para>组合调用序号。</para></param>
 /// <param name="BeforeHex">Original bytes as hexadecimal text.<para>原字节的十六进制文本。</para></param>
 /// <param name="AfterHex">Replacement bytes as hexadecimal text.<para>替换字节的十六进制文本。</para></param>
-public sealed record PatchBinaryPreview(long Offset, int Length, int Invocation, string BeforeHex, string AfterHex);
+public sealed record PatchBinaryPreview(long Offset, int Length, string BeforeHex, string AfterHex);
 
 /// <summary>A file does not match the state against which the patch was prepared.<para>文件与补丁准备时所依据的状态不一致。</para></summary>
 /// <param name="path">Path of the mismatching file.<para>状态不一致的文件路径。</para></param>

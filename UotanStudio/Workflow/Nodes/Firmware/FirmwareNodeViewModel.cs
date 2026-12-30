@@ -18,10 +18,6 @@ public abstract class FirmwareNodeViewModel : FlowNodeViewModel
     /// <inheritdoc/>
     public sealed override async Task ExecuteAsync(INodeExecutionContext context)
     {
-        if (TypeKey != "Validation.Signature.Verify")
-        {
-            WorkflowEffects.RequireNonPreview(context);
-        }
         try
         {
             if (TypeKey != _operationKey)

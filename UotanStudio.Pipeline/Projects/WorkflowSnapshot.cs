@@ -42,26 +42,14 @@ public sealed class WorkflowSnapshot
     /// <para>在重建或发布之前拒绝不受支持的工作流契约。</para>
     /// </summary>
     /// <exception cref="InvalidDataException">
-    /// The format version differs from <see cref="CurrentFormatVersion"/>, or a node's embedded composite fails its identity or structural validation.
-    /// <para>格式版本与 <see cref="CurrentFormatVersion"/> 不一致，或节点内嵌复合包未通过身份与结构校验。</para>
+    /// The format version differs from <see cref="CurrentFormatVersion"/>.
+    /// <para>格式版本与 <see cref="CurrentFormatVersion"/> 不一致。</para>
     /// </exception>
     public void EnsureSupportedVersion()
     {
         if (FormatVersion != CurrentFormatVersion)
         {
             throw new InvalidDataException($"Unsupported workflow format version {FormatVersion}; expected {CurrentFormatVersion}.");
-        }
-        foreach (var node in Nodes)
-        {
-            if (node.CompositePackage is not { } package)
-            {
-                continue;
-            }
-            var errors = VisualPluginValidation.Validate(package);
-            if (package.NodeTypeKey != node.TypeKey || errors.Count != 0)
-            {
-                throw new InvalidDataException("Invalid embedded composite: " + string.Join(Environment.NewLine, errors));
-            }
         }
     }
 
@@ -141,26 +129,6 @@ public sealed class NodeDto
     public string TypeKey { get; set; } = string.Empty;
 
     /// <summary>
-    /// Version-pinned definition of a locally encapsulated composite.
-    /// <para>对本地封装复合节点进行版本锁定的定义。</para>
-    /// </summary>
-    /// <value>
-    /// Embedded package when the node hosts a composite, <see langword="null"/> for ordinary nodes.
-    /// <para>节点承载复合体时为内嵌插件包；普通节点为 <see langword="null"/>。</para>
-    /// </value>
-    public VisualPluginPackage? CompositePackage { get; set; }
-
-    /// <summary>
-    /// Sub-graph executed once per input element by a map-over-list node.
-    /// <para>列表映射节点对每个输入元素执行一次的子图。</para>
-    /// </summary>
-    /// <value>
-    /// The embedded mapping graph, or <see langword="null"/> when the node carries none.
-    /// <para>内嵌映射图；节点未携带时为 <see langword="null"/>。</para>
-    /// </value>
-    public WorkflowSnapshot? MapGraph { get; set; }
-
-    /// <summary>
     /// Selected project-image relative path, when the node references an image.
     /// <para>节点引用镜像时所选的项目镜像相对路径。</para>
     /// </summary>
@@ -232,8 +200,8 @@ public sealed class NodePortDto
     /// <para>稳定的非本地化端口标识符。</para>
     /// </summary>
     /// <value>
-    /// Identifier connections and composite bindings reference; unique among the owning node's ports of the same direction.
-    /// <para>连接与复合端口绑定所引用的标识符；在同一节点的同一方向端口中唯一。</para>
+    /// Identifier connections reference; unique among the owning node's ports of the same direction.
+    /// <para>连接所引用的标识符；在同一节点的同一方向端口中唯一。</para>
     /// </value>
     public string Id { get; set; } = string.Empty;
 

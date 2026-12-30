@@ -196,11 +196,6 @@
         <Style Selector="nodify|NodeOutput:connected">
             <Setter Property="BorderBrush" Value="{DynamicResource NodePortConnectedBrush}" />
         </Style>
-        <Style Selector="nodify|NodifyEditorMinimap">
-            <Setter Property="ViewportBorderBrush" Value="{DynamicResource SemiColorPrimary}" />
-            <Setter Property="ViewportBrush" Value="{DynamicResource SemiColorPrimaryLight}" />
-            <Setter Property="MapBorderBrush" Value="{DynamicResource BorderBrush}" />
-        </Style>
         <Style Selector="controls|RoundedPaneDivider.pane-edge">
             <Setter Property="EdgeBrush" Value="{DynamicResource EditorPaneSplitterBackgroundBrush}" />
             <Setter Property="IsHitTestVisible" Value="False" />
@@ -280,39 +275,12 @@
                             <avalonia:FileExport Width="16" Height="16" />
                         </Button>
                     </StackPanel>
-                    <Border Classes="toolbar-separator" />
-                    <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                        <Button Width="28" Height="28" Padding="0" Click="OnEncapsulateClick"
-                                ToolTip.Tip="{DynamicResource Node_Encapsulate}" IsEnabled="{Binding HasSelectedNodes}">
-                            <avalonia:Layers Width="16" Height="16" />
-                        </Button>
-                        <Button Width="28" Height="28" Padding="0" Click="OnExpandCompositeClick"
-                                ToolTip.Tip="{DynamicResource Node_ExpandComposite}">
-                            <avalonia:ViewModule Width="16" Height="16" />
-                        </Button>
-                        <Button x:Name="CollapseCompositeButton" Width="28" Height="28" Padding="0"
-                                Click="OnCollapseCompositeClick"
-                                IsVisible="{Binding CanCollapseExpandedComposite}"
-                                ToolTip.Tip="{DynamicResource Node_CollapseComposite}">
-                            <avalonia:Rollback Width="16" Height="16" />
-                        </Button>
-                        <Button Width="28" Height="28" Padding="0" Click="OnExportCompositeClick"
-                                ToolTip.Tip="{DynamicResource Node_ExportComposite}">
-                            <avalonia:App Width="16" Height="16" />
-                        </Button>
-                    </StackPanel>
                 </WrapPanel>
 
                 <WrapPanel x:Name="ToolbarRunGroup" Grid.Column="1" Orientation="Horizontal"
                            ItemSpacing="8" LineSpacing="6"
                            HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,2">
                     <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
-                        <Button x:Name="PreviewPatchButton" Width="28" Height="28" Padding="0"
-                                Command="{Binding PreviewCommand}"
-                                AutomationProperties.Name="{DynamicResource Node_Patch_Preview}"
-                                ToolTip.Tip="{DynamicResource Node_Patch_PreviewHint}">
-                            <avalonia:Browse Width="16" Height="16" />
-                        </Button>
                         <Button Classes="node-run-action" Width="28" Height="28" Padding="0"
                                 Command="{Binding RunCommand}"
                                 ToolTip.Tip="{DynamicResource Node_Run}">
@@ -430,28 +398,11 @@
                   IsVisible="{Binding HasPatchReview}">
             <StackPanel Spacing="4">
                 <TextBlock Text="{DynamicResource Node_Patch_ReportHint}" TextWrapping="Wrap" Margin="8,0" />
-                <TextBlock Text="{DynamicResource Node_Patch_CompositeReportHint}" TextWrapping="Wrap" Margin="8,0" />
-                <TextBlock Text="{DynamicResource Node_Patch_CompositeReportTruncated}" IsVisible="{Binding CompositeReportTruncated}"
-                           TextWrapping="Wrap" Margin="8,0" />
-                <ListBox x:Name="CompositeExecutionList" Classes="smooth-scroll" ItemsSource="{Binding CompositeExecutions}" MaxHeight="140">
-                    <ListBox.ItemTemplate>
-                        <DataTemplate DataType="{x:Type vm:PatchCompositeExecutionViewModel}">
-                            <StackPanel Spacing="3" Margin="4">
-                                <TextBlock Text="{Binding Identity}" TextWrapping="Wrap" />
-                                <TextBlock Text="{Binding Parent}" TextWrapping="Wrap" />
-                                <TextBlock Text="{Binding Applicability}" TextWrapping="Wrap" />
-                                <TextBlock Text="{Binding Status}" FontWeight="SemiBold" />
-                                <TextBlock Text="{Binding Error}" TextWrapping="Wrap" />
-                            </StackPanel>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
                 <ListBox x:Name="PatchChangeList" Classes="smooth-scroll" ItemsSource="{Binding PatchChanges}" MaxHeight="240">
                     <ListBox.ItemTemplate>
                         <DataTemplate DataType="{x:Type vm:PatchChangeViewModel}">
                             <StackPanel Spacing="3" Margin="4">
                                 <TextBlock Text="{Binding Kind}" FontWeight="SemiBold" />
-                                <TextBlock Text="{Binding StagedBy}" TextWrapping="Wrap" />
                                 <TextBlock Text="{Binding Path}" TextWrapping="Wrap" />
                                 <TextBlock Text="{DynamicResource Node_Patch_BinaryPreviewHint}" IsVisible="{Binding HasBinaryPreview}" TextWrapping="Wrap" />
                                 <ScrollViewer Classes="smooth-scroll" MaxHeight="160" IsVisible="{Binding HasBinaryPreview}">
@@ -493,7 +444,7 @@
                            FontWeight="SemiBold" FontSize="13"
                            Margin="8,8,8,4" />
                 <Expander DockPanel.Dock="Top" Header="{DynamicResource Node_DefaultTemplateName}"
-                          IsExpanded="False" Margin="4,0,4,4" Padding="4,2">
+                          IsExpanded="{Binding AreWorkflowTemplatesExpanded, Mode=TwoWay}" Margin="4,0,4,4" Padding="4,2">
                     <ScrollViewer Classes="smooth-scroll" MaxHeight="180" HorizontalScrollBarVisibility="Disabled"
                                   VerticalScrollBarVisibility="Hidden">
                         <ItemsControl ItemsSource="{Binding WorkflowTemplates}" IsEnabled="{Binding CanEditGraph}"
@@ -503,7 +454,10 @@
                                     <Button Command="{Binding CreateCommand}" HorizontalAlignment="Stretch"
                                             HorizontalContentAlignment="Left" Padding="6,4" Margin="0,1">
                                         <StackPanel Spacing="1">
-                                            <TextBlock Text="{Binding Name}" FontSize="12" TextWrapping="Wrap" />
+                                            <StackPanel Orientation="Horizontal" Spacing="4">
+                                                <TextBlock Text="{Binding Name}" FontSize="12" TextWrapping="Wrap" />
+                                                <TextBlock Text="{Binding Version}" FontSize="10" Opacity="0.6" VerticalAlignment="Center" />
+                                            </StackPanel>
                                             <TextBlock Text="{Binding Summary}" FontSize="10" Opacity="0.7" TextWrapping="Wrap" />
                                         </StackPanel>
                                     </Button>
@@ -591,18 +545,20 @@
                             <ItemsControl ItemsSource="{Binding BatchInputs}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate DataType="{x:Type nodeVm:BatchNodeInputViewModel}">
-                                        <Grid RowDefinitions="Auto,Auto" Margin="0,2">
-                                            <TextBlock FontSize="13" Margin="0,2,0,4" TextWrapping="Wrap"
+                                        <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto" Margin="0,2">
+                                            <TextBlock Grid.Column="0" FontSize="13" Margin="0,2,0,4" TextWrapping="Wrap"
                                                        VerticalAlignment="Center" Text="{Binding LocalizedTitle}" />
-                                            <TextBox Grid.Row="1" FontSize="13" MinHeight="32"
+                                            <CheckBox Grid.Row="0" Grid.Column="1" Margin="4,0,0,4"
+                                                      IsChecked="{Binding BooleanValue, Mode=TwoWay}"
+                                                      IsVisible="{Binding IsBooleanPort}"
+                                                      VerticalAlignment="Center" />
+                                            <TextBox Grid.Row="1" Grid.ColumnSpan="2" FontSize="13" MinHeight="32"
                                                      Text="{Binding TextValue, Mode=TwoWay}"
                                                      IsVisible="{Binding IsTextOrPathPort}"
                                                      PlaceholderText="{DynamicResource Node_BatchMixed}" />
-                                            <NumericUpDown Grid.Row="1" FontSize="13" MinHeight="32"
+                                            <NumericUpDown Grid.Row="1" Grid.ColumnSpan="2" FontSize="13" MinHeight="32"
                                                            Value="{Binding NumberValue, Mode=TwoWay}"
                                                            IsVisible="{Binding IsNumberPort}" />
-                                            <CheckBox Grid.Row="1" IsChecked="{Binding BooleanValue, Mode=TwoWay}"
-                                                      IsVisible="{Binding IsBooleanPort}" />
                                         </Grid>
                                     </DataTemplate>
                                 </ItemsControl.ItemTemplate>
@@ -611,10 +567,11 @@
 
                         <StackPanel Margin="12" Spacing="12"
                                     IsVisible="{Binding IsSingleSelection}">
-                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="6" Margin="0,0,0,4">
-                                <TextBlock Text="{Binding SelectedNode.DisplayHeader}"
-                                           FontWeight="SemiBold" FontSize="15" TextWrapping="Wrap" />
-                            </Grid>
+                            <TextBlock Text="{Binding SelectedNode.DisplayHeader}"
+                                       FontWeight="SemiBold" FontSize="13" TextWrapping="NoWrap"
+                                       TextTrimming="CharacterEllipsis"
+                                       ToolTip.Tip="{Binding SelectedNode.DisplayHeader}"
+                                       Margin="0,0,0,2" />
                             <Separator Margin="0,4" />
 
                             <Grid SizeChanged="OnPropertyFieldSizeChanged" ColumnDefinitions="Auto,*">
@@ -650,20 +607,6 @@
                             <TextBlock Text="{Binding SelectedSafety}" TextWrapping="Wrap" FontSize="12"
                                        Foreground="{DynamicResource SecondaryTextBrush}" />
 
-                            <Grid SizeChanged="OnPropertyFieldSizeChanged" ColumnDefinitions="Auto,*">
-                                <TextBlock Grid.Column="0" Text="{DynamicResource Node_Prop_Location}"
-                                           FontSize="11"
-                                           Foreground="{DynamicResource SecondaryTextBrush}"
-                                           Margin="0,0,8,0" />
-                                <TextBlock x:Name="NodeLocationText" Grid.Column="1"
-                                           FontSize="13" TextTrimming="CharacterEllipsis"
-                                           ToolTip.Tip="{Binding SelectedNode.Location}">
-                                    <Run Text="{Binding SelectedNode.Location.X, StringFormat='{}{0:0.#}'}" />
-                                    <Run Text=", " />
-                                    <Run Text="{Binding SelectedNode.Location.Y, StringFormat='{}{0:0.#}'}" />
-                                </TextBlock>
-                            </Grid>
-
                             <Grid SizeChanged="OnPropertyFieldSizeChanged" ColumnDefinitions="Auto,*" Margin="0,2,0,0">
                                 <TextBlock Grid.Column="0" Text="{DynamicResource Node_Prop_CustomName}"
                                            FontSize="11"
@@ -691,61 +634,59 @@
                                            Text="{DynamicResource Node_ProjImg_Hint}" TextWrapping="Wrap" />
                             </StackPanel>
 
-                            <TextBlock Text="{DynamicResource Node_Prop_Inputs}"
-                                       FontSize="11" FontWeight="SemiBold"
-                                       Foreground="{DynamicResource SecondaryTextBrush}" />
-                            <TextBlock Text="{Binding SelectedNode.ExecutionError}" TextWrapping="Wrap"
-                                       Foreground="{DynamicResource LogErrorBrush}" />
-                            <ItemsControl ItemsSource="{Binding SelectedParameterInputs}">
-                                <ItemsControl.ItemTemplate>
-                                    <DataTemplate DataType="{x:Type nodeVm:NodeConnectorViewModel}">
-                                        <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto" Margin="0,2">
-                                            <TextBlock Grid.ColumnSpan="2" FontSize="13" Margin="0,2,0,4" TextWrapping="Wrap"
-                                                       VerticalAlignment="Center">
-                                                <Run Text="• " />
-                                                <Run Text="{Binding LocalizedTitle}" />
-                                            </TextBlock>
-                                            <Grid Grid.Row="1" Grid.ColumnSpan="2" ColumnDefinitions="*,Auto"
-                                                  RowDefinitions="Auto" SizeChanged="OnPathEditorRowSizeChanged">
-                                                <TextBox Grid.Column="0" Classes="property-editor" Classes.multiline="{Binding IsMultiline}" MinHeight="{Binding EditorMinHeight}"
-                                                         AcceptsReturn="{Binding IsMultiline}"
-                                                         Text="{Binding InitialValue, Mode=TwoWay}"
-                                                         PasswordChar="{Binding EditorPasswordChar}"
-                                                         IsVisible="{Binding UsesTextEditor}" />
-                                                <ComboBox Grid.Column="0" Classes="property-editor" HorizontalAlignment="Stretch"
-                                                          ItemsSource="{Binding Choices}"
-                                                          SelectedItem="{Binding SelectedChoice, Mode=TwoWay}"
-                                                          IsVisible="{Binding CanEditChoice}">
-                                                    <ComboBox.ItemTemplate>
-                                                        <DataTemplate DataType="{x:Type nodeVm:NodePortChoice}">
-                                                            <TextBlock Text="{Binding DisplayName}" />
-                                                        </DataTemplate>
-                                                    </ComboBox.ItemTemplate>
-                                                </ComboBox>
-                                                <NumericUpDown Grid.Column="0" Classes="property-editor"
-                                                               Value="{Binding InitialNumberValue, Mode=TwoWay}"
-                                                               IsVisible="{Binding CanEditNumber}" />
-                                                <CheckBox Grid.Column="0" FontSize="13"
+                            <StackPanel Spacing="6">
+                                <TextBlock Text="{DynamicResource Node_Prop_Inputs}"
+                                           FontSize="11" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource SecondaryTextBrush}" />
+                                <TextBlock Text="{Binding SelectedNode.ExecutionError}" IsVisible="{Binding SelectedNode.HasExecutionError}"
+                                           Foreground="{DynamicResource LogErrorBrush}" />
+                                <ItemsControl ItemsSource="{Binding SelectedParameterInputs}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate DataType="{x:Type nodeVm:NodeConnectorViewModel}">
+                                            <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto" Margin="0,2">
+                                                <TextBlock Grid.Column="0" FontSize="13" Margin="0,2,0,4" TextWrapping="Wrap"
+                                                           VerticalAlignment="Center">
+                                                    <Run Text="• " />
+                                                    <Run Text="{Binding LocalizedTitle}" />
+                                                </TextBlock>
+                                                <CheckBox Grid.Column="1" FontSize="13" Margin="4,0,0,4"
                                                           IsChecked="{Binding InitialBooleanValue, Mode=TwoWay}"
                                                           IsVisible="{Binding CanEditBoolean}"
-                                                          VerticalContentAlignment="Center" />
-                                                <Button Grid.Column="1" Classes="path-browse" HorizontalAlignment="Right"
-                                                        Margin="8,0,0,0"
-                                                        IsVisible="{Binding CanBrowsePath}"
-                                                        Click="OnBrowsePathClick"
-                                                        Tag="{Binding}" Classes.directory="{Binding IsDirectoryPath}"
-                                                        ToolTip.Tip="{DynamicResource Node_BrowsePath}" />
+                                                          VerticalAlignment="Center" />
+                                                <Grid Grid.Row="1" Grid.ColumnSpan="2" ColumnDefinitions="*,Auto"
+                                                      RowDefinitions="Auto">
+                                                    <TextBox Grid.Column="0" Classes="property-editor" Classes.multiline="{Binding IsMultiline}" MinHeight="{Binding EditorMinHeight}"
+                                                             AcceptsReturn="{Binding IsMultiline}"
+                                                             Text="{Binding InitialValue, Mode=TwoWay}"
+                                                             PasswordChar="{Binding EditorPasswordChar}"
+                                                             IsVisible="{Binding UsesTextEditor}" />
+                                                    <ComboBox Grid.Column="0" Classes="property-editor" HorizontalAlignment="Stretch"
+                                                              ItemsSource="{Binding Choices}"
+                                                              SelectedItem="{Binding SelectedChoice, Mode=TwoWay}"
+                                                              IsVisible="{Binding CanEditChoice}">
+                                                        <ComboBox.ItemTemplate>
+                                                            <DataTemplate DataType="{x:Type nodeVm:NodePortChoice}">
+                                                                <TextBlock Text="{Binding DisplayName}" />
+                                                            </DataTemplate>
+                                                        </ComboBox.ItemTemplate>
+                                                    </ComboBox>
+                                                    <NumericUpDown Grid.Column="0" Classes="property-editor"
+                                                                   Value="{Binding InitialNumberValue, Mode=TwoWay}"
+                                                                   IsVisible="{Binding CanEditNumber}" />
+                                                    <Button Grid.Column="1" Classes="path-browse" HorizontalAlignment="Right"
+                                                            Margin="8,0,0,0"
+                                                            IsVisible="{Binding CanBrowsePath}"
+                                                            Click="OnBrowsePathClick"
+                                                            Tag="{Binding}" Classes.directory="{Binding IsDirectoryPath}"
+                                                            ToolTip.Tip="{DynamicResource Node_BrowsePath}" />
+                                                </Grid>
+                                                <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Text="{Binding SourceDescription}"
+                                                           IsVisible="{Binding HasConnectedSource}" TextWrapping="Wrap" FontSize="13" />
                                             </Grid>
-                                            <TextBlock Grid.Row="2" Grid.ColumnSpan="2" Text="{Binding SourceDescription}"
-                                                       IsVisible="{Binding HasConnectedSource}" TextWrapping="Wrap" FontSize="13" />
-                                            <TextBlock Grid.Row="3" Grid.ColumnSpan="2" Margin="0,4,0,6"
-                                                       FontSize="13" LineHeight="18" TextWrapping="Wrap"
-                                                       Foreground="{DynamicResource TextFillColorSecondaryBrush}"
-                                                       Text="{Binding LocalizedHint}" IsVisible="{Binding HasHint}" />
-                                        </Grid>
-                                    </DataTemplate>
-                                </ItemsControl.ItemTemplate>
-                            </ItemsControl>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </StackPanel>
 
                             <TextBlock Text="{DynamicResource Node_Prop_Outputs}"
                                        FontSize="11" FontWeight="SemiBold"
@@ -754,12 +695,12 @@
                             <ItemsControl ItemsSource="{Binding SelectedNode.Output}">
                                 <ItemsControl.ItemTemplate>
                                     <DataTemplate DataType="{x:Type nodeVm:NodeConnectorViewModel}">
-                                        <StackPanel Spacing="2" Margin="0,1">
+                                        <StackPanel Spacing="0" Margin="0,0,0,2">
                                             <TextBlock FontSize="13">
                                                 <Run Text="• " />
                                                 <Run Text="{Binding LocalizedTitle}" />
                                             </TextBlock>
-                                            <TextBlock Text="{Binding DataPreview}" FontSize="11"
+                                            <TextBlock Text="{Binding DataPreview}" FontSize="10"
                                                        TextWrapping="Wrap" MaxHeight="120"
                                                        Foreground="{DynamicResource SecondaryTextBrush}" />
                                         </StackPanel>
@@ -784,10 +725,12 @@
               DragDrop.DragOver="OnCanvasDragOver"
               DragDrop.DragLeave="OnCanvasDragLeave"
               DragDrop.Drop="OnCanvasDrop">
-            <nodify:NodifyEditor ItemsSource="{Binding Nodes}"
+            <views:NodeCanvas ItemsSource="{Binding Nodes}"
                                  ClipToBounds="True"
                                  IsEnabled="{Binding CanEditGraph}"
-                                 Connections="{Binding Connections}"
+                                 ConnectionSource="{Binding Connections}"
+                                 ConnectionStroke="{DynamicResource SemiColorPrimary}"
+                                 AlignmentStroke="{DynamicResource NodifyEditor.AlignmentLineBrush}"
                                  PendingConnection="{Binding PendingConnection}"
                                  Zoom="{Binding Zoom, Mode=TwoWay}"
                                  DisconnectConnectorCommand="{Binding DisconnectConnectorCommand}"
@@ -875,25 +818,16 @@
                     </DataTemplate>
                 </nodify:NodifyEditor.ItemTemplate>
 
-                <nodify:NodifyEditor.ConnectionTemplate>
-                    <DataTemplate DataType="{x:Type nodeVm:NodeConnectionViewModel}">
-                        <views:NodeWireConnection Source="{Binding Source.Anchor}"
-                                                  OutputPort="{Binding Source}"
-                                                  IsWireSelected="{Binding IsSelected}"
-                                                  Target="{Binding Target.Anchor}" />
-                    </DataTemplate>
-                </nodify:NodifyEditor.ConnectionTemplate>
-
                 <nodify:NodifyEditor.PendingConnectionTemplate>
                     <DataTemplate DataType="{x:Type nodeVm:PendingConnectionViewModel}">
                         <views:NodeWirePreview
                             StartedCommand="{Binding StartCommand}"
                             CompletedCommand="{Binding FinishCommand}"
-                            EnablePreview="True"
+                            EnablePreview="False"
                             EnableSnapping="True" />
                     </DataTemplate>
                 </nodify:NodifyEditor.PendingConnectionTemplate>
-            </nodify:NodifyEditor>
+            </views:NodeCanvas>
 
             <Canvas x:Name="DropPreviewLayer" IsHitTestVisible="False">
                 <Border x:Name="NodeDropPreview"
@@ -968,7 +902,7 @@
                         IsHitTestVisible="False" />
             </Canvas>
 
-            <nodify:NodifyEditorMinimap Editor="{Binding #Editor}"
+            <views:NodeMinimap Editor="{Binding #Editor}"
                                         HorizontalAlignment="Right"
                                         VerticalAlignment="Bottom"
                                         Width="180" Height="120"
@@ -976,6 +910,7 @@
                                         ViewportBorderBrush="{DynamicResource SemiColorPrimary}"
                                         ViewportBrush="{DynamicResource SemiColorPrimaryLight}"
                                         MapBorderBrush="{DynamicResource BorderBrush}"
+                                        Cursor="Hand"
                                         IsVisible="{Binding ShowMinimap}" />
         </Grid>
 

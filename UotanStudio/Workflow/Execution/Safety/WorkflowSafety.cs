@@ -8,140 +8,60 @@ namespace UotanStudio.Workflow.Execution;
 internal static class WorkflowSafety
 {
     internal static void Validate(IReadOnlyList<FlowNodeViewModel> nodes, IReadOnlyList<NodeConnectionViewModel> edges,
-        List<WorkflowGraphIssue> issues, bool preview, IEnumerable<string>? entries = null)
+        List<WorkflowGraphIssue> issues)
     {
-        var budget = VisualPluginValidation.MaximumNodeCount;
-        var visiting = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        Inspect(nodes, edges, entries, null);
-
-        WorkflowEffect Inspect(IReadOnlyList<FlowNodeViewModel> graph, IReadOnlyList<NodeConnectionViewModel> wires,
-            IEnumerable<string>? boundEntries, FlowNodeViewModel? outer)
+        var incoming = edges.Where(w => w.Source?.PortType == NodePortType.Flow && w.Target?.PortType == NodePortType.Flow)
+            .ToLookup(w => w.Target!.OwnerNode!, w => w.Source!.OwnerNode!);
+        var roots = nodes.OfType<StartNodeViewModel>().Cast<FlowNodeViewModel>().ToHashSet();
+        if (roots.Count != 1)
         {
-            var incoming = wires.Where(w => w.Source?.PortType == NodePortType.Flow && w.Target?.PortType == NodePortType.Flow)
-                .ToLookup(w => w.Target!.OwnerNode!, w => w.Source!.OwnerNode!);
-            var roots = graph.OfType<StartNodeViewModel>().Cast<FlowNodeViewModel>().ToHashSet();
-            if (roots.Count != 1)
+            roots.Clear();
+        }
+        foreach (var node in nodes)
+        {
+            if (VisualPluginValidation.IsNonLocalNode(node.TypeKey))
             {
-                roots.Clear();
+                issues.Add(new(node, LanguageService.Instance.GetString("Node_LocalOnly")));
+                continue;
             }
-            if (boundEntries is not null)
+            var effect = WorkflowEffects.Classify(node);
+            if (effect == WorkflowEffect.Unknown && node.Input.Any(WorkflowEffects.IsSelector))
             {
-                var ids = boundEntries.ToHashSet(StringComparer.Ordinal);
-                roots.UnionWith(graph.Where(n => ids.Contains(n.InstanceId)));
+                issues.Add(new(node, LanguageService.Instance.GetString("Node_Graph_StaticSetting")));
             }
-            var effect = WorkflowEffect.Pure;
-            foreach (var node in graph)
+            if (effect.NeedsControl() && !Controlled(node))
             {
-                var report = outer ?? node;
-                if (VisualPluginValidation.IsNonLocalNode(node.TypeKey))
-                {
-                    issues.Add(new(report, LanguageService.Instance.GetString("Node_LocalOnly")));
-                    continue;
-                }
-                var current = node is CompositeNodeViewModel composite
-                    ? Nested(composite, report) : WorkflowEffects.Classify(node);
-                if (node is CompositeNodeViewModel && current.NeedsControl()
-                    && node.Input.Any(input => input.PortType == NodePortType.Flow
-                        && !wires.Any(wire => wire.Target == input) && !roots.Contains(node)))
-                {
-                    issues.Add(new(report, LanguageService.Instance.GetString("Node_Safety_NoEntry", node.LocalizedTitle)));
-                }
-                if (current == WorkflowEffect.Unknown && node.Input.Any(WorkflowEffects.IsSelector))
-                {
-                    issues.Add(new(report, LanguageService.Instance.GetString("Node_Graph_StaticSetting")));
-                }
-                effect |= current;
-                if (node.TypeKey is "Data.List.Map" or "Flow.Loop.While" or "Flow.Loop.DoWhile"
-                    && CompositeOperation.GetError(node, node.TypeKey != "Data.List.Map", true) is { } operationError)
-                {
-                    issues.Add(new(report, operationError));
-                }
-                if (preview && !current.CanPreview())
-                {
-                    issues.Add(new(report, LanguageService.Instance.GetString("Node_Safety_Preview", current.Describe())));
-                }
-                if (current.NeedsControl() && !Controlled(node))
-                {
-                    issues.Add(new(report, LanguageService.Instance.GetString("Node_Safety_NoEntry", node.LocalizedTitle)));
-                }
-            }
-            return effect;
-
-            bool Controlled(FlowNodeViewModel target)
-            {
-                var pending = new Stack<FlowNodeViewModel>();
-                HashSet<FlowNodeViewModel> seen = [];
-                pending.Push(target);
-                var reached = false;
-                while (pending.TryPop(out var node))
-                {
-                    if (!seen.Add(node))
-                    {
-                        continue;
-                    }
-                    if (roots.Contains(node))
-                    {
-                        reached = true;
-                    }
-                    else if (!incoming.Contains(node))
-                    {
-                        return false;
-                    }
-                    foreach (var parent in incoming[node])
-                    {
-                        pending.Push(parent);
-                    }
-                }
-                return reached;
+                issues.Add(new(node, LanguageService.Instance.GetString("Node_Safety_NoEntry", node.LocalizedTitle)));
             }
         }
+        return;
 
-        WorkflowEffect Nested(CompositeNodeViewModel composite, FlowNodeViewModel report)
+        bool Controlled(FlowNodeViewModel target)
         {
-            var package = composite.Package;
-            if (visiting.Count >= 32 || !visiting.Add(package.NodeTypeKey) || (budget -= package.Graph.Nodes.Count) < 0)
+            var pending = new Stack<FlowNodeViewModel>();
+            HashSet<FlowNodeViewModel> seen = [];
+            pending.Push(target);
+            var reached = false;
+            while (pending.TryPop(out var node))
             {
-                issues.Add(new(report, LanguageService.Instance.GetString("Node_Interaction_RecursiveGraph")));
-                return WorkflowEffect.Unknown;
-            }
-            try
-            {
-                if (composite.GetExecutionError() is { } denial)
+                if (!seen.Add(node))
                 {
-                    issues.Add(new(report, denial));
-                    return WorkflowEffect.Unknown;
+                    continue;
                 }
-                var runtime = WorkflowRuntimeBuilder.Build(package.Graph);
-                if (runtime.Errors.Count != 0)
+                if (roots.Contains(node))
                 {
-                    issues.Add(new(report, runtime.Errors[0]));
-                    return WorkflowEffect.Unknown;
+                    reached = true;
                 }
-                HashSet<string> entryIds = [];
-                foreach (var definition in package.Inputs)
+                else if (!incoming.Contains(node))
                 {
-                    foreach (var binding in definition.GetBindings())
-                    {
-                        if (!runtime.NodesBySerializedId.TryGetValue(binding.NodeInstanceId, out var child)
-                            || child.Input.FirstOrDefault(p => p.StableId == binding.PortId) is not { } target
-                            || NodeEndpointPolicy.IsStaticSetting(target) || target.SemanticType.ToString() != definition.PortType)
-                        {
-                            issues.Add(new(report, LanguageService.Instance.GetString("Node_Graph_StaticSetting")));
-                            return WorkflowEffect.Unknown;
-                        }
-                        if (target.PortType == NodePortType.Flow)
-                        {
-                            entryIds.Add(child.InstanceId);
-                        }
-                    }
+                    return false;
                 }
-
-                return Inspect(runtime.Nodes, runtime.ViewConnections, entryIds, report);
+                foreach (var parent in incoming[node])
+                {
+                    pending.Push(parent);
+                }
             }
-            finally
-            {
-                visiting.Remove(package.NodeTypeKey);
-            }
+            return reached;
         }
     }
 }

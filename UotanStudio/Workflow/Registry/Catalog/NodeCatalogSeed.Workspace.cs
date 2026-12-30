@@ -9,7 +9,8 @@ internal static partial class NodeCatalogSeed
     [
         Node(FileObjectNodeViewModel.FileObjectTypeKey, "Inputs", FileObjectNodeViewModel.CreateFileObjectNode, ordered: true),
         Node("Resource.Project.Image", "Inputs", ProjectImageNodeViewModel.CreateProjectImageNode, PatchSafe),
-        Patch("Resource.Asset", "Inputs")
+        Patch("Resource.Asset", "Inputs"),
+        Node("Data.List.FromDirectory", "Inputs", DirectoryListNodeViewModel.CreateDirectoryListNode)
     ];
 
     private static NodeDescriptor[] Workspace() =>

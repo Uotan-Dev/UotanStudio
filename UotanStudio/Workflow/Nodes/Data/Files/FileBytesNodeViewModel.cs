@@ -48,7 +48,6 @@ public sealed class FileBytesNodeViewModel : FlowNodeViewModel
     /// <exception cref="InvalidOperationException">The Data or Path input is missing. <para>缺少 Data 或 Path 输入。</para></exception>
     public override async Task ExecuteAsync(INodeExecutionContext context)
     {
-        WorkflowEffects.RequireNonPreview(context);
         if (!string.Equals(TypeKey, "File.Bytes.Write", StringComparison.Ordinal))
         {
             await base.ExecuteAsync(context).ConfigureAwait(false);

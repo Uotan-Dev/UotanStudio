@@ -163,11 +163,6 @@ public partial class NodeConnectorViewModel : ConnectorViewModelBase
     /// <para>声明的角色；非流端口或无角色端口为 <see cref="NodeFlowRole.None"/>。</para></value>
     public NodeFlowRole FlowRole { get; set; }
 
-    /// <summary>Whether encapsulation should publish this parameter on the composite interface.
-    /// <para>封装时是否把该参数发布到组合节点接口。</para>
-    /// </summary>
-    public bool ExposeOnComposite { get; set; }
-
     /// <summary>Whether this input uses a selection editor.
     /// <para>该输入是否使用选择编辑器。</para>
     /// </summary>
@@ -369,11 +364,11 @@ public partial class NodeConnectorViewModel : ConnectorViewModelBase
         }
     }
 
-    /// <summary>Gets the localized endpoint class shown by the node editor badge: flow ports show the flow label and every other port type shows the single data label.
-    /// <para>获取节点编辑器徽标显示的本地化端点类别：流程端口显示流程标签，其余端口类型统一显示数据标签。</para>
+    /// <summary>Gets the localized endpoint class shown by the node editor badge from the port's semantic type.
+    /// <para>按端口的语义类型获取节点编辑器徽标显示的本地化端点类别。</para>
     /// </summary>
     public string LocalizedPortTypeDisplay => LanguageService.Instance.GetString(
-        PortType == NodePortType.Flow ? "Node_PortType_Flow" : "Node_PortType_Value");
+        "Node_PortType_" + SemanticType);
 
     internal void RefreshLocalization()
     {
@@ -477,6 +472,7 @@ public partial class NodeConnectorViewModel : ConnectorViewModelBase
         NodePortType.PatchWorkspace => "PatchWorkspace",
         NodePortType.ImageEdits => "ImageEdits",
         NodePortType.PatchAsset => "PatchAsset",
+        NodePortType.Component => "Component",
         _ => "Any"
     };
 }

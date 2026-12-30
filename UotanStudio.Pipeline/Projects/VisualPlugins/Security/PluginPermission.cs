@@ -74,8 +74,8 @@ public static class PluginPermissions
     /// Derives the permissions requested by a package from its declared permissions, required node types and capabilities.
     /// <para>由包声明的权限、必需节点类型与能力推导该包请求的权限。</para>
     /// </summary>
-    /// <param name="package">Package to inspect; embedded composite scopes are included.
-    /// <para>待检查的包；内嵌复合作用域一并计入。</para></param>
+    /// <param name="package">Package to inspect.
+    /// <para>待检查的包。</para></param>
     /// <returns>The union of declared permissions and graph-derived permissions, <see cref="PluginPermission.None"/> when the package requests nothing.
     /// <para>声明权限与图推导权限的并集；包未请求任何能力时为 <see cref="PluginPermission.None"/>。</para></returns>
     /// <exception cref="ArgumentNullException"><paramref name="package"/> is <see langword="null"/>.
@@ -83,12 +83,7 @@ public static class PluginPermissions
     public static PluginPermission Derive(VisualPluginPackage package)
     {
         ArgumentNullException.ThrowIfNull(package);
-        var result = PluginPermission.None;
-        foreach (var scope in Scopes(package, 0))
-        {
-            result |= DeriveScope(scope);
-        }
-        return result;
+        return DeriveScope(package);
     }
 
     /// <summary>
@@ -162,30 +157,6 @@ public static class PluginPermissions
             }
         }
         return result;
-    }
-
-    private static IEnumerable<VisualPluginPackage> Scopes(VisualPluginPackage package, int depth)
-    {
-        if (depth > 32)
-        {
-            yield break;
-        }
-        yield return package;
-        if (package.Graph?.Nodes is not { } nodes)
-        {
-            yield break;
-        }
-        foreach (var node in nodes)
-        {
-            if (node?.CompositePackage is not { } child)
-            {
-                continue;
-            }
-            foreach (var scope in Scopes(child, depth + 1))
-            {
-                yield return scope;
-            }
-        }
     }
 
     private static PluginPermission FromNodeType(string? typeKey)

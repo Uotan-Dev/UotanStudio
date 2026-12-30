@@ -23,7 +23,6 @@ public static class PluginKindPolicy
     public static bool RequiresDynamicCode(VisualPluginKind kind) => kind switch
     {
         VisualPluginKind.WorkflowTemplate => false,
-        VisualPluginKind.CompositeNode => false,
         _ => true
     };
 

@@ -29,15 +29,13 @@ internal static class DataNodePorts
 
     internal const string CountOperation = "Count";
 
-    internal const string MapOperation = "Map";
-
     internal const string FromDirectoryOperation = "FromDirectory";
 
     internal static readonly string[] ByteTransformOperations =
         [ConcatOperation, SliceOperation, SwapOperation];
 
     internal static readonly string[] ListOperations =
-        [FromTextOperation, ElementAtOperation, CountOperation, MapOperation, FromDirectoryOperation];
+        [FromTextOperation, ElementAtOperation, CountOperation, FromDirectoryOperation];
 
     internal static readonly string[] CipherAlgorithms = ["aes", "aes-256", "xor"];
 
@@ -64,7 +62,6 @@ internal static class DataNodePorts
     private static readonly NodeOutputDeclaration SliceOutput = new("Slice", NodePortType.Data);
     private static readonly NodeOutputDeclaration SwappedOutput = new("Swapped", NodePortType.Data);
     private static readonly NodeOutputDeclaration ListOutput = new("List", NodePortType.List);
-    private static readonly NodeOutputDeclaration ResultsOutput = new("Results", NodePortType.List);
     private static readonly NodeOutputDeclaration ValueOutput = new("Value", NodePortType.Text);
     private static readonly NodeOutputDeclaration NameOutput = new("Name", NodePortType.Text);
     private static readonly NodeOutputDeclaration FieldOutput = new("Field", NodePortType.Text);
@@ -168,7 +165,7 @@ internal static class DataNodePorts
                 new NodeInputDeclaration("List", NodePortType.List)
                 {
                     Required = true,
-                    VisibleWhen = NodePortVisibility.MayEqualAny(operation, ElementAtOperation, CountOperation, MapOperation)
+                    VisibleWhen = NodePortVisibility.MayEqualAny(operation, ElementAtOperation, CountOperation)
                 },
                 new NodeInputDeclaration("Index", NodePortType.Number, 0d)
                 {
@@ -191,7 +188,7 @@ internal static class DataNodePorts
                 {
                     VisibleWhen = NodePortVisibility.MayEqualAny(operation, FromDirectoryOperation)
                 }],
-            [ListOutput, ResultsOutput, ValueOutput, NameOutput, FieldOutput, IndexOutput, CountOutput]);
+            [ListOutput, ValueOutput, NameOutput, FieldOutput, IndexOutput, CountOutput]);
     }
 
     /// <summary>

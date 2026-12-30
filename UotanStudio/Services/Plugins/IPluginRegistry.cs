@@ -1,5 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
-using UotanStudio.Pipeline.Projects;
 using UotanStudio.Workflow.Registry;
 
 namespace UotanStudio.Services.Plugins;
@@ -37,22 +35,18 @@ public interface IPluginRegistry
     event EventHandler? DescriptorsChanged;
 
     /// <summary>
-    /// Registers or replaces one descriptor, optionally binding it to the package that provided it.
-    /// <para>注册或替换一个描述符，并可选地绑定提供它的包。</para>
+    /// Registers or replaces one dynamically registered descriptor.
+    /// <para>注册或替换一个动态注册的描述符。</para>
     /// </summary>
     /// <param name="descriptor">
     /// The descriptor to register.
     /// <para>要注册的描述符。</para>
     /// </param>
-    /// <param name="package">
-    /// The owning package, or <see langword="null"/> for a built-in node.
-    /// <para>所属包；内置节点为 <see langword="null"/>。</para>
-    /// </param>
-    void RegisterNode(NodeDescriptor descriptor, VisualPluginPackage? package = null);
+    void RegisterNode(NodeDescriptor descriptor);
 
     /// <summary>
-    /// Removes one descriptor and its owning package binding.
-    /// <para>移除一个描述符及其所属包绑定。</para>
+    /// Removes one dynamically registered descriptor.
+    /// <para>移除一个动态注册的描述符。</para>
     /// </summary>
     /// <param name="typeKey">
     /// The type key to remove.
@@ -63,24 +57,6 @@ public interface IPluginRegistry
     /// <para>确实移除了描述符时为 <see langword="true"/>。</para>
     /// </returns>
     bool UnregisterNode(string typeKey);
-
-    /// <summary>
-    /// Gets the owning package for one type key.
-    /// <para>获取某个类型键所属的包。</para>
-    /// </summary>
-    /// <param name="typeKey">
-    /// The type key to look up.
-    /// <para>要查询的类型键。</para>
-    /// </param>
-    /// <param name="package">
-    /// The owning package when found.
-    /// <para>找到时返回所属包。</para>
-    /// </param>
-    /// <returns>
-    /// <see langword="true"/> when the type key belongs to a registered package.
-    /// <para>该类型键属于已注册包时为 <see langword="true"/>。</para>
-    /// </returns>
-    bool TryGetPackage(string typeKey, [NotNullWhen(true)] out VisualPluginPackage? package);
 
     /// <summary>
     /// Publishes every current descriptor into the node type registry.

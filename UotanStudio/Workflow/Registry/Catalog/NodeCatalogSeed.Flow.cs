@@ -8,7 +8,7 @@ internal static partial class NodeCatalogSeed
     private static NodeDescriptor[] Flow() =>
     [
         Control(StartNodeViewModel.StartTypeKey, StartNodeViewModel.CreateStartNode),
-        Patch("Flow.Applicability.Gate", "Flow", ControlFlow),
+        Patch("Flow.Applicability.Gate", "Patching", ControlFlow),
         Node("Flow.Condition.Compare", "Flow", ConditionNodes.CreateCompareNode, PatchSafe),
         Node("Flow.Condition.Boolean", "Flow", ConditionNodes.CreateBooleanNode, PatchSafe),
         Control("Flow.Condition.Branch", FlowControlNodeViewModel.CreateBranchNode),
@@ -28,16 +28,4 @@ internal static partial class NodeCatalogSeed
     private static NodeDescriptor Control(string typeKey, Func<FlowNodeViewModel> factory) =>
         Node(typeKey, "Flow", factory, ControlFlow | PatchSafe);
 
-    private static IEnumerable<NodeDescriptor> Interaction()
-    {
-        foreach (var typeKey in InteractionNodeViewModel.TypeKeys)
-        {
-            var capabilities = typeKey is "UI.Dialog" or "UI.Notification.Show" || typeKey.StartsWith("UI.Progress", StringComparison.Ordinal)
-                ? PatchSafe | RequiresInteraction
-                : PatchSafe;
-            yield return Node(typeKey, "Interaction", () => InteractionNodeViewModel.Create(typeKey), capabilities,
-                ordered: typeKey == "UI.Result.Read");
-        }
-        yield return Node("Feedback.Progress.Report", "Interaction", OutputNodeViewModel.CreateProgressNode, PatchSafe, ordered: true);
-    }
 }

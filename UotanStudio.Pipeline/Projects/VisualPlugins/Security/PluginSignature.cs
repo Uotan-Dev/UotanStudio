@@ -356,22 +356,18 @@ public static class PluginSignature
     /// Computes the canonical bytes a signature covers.
     /// <para>计算签名所覆盖的规范化字节。</para>
     /// </summary>
-    /// <param name="package">Package whose signature fields are ignored. <para>忽略其签名字段的包。</para></param>
-    /// <returns>Compact JSON of the package with every embedded signature removed.
-    /// <para>移除全部内嵌签名后的紧凑 JSON。</para></returns>
+    /// <param name="package">Package whose signature field is ignored. <para>忽略其签名字段的包。</para></param>
+    /// <returns>Compact JSON of the package with its signature removed.
+    /// <para>移除签名后的紧凑 JSON。</para></returns>
     /// <exception cref="ArgumentNullException"><paramref name="package"/> is <see langword="null"/>.
     /// <para><paramref name="package"/> 为 <see langword="null"/>。</para></exception>
     public static byte[] ComputePayload(VisualPluginPackage package)
     {
         ArgumentNullException.ThrowIfNull(package);
-        var saved = new List<VisualPluginSignature?>();
-        foreach (var scope in Scopes(package, 0))
+        var signature = package.Manifest?.Signature;
+        if (package.Manifest is not null)
         {
-            saved.Add(scope.Manifest?.Signature);
-            if (scope.Manifest is not null)
-            {
-                scope.Manifest.Signature = null;
-            }
+            package.Manifest.Signature = null;
         }
         try
         {
@@ -380,14 +376,9 @@ public static class PluginSignature
         }
         finally
         {
-            var index = 0;
-            foreach (var scope in Scopes(package, 0))
+            if (package.Manifest is not null)
             {
-                if (scope.Manifest is not null && index < saved.Count)
-                {
-                    scope.Manifest.Signature = saved[index];
-                }
-                index++;
+                package.Manifest.Signature = signature;
             }
         }
     }
@@ -409,30 +400,6 @@ public static class PluginSignature
         ECDsa ec when ec.KeySize == 256 => PluginSignatureAlgorithms.EcdsaP256Sha256,
         _ => null
     };
-
-    private static IEnumerable<VisualPluginPackage> Scopes(VisualPluginPackage package, int depth)
-    {
-        if (depth > 32)
-        {
-            yield break;
-        }
-        yield return package;
-        if (package.Graph?.Nodes is not { } nodes)
-        {
-            yield break;
-        }
-        foreach (var node in nodes)
-        {
-            if (node?.CompositePackage is not { } child)
-            {
-                continue;
-            }
-            foreach (var scope in Scopes(child, depth + 1))
-            {
-                yield return scope;
-            }
-        }
-    }
 }
 
 [JsonSourceGenerationOptions(WriteIndented = false, DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull)]

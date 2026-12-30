@@ -60,15 +60,15 @@ public enum NodeFlowKind
     /// <summary>ForEach control flow.<para>逐项遍历。</para></summary>
     ForEach = 5,
 
-    /// <summary>While control flow.<para>先判断再循环。</para></summary>
-    While = 6,
-
-    /// <summary>DoWhile control flow.<para>先循环再判断。</para></summary>
-    DoWhile = 7,
-
     /// <summary>Break control flow.<para>退出当前循环。</para></summary>
-    Break = 8,
+    Break = 6,
 
     /// <summary>Continue control flow.<para>转到下一轮。</para></summary>
-    Continue = 9
+    Continue = 7,
+
+    /// <summary>Repeats the body while the index comparison holds before each iteration.<para>在每轮开始前按索引比较结果决定是否重复循环体。</para></summary>
+    While = 8,
+
+    /// <summary>Runs the body once and repeats while the index comparison holds after each iteration.<para>先执行一次循环体，再按索引比较结果决定是否重复。</para></summary>
+    DoWhile = 9
 }

@@ -15,7 +15,13 @@ public sealed class StartNodeViewModel : FlowNodeViewModel
     {
         TypeKey = StartTypeKey;
         Location = new Point(100, 100);
-        Output.Add(new NodeConnectorViewModel { Title = "Completed", PortType = NodePortType.Flow, PortId = "completed" });
+        Output.Add(new NodeConnectorViewModel
+        {
+            Title = "Completed",
+            PortType = NodePortType.Flow,
+            PortId = "completed",
+            DisplayResourceKey = "Node_Conn_Flow"
+        });
     }
 
     /// <summary>Creates a start node for the node catalog. <para>为节点目录创建开始节点。</para></summary>

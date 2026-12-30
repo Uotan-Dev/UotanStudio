@@ -1,5 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
-using UotanStudio.Pipeline.Projects;
 using UotanStudio.Workflow.Nodes;
 using UotanStudio.Workflow.Registry;
 
@@ -17,7 +15,6 @@ public sealed class PluginRegistry : IPluginRegistry
     private readonly Lock _lock = new();
     private readonly IReadOnlyList<NodeDescriptor> _builtInDescriptors;
     private readonly Dictionary<string, NodeDescriptor> _pluginDescriptors = new(StringComparer.OrdinalIgnoreCase);
-    private readonly Dictionary<string, VisualPluginPackage> _pluginPackages = new(StringComparer.OrdinalIgnoreCase);
 
     /// <summary>
     /// Gets the application-wide registry seeded with the built-in node catalog.
@@ -70,43 +67,24 @@ public sealed class PluginRegistry : IPluginRegistry
     public event EventHandler? DescriptorsChanged;
 
     /// <summary>
-    /// Registers or replaces one descriptor, optionally binding it to the package that provided
-    /// it.
-    /// <para>注册或替换一个描述符，并可选地绑定提供它的包。</para>
+    /// Registers or replaces one dynamically registered descriptor.
+    /// <para>注册或替换一个动态注册的描述符。</para>
     /// </summary>
     /// <param name="descriptor">The descriptor to register.<para>要注册的描述符。</para></param>
-    /// <param name="package">The owning package, or <see langword="null"/> for a built-in node.
-    /// <para>所属包；内置节点为 <see langword="null"/>。</para></param>
-    public void RegisterNode(NodeDescriptor descriptor, VisualPluginPackage? package = null)
+    public void RegisterNode(NodeDescriptor descriptor)
     {
         ArgumentNullException.ThrowIfNull(descriptor);
-        if (package is not null)
-        {
-            var errors = VisualPluginValidation.Validate(package);
-            if (errors.Count != 0)
-            {
-                throw new InvalidDataException(string.Join(Environment.NewLine, errors));
-            }
-        }
         lock (_lock)
         {
             NodeTypeRegistry.Register(descriptor.TypeKey, descriptor.Factory);
             _pluginDescriptors[descriptor.TypeKey] = descriptor;
-            if (package is null)
-            {
-                _pluginPackages.Remove(descriptor.TypeKey);
-            }
-            else
-            {
-                _pluginPackages[descriptor.TypeKey] = package;
-            }
         }
         DescriptorsChanged?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>
-    /// Removes one descriptor and its owning package binding.
-    /// <para>移除一个描述符及其所属包绑定。</para>
+    /// Removes one dynamically registered descriptor.
+    /// <para>移除一个动态注册的描述符。</para>
     /// </summary>
     /// <param name="typeKey">The type key to remove.<para>要移除的类型键。</para></param>
     /// <returns><see langword="true"/> when a descriptor was removed.
@@ -120,27 +98,10 @@ public sealed class PluginRegistry : IPluginRegistry
             {
                 return false;
             }
-            _pluginPackages.Remove(typeKey);
             NodeTypeRegistry.Unregister(typeKey);
         }
         DescriptorsChanged?.Invoke(this, EventArgs.Empty);
         return true;
-    }
-
-    /// <summary>
-    /// Gets the owning package for one type key.
-    /// <para>获取某个类型键所属的包。</para>
-    /// </summary>
-    /// <param name="typeKey">The type key to look up.<para>要查询的类型键。</para></param>
-    /// <param name="package">The owning package when found.<para>找到时返回所属包。</para></param>
-    /// <returns><see langword="true"/> when the type key belongs to a registered package.
-    /// <para>该类型键属于已注册包时为 <see langword="true"/>。</para></returns>
-    public bool TryGetPackage(string typeKey, [NotNullWhen(true)] out VisualPluginPackage? package)
-    {
-        lock (_lock)
-        {
-            return _pluginPackages.TryGetValue(typeKey, out package);
-        }
     }
 
     /// <summary>

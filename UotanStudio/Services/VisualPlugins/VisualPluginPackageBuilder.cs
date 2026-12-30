@@ -8,8 +8,8 @@ using UotanStudio.Workflow.Registry;
 namespace UotanStudio.Services.VisualPlugins;
 
 /// <summary>
-/// Builds portable workflow-template and composite-node packages from a canvas graph.
-/// <para>从画布图构建可携带的工作流模板与复合节点包。</para>
+/// Builds portable workflow-template packages from a canvas graph.
+/// <para>从画布图构建可携带的工作流模板包。</para>
 /// </summary>
 public static class VisualPluginPackageBuilder
 {
@@ -36,6 +36,8 @@ public static class VisualPluginPackageBuilder
     /// <param name="portable">True to strip machine-specific path defaults. <para>为真时移除机器相关的路径默认值。</para></param>
     /// <param name="resourceSource">Package supplying the resources referenced by the graph, or <see langword="null"/> to export a graph without resources.
     /// <para>为图提供被引用资源的包；导出不带资源的图时为 <see langword="null"/>。</para></param>
+    /// <param name="description">Package description written to the manifest. <para>写入清单的包描述。</para></param>
+    /// <param name="version">Package version written to the manifest. <para>写入清单的包版本号。</para></param>
     /// <returns>The built package that passed validation. <para>构建完成并通过校验的包。</para></returns>
     /// <exception cref="InvalidOperationException">The graph is empty or contains unavailable nodes.
     /// <para>图为空或包含不可用节点。</para></exception>
@@ -43,7 +45,8 @@ public static class VisualPluginPackageBuilder
     /// <para>图引用资源但缺少 <paramref name="resourceSource"/>、被引用的资源标识在其中不存在，或校验报错。</para></exception>
     public static VisualPluginPackage Create(string name, string id, VisualPluginKind kind,
         IReadOnlyList<FlowNodeViewModel> nodes, IReadOnlyList<NodeConnectionViewModel> connections,
-        string author = "", bool portable = true, VisualPluginPackage? resourceSource = null)
+        string author = "", bool portable = true, VisualPluginPackage? resourceSource = null,
+        string description = "", string version = "1.0.0")
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(name);
         ArgumentNullException.ThrowIfNull(nodes);
@@ -65,10 +68,7 @@ public static class VisualPluginPackageBuilder
         var descriptors = NodeFactoryRegistrar.Descriptors.ToDictionary(
             descriptor => descriptor.TypeKey, StringComparer.OrdinalIgnoreCase);
         var capabilities = nodes
-            .Select(node => node is CompositeNodeViewModel composite
-                ? composite.Package.Manifest.Capabilities.Aggregate(NodeCapability.None, (current, name) =>
-                    Enum.TryParse<NodeCapability>(name, out var capability) ? current | capability : current)
-                : descriptors.GetValueOrDefault(node.TypeKey)?.Capabilities ?? NodeCapability.None)
+            .Select(node => descriptors.GetValueOrDefault(node.TypeKey)?.Capabilities ?? NodeCapability.None)
             .Aggregate(NodeCapability.None, (current, next) => current | next);
         var package = new VisualPluginPackage
         {
@@ -77,7 +77,8 @@ public static class VisualPluginPackageBuilder
             {
                 Id = normalizedId,
                 Name = name.Trim(),
-                Version = "1.0.0",
+                Version = version.Trim(),
+                Description = description.Trim(),
                 Author = author.Trim(),
                 RequiredNodeTypes = [.. nodes.Select(node => node.TypeKey)
                     .Concat(nodes.SelectMany(node => node.Input)
@@ -95,18 +96,6 @@ public static class VisualPluginPackageBuilder
 
         package.Assets = CollectReferencedAssets(nodes, resourceSource);
 
-        if (kind == VisualPluginKind.CompositeNode)
-        {
-            var boundary = CompositeBoundaryAnalyzer.Analyze(nodes, connections);
-            package.Inputs = [.. boundary.Inputs];
-            package.Outputs = [.. boundary.Outputs];
-            foreach (var port in package.Inputs.Where(port => portable && IsPathType(port.PortType)
-                         && LooksAbsolutePath(port.DefaultValue)))
-            {
-                port.DefaultValue = null;
-                port.Required = true;
-            }
-        }
 
         var errors = VisualPluginValidation.Validate(package);
         if (errors.Count > 0) throw new InvalidDataException(string.Join(Environment.NewLine, errors));
@@ -145,13 +134,6 @@ public static class VisualPluginPackageBuilder
         updated.Assets = [.. existing.Assets];
         updated.BundlePath = existing.BundlePath;
         updated.BundleRoot = existing.BundleRoot;
-
-        if (existing.Kind == VisualPluginKind.CompositeNode)
-        {
-
-            updated.Inputs = [.. existing.Inputs.Select(ClonePort)];
-            updated.Outputs = [.. existing.Outputs.Select(ClonePort)];
-        }
 
         var errors = VisualPluginValidation.Validate(updated);
         if (errors.Count > 0) throw new InvalidDataException(string.Join(Environment.NewLine, errors));
@@ -272,23 +254,6 @@ public static class VisualPluginPackageBuilder
         string text => text,
         IFormattable formattable => formattable.ToString(null, CultureInfo.InvariantCulture),
         _ => value.ToString()
-    };
-
-    private static VisualPluginPortDefinition ClonePort(VisualPluginPortDefinition port) => new()
-    {
-        Id = port.Id,
-        Name = port.Name,
-        PortType = port.PortType,
-        NodeInstanceId = port.NodeInstanceId,
-        PortId = port.PortId,
-        DefaultValue = port.IsSensitive ? null : port.DefaultValue,
-        Required = port.Required,
-        IsSensitive = port.IsSensitive,
-        AdditionalBindings = [.. port.AdditionalBindings.Select(binding => new VisualPluginPortBinding
-        {
-            NodeInstanceId = binding.NodeInstanceId,
-            PortId = binding.PortId
-        })]
     };
 
     private static bool IsPathType(string type)

@@ -57,7 +57,7 @@ public sealed partial class PatchRun
                     output.Position = match;
                     await input.ReadExactlyAsync(before, token).ConfigureAwait(false);
                     await output.ReadExactlyAsync(afterBytes, token).ConfigureAwait(false);
-                    previews.Add(new PatchBinaryPreview(match, windowLength, _currentComposite.Value ?? 0,
+                    previews.Add(new PatchBinaryPreview(match, windowLength,
                         Convert.ToHexString(before), Convert.ToHexString(afterBytes)));
                 }
                 await VerifyAsync(input).ConfigureAwait(false);

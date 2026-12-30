@@ -34,64 +34,16 @@ public static partial class VisualPluginValidation
 
     /// <summary>Validates a package without consulting host node registrations.
     /// <para>校验插件包的结构，不查询宿主节点注册信息。</para></summary>
-    /// <param name="package">Package parsed from untrusted JSON, including the composites embedded in its graph nodes.
-    /// <para>由不可信 JSON 解析得到的插件包，包含其图节点内嵌的复合体。</para></param>
-    /// <returns>An empty list when every structural check passes; otherwise one message per problem found. Composite graphs are walked recursively up to 32 levels with cycle detection on manifest ids, and shared node, asset-count and asset-byte budgets accumulate across the whole tree; a fatal structural problem ends validation of the affected package early, and nested checks are skipped once an error has already been recorded.
-    /// <para>所有结构检查均通过时返回空列表；否则每发现一个问题返回一条消息。复合图会被递归遍历至多 32 层，并按清单 ID 进行环路检测； 节点数、资源数与资源字节数的全局预算在整棵树上累计统计。致命的结构问题会提前结束受影响包的校验，且一旦已记录错误， 后续嵌套检查将被跳过。</para></returns>
+    /// <param name="package">Package parsed from untrusted JSON.
+    /// <para>由不可信 JSON 解析得到的插件包。</para></param>
+    /// <returns>An empty list when every structural check passes; otherwise one message per problem found. A fatal structural problem ends validation early.
+    /// <para>所有结构检查均通过时返回空列表；否则每发现一个问题返回一条消息。致命的结构问题会提前结束校验。</para></returns>
     /// <exception cref="ArgumentNullException"><paramref name="package"/> is <see langword="null"/>.
     /// <para><paramref name="package"/> 为 <see langword="null"/>。</para></exception>
     public static IReadOnlyList<string> Validate(VisualPluginPackage package)
     {
         ArgumentNullException.ThrowIfNull(package);
-        var errors = new List<string>();
-        var ancestors = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var nodeBudget = MaximumNodeCount;
-        var assetBudget = VisualPluginBundle.MaximumAssetCount;
-        var byteBudget = VisualPluginBundle.MaximumTotalAssetSize;
-        void Visit(VisualPluginPackage current, int depth)
-        {
-            if (depth > 32 || current.Manifest is null || !ancestors.Add(current.Manifest.Id ?? string.Empty))
-            {
-                errors.Add("Composite package nesting is recursive, invalid or exceeds 32 levels.");
-                return;
-            }
-            nodeBudget -= current.Graph?.Nodes?.Count ?? 0;
-            if (nodeBudget < 0)
-            {
-                errors.Add("Composite packages exceed the total embedded node budget.");
-                ancestors.Remove(current.Manifest.Id ?? string.Empty);
-                return;
-            }
-            errors.AddRange(ValidateCore(current));
-            if (errors.Count == 0)
-            {
-                assetBudget -= current.Assets.Count;
-                byteBudget -= current.Assets.Sum(asset => asset.Length);
-                if (assetBudget < 0 || byteBudget < 0)
-                {
-                    errors.Add("Embedded resources exceed the total bundle count or byte budget.");
-                }
-            }
-            if (errors.Count == 0 && current.Graph is not null)
-            {
-                foreach (var node in current.Graph.Nodes)
-                {
-                    if (node.CompositePackage is not { } embedded)
-                    {
-                        continue;
-                    }
-                    if (node.TypeKey != embedded.NodeTypeKey || embedded.Kind != VisualPluginKind.CompositeNode)
-                    {
-                        errors.Add("Embedded composite identity does not match its node type.");
-                        break;
-                    }
-                    Visit(embedded, depth + 1);
-                }
-            }
-            ancestors.Remove(current.Manifest.Id ?? string.Empty);
-        }
-        Visit(package, 0);
-        return errors;
+        return ValidateCore(package);
     }
 
     /// <summary>Identifies retired non-local workflow domains, including older node names.
@@ -106,9 +58,9 @@ public static partial class VisualPluginValidation
     {
         ArgumentNullException.ThrowIfNull(package);
         var errors = new List<string>();
-        if (package.Manifest is null || package.Graph is null || package.Inputs is null || package.Outputs is null)
+        if (package.Manifest is null || package.Graph is null)
         {
-            return ["Plugin manifest, graph and public port collections must not be null."];
+            return ["Plugin manifest and graph must not be null."];
         }
         if (!Enum.IsDefined(package.Kind))
         {
@@ -239,9 +191,7 @@ public static partial class VisualPluginValidation
         }
         if (graph.Nodes is null || graph.Connections is null
             || graph.Nodes.Any(node => node is null || node.InputPorts is null || node.OutputPorts is null)
-            || graph.Connections.Any(connection => connection is null)
-            || package.Inputs.Any(port => port is null)
-            || package.Outputs.Any(port => port is null))
+            || graph.Connections.Any(connection => connection is null))
         {
             return ["Plugin graph collections and their elements must not be null."];
         }
@@ -255,7 +205,7 @@ public static partial class VisualPluginValidation
         }
 
         var nodesById = new Dictionary<string, NodeDto>(StringComparer.Ordinal);
-        long portCount = package.Inputs.Count + package.Outputs.Count;
+        long portCount = 0;
         foreach (var node in graph.Nodes)
         {
             if (string.IsNullOrWhiteSpace(node.InstanceId))
@@ -267,8 +217,6 @@ public static partial class VisualPluginValidation
                 errors.Add($"Duplicate graph node id '{node.InstanceId}'.");
             if (string.IsNullOrWhiteSpace(node.TypeKey))
                 errors.Add($"Graph node '{node.InstanceId}' has no type key.");
-            if (string.Equals(node.TypeKey, package.NodeTypeKey, StringComparison.OrdinalIgnoreCase))
-                errors.Add("A composite plugin cannot contain itself.");
             ValidateNodePorts(node.InstanceId, node.InputPorts, "input", errors);
             ValidateNodePorts(node.InstanceId, node.OutputPorts, "output", errors);
             portCount += node.InputPorts.Count + node.OutputPorts.Count;
@@ -282,16 +230,6 @@ public static partial class VisualPluginValidation
                 connection.SourceConnectorTitle, "source", true, nodesById, errors);
             ValidateEndpoint(connection.TargetInstanceId, connection.TargetPortId,
                 connection.TargetConnectorTitle, "target", false, nodesById, errors);
-        }
-
-        if (package.Kind == VisualPluginKind.WorkflowTemplate
-            && (package.Inputs.Count != 0 || package.Outputs.Count != 0))
-            errors.Add("Workflow templates cannot declare composite-node ports.");
-
-        if (package.Kind == VisualPluginKind.CompositeNode)
-        {
-            ValidatePublicPorts(package.Inputs, true, nodesById, errors);
-            ValidatePublicPorts(package.Outputs, false, nodesById, errors);
         }
 
         if (manifest.RequiredNodeTypes.Any(IsNonLocalNode) || graph.Nodes.Any(node => IsNonLocalNode(node.TypeKey))
@@ -351,56 +289,13 @@ public static partial class VisualPluginValidation
         }
     }
 
-    private static void ValidatePublicPorts(IEnumerable<VisualPluginPortDefinition> ports, bool input,
-        IReadOnlyDictionary<string, NodeDto> nodesById, ICollection<string> errors)
-    {
-        var ids = new HashSet<string>(StringComparer.Ordinal);
-        var endpoints = new HashSet<(string NodeId, string PortId)>();
-        foreach (var port in ports)
-        {
-            if (port.Id is null || !PortIdPattern().IsMatch(port.Id) || !ids.Add(port.Id))
-                errors.Add($"Composite {(input ? "input" : "output")} id '{port.Id}' is invalid or duplicated.");
-            if (string.IsNullOrWhiteSpace(port.Name))
-                errors.Add($"Composite port '{port.Id}' has no display name.");
-            if (!IsKnownPortType(port.PortType))
-                errors.Add($"Composite port '{port.Id}' has unknown type '{port.PortType}'.");
-            if (!input && port.Required)
-                errors.Add($"Composite output '{port.Id}' cannot be required.");
-            if (port.AdditionalBindings is null || port.AdditionalBindings.Any(binding => binding is null)
-                || port.AdditionalBindings.Count > MaximumPortCount || !input && port.AdditionalBindings.Count != 0)
-            {
-                errors.Add($"Composite port '{port.Id}' has invalid additional bindings.");
-                continue;
-            }
-            foreach (var binding in port.GetBindings())
-            {
-                if (!endpoints.Add((binding.NodeInstanceId, binding.PortId)))
-                    errors.Add($"Composite {(input ? "input" : "output")} endpoint '{port.NodeInstanceId}:{port.PortId}' is exposed more than once.");
-                if (string.IsNullOrWhiteSpace(binding.NodeInstanceId) || !nodesById.TryGetValue(binding.NodeInstanceId, out var node))
-                {
-                    errors.Add($"Composite port '{port.Id}' references missing node '{port.NodeInstanceId}'.");
-                    continue;
-                }
-
-                var candidates = input ? node.InputPorts : node.OutputPorts;
-                var candidate = candidates.FirstOrDefault(candidate =>
-                    candidate is not null && string.Equals(candidate.Id, binding.PortId, StringComparison.Ordinal));
-                if (candidates.Count > 0 && candidate is null)
-                    errors.Add($"Composite port '{port.Id}' references missing internal port '{port.PortId}'.");
-                else if (candidate is not null
-                         && !string.Equals(candidate.PortType, port.PortType, StringComparison.OrdinalIgnoreCase))
-                    errors.Add($"Composite port '{port.Id}' type does not match internal port '{port.PortId}'.");
-            }
-        }
-    }
-
     internal static bool IsValidPluginId(string? id) => id is not null && PluginIdPattern().IsMatch(id);
 
     private static bool IsKnownPortType(string value) => value is
         "Any" or "Flow" or "Path" or "Data" or "Text" or "Number" or "Boolean" or "PatchWorkspace" or "PatchAsset"
-        or "ImageEdits" or "UiComponent" or "UiForm" or "Record" or "List" or "Artifact" or "Document"
+        or "ImageEdits" or "Record" or "List" or "Artifact" or "Document"
         or "FilePath" or "DirectoryPath" or "ImagePath" or "FileList" or "DirectoryList" or "ImageList"
-        or "TextList" or "NumberList" or "ByteValue";
+        or "TextList" or "NumberList" or "ByteValue" or "Component";
 
     [GeneratedRegex("^[a-z0-9][a-z0-9._-]{2,127}$", RegexOptions.CultureInvariant)]
     private static partial Regex PluginIdPattern();

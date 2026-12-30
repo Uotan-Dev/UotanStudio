@@ -24,8 +24,22 @@ public partial class FlowNodeViewModel : ViewModelBase, INodePosition
     public string ExecutionError
     {
         get;
-        internal set => SetProperty(ref field, value);
+        internal set
+        {
+            if (SetProperty(ref field, value))
+            {
+                OnPropertyChanged(nameof(HasExecutionError));
+            }
+        }
     } = string.Empty;
+
+    /// <summary>
+    /// Whether the node currently carries an execution or validation error.
+    /// <para>节点当前是否带有执行或校验错误。</para>
+    /// </summary>
+    /// <value><see langword="true"/> when <see cref="ExecutionError"/> is not empty.
+    /// <para><see cref="ExecutionError"/> 非空时为 <see langword="true"/>。</para></value>
+    public bool HasExecutionError => !string.IsNullOrEmpty(ExecutionError);
 
     private string _validationMessage = string.Empty;
 
@@ -64,8 +78,7 @@ public partial class FlowNodeViewModel : ViewModelBase, INodePosition
 
     internal void RefreshCanvasInputs()
     {
-        var visible = Input.Where(port => port.IsVisibleWhen?.Invoke(this) != false
-            && NodeEndpointPolicy.IsVisibleOnCanvas(this, port)).ToArray();
+        var visible = Input.ToArray();
         if (CanvasInputs.SequenceEqual(visible))
         {
             return;

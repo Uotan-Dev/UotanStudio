@@ -59,8 +59,8 @@ public sealed record VisualPluginInstallConsent
 }
 
 /// <summary>
-/// Installs and activates JSON workflow and composite-node packages rendered as visual plugins.
-/// <para>安装并激活以可视化插件形式呈现的 JSON 工作流与复合节点包。</para>
+/// Installs and manages portable JSON workflow-template packages.
+/// <para>安装并管理可携带的 JSON 工作流模板包。</para>
 /// </summary>
 public sealed class VisualPluginManager
 {
@@ -69,10 +69,7 @@ public sealed class VisualPluginManager
     private readonly SemaphoreSlim _gate = new(1, 1);
     private readonly string _directory;
     private readonly string _statePath;
-    private readonly IPluginRegistry _registry;
     private readonly PublisherTrustStore _trustStore;
-    private readonly HashSet<string> _registeredTypeKeys = new(StringComparer.OrdinalIgnoreCase);
-    private HashSet<string> _disabledIds = new(StringComparer.OrdinalIgnoreCase);
     private Dictionary<string, PluginPermission> _grants = new(StringComparer.OrdinalIgnoreCase);
     private Dictionary<string, string> _displayNames = new(StringComparer.OrdinalIgnoreCase);
 
@@ -97,33 +94,27 @@ public sealed class VisualPluginManager
     public ObservableCollection<VisualPluginRegistration> Registrations { get; } = [];
 
     /// <summary>
-    /// Raised after installed packages or activation state change.
-    /// <para>在已安装包或激活状态发生变化后引发。</para>
+    /// Raised after installed packages or local state change.
+    /// <para>在已安装包或本地状态发生变化后引发。</para>
     /// </summary>
     public event EventHandler? Changed;
 
     /// <summary>
-    /// Creates a manager over an installation directory and node registry.
-    /// <para>基于安装目录与节点注册表创建管理器。</para>
+    /// Creates a manager over an installation directory and publisher trust store.
+    /// <para>基于安装目录与发布者信任库创建管理器。</para>
     /// </summary>
     /// <param name="directory">
     /// Installation directory, defaulting to per-user application data.
     /// <para>安装目录；缺省时使用按用户的应用数据目录。</para>
     /// </param>
-    /// <param name="registry">
-    /// Node registry receiving activated packages.
-    /// <para>接收已激活节点的注册表。</para>
-    /// </param>
     /// <param name="trustStore">
     /// Publisher pin store consulted by installs and refreshes; defaults to the per-user store.
     /// <para>安装与刷新查询的发布者固定库；缺省使用按用户位置的信任库。</para>
     /// </param>
-    public VisualPluginManager(string? directory = null, IPluginRegistry? registry = null,
-        PublisherTrustStore? trustStore = null)
+    public VisualPluginManager(string? directory = null, PublisherTrustStore? trustStore = null)
     {
         _directory = directory ?? AppPaths.VisualPlugins;
         _statePath = Path.Combine(_directory, "state.json");
-        _registry = registry ?? PluginRegistry.Shared;
         _trustStore = trustStore ?? new PublisherTrustStore(AppPaths.PublisherTrustFile);
         Refresh();
     }
@@ -137,8 +128,8 @@ public sealed class VisualPluginManager
     public PublisherTrustStore TrustStore => _trustStore;
 
     /// <summary>
-    /// Re-scans installed packages, validates dependencies, and refreshes the node registrations.
-    /// <para>重新扫描已安装包、校验依赖，并刷新节点注册信息。</para>
+    /// Re-scans installed packages and validates their dependencies and platform requirements.
+    /// <para>重新扫描已安装包并校验其依赖与平台要求。</para>
     /// </summary>
     public void Refresh()
     {
@@ -149,10 +140,6 @@ public sealed class VisualPluginManager
     private void RefreshCore()
     {
         Directory.CreateDirectory(_directory);
-        foreach (var typeKey in _registeredTypeKeys.ToArray())
-            _registry.UnregisterNode(typeKey);
-        _registeredTypeKeys.Clear();
-
         List<(string Path, VisualPluginPackage Package)> loaded = [];
         List<VisualPluginRegistration> invalid = [];
         foreach (var path in Directory.EnumerateFiles(_directory, "*", SearchOption.TopDirectoryOnly)
@@ -174,30 +161,19 @@ public sealed class VisualPluginManager
             .Where(group => group.Count() > 1)
             .Select(group => group.Key)
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
-        var compositeByType = loaded
-            .Where(entry => IsNodeKind(entry.Package.Kind))
-            .GroupBy(entry => entry.Package.NodeTypeKey, StringComparer.OrdinalIgnoreCase)
-            .ToDictionary(group => group.Key, group => group.First().Package, StringComparer.OrdinalIgnoreCase);
-        var cycleTypes = FindDependencyCycles(compositeByType);
-        var available = new HashSet<string>(_registry.BuiltInTypeKeys, StringComparer.OrdinalIgnoreCase);
-        var errorsById = new Dictionary<string, List<string>>(StringComparer.OrdinalIgnoreCase);
+        var errorsByPackage = new Dictionary<VisualPluginPackage, List<string>>();
         var trustById = new Dictionary<string, PublisherTrustStatus>(StringComparer.OrdinalIgnoreCase);
         foreach (var (_, package) in loaded)
         {
             trustById.TryAdd(package.Manifest.Id, _trustStore.GetStatus(package));
         }
-        List<VisualPluginPackage> pending = [];
-        var enabledPackages = loaded.Select(entry => entry.Package)
-            .Where(package => IsNodeKind(package.Kind) && !_disabledIds.Contains(package.Manifest.Id))
-            .ToArray();
 
         foreach (var (_, package) in loaded)
         {
             List<string> errors = [];
-            errorsById[package.Manifest.Id] = errors;
+            errorsByPackage[package] = errors;
             if (duplicates.Contains(package.Manifest.Id)) errors.Add("Multiple installed files use the same plugin id.");
             if (!SupportsCurrentPlatform(package.Manifest.Platforms)) errors.Add("This package does not support the current platform.");
-            if (cycleTypes.Contains(package.NodeTypeKey)) errors.Add("Composite-plugin dependency cycle detected.");
             if (PluginKindPolicy.IsActivationBlocked(package.Kind, capability)) errors.Add(LanguageService.Instance.GetString("Plugin_CodeRuntimeDisabled"));
             var trustStatus = trustById.GetValueOrDefault(package.Manifest.Id, PublisherTrustStatus.Unsigned);
             if (trustStatus is PublisherTrustStatus.UnknownPublisher)
@@ -208,53 +184,22 @@ public sealed class VisualPluginManager
                 _grants.GetValueOrDefault(package.Manifest.Id));
             if (missingPermissions != PluginPermission.None)
                 errors.Add(LanguageService.Instance.GetString("Plugin_PermissionMissing", DescribePermissions(missingPermissions)));
-            errors.AddRange(GetRequirementErrors(package, enabledPackages));
-            if (IsNodeKind(package.Kind)
-                && !_disabledIds.Contains(package.Manifest.Id)
-                && errors.Count == 0)
-            {
-                pending.Add(package);
-            }
+            errors.AddRange(GetNodeTypeErrors(package));
         }
 
-        var madeProgress = true;
-        while (madeProgress && pending.Count > 0)
+        var availablePackages = loaded.Where(entry => errorsByPackage[entry.Package].Count == 0)
+            .Select(entry => entry.Package)
+            .ToArray();
+        foreach (var (_, package) in loaded)
         {
-            madeProgress = false;
-            for (var index = pending.Count - 1; index >= 0; index--)
-            {
-                var package = pending[index];
-                if (!GetExternalNodeTypes(package).All(available.Contains)) continue;
-                if (!package.Manifest.Dependencies.All(dependency => available.Contains("VisualPlugin." + dependency.Id))) continue;
-                var descriptor = NodeCatalogSeed.CreateCompositePluginDescriptor(
-                    package, () => GetExecutionErrors(package));
-                _registry.RegisterNode(descriptor, package);
-                _registeredTypeKeys.Add(package.NodeTypeKey);
-                available.Add(package.NodeTypeKey);
-                pending.RemoveAt(index);
-                madeProgress = true;
-            }
-        }
-
-        foreach (var package in pending)
-        {
-            var missing = GetExternalNodeTypes(package).Where(type => !available.Contains(type)).ToArray();
-            if (missing.Length > 0)
-            {
-                errorsById[package.Manifest.Id].Add("Unavailable node dependencies: " + string.Join(", ", missing));
-            }
-            foreach (var dependency in package.Manifest.Dependencies.Where(dependency => !available.Contains("VisualPlugin." + dependency.Id)))
-            {
-                errorsById[package.Manifest.Id].Add(LanguageService.Instance.GetString("Plugin_DependencyUnavailable", dependency.Id));
-            }
+            errorsByPackage[package].AddRange(GetRequirementErrors(package, availablePackages));
         }
 
         Registrations.Clear();
         foreach (var (path, package) in loaded.OrderBy(entry => entry.Package.Manifest.Name, StringComparer.CurrentCultureIgnoreCase))
         {
-            var enabled = IsNodeKind(package.Kind) && !_disabledIds.Contains(package.Manifest.Id);
-            Registrations.Add(new VisualPluginRegistration(path, package, enabled,
-                [.. errorsById[package.Manifest.Id]], _grants.GetValueOrDefault(package.Manifest.Id),
+            Registrations.Add(new VisualPluginRegistration(path, package,
+                [.. errorsByPackage[package]], _grants.GetValueOrDefault(package.Manifest.Id),
                 trustById.GetValueOrDefault(package.Manifest.Id, PublisherTrustStatus.Unsigned),
                 _displayNames.GetValueOrDefault(package.Manifest.Id)));
         }
@@ -349,7 +294,6 @@ public sealed class VisualPluginManager
                 else _grants.Remove(package.Manifest.Id);
                 throw;
             }
-            if (IsNodeKind(package.Kind)) _disabledIds.Remove(package.Manifest.Id);
             await SaveStateAsync(cancellationToken);
             RefreshCore();
             return Registrations.First(registration =>
@@ -361,32 +305,8 @@ public sealed class VisualPluginManager
         }
     }
 
-    /// <summary>Enables or disables an installed node package without modifying its portable content.
-    /// <para>启用或禁用一个已安装的节点包，不修改其可携带内容。</para></summary>
-    /// <param name="pluginId">Identifier of the installed package.<para>已安装包的标识。</para></param>
-    /// <param name="enabled">Whether the package becomes active.<para>该包是否转为活动。</para></param>
-    /// <param name="cancellationToken">Token cancelling the pending state write.
-    /// <para>取消待执行状态写入的令牌。</para></param>
-    public async Task SetEnabledAsync(string pluginId, bool enabled,
-        CancellationToken cancellationToken = default)
-    {
-        ArgumentException.ThrowIfNullOrWhiteSpace(pluginId);
-        await _gate.WaitAsync(cancellationToken);
-        try
-        {
-            if (enabled) _disabledIds.Remove(pluginId);
-            else _disabledIds.Add(pluginId);
-            await SaveStateAsync(cancellationToken);
-            RefreshCore();
-        }
-        finally
-        {
-            _gate.Release();
-        }
-    }
-
-    /// <summary>Atomically replaces an installed package without changing its activation state or granted permissions.
-    /// <para>原子地替换已安装的包，不改变其激活状态或已授权限。</para></summary>
+    /// <summary>Atomically replaces an installed package without changing its granted permissions.
+    /// <para>原子地替换已安装的包，不改变其已授权限。</para></summary>
     /// <param name="registration">Registration of the package being replaced.
     /// <para>被替换包的注册信息。</para></param>
     /// <param name="package">Replacement package content.<para>替换后的包内容。</para></param>
@@ -456,8 +376,8 @@ public sealed class VisualPluginManager
     }
 
     /// <summary>
-    /// Removes one installed package and its activation state.
-    /// <para>移除一个已安装的包及其激活状态。</para>
+    /// Removes one installed package and its local state.
+    /// <para>移除一个已安装的包及其本地状态。</para>
     /// </summary>
     /// <param name="pluginId">
     /// Identifier of the package to remove.
@@ -515,7 +435,6 @@ public sealed class VisualPluginManager
                         StringComparison.OrdinalIgnoreCase)
                     && !string.Equals(Path.GetFullPath(candidate.FilePath), fullPath, comparison)))
                 {
-                    _disabledIds.Remove(registration.Id);
                     _grants.Remove(registration.Id);
                 }
                 await SaveStateAsync(CancellationToken.None);
@@ -605,9 +524,6 @@ public sealed class VisualPluginManager
             }
         }
     }
-
-    private static bool IsNodeKind(VisualPluginKind kind)
-        => kind is VisualPluginKind.CompositeNode;
 
     private static void DeleteDetachedSignature(string packagePath)
     {
@@ -716,7 +632,6 @@ public sealed class VisualPluginManager
 
     private void LoadState()
     {
-        _disabledIds = new(StringComparer.OrdinalIgnoreCase);
         _grants = new Dictionary<string, PluginPermission>(StringComparer.OrdinalIgnoreCase);
         if (!File.Exists(_statePath)) return;
         try
@@ -726,7 +641,6 @@ public sealed class VisualPluginManager
             using var stream = info.OpenRead();
             var state = JsonSerializer.Deserialize(stream, VisualPluginManagerJsonContext.Default.VisualPluginManagerState);
             if (state is null) return;
-            _disabledIds = (state.DisabledIds ?? []).ToHashSet(StringComparer.OrdinalIgnoreCase);
             _displayNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             foreach (var (id, name) in state.DisplayNames ?? [])
             {
@@ -766,7 +680,6 @@ public sealed class VisualPluginManager
             {
                 var state = new VisualPluginManagerState
                 {
-                    DisabledIds = [.. _disabledIds.Order()],
                     DisplayNames = _displayNames.OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase)
                         .ToDictionary(pair => pair.Key, pair => pair.Value, StringComparer.OrdinalIgnoreCase),
                     Grants = _grants.Where(pair => pair.Value != PluginPermission.None)
@@ -788,30 +701,6 @@ public sealed class VisualPluginManager
         }
     }
 
-    private static IEnumerable<string> GetExternalNodeTypes(VisualPluginPackage package)
-    {
-        var embedded = package.Graph.Nodes.Where(node => node.CompositePackage is not null)
-            .ToLookup(node => node.TypeKey, node => node.CompositePackage!, StringComparer.OrdinalIgnoreCase);
-        foreach (var type in package.Manifest.RequiredNodeTypes)
-        {
-            if (embedded.Contains(type))
-            {
-                if (embedded[type].Any(child => child.Assets.Count > 0 && child.BundlePath is null))
-                {
-                    yield return type;
-                }
-                foreach (var dependency in embedded[type].SelectMany(GetExternalNodeTypes))
-                {
-                    yield return dependency;
-                }
-            }
-            else
-            {
-                yield return type;
-            }
-        }
-    }
-
     private static bool SupportsCurrentPlatform(IReadOnlyCollection<string> platforms)
     {
         if (platforms.Count == 0) return true;
@@ -822,37 +711,6 @@ public sealed class VisualPluginManager
         return platforms.Any(platform => string.Equals(platform, current, StringComparison.OrdinalIgnoreCase)
             || (current == "macos" && string.Equals(platform, "osx", StringComparison.OrdinalIgnoreCase))
             || string.Equals(platform, "any", StringComparison.OrdinalIgnoreCase));
-    }
-
-    private static HashSet<string> FindDependencyCycles(
-        IReadOnlyDictionary<string, VisualPluginPackage> packages)
-    {
-        var result = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var states = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
-        List<string> stack = [];
-
-        void Visit(string typeKey)
-        {
-            if (states.GetValueOrDefault(typeKey) == 2) return;
-            if (states.GetValueOrDefault(typeKey) == 1)
-            {
-                var start = stack.FindIndex(item => string.Equals(item, typeKey, StringComparison.OrdinalIgnoreCase));
-                if (start >= 0)
-                    foreach (var item in stack.Skip(start)) result.Add(item);
-                return;
-            }
-
-            states[typeKey] = 1;
-            stack.Add(typeKey);
-            foreach (var dependency in GetExternalNodeTypes(packages[typeKey]).Concat(
-                         packages[typeKey].Manifest.Dependencies.Select(dependency => "VisualPlugin." + dependency.Id)))
-                if (packages.ContainsKey(dependency)) Visit(dependency);
-            stack.RemoveAt(stack.Count - 1);
-            states[typeKey] = 2;
-        }
-
-        foreach (var typeKey in packages.Keys) Visit(typeKey);
-        return result;
     }
 
     /// <summary>
@@ -874,16 +732,11 @@ public sealed class VisualPluginManager
         {
             return structural;
         }
-        var errors = GetRequirementErrors(package, [.. Registrations.Where(registration => registration.IsEnabled).Select(registration => registration.Package)]);
-        foreach (var dependency in package.Manifest.Dependencies)
-        {
-            if (!Registrations.Any(registration => registration.IsEnabled && registration.IsAvailable
-                    && string.Equals(registration.Id, dependency.Id, StringComparison.OrdinalIgnoreCase)))
-            {
-                var message = LanguageService.Instance.GetString("Plugin_DependencyUnavailable", dependency.Id);
-                if (!errors.Contains(message)) errors.Add(message);
-            }
-        }
+        var available = Registrations.Where(registration => registration.IsAvailable)
+            .Select(registration => registration.Package)
+            .ToArray();
+        var errors = GetNodeTypeErrors(package);
+        errors.AddRange(GetRequirementErrors(package, available));
         return errors;
     }
 
@@ -907,7 +760,7 @@ public sealed class VisualPluginManager
             throw new ArgumentException("Display name is too long.", nameof(displayName));
         }
         if (!Registrations.Any(registration => string.Equals(registration.Id, id, StringComparison.OrdinalIgnoreCase))
-            && !_registry.BuiltInTypeKeys.Contains(id))
+            && !NodeFactoryRegistrar.BuiltInTypeKeys.Contains(id))
         {
             throw new InvalidOperationException($"No flow or built-in node has identifier '{id}'.");
         }
@@ -930,12 +783,26 @@ public sealed class VisualPluginManager
     /// <returns>The local name, or null when none is stored. <para>本地名称；未存储时为 null。</para></returns>
     public string? GetDisplayName(string id) => _displayNames.GetValueOrDefault(id);
 
-    private static List<string> GetRequirementErrors(VisualPluginPackage package, IReadOnlyList<VisualPluginPackage> enabled)
+    private static List<string> GetNodeTypeErrors(VisualPluginPackage package)
+    {
+        List<string> errors = [];
+        var builtInTypeKeys = NodeFactoryRegistrar.BuiltInTypeKeys;
+        var missingNodeTypes = package.Manifest.RequiredNodeTypes
+            .Where(type => !builtInTypeKeys.Contains(type))
+            .ToArray();
+        if (missingNodeTypes.Length > 0)
+        {
+            errors.Add("Unavailable node dependencies: " + string.Join(", ", missingNodeTypes));
+        }
+        return errors;
+    }
+
+    private static List<string> GetRequirementErrors(VisualPluginPackage package, IReadOnlyList<VisualPluginPackage> available)
     {
         List<string> errors = [];
         foreach (var dependency in package.Manifest.Dependencies)
         {
-            var candidates = enabled.Where(candidate => string.Equals(candidate.Manifest.Id, dependency.Id,
+            var candidates = available.Where(candidate => string.Equals(candidate.Manifest.Id, dependency.Id,
                 StringComparison.OrdinalIgnoreCase)).ToArray();
             if (candidates.Length != 1)
             {
@@ -947,7 +814,7 @@ public sealed class VisualPluginManager
                     candidates[0].Manifest.Version, dependency.MinimumVersion ?? "*", dependency.MaximumVersionExclusive ?? "*"));
             }
         }
-        foreach (var other in enabled)
+        foreach (var other in available)
         {
             if (string.Equals(other.Manifest.Id, package.Manifest.Id, StringComparison.OrdinalIgnoreCase)) continue;
             if (package.Manifest.Conflicts.Contains(other.Manifest.Id, StringComparer.OrdinalIgnoreCase)
@@ -957,27 +824,6 @@ public sealed class VisualPluginManager
             }
         }
         return errors;
-    }
-
-    private IReadOnlyList<string> GetExecutionErrors(VisualPluginPackage package)
-    {
-        var installed = Registrations.Where(registration => string.Equals(registration.Id, package.Manifest.Id,
-            StringComparison.OrdinalIgnoreCase)).ToArray();
-        if (installed.Length != 1 || !installed[0].IsEnabled || !installed[0].IsAvailable
-            || !string.Equals(installed[0].Version, package.Manifest.Version, StringComparison.Ordinal))
-        {
-            return [LanguageService.Instance.GetString("Plugin_RuntimeUnavailable", package.Manifest.Id)];
-        }
-        var missing = PluginPermissions.Missing(PluginPermissions.Derive(package), installed[0].GrantedPermissions);
-        if (missing != PluginPermission.None)
-        {
-            return [LanguageService.Instance.GetString("Plugin_PermissionMissing", DescribePermissions(missing))];
-        }
-        if (installed[0].TrustStatus is PublisherTrustStatus.UnknownPublisher or PublisherTrustStatus.FingerprintMismatch)
-        {
-            return [LanguageService.Instance.GetString("Plugin_PublisherUntrusted")];
-        }
-        return ValidateRequirements(package);
     }
 }
 
@@ -989,13 +835,12 @@ public sealed class VisualPluginRegistration
 {
     private readonly string? _displayName;
 
-    internal VisualPluginRegistration(string filePath, VisualPluginPackage package, bool enabled,
+    internal VisualPluginRegistration(string filePath, VisualPluginPackage package,
         IReadOnlyList<string> errors, PluginPermission grantedPermissions = PluginPermission.None,
         PublisherTrustStatus trustStatus = PublisherTrustStatus.Unsigned, string? displayName = null)
     {
         FilePath = filePath;
         Package = package;
-        IsEnabled = enabled;
         Errors = errors;
         GrantedPermissions = grantedPermissions;
         TrustStatus = trustStatus;
@@ -1011,7 +856,7 @@ public sealed class VisualPluginRegistration
                 Name = Path.GetFileName(path),
                 Version = "?"
             }
-        }, false, [error], PluginPermission.None, PublisherTrustStatus.Unsigned);
+        }, [error], PluginPermission.None, PublisherTrustStatus.Unsigned);
 
     /// <summary>
     /// Managed file holding this package.
@@ -1088,23 +933,14 @@ public sealed class VisualPluginRegistration
     /// </value>
     public string Description => Package.Manifest.Description;
     /// <summary>
-    /// Package kind controlling how the entry is activated.
-    /// <para>决定该条目如何激活的包类型。</para>
+    /// Package kind declared by the manifest.
+    /// <para>包清单声明的包类型。</para>
     /// </summary>
     /// <value>
     /// The declared package kind.
     /// <para>声明的包类型。</para>
     /// </value>
     public VisualPluginKind Kind => Package.Kind;
-    /// <summary>
-    /// Whether the package is currently enabled.
-    /// <para>该包当前是否已启用。</para>
-    /// </summary>
-    /// <value>
-    /// True when enabled, otherwise false.
-    /// <para>已启用时为 true，否则为 false。</para>
-    /// </value>
-    public bool IsEnabled { get; }
     /// <summary>
     /// Permissions the user granted to this package.
     /// <para>用户为该包授予的权限。</para>
@@ -1201,24 +1037,6 @@ public sealed class VisualPluginRegistration
     /// </value>
     public bool IsTemplate => Kind == VisualPluginKind.WorkflowTemplate;
     /// <summary>
-    /// Whether a disabled node package can be enabled.
-    /// <para>已禁用的节点包是否可以启用。</para>
-    /// </summary>
-    /// <value>
-    /// True when an enable action applies, otherwise false.
-    /// <para>需要启用操作时为 true，否则为 false。</para>
-    /// </value>
-    public bool ShowEnableAction => Kind is VisualPluginKind.CompositeNode && !IsEnabled;
-    /// <summary>
-    /// Whether an enabled node package can be disabled.
-    /// <para>已启用的节点包是否可以禁用。</para>
-    /// </summary>
-    /// <value>
-    /// True when a disable action applies, otherwise false.
-    /// <para>需要禁用操作时为 true，否则为 false。</para>
-    /// </value>
-    public bool ShowDisableAction => Kind is VisualPluginKind.CompositeNode && IsEnabled;
-    /// <summary>
     /// Localized label describing the package kind.
     /// <para>描述包类型的本地化标签。</para>
     /// </summary>
@@ -1226,11 +1044,7 @@ public sealed class VisualPluginRegistration
     /// The localized kind label.
     /// <para>本地化的类型标签。</para>
     /// </value>
-    public string KindText => LanguageService.Instance.GetString(Kind switch
-    {
-        VisualPluginKind.WorkflowTemplate => "Plugin_Template",
-        _ => "Plugin_Composite"
-    });
+    public string KindText => LanguageService.Instance.GetString("Plugin_Template");
     /// <summary>
     /// Validation and dependency problems found for this package.
     /// <para>为该包发现的校验与依赖问题。</para>
@@ -1325,8 +1139,6 @@ public sealed class VisualPluginRegistration
 
 internal sealed class VisualPluginManagerState
 {
-    public List<string> DisabledIds { get; set; } = [];
-
     public Dictionary<string, string> DisplayNames { get; set; } = new(StringComparer.OrdinalIgnoreCase);
 
     public Dictionary<string, List<string>> Grants { get; set; } = new(StringComparer.OrdinalIgnoreCase);

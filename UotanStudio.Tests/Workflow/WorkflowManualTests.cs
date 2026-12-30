@@ -49,8 +49,8 @@ public sealed class WorkflowManualTests
         var loop = Add("Flow.Collection.Loop");
         var compare = Add("Flow.Condition.Compare");
         var branch = Add("Flow.Condition.Branch");
-        var yes = Add("Feedback.Progress.Report");
-        var no = Add("Feedback.Progress.Report");
+        var yes = Add("Flow.Execution");
+        var no = Add("Flow.Execution");
         var end = Add("Flow.End");
         loop.Input.Single(p => p.Title == "Count").InitialValue = 3d;
         Wire(start, "Completed", loop);

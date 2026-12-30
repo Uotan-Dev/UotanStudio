@@ -3,8 +3,8 @@ using System.Text.Json.Serialization;
 namespace UotanStudio.Pipeline.Projects;
 
 /// <summary>
-/// Portable JSON package containing either a workflow template or a composite node graph.
-/// <para>可携带的 JSON 包，内容为工作流模板或复合节点图二者之一。</para>
+/// Portable JSON package containing a workflow template graph.
+/// <para>可携带的 JSON 包，内容为工作流模板图。</para>
 /// </summary>
 public sealed class VisualPluginPackage
 {
@@ -24,8 +24,8 @@ public sealed class VisualPluginPackage
 
     /// <summary>How the package is exposed by the host. <para>宿主公开该包的方式。</para></summary>
     /// <value>
-    /// Role deciding whether the graph is instantiated as editable template nodes or registered as one composite node.
-    /// <para>决定图是实例化为可编辑模板节点、还是注册为单个复合节点的角色。</para>
+    /// Role deciding how the graph is instantiated on the canvas.
+    /// <para>决定图在画布上如何实例化的角色。</para>
     /// </value>
     [JsonConverter(typeof(JsonStringEnumConverter<VisualPluginKind>))]
     public VisualPluginKind Kind { get; set; }
@@ -37,26 +37,12 @@ public sealed class VisualPluginPackage
     /// </value>
     public VisualPluginManifest Manifest { get; set; } = new();
 
-    /// <summary>Nodes and connections that implement the template or composite node. <para>实现该模板或复合节点的节点与连线。</para></summary>
+    /// <summary>Nodes and connections that implement the template. <para>实现该模板的节点与连线。</para></summary>
     /// <value>
     /// Workflow snapshot carrying the whole internal graph of the package.
     /// <para>承载包内部完整图的工作流快照。</para>
     /// </value>
     public WorkflowSnapshot Graph { get; set; } = new();
-
-    /// <summary>Composite-node inputs mapped to internal node inputs. <para>复合节点输入到内部节点输入的映射。</para></summary>
-    /// <value>
-    /// Public input ports exposed when <see cref="Kind"/> is <c>CompositeNode</c>; an empty list means the package takes no external input.
-    /// <para>当 <see cref="Kind"/> 为 <c>CompositeNode</c> 时对外暴露的输入端口；空列表表示不接受外部输入。</para>
-    /// </value>
-    public List<VisualPluginPortDefinition> Inputs { get; set; } = [];
-
-    /// <summary>Composite-node outputs mapped to internal node outputs. <para>复合节点输出到内部节点输出的映射。</para></summary>
-    /// <value>
-    /// Public output ports exposed when <see cref="Kind"/> is <c>CompositeNode</c>; an empty list means the package provides no external output.
-    /// <para>当 <see cref="Kind"/> 为 <c>CompositeNode</c> 时对外暴露的输出端口；空列表表示不对外提供输出。</para>
-    /// </value>
-    public List<VisualPluginPortDefinition> Outputs { get; set; } = [];
 
     /// <summary>Portable resources carried by the binary bundle, never embedded as JSON data. <para>由二进制 bundle 承载的可携带资源，绝不以 JSON 数据内嵌。</para></summary>
     /// <value>
@@ -87,13 +73,6 @@ public sealed class VisualPluginPackage
     [JsonIgnore]
     public VisualPluginPackage? BundleRoot { get; set; }
 
-    /// <summary>Stable node type registered by a composite-node package. <para>复合节点包注册的可复用稳定节点类型键。</para></summary>
-    /// <value>
-    /// Host node-catalog key formed as <c>VisualPlugin.{Manifest.Id}</c>.
-    /// <para>按 <c>VisualPlugin.{Manifest.Id}</c> 拼装的宿主节点目录键。</para>
-    /// </value>
-    [JsonIgnore]
-    public string NodeTypeKey => $"VisualPlugin.{Manifest.Id}";
 }
 
 /// <summary>
@@ -106,13 +85,7 @@ public enum VisualPluginKind
     /// Creates editable nodes on the current canvas.
     /// <para>在当前画布上创建可编辑节点。</para>
     /// </summary>
-    WorkflowTemplate,
-
-    /// <summary>
-    /// Registers the contained graph as one reusable node.
-    /// <para>将所含图注册为一个可复用节点。</para>
-    /// </summary>
-    CompositeNode
+    WorkflowTemplate
 }
 
 /// <summary>
@@ -187,7 +160,7 @@ public sealed class VisualPluginManifest
     /// </value>
     public List<string> RequiredNodeTypes { get; set; } = [];
 
-    /// <summary>Required installed and enabled composite packages, not already-applied patch prerequisites. <para>需要已安装且已启用的复合包，不含已应用的补丁前置项。</para></summary>
+    /// <summary>Required installed packages, not already-applied patch prerequisites. <para>需要已安装的包，不含已应用的补丁前置项。</para></summary>
     /// <value>
     /// Dependency entries whose id and version range are matched against other manifests; empty means no prerequisite package.
     /// <para>以标识和版本区间与其他清单匹配的依赖项；为空表示无前置包。</para>
@@ -222,110 +195,4 @@ public sealed class VisualPluginManifest
     /// <para>未签名包为 <see langword="null"/>；存在时由 <see cref="PluginSignature"/> 在加载时校验。</para>
     /// </value>
     public VisualPluginSignature? Signature { get; set; }
-}
-
-/// <summary>
-/// Public composite-node port mapped to one internal graph endpoint.
-/// <para>映射到单个内部图端点的复合节点对外端口。</para>
-/// </summary>
-public sealed class VisualPluginPortDefinition
-{
-    /// <summary>Whether values must be masked and omitted from ordinary persisted defaults. <para>取值是否必须脱敏并在常规持久化默认值中省略。</para></summary>
-    /// <value>
-    /// <see langword="true"/> to mask values and exclude them from ordinary persisted defaults; <see langword="false"/> for a normal port.
-    /// <para><see langword="true"/> 表示脱敏且不写入常规持久化默认值；<see langword="false"/> 表示普通端口。</para>
-    /// </value>
-    public bool IsSensitive { get; set; }
-    /// <summary>Additional internal input targets sharing this public input. <para>共享该对外输入的额外内部目标。</para></summary>
-    /// <value>
-    /// Extra endpoints that also receive the public input value, on top of the primary <see cref="NodeInstanceId"/>/<see cref="PortId"/> pair; empty when the port binds to a single target.
-    /// <para>除主 <see cref="NodeInstanceId"/>/<see cref="PortId"/> 外额外接收该输入值的端点；单目标绑定时为空。</para>
-    /// </value>
-    public List<VisualPluginPortBinding> AdditionalBindings { get; set; } = [];
-
-    /// <summary>
-    /// Enumerates the stable internal endpoints of this interface.
-    /// <para>枚举该对外接口对应的全部稳定内部端点。</para>
-    /// </summary>
-    /// <returns>
-    /// The primary binding built from <see cref="NodeInstanceId"/> and <see cref="PortId"/>, followed by each entry of <see cref="AdditionalBindings"/> in list order.
-    /// <para>先返回由 <see cref="NodeInstanceId"/> 与 <see cref="PortId"/> 构成的主绑定，随后按列表顺序返回 <see cref="AdditionalBindings"/> 中的每个端点。</para>
-    /// </returns>
-    public IEnumerable<VisualPluginPortBinding> GetBindings()
-    {
-        yield return new VisualPluginPortBinding { NodeInstanceId = NodeInstanceId, PortId = PortId };
-        foreach (var binding in AdditionalBindings)
-        {
-            yield return binding;
-        }
-    }
-    /// <summary>Stable public port identifier. <para>稳定的对外端口标识。</para></summary>
-    /// <value>
-    /// Identifier connections and bindings use to address this port from outside the composite node.
-    /// <para>外部通过该标识在连线与绑定中寻址此端口。</para>
-    /// </value>
-    public string Id { get; set; } = string.Empty;
-
-    /// <summary>User-visible port name. <para>用户可见的端口名称。</para></summary>
-    /// <value>
-    /// Display label rendered beside the port; identity uses <see cref="Id"/> instead.
-    /// <para>端口旁的显示名称；标识解析使用 <see cref="Id"/>。</para>
-    /// </value>
-    public string Name { get; set; } = string.Empty;
-
-    /// <summary>Serialized node port type name understood by the host. <para>宿主可识别的序列化节点端口类型名。</para></summary>
-    /// <value>
-    /// Port type token used for compatibility matching; defaults to <c>Any</c>.
-    /// <para>用于兼容性匹配的端口类型记号，默认 <c>Any</c>。</para>
-    /// </value>
-    public string PortType { get; set; } = "Any";
-
-    /// <summary>Internal graph node instance identifier. <para>内部图节点实例标识。</para></summary>
-    /// <value>
-    /// Instance id of the graph node this port's primary endpoint belongs to.
-    /// <para>该端口主端点所属图节点的实例标识。</para>
-    /// </value>
-    public string NodeInstanceId { get; set; } = string.Empty;
-
-    /// <summary>Stable internal port identifier. <para>稳定的内部端口标识。</para></summary>
-    /// <value>
-    /// Port id on the node named by <see cref="NodeInstanceId"/> that this public port is mapped to.
-    /// <para>映射到的 <see cref="NodeInstanceId"/> 所指节点上的内部端口标识。</para>
-    /// </value>
-    public string PortId { get; set; } = string.Empty;
-
-    /// <summary>Default value used by an unconnected public input. <para>未连线时对外输入使用的默认值。</para></summary>
-    /// <value>
-    /// Serialized default applied while no connection feeds this input; <see langword="null"/> means no default is provided.
-    /// <para>输入未接入连线时套用的序列化默认值；<see langword="null"/> 表示不提供默认值。</para>
-    /// </value>
-    public string? DefaultValue { get; set; }
-
-    /// <summary>Whether an input must receive a connection or a non-empty default value. <para>输入是否必须获得连线或非空默认值。</para></summary>
-    /// <value>
-    /// <see langword="true"/> to require a connection or a non-empty <see cref="DefaultValue"/>; <see langword="false"/> allows the input to stay unfed.
-    /// <para><see langword="true"/> 表示必须有连线或非空 <see cref="DefaultValue"/>；<see langword="false"/> 允许输入悬空。</para>
-    /// </value>
-    public bool Required { get; set; }
-}
-
-/// <summary>
-/// A stable endpoint inside a composite graph.
-/// <para>复合图内部的稳定端点。</para>
-/// </summary>
-public sealed class VisualPluginPortBinding
-{
-    /// <summary>Internal node identity. <para>内部节点标识。</para></summary>
-    /// <value>
-    /// Instance id of the node the bound endpoint lives on.
-    /// <para>被绑定端点所在节点的实例标识。</para>
-    /// </value>
-    public string NodeInstanceId { get; set; } = string.Empty;
-
-    /// <summary>Internal port identity. <para>内部端口标识。</para></summary>
-    /// <value>
-    /// Stable id of the port on <see cref="NodeInstanceId"/> addressed by this binding.
-    /// <para>本绑定在 <see cref="NodeInstanceId"/> 上寻址的稳定端口标识。</para>
-    /// </value>
-    public string PortId { get; set; } = string.Empty;
 }

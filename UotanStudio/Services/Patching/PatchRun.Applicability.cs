@@ -11,7 +11,6 @@ public sealed partial class PatchRun
     internal void RecordApplicability(PatchApplicability state)
     {
         CheckOpen();
-        RecordCompositeApplicability(state);
         switch (state)
         {
             case PatchApplicability.Applicable:

@@ -1,5 +1,3 @@
-using System.Diagnostics.CodeAnalysis;
-using UotanStudio.Pipeline.Projects;
 using UotanStudio.Services.Plugins;
 using UotanStudio.Workflow.Nodes;
 
@@ -8,7 +6,7 @@ namespace UotanStudio.Workflow.Registry;
 /// <summary>Single source of truth for workflow node identity, toolbox metadata and factories.<para>工作流节点身份、工具箱元数据与工厂的唯一事实来源。</para></summary>
 public static class NodeFactoryRegistrar
 {
-    /// <summary>Built-in and enabled visual-plugin descriptors.<para>内置及已启用的可视化插件描述符。</para></summary>
+    /// <summary>Built-in and dynamically registered descriptors.<para>内置及动态注册的描述符。</para></summary>
     /// <value>The current descriptor list.<para>当前的描述符列表。</para></value>
     public static IReadOnlyList<NodeDescriptor> Descriptors => PluginRegistry.Shared.Descriptors;
 
@@ -24,28 +22,6 @@ public static class NodeFactoryRegistrar
     }
 
     public static void RegisterAll() => PluginRegistry.Shared.RegisterAll();
-
-    /// <summary>Registers or replaces one composite-node package in the toolbox.<para>在工具箱中注册或替换一个组合节点软件包。</para></summary>
-    /// <param name="package">The composite package to register.<para>要注册的组合软件包。</para></param>
-    /// <param name="validateExecution">Optional hook that returns validation errors before execution.<para>可选回调，在执行前返回校验错误。</para></param>
-    public static void RegisterVisualPlugin(VisualPluginPackage package, Func<IReadOnlyList<string>>? validateExecution = null)
-    {
-        ArgumentNullException.ThrowIfNull(package);
-        var descriptor = package.Kind switch
-        {
-            VisualPluginKind.CompositeNode => NodeCatalogSeed.CreateCompositePluginDescriptor(package, validateExecution),
-            _ => throw new ArgumentException(
-                "Only composite-node packages can be registered in the toolbox.", nameof(package))
-        };
-        PluginRegistry.Shared.RegisterNode(descriptor, package);
-    }
-
-    /// <summary>Unregisters one visual-plugin node type.<para>注销一个可视化插件节点类型。</para></summary>
-    /// <param name="typeKey">Type key of the node to unregister.<para>待注销节点的类型键。</para></param>
-    public static void UnregisterVisualPlugin(string typeKey) => PluginRegistry.Shared.UnregisterNode(typeKey);
-
-    internal static bool TryGetVisualPluginPackage(string typeKey, [NotNullWhen(true)] out VisualPluginPackage? package) =>
-        PluginRegistry.Shared.TryGetPackage(typeKey, out package);
 }
 
 public sealed record NodeDescriptor(

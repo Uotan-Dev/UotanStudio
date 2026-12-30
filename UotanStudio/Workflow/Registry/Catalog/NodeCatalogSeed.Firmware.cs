@@ -10,7 +10,7 @@ internal static partial class NodeCatalogSeed
         Node(ContainerOpenNodeViewModel.OpenTypeKey, "Firmware", ContainerOpenNodeViewModel.CreateOpenNode, ProducesArtifact),
         Node(ContainerInspectNodeViewModel.InspectTypeKey, "Firmware", ContainerInspectNodeViewModel.CreateInspectNode, ProducesArtifact),
         Node(ContainerCloseNodeViewModel.CloseTypeKey, "Firmware", ContainerCloseNodeViewModel.CreateCloseNode, ProducesArtifact),
-
+        Node("Validation.VBMeta.Sign", "Firmware", VBMetaSignNodeViewModel.CreateSignNode, ProducesArtifact | PublishesFile)
     ];
 
     private static NodeDescriptor[] ImageEdits() =>
@@ -25,7 +25,6 @@ internal static partial class NodeCatalogSeed
     private static NodeDescriptor[] Validation() =>
     [
         Node("Validation.Data.Hash", "Validation", DataNodeViewModel.CreateChecksumNode, PatchSafe, ordered: true),
-        Node("Validation.Signature.Verify", "Validation", VBMetaVerifyNodeViewModel.CreateVerifyNode, ordered: true),
-        Node("Validation.VBMeta.Sign", "Validation", VBMetaSignNodeViewModel.CreateSignNode, ProducesArtifact | PublishesFile)
+        Node("Validation.Signature.Verify", "Validation", VBMetaVerifyNodeViewModel.CreateVerifyNode, ordered: true)
     ];
 }

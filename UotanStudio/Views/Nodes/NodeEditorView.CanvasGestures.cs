@@ -108,7 +108,7 @@ partial class NodeEditorView
         }
 
         Editor.Focus();
-        if (onCanvas && FindConnectionAt(e) is { DataContext: NodeConnectionViewModel connection })
+        if (onCanvas && FindConnectionAt(e) is { } connection)
         {
             if (editable && !e.KeyModifiers.HasFlag(KeyModifiers.Alt) && DataContext is NodeEditorViewModel vm)
             {
@@ -319,6 +319,7 @@ partial class NodeEditorView
                 return;
             case CanvasGesture.DraggingNode:
                 Editor.NodeDragging(e);
+                _alignmentLines.Commit();
                 e.Handled = true;
                 return;
             default:
@@ -368,6 +369,7 @@ partial class NodeEditorView
                 .ToDictionary(item => item, item => item.Location);
             Editor.StartNodeDrag(trigger, node);
             Editor.NodeDragging(e);
+            _alignmentLines.Commit();
             return;
         }
 
@@ -462,10 +464,12 @@ partial class NodeEditorView
             EndSelectionBox(pointer);
         }
 
-        if (wasDraggingNode && Editor.AlignmentLine.Count > 0)
+        if (wasDraggingNode)
         {
             Editor.ClearAlignmentLine();
         }
+
+        _alignmentLines.Commit();
 
         if (pointer.Captured == Editor)
         {
@@ -510,7 +514,7 @@ partial class NodeEditorView
 
         return e.Source is not Visual visual
             || !visual.GetSelfAndVisualAncestors()
-                .Any(candidate => candidate is NodifyM.Avalonia.Controls.NodifyEditorMinimap);
+                .Any(candidate => candidate is NodifyM.Avalonia.Controls.NodifyEditorMinimap or NodeMinimap);
     }
 
     /// <summary>

@@ -91,10 +91,15 @@ internal readonly record struct NodeWireStyle(double Thickness, Size ArrowSize, 
     internal ConnectionDirection Direction => FromInput ? ConnectionDirection.Backward : ConnectionDirection.Forward;
     internal ArrowHeadEnds ArrowEnds => FromInput ? ArrowHeadEnds.Start : ArrowHeadEnds.End;
 
+    internal static double ThicknessFor(bool flow, bool selected)
+        => (flow ? 3.5 : 1.75) + (selected ? 1.25 : 0);
+
+    internal static Size ArrowSizeFor(bool flow)
+        => flow ? new Size(12, 10) : new Size(7, 6);
+
     internal static NodeWireStyle For(NodeConnectorViewModel? port, bool selected = false)
     {
         var flow = port?.PortType == NodePortType.Flow;
-        var thickness = (flow ? 3.5 : 1.75) + (selected ? 1.25 : 0);
-        return new NodeWireStyle(thickness, flow ? new Size(12, 10) : new Size(7, 6), flow, port?.IsInput == true);
+        return new NodeWireStyle(ThicknessFor(flow, selected), ArrowSizeFor(flow), flow, port?.IsInput == true);
     }
 }

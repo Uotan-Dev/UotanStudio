@@ -229,7 +229,6 @@ public static class VisualPluginFile
 
 [JsonSerializable(typeof(VisualPluginPackage))]
 [JsonSerializable(typeof(VisualPluginManifest))]
-[JsonSerializable(typeof(VisualPluginPortDefinition))]
 [JsonSerializable(typeof(VisualPluginSignature))]
 [JsonSourceGenerationOptions(
     WriteIndented = true,

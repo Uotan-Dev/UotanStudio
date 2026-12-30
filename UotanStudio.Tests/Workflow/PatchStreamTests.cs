@@ -15,7 +15,7 @@ public sealed class PatchStreamTests : IDisposable
         var token = TestContext.Current.CancellationToken;
         var path = Path.Combine(_directory.FullName, "input.txt");
         await File.WriteAllTextAsync(path, "old", token);
-        await using var run = new PatchRun(preview: true);
+        await using var run = new PatchRun();
         await run.StageTextAsync(path, "updated", "utf8", PatchFileMode.Replace, token);
         await using var target = File.Create(Path.Combine(_directory.FullName, "copy.txt"));
 
@@ -33,7 +33,7 @@ public sealed class PatchStreamTests : IDisposable
         var token = TestContext.Current.CancellationToken;
         var path = Path.Combine(_directory.FullName, "input.txt");
         await File.WriteAllTextAsync(path, "old", token);
-        await using var run = new PatchRun(preview: true);
+        await using var run = new PatchRun();
         await run.HashAsync(path, token);
         await File.WriteAllTextAsync(path, "new", token);
         await using var target = File.Create(Path.Combine(_directory.FullName, "copy.txt"));

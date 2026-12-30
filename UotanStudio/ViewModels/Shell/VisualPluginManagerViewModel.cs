@@ -119,7 +119,7 @@ public partial class VisualPluginManagerViewModel : ViewModelBase, IDisposable
 /// <summary>One installed flow or built-in node shown in the manager list.<para>管理器列表中一条已安装自动化流或内置节点。</para></summary>
 public sealed record FlowManagerEntry(
     string Key, string Name, string KindText, string Description, string DisplayErrorText,
-    string Version, bool IsEnabled, bool IsBuiltIn,
+    string Version, bool IsBuiltIn,
     VisualPluginRegistration? Plugin, FlowNodeCatalogEntry? Node)
 {
     /// <summary>Whether a version label is available.<para>是否具有版本标签。</para></summary>
@@ -127,8 +127,8 @@ public sealed record FlowManagerEntry(
 
     internal static FlowManagerEntry FromPlugin(VisualPluginRegistration registration) => new(
         registration.Id, registration.Name, registration.KindText, registration.Description,
-        registration.DisplayErrorText, registration.Version, registration.IsEnabled, false, registration, null);
+        registration.DisplayErrorText, registration.Version, false, registration, null);
 
     internal static FlowManagerEntry FromNode(FlowNodeCatalogEntry node, string builtInLabel) => new(
-        node.TypeKey, node.Name, builtInLabel, node.Description, string.Empty, string.Empty, false, true, null, node);
+        node.TypeKey, node.Name, builtInLabel, node.Description, string.Empty, string.Empty, true, null, node);
 }

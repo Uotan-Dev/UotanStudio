@@ -54,7 +54,6 @@ public sealed class PatchAsset
         }
         var source = new VisualPluginPackage
         {
-            Kind = VisualPluginKind.CompositeNode,
             Manifest = new VisualPluginManifest { Id = package.Manifest.Id, Name = package.Manifest.Name },
             Assets = [.. package.Assets.Select(asset => asset.Snapshot())],
             BundlePath = package.BundlePath,
@@ -67,24 +66,11 @@ public sealed class PatchAsset
 
     private static VisualPluginPackage SnapshotResourceScope(VisualPluginPackage package)
     {
-        var snapshot = new VisualPluginPackage
+        return new VisualPluginPackage
         {
-            Kind = VisualPluginKind.CompositeNode,
             Manifest = new VisualPluginManifest { Id = package.Manifest.Id, Name = package.Manifest.Name },
             Assets = [.. package.Assets.Select(asset => asset.Snapshot())]
         };
-        foreach (var node in package.Graph.Nodes.Where(node => node.CompositePackage is not null))
-        {
-            var child = SnapshotResourceScope(node.CompositePackage!);
-            snapshot.Graph.Nodes.Add(new NodeDto
-            {
-                InstanceId = node.InstanceId,
-                TypeKey = child.NodeTypeKey,
-                CompositePackage = child
-            });
-            snapshot.Manifest.RequiredNodeTypes.Add(child.NodeTypeKey);
-        }
-        return snapshot;
     }
 
     /// <summary>Verifies and copies resource bytes to a staging stream.<para>校验并把资源字节复制到暂存流。</para></summary>

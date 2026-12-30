@@ -10,25 +10,7 @@ public static class WorkflowPersistenceService
     internal static WorkflowSnapshot CloneForEditing(WorkflowSnapshot snapshot)
     {
         var bytes = JsonSerializer.SerializeToUtf8Bytes(snapshot, WorkflowJsonContext.Default.WorkflowSnapshot);
-        var clone = JsonSerializer.Deserialize(bytes, WorkflowJsonContext.Default.WorkflowSnapshot)!;
-        RestoreResourceSources(snapshot, clone);
-        return clone;
-    }
-
-    private static void RestoreResourceSources(WorkflowSnapshot source, WorkflowSnapshot target)
-    {
-        for (var index = 0; index < source.Nodes.Count; index++)
-        {
-            if (source.Nodes[index].CompositePackage is not { } original
-                || target.Nodes[index].CompositePackage is not { } copy)
-            {
-                continue;
-            }
-            copy.BundlePath = original.BundlePath;
-            copy.BundleRoot = original.BundleRoot;
-            copy.Assets = [.. original.Assets.Select(asset => asset.Snapshot())];
-            RestoreResourceSources(original.Graph, copy.Graph);
-        }
+        return JsonSerializer.Deserialize(bytes, WorkflowJsonContext.Default.WorkflowSnapshot)!;
     }
 
     public static Task<bool> SaveAsync(string path, IReadOnlyList<FlowNodeViewModel> nodes,
@@ -49,7 +31,6 @@ public static class WorkflowPersistenceService
                 X = n.Location.X,
                 Y = n.Location.Y,
                 TypeKey = n.TypeKey,
-                CompositePackage = (n as CompositeNodeViewModel)?.Package,
                 SelectedImage = n.IsProjectImageNode ? n.SelectedImage : null,
                 CustomName = string.IsNullOrWhiteSpace(n.CustomName) ? null : n.CustomName,
                 InputInitialValues = BuildInitialValueMap(n, useStableIds: false),

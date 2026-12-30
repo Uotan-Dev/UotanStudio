@@ -30,7 +30,7 @@ public sealed class NodeDraftTests : IDisposable
             var solution = Path.Combine(directory.FullName, "Demo.uotan");
             var session = new ProjectSession();
             await session.CreateNewSolutionAsync(solution, token);
-            using var editor = new NodeEditorViewModel(false);
+            using var editor = new NodeEditorViewModel();
             var workspace = new ProjectWorkspaceCoordinator { NodeEditor = editor };
             var start = new StartNodeViewModel();
             var end = new EndNodeViewModel();
@@ -84,7 +84,7 @@ public sealed class NodeDraftTests : IDisposable
             var token = TestContext.Current.CancellationToken;
             var session = new ProjectSession();
             await session.CreateNewSolutionAsync(Path.Combine(directory.FullName, "Demo.uotan"), token);
-            using var editor = new NodeEditorViewModel(false);
+            using var editor = new NodeEditorViewModel();
             var start = new StartNodeViewModel();
             editor.AddNode(start);
             var draft = editor.ActiveDocument;
@@ -113,7 +113,7 @@ public sealed class NodeDraftTests : IDisposable
     [Fact]
     public async Task SaveDraftAsync_EditDuringCommit_PreservesNewerChanges()
     {
-        using var editor = new NodeEditorViewModel(false);
+        using var editor = new NodeEditorViewModel();
         editor.AddNode(new StartNodeViewModel());
         Assert.False(await editor.SaveDraftAsync("Flow", snapshot =>
         {
@@ -134,7 +134,7 @@ public sealed class NodeDraftTests : IDisposable
     [Fact]
     public void ActiveDocumentTitle_BlankName_UsesDraftLabel_ElseProjectName()
     {
-        using var editor = new NodeEditorViewModel(false);
+        using var editor = new NodeEditorViewModel();
         Assert.Equal(LanguageService.Instance.GetString("Node_Draft"), editor.ActiveDocumentTitle);
         editor.OpenDocument(new NodeProjectDocument("Flow"));
         Assert.Equal("Flow", editor.ActiveDocumentTitle);
@@ -143,7 +143,7 @@ public sealed class NodeDraftTests : IDisposable
     [Fact]
     public void ActivateDraft_SwitchAndCloseRegisteredDocuments_PreservesDraftAndMarksActiveTab()
     {
-        using var editor = new NodeEditorViewModel(false);
+        using var editor = new NodeEditorViewModel();
         var start = new StartNodeViewModel();
         editor.AddNode(start);
         var project = new NodeProjectDocument("Other");

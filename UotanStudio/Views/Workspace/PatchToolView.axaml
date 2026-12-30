@@ -95,12 +95,12 @@
                                 </StackPanel>
                                 <Button Grid.Column="1" Classes="PluginActionButton"
                                         VerticalAlignment="Center"
-                                        Command="{Binding $parent[UserControl].DataContext.ApplyPluginCommand}"
+                                        Command="{Binding $parent[UserControl].DataContext.StartPluginCommand}"
                                         CommandParameter="{Binding}"
-                                        ToolTip.Tip="{DynamicResource Plugin_UseTemplate}">
+                                        ToolTip.Tip="{DynamicResource Plugin_StartFlow}">
                                     <StackPanel Orientation="Horizontal" Spacing="4" VerticalAlignment="Center">
                                         <avalonia:PlayCircleStroke Width="16" Height="16" VerticalAlignment="Center" />
-                                        <TextBlock Text="{DynamicResource Plugin_UseTemplate}" VerticalAlignment="Center" />
+                                        <TextBlock Text="{DynamicResource Plugin_StartFlow}" VerticalAlignment="Center" />
                                     </StackPanel>
                                 </Button>
                             </Grid>

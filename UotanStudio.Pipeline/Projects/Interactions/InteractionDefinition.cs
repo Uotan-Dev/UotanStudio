@@ -1,461 +1,349 @@
 namespace UotanStudio.Pipeline.Projects.Interactions;
 
 /// <summary>
-/// Serializable UI vocabulary; no host controls or executable scripts cross this boundary.
-/// Field kinds occupy the contiguous range from <c>TextField</c> through <c>SavePathField</c>, and the host classifies kinds on that ordering.
-/// <para>可序列化的 UI 词表；宿主控件与可执行脚本不跨越此边界。字段类型占据从 <c>TextField</c> 到 <c>SavePathField</c> 的连续区间，宿主依赖该顺序进行分类。</para>
+/// Visual emphasis requested for a workflow button drawn on a panel or dialog.
+/// <para>面板或对话框上绘制的工作流按钮所请求的视觉强调级别。</para>
 /// </summary>
-public enum InteractionElementKind
+public enum WorkflowButtonStyle
 {
-    /// <summary>Read-only text shown from the label; produces no value. <para>按标签展示的只读文本；不产生值。</para></summary>
-    Text,
-    /// <summary>Horizontal separator; produces no value. <para>不产生值的水平分隔线。</para></summary>
-    Divider,
-    /// <summary>Inline image carried in <c>ImageData</c>. <para>内嵌图片，字节由 <c>ImageData</c> 承载。</para></summary>
-    Image,
-    /// <summary>Free text capped at <c>MaxLength</c>. <para>自由文本；长度不超过 <c>MaxLength</c>。</para></summary>
-    TextField,
-    /// <summary>
-    /// Decimal input constrained inclusively by <c>Minimum</c> and <c>Maximum</c>.
-    /// <para>由 <c>Minimum</c> 与 <c>Maximum</c> 闭合界定的十进制输入。</para>
-    /// </summary>
-    NumberField,
-    /// <summary>Checkbox stored in the <c>Boolean</c> slot. <para>状态存于 <c>Boolean</c> 槽的复选框。</para></summary>
-    BooleanField,
-    /// <summary>Single choice from <c>Options</c>, stored as text. <para>从 <c>Options</c> 单选，以文本存储。</para></summary>
-    ChoiceField,
-    /// <summary>
-    /// Duplicate-free subset of <c>Options</c> stored in <c>Selection</c>.
-    /// <para><c>Options</c> 中不重复条目的选择，存于 <c>Selection</c>。</para>
-    /// </summary>
-    MultiChoiceField,
-    /// <summary>Text path that must name an existing file. <para>必须指向已存在文件的文本路径。</para></summary>
-    FileField,
-    /// <summary>Text path that must name an existing directory. <para>必须指向已存在目录的文本路径。</para></summary>
-    DirectoryField,
-    /// <summary>
-    /// Destination path whose characters are valid and whose file name is non-empty; the target itself need not exist.
-    /// <para>路径字符合法且文件名非空的目标路径；目标本身不必已存在。</para>
-    /// </summary>
-    SavePathField,
-    /// <summary>Horizontal layout container. <para>水平布局容器。</para></summary>
-    Row,
-    /// <summary>Vertical layout container. <para>垂直布局容器。</para></summary>
-    Column,
-    /// <summary>Framed layout container. <para>带边框的布局容器。</para></summary>
-    Group,
-    /// <summary>Tabbed container placing each child on its own page. <para>选项式容器，每个子元素独占一页。</para></summary>
-    Pages,
-    /// <summary>
-    /// Repeating container that renders its child list once per entry of a sibling list field, suffixing each
-    /// repeated element's id with the entry index so submitted values stay distinct and stable.
-    /// <para>重复容器：对同级列表字段的每个条目各渲染一次子元素列表，并把每个被重复元素的 id 追加条目序号，
-    /// 使提交值互不覆盖且保持稳定。</para>
-    /// </summary>
-    Items,
+    /// <summary>Neutral button without special emphasis. <para>无特殊强调的中性按钮。</para></summary>
+    Default,
+    /// <summary>Recommended primary action. <para>推荐的主要操作。</para></summary>
+    Primary,
+    /// <summary>Destructive or irreversible action. <para>破坏性或不可撤销的操作。</para></summary>
+    Danger,
 }
 
 /// <summary>
-/// A scalar or list value whose representation is independent of the UI host.
-/// <para>标量或列表值，其表示形式独立于 UI 宿主。</para>
+/// How a modal workflow dialog ended.
+/// <para>模态工作流对话框结束的方式。</para>
 /// </summary>
-public sealed record InteractionValue
+public enum WorkflowDialogOutcome
 {
-    /// <summary>
-    /// Text slot used by text, choice and path fields; an unset slot is <see langword="null"/>.
-    /// <para>文本、单选与路径字段使用的文本槽；未设置时为 <see langword="null"/>。</para>
-    /// </summary>
-    /// <value>
-    /// The stored text, or <see langword="null"/> when this slot carries no value.
-    /// <para>存储的文本；该槽无值时为 <see langword="null"/>。</para>
-    /// </value>
-    public string? Text { get; init; }
-
-    /// <summary>
-    /// Number slot used by <c>NumberField</c> elements.
-    /// <para>由 <c>NumberField</c> 元素使用的数值槽。</para>
-    /// </summary>
-    /// <value>
-    /// The stored decimal, or <see langword="null"/> when no number has been entered.
-    /// <para>存储的十进制数；尚未输入数字时为 <see langword="null"/>。</para>
-    /// </value>
-    public decimal? Number { get; init; }
-
-    /// <summary>
-    /// Boolean slot used by <c>BooleanField</c> elements.
-    /// <para>由 <c>BooleanField</c> 元素使用的布尔槽。</para>
-    /// </summary>
-    /// <value>
-    /// The stored flag, or <see langword="null"/> when the checkbox has no state yet.
-    /// <para>存储的标志；复选框尚无状态时为 <see langword="null"/>。</para>
-    /// </value>
-    public bool? Boolean { get; init; }
-
-    /// <summary>
-    /// List slot used by <c>MultiChoiceField</c> elements; entries repeat no <c>Options</c> value.
-    /// <para>由 <c>MultiChoiceField</c> 元素使用的列表槽；条目不重复任何 <c>Options</c> 值。</para>
-    /// </summary>
-    /// <value>
-    /// The selected entries, or <see langword="null"/> when the slot is unset; an empty array means nothing is selected.
-    /// <para>已选条目；槽未设置时为 <see langword="null"/>；空数组表示未选中任何项。</para>
-    /// </value>
-    public string[]? Selection { get; init; }
-
-    /// <summary>
-    /// Renders a fixed placeholder so stringifying a value never exposes form data.
-    /// <para>渲染固定占位符，将值转为字符串时不会暴露表单数据。</para>
-    /// </summary>
-    /// <returns>
-    /// The literal <c>[interaction value]</c>, independent of the stored slots.
-    /// <para>固定字面量 <c>[interaction value]</c>，与存储的槽位无关。</para>
-    /// </returns>
-    public override string ToString() => "[interaction value]";
-}
-
-/// <summary>
-/// A field dependency evaluated without running a workflow or arbitrary expression.
-/// <para>字段依赖关系，求值时不运行工作流或任意表达式。</para>
-/// </summary>
-public sealed record InteractionCondition
-{
-    /// <summary>
-    /// Identifier of the field to read; the host rejects a form whose condition points at a missing or non-field element.
-    /// <para>要读取的字段标识符；若条件指向缺失元素或非字段元素，宿主会拒绝该表单。</para>
-    /// </summary>
-    /// <value>
-    /// The referenced field id, resolved with ordinal comparison.
-    /// <para>被引用的字段 id，按序数比较解析。</para>
-    /// </value>
-    public required string FieldId { get; init; }
-
-    /// <summary>
-    /// Value the referenced field must equal; the condition holds only when the <c>Text</c>, <c>Number</c>, <c>Boolean</c> and <c>Selection</c> slots all match.
-    /// <para>被引用字段必须相等的值；仅当 <c>Text</c>、<c>Number</c>、<c>Boolean</c> 与 <c>Selection</c> 槽全部匹配时条件才成立。</para>
-    /// </summary>
-    /// <value>
-    /// The expected value; an unset <c>Selection</c> is compared as an empty selection.
-    /// <para>期望值；未设置的 <c>Selection</c> 按空选择参与比较。</para>
-    /// </value>
-    public required InteractionValue EqualsValue { get; init; }
-}
-
-/// <summary>
-/// A stable field, content element, or layout container.
-/// <para>稳定的字段、内容元素或布局容器。</para>
-/// </summary>
-public sealed record InteractionElement
-{
-    /// <summary>
-    /// Identifier kept stable while labels evolve; it keys submitted values and derived workflow ports.
-    /// <para>在标签变动时保持稳定的标识符；用作已提交值与派生工作流端点的键。</para>
-    /// </summary>
-    /// <value>
-    /// The id; the host requires it non-empty, at most 128 characters, and unique across the form.
-    /// <para>标识符；宿主要求其非空、至多 128 个字符，并在整个表单内唯一。</para>
-    /// </value>
-    public required string Id { get; init; }
-
-    /// <summary>
-    /// Declared role of the element among content, field and container kinds.
-    /// <para>元素在内容、字段与容器类型中的声明角色。</para>
-    /// </summary>
-    /// <value>
-    /// The kind; the host rejects undefined values and treats the field range as editable input.
-    /// <para>类型；宿主拒绝未定义值，并将字段区间视为可编辑输入。</para>
-    /// </value>
-    public InteractionElementKind Kind { get; init; }
-
-    /// <summary>
-    /// Visible caption; for <c>Text</c> elements it is the displayed content.
-    /// <para>可见标题；对 <c>Text</c> 元素即为展示内容。</para>
-    /// </summary>
-    /// <value>
-    /// The caption, at most 16,384 characters; empty when the element shows no caption.
-    /// <para>标题文本，至多 16,384 个字符；元素无标题时为空字符串。</para>
-    /// </value>
-    public string Label { get; init; } = string.Empty;
-
-    /// <summary>
-    /// Helper text shown near the element.
-    /// <para>在元素附近显示的辅助文本。</para>
-    /// </summary>
-    /// <value>
-    /// The description, at most 65,536 characters; empty when absent.
-    /// <para>描述文本，至多 65,536 个字符；无描述时为空字符串。</para>
-    /// </value>
-    public string Description { get; init; } = string.Empty;
-
-    /// <summary>
-    /// Encoded image bytes; <c>Image</c> elements require a non-empty value, each element is capped at 8 MiB and the whole form at 16 MiB.
-    /// <para>编码后的图片字节；<c>Image</c> 元素要求非空值，单个元素至多 8 MiB，整个表单至多 16 MiB。</para>
-    /// </summary>
-    /// <value>
-    /// The raw bytes, or <see langword="null"/> when the element carries no image.
-    /// <para>原始字节；元素不携带图片时为 <see langword="null"/>。</para>
-    /// </value>
-    public byte[]? ImageData { get; init; }
-
-    /// <summary>
-    /// Initial value seeded into the field when the form opens.
-    /// <para>表单打开时写入字段的初始值。</para>
-    /// </summary>
-    /// <value>
-    /// The seed, or <see langword="null"/> to use the kind default: boolean false, empty selection, unset number, empty text.
-    /// <para>种子值；为 <see langword="null"/> 时按类型取默认值：布尔为 false、选择为空列表、数值未设置、文本为空。</para>
-    /// </value>
-    public InteractionValue? DefaultValue { get; init; }
-
-    /// <summary>
-    /// Marks the field as required regardless of any condition.
-    /// <para>无条件标记字段为必填。</para>
-    /// </summary>
-    /// <value>
-    /// <see langword="true"/> when an empty value fails validation; booleans additionally require a checked state.
-    /// <para>空值会导致校验失败时为 <see langword="true"/>；布尔字段还要求处于勾选状态。</para>
-    /// </value>
-    public bool Required { get; init; }
-
-    /// <summary>
-    /// Flags the collected value as sensitive so the host masks it in the UI and on derived output ports.
-    /// <para>将采集值标记为敏感，宿主会在界面及派生输出端点上遮蔽它。</para>
-    /// </summary>
-    /// <value>
-    /// <see langword="true"/> when the field holds sensitive data.
-    /// <para>字段持有敏感数据时为 <see langword="true"/>。</para>
-    /// </value>
-    public bool Sensitive { get; init; }
-
-    /// <summary>
-    /// Upper bound, in characters, for values of text-like fields.
-    /// <para>文本类字段值的字符数上限。</para>
-    /// </summary>
-    /// <value>
-    /// The limit; the host accepts 1 to 1,048,576 and the default is 4096.
-    /// <para>上限；宿主接受 1 到 1,048,576，默认值为 4096。</para>
-    /// </value>
-    public int MaxLength { get; init; } = 4096;
-
-    /// <summary>
-    /// Inclusive lower bound for <c>NumberField</c> values.
-    /// <para><c>NumberField</c> 值的闭区间下界。</para>
-    /// </summary>
-    /// <value>
-    /// The bound, or <see langword="null"/> when the field has no minimum.
-    /// <para>边界值；字段无下界时为 <see langword="null"/>。</para>
-    /// </value>
-    public decimal? Minimum { get; init; }
-
-    /// <summary>
-    /// Inclusive upper bound for <c>NumberField</c> values.
-    /// <para><c>NumberField</c> 值的闭区间上界。</para>
-    /// </summary>
-    /// <value>
-    /// The bound, or <see langword="null"/> when the field has no maximum; the host rejects a maximum below <c>Minimum</c>.
-    /// <para>边界值；字段无上界时为 <see langword="null"/>；上界小于 <c>Minimum</c> 时宿主会拒绝。</para>
-    /// </value>
-    public decimal? Maximum { get; init; }
-
-    /// <summary>
-    /// Choice entries for <c>ChoiceField</c> and <c>MultiChoiceField</c>: at most 1,000 entries, each at most 4,096 characters, distinct under ordinal comparison.
-    /// <para><c>ChoiceField</c> 与 <c>MultiChoiceField</c> 的可选项：至多 1,000 条，每条至多 4,096 个字符，且按序数比较互不重复。</para>
-    /// </summary>
-    /// <value>
-    /// The option array; empty when the element is not a choice field.
-    /// <para>选项数组；元素不是选择类字段时为空。</para>
-    /// </value>
-    public string[] Options { get; init; } = [];
-
-    /// <summary>
-    /// Condition that hides the element while it does not hold; a hidden container hides its descendants too.
-    /// <para>条件不成立时隐藏该元素；隐藏的容器同样会隐藏其子孙元素。</para>
-    /// </summary>
-    /// <value>
-    /// The condition, or <see langword="null"/> when the element is always visible.
-    /// <para>条件；元素始终可见时为 <see langword="null"/>。</para>
-    /// </value>
-    public InteractionCondition? VisibleWhen { get; init; }
-
-    /// <summary>
-    /// Condition that disables the element and, transitively, enabled-gated descendants; disabled fields skip validation and stay out of submitted values.
-    /// <para>条件不成立时禁用该元素，并沿传递链禁用其子孙；禁用字段跳过校验且不出现在已提交值中。</para>
-    /// </summary>
-    /// <value>
-    /// The condition, or <see langword="null"/> when visibility alone gates the element.
-    /// <para>条件；仅由可见性决定元素状态时为 <see langword="null"/>。</para>
-    /// </value>
-    public InteractionCondition? EnabledWhen { get; init; }
-
-    /// <summary>
-    /// Condition that additionally requires the field while it holds, on top of <c>Required</c>.
-    /// <para>条件成立时在 <c>Required</c> 之外额外要求填写该字段。</para>
-    /// </summary>
-    /// <value>
-    /// The condition, or <see langword="null"/> when no conditional requirement applies.
-    /// <para>条件；不存在条件性要求时为 <see langword="null"/>。</para>
-    /// </value>
-    public InteractionCondition? RequiredWhen { get; init; }
-
-    /// <summary>
-    /// Ordered child elements; only <c>Row</c>, <c>Column</c>, <c>Group</c> and <c>Pages</c> may hold children.
-    /// <para>有序子元素；仅 <c>Row</c>、<c>Column</c>、<c>Group</c> 与 <c>Pages</c> 可以持有子元素。</para>
-    /// </summary>
-    /// <value>
-    /// The child array, empty for non-container kinds; the host caps the tree at 16 levels and 256 elements per form.
-    /// <para>子元素数组，非容器类型时为空；宿主限制树深至多 16 层、每个表单至多 256 个元素。</para>
-    /// </value>
-    public InteractionElement[] Children { get; init; } = [];
-}
-
-/// <summary>
-/// A reusable form schema. Field IDs remain stable when labels change.
-/// <para>可复用的表单架构。字段 id 在标签变化时保持稳定。</para>
-/// </summary>
-public sealed record InteractionForm
-{
-    /// <summary>
-    /// Headline presented with the form.
-    /// <para>随表单一起展示的标题。</para>
-    /// </summary>
-    /// <value>
-    /// The title, at most 16,384 characters; empty when untitled.
-    /// <para>标题文本，至多 16,384 个字符；无标题时为空字符串。</para>
-    /// </value>
-    public string Title { get; init; } = string.Empty;
-
-    /// <summary>
-    /// Root of the element tree; every other element is reached through its <c>Children</c>.
-    /// <para>元素树的根节点；其余元素均通过其 <c>Children</c> 到达。</para>
-    /// </summary>
-    /// <value>
-    /// The root element validated when the host builds the form state.
-    /// <para>宿主构建表单状态时加以校验的根元素。</para>
-    /// </value>
-    public required InteractionElement Content { get; init; }
-
-    /// <summary>
-    /// Caption of the submit button.
-    /// <para>提交按钮的文本。</para>
-    /// </summary>
-    /// <value>
-    /// The caption, at most 1,024 characters, or <see langword="null"/> for the host default.
-    /// <para>按钮文本，至多 1,024 个字符；为 <see langword="null"/> 时使用宿主默认值。</para>
-    /// </value>
-    public string? SubmitLabel { get; init; }
-
-    /// <summary>
-    /// Caption of the cancel button.
-    /// <para>取消按钮的文本。</para>
-    /// </summary>
-    /// <value>
-    /// The caption, at most 1,024 characters, or <see langword="null"/> for the host default.
-    /// <para>按钮文本，至多 1,024 个字符；为 <see langword="null"/> 时使用宿主默认值。</para>
-    /// </value>
-    public string? CancelLabel { get; init; }
-}
-
-/// <summary>
-/// An individual request owned by one workflow invocation.
-/// <para>由单个工作流调用持有的独立请求。</para>
-/// </summary>
-public sealed record InteractionRequest
-{
-    /// <summary>
-    /// Correlation id of this request.
-    /// <para>本请求的关联 id。</para>
-    /// </summary>
-    /// <value>
-    /// The id, initialized to a freshly generated GUID.
-    /// <para>标识符，初始化为新生成的 GUID。</para>
-    /// </value>
-    public Guid Id { get; init; } = Guid.NewGuid();
-
-    /// <summary>
-    /// The schema presented to the user.
-    /// <para>呈现给用户的架构。</para>
-    /// </summary>
-    /// <value>
-    /// The form; the host validates it before showing the request.
-    /// <para>表单；宿主在展示请求前先对其进行校验。</para>
-    /// </value>
-    public required InteractionForm Form { get; init; }
-
-    /// <summary>
-    /// Origin text the host appends to the window title.
-    /// <para>宿主追加到窗口标题的来源文本。</para>
-    /// </summary>
-    /// <value>
-    /// The source label; empty shows only the form title.
-    /// <para>来源标签；为空时仅显示表单标题。</para>
-    /// </value>
-    public string Source { get; init; } = string.Empty;
-
-    /// <summary>
-    /// Optional wait limit; the host rejects a value that is not positive or exceeds <c>uint.MaxValue - 1</c> milliseconds, and expiry ends the request with <see cref="InteractionOutcome.TimedOut"/>.
-    /// <para>可选的等待时限；宿主拒绝非正值或超过 <c>uint.MaxValue - 1</c> 毫秒的值，超时后请求以 <see cref="InteractionOutcome.TimedOut"/> 结束。</para>
-    /// </summary>
-    /// <value>
-    /// The duration, or <see langword="null"/> to wait until the user responds or the workflow cancels.
-    /// <para>时长；为 <see langword="null"/> 时等待用户响应或工作流取消。</para>
-    /// </value>
-    public TimeSpan? Timeout { get; init; }
-}
-
-/// <summary>
-/// Terminal state of one interaction request.
-/// <para>单次交互请求的终态。</para>
-/// </summary>
-public enum InteractionOutcome
-{
-    /// <summary>
-    /// The user submitted a valid form and the result carries its values.
-    /// <para>用户提交了合法表单，结果携带其值。</para>
-    /// </summary>
-    Submitted,
-    /// <summary>
-    /// The user dismissed the request without submitting; no data is carried.
-    /// <para>用户未提交即关闭请求；不携带数据。</para>
-    /// </summary>
-    Cancelled,
-    /// <summary>
-    /// The request timeout elapsed before a submission completed; no data is carried.
-    /// <para>在提交完成之前请求超时；不携带数据。</para>
-    /// </summary>
+    /// <summary>The user pressed one of the dialog buttons. <para>用户按下了对话框的某个按钮。</para></summary>
+    Button,
+    /// <summary>The user dismissed the dialog without pressing a button. <para>用户未按按钮即关闭了对话框。</para></summary>
+    Closed,
+    /// <summary>The dialog timeout elapsed before the user responded. <para>用户响应前对话框超时。</para></summary>
     TimedOut,
 }
 
 /// <summary>
-/// Only submitted results carry data. String rendering never reveals form values.
-/// <para>仅已提交的结果携带数据。字符串渲染不会暴露表单值。</para>
+/// Severity of a modal workflow alert.
+/// <para>模态工作流警告的严重级别。</para>
 /// </summary>
-public sealed record InteractionResult
+public enum WorkflowAlertSeverity
+{
+    /// <summary>Informational message. <para>提示信息。</para></summary>
+    Info,
+    /// <summary>Warning message. <para>警告信息。</para></summary>
+    Warning,
+    /// <summary>Error message. <para>错误信息。</para></summary>
+    Error,
+}
+
+/// <summary>
+/// What ended one wait on a display panel.
+/// <para>一次显示面板等待结束的原因。</para>
+/// </summary>
+public enum WorkflowPanelEventKind
+{
+    /// <summary>A panel button was clicked. <para>面板按钮被点击。</para></summary>
+    Button,
+    /// <summary>The panel was closed. <para>面板已关闭。</para></summary>
+    Closed,
+    /// <summary>The wait timeout elapsed. <para>等待超时。</para></summary>
+    TimedOut,
+}
+
+/// <summary>
+/// Request to present a complete non-modal display panel in one call; the title, rows and optional timeout fully describe the surface.
+/// <para>一次性呈现完整非模态显示面板的请求；标题、行与可选超时完整描述该界面。</para>
+/// </summary>
+public sealed record WorkflowPanelRequest
 {
     /// <summary>
-    /// How the interaction ended.
-    /// <para>交互结束的方式。</para>
+    /// Window title shown by the host; empty uses the host default.
+    /// <para>宿主显示的窗口标题；为空时使用宿主默认值。</para>
     /// </summary>
-    /// <value>
-    /// The terminal outcome recorded by the host.
-    /// <para>宿主记录的终态。</para>
-    /// </value>
-    public InteractionOutcome Outcome { get; init; }
+    /// <value>The title, at most 1,024 characters. <para>标题，至多 1,024 个字符。</para></value>
+    public string Title { get; init; } = string.Empty;
 
     /// <summary>
-    /// Submitted values keyed by field id under ordinal comparison; only enabled fields appear.
-    /// <para>按字段 id 为键、以序数比较索引的已提交值；仅包含处于启用状态的字段。</para>
+    /// Rows in display order; at most 256 rows with unique identifiers.
+    /// <para>按显示顺序排列的行；至多 256 行且标识符互不重复。</para>
     /// </summary>
-    /// <value>
-    /// The value map, empty by default and carrying data only when <c>Outcome</c> is <see cref="InteractionOutcome.Submitted"/>.
-    /// <para>值映射；默认为空，且仅在 <c>Outcome</c> 为 <see cref="InteractionOutcome.Submitted"/> 时携带数据。</para>
-    /// </value>
-    public IReadOnlyDictionary<string, InteractionValue> Values { get; init; } = new Dictionary<string, InteractionValue>();
+    /// <value>The panel rows. <para>面板行集合。</para></value>
+    public IReadOnlyList<WorkflowPanelUpdate> Rows { get; init; } = [];
 
     /// <summary>
-    /// Renders only the outcome so collected form values never reach string output.
-    /// <para>仅渲染结果状态，采集到的表单值不会进入字符串输出。</para>
+    /// Optional wait limit after the panel is shown; expiry ends the wait with a timeout event.
+    /// <para>面板显示后的可选等待时限；到期后以超时事件结束等待。</para>
     /// </summary>
-    /// <returns>
-    /// The textual name of <see cref="Outcome"/>.
-    /// <para><see cref="Outcome"/> 的文本名称。</para>
-    /// </returns>
-    public override string ToString() => Outcome.ToString();
+    /// <value>The duration, or <see langword="null"/> to wait until the user responds.
+    /// <para>时长；为 <see langword="null"/> 时等待用户响应。</para></value>
+    public TimeSpan? Timeout { get; init; }
+}
+
+/// <summary>
+/// One row mutation applied to an open display panel; the row identifier keeps later updates attached to the same row.
+/// <para>应用到已打开显示面板的一次行变更；行标识符使后续更新作用于同一行。</para>
+/// </summary>
+public abstract record WorkflowPanelUpdate
+{
+    /// <summary>
+    /// Stable identifier of the row within one panel; non-empty, at most 128 characters without whitespace.
+    /// <para>行在单个面板内的稳定标识符；非空、至多 128 个字符且不含空白。</para>
+    /// </summary>
+    /// <value>The row identifier. <para>行标识符。</para></value>
+    public required string RowId { get; init; }
+}
+
+/// <summary>
+/// Adds or replaces a labeled text row.
+/// <para>添加或替换带标签的文本行。</para>
+/// </summary>
+public sealed record WorkflowPanelTextUpdate : WorkflowPanelUpdate
+{
+    /// <summary>
+    /// Optional label shown beside the value; empty shows the value alone.
+    /// <para>显示在取值旁边的可选标签；为空时单独显示取值。</para>
+    /// </summary>
+    /// <value>The label, at most 1,024 characters. <para>标签，至多 1,024 个字符。</para></value>
+    public string Label { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Display text already bounded and formatted by the workflow node.
+    /// <para>已由工作流节点限定长度并格式化的显示文本。</para>
+    /// </summary>
+    /// <value>The text, at most 4,096 characters. <para>文本，至多 4,096 个字符。</para></value>
+    public string Text { get; init; } = string.Empty;
+}
+
+/// <summary>
+/// Adds or replaces a labeled progress row.
+/// <para>添加或替换带标签的进度行。</para>
+/// </summary>
+public sealed record WorkflowPanelProgressUpdate : WorkflowPanelUpdate
+{
+    /// <summary>
+    /// Optional label shown above the bar; empty shows the message alone.
+    /// <para>显示在进度条上方的可选标签；为空时仅显示消息。</para>
+    /// </summary>
+    /// <value>The label, at most 1,024 characters. <para>标签，至多 1,024 个字符。</para></value>
+    public string Label { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Optional status message shown with the bar.
+    /// <para>随进度条显示的可选状态消息。</para>
+    /// </summary>
+    /// <value>The message, at most 16,384 characters. <para>消息，至多 16,384 个字符。</para></value>
+    public string Message { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Completed fraction in the inclusive range 0 to 1, or <see langword="null"/> for an indeterminate bar.
+    /// <para>完成比例，取值闭区间 0 到 1；为 <see langword="null"/> 时显示不确定进度条。</para>
+    /// </summary>
+    /// <value>The fraction, or <see langword="null"/> for indeterminate progress.
+    /// <para>完成比例；不确定进度时为 <see langword="null"/>。</para></value>
+    public double? Progress { get; init; }
+}
+
+/// <summary>
+/// Adds or replaces a custom button row; clicking the button publishes its row identifier as a panel event.
+/// <para>添加或替换自定义按钮行；点击按钮会以其行标识符发布面板事件。</para>
+/// </summary>
+public sealed record WorkflowPanelButtonUpdate : WorkflowPanelUpdate
+{
+    /// <summary>
+    /// Caption displayed on the button.
+    /// <para>显示在按钮上的文本。</para>
+    /// </summary>
+    /// <value>The caption, at most 1,024 characters. <para>文本，至多 1,024 个字符。</para></value>
+    public string Label { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Requested visual emphasis.
+    /// <para>请求的视觉强调级别。</para>
+    /// </summary>
+    /// <value>The button style. <para>按钮样式。</para></value>
+    public WorkflowButtonStyle Style { get; init; }
+
+    /// <summary>
+    /// Whether the button accepts clicks.
+    /// <para>按钮是否接受点击。</para>
+    /// </summary>
+    /// <value><see langword="true"/> when the button is clickable. <para>按钮可点击时为 <see langword="true"/>。</para></value>
+    public bool Enabled { get; init; } = true;
+}
+
+/// <summary>
+/// Adds or replaces a horizontal separator row.
+/// <para>添加或替换水平分隔行。</para>
+/// </summary>
+public sealed record WorkflowPanelDividerUpdate : WorkflowPanelUpdate;
+
+/// <summary>
+/// One event delivered by a display panel wait.
+/// <para>显示面板等待交付的一次事件。</para>
+/// </summary>
+public sealed record WorkflowPanelEvent
+{
+    /// <summary>
+    /// What ended the wait.
+    /// <para>等待结束的原因。</para>
+    /// </summary>
+    /// <value>The event kind. <para>事件种类。</para></value>
+    public WorkflowPanelEventKind Kind { get; init; }
+
+    /// <summary>
+    /// Row identifier of the clicked button; empty for close and timeout events.
+    /// <para>被点击按钮的行标识符；关闭与超时事件为空。</para>
+    /// </summary>
+    /// <value>The button row identifier, at most 128 characters. <para>按钮行标识符，至多 128 个字符。</para></value>
+    public string ButtonId { get; init; } = string.Empty;
+}
+
+/// <summary>
+/// One custom button presented by a modal workflow dialog.
+/// <para>模态工作流对话框呈现的一个自定义按钮。</para>
+/// </summary>
+public sealed record WorkflowDialogButton
+{
+    /// <summary>
+    /// Stable identifier returned when the button is pressed.
+    /// <para>按钮被按下时返回的稳定标识符。</para>
+    /// </summary>
+    /// <value>The identifier, non-empty and at most 128 characters without whitespace.
+    /// <para>标识符，非空、至多 128 个字符且不含空白。</para></value>
+    public required string Id { get; init; }
+
+    /// <summary>
+    /// Caption displayed on the button.
+    /// <para>显示在按钮上的文本。</para>
+    /// </summary>
+    /// <value>The caption, at most 256 characters. <para>文本，至多 256 个字符。</para></value>
+    public required string Label { get; init; }
+
+    /// <summary>
+    /// Requested visual emphasis.
+    /// <para>请求的视觉强调级别。</para>
+    /// </summary>
+    /// <value>The button style. <para>按钮样式。</para></value>
+    public WorkflowButtonStyle Style { get; init; }
+}
+
+/// <summary>
+/// Request to present one modal dialog with custom buttons.
+/// <para>呈现一个带自定义按钮的模态对话框的请求。</para>
+/// </summary>
+public sealed record WorkflowDialogRequest
+{
+    /// <summary>
+    /// Dialog title; empty uses the host default.
+    /// <para>对话框标题；为空时使用宿主默认值。</para>
+    /// </summary>
+    /// <value>The title, at most 1,024 characters. <para>标题，至多 1,024 个字符。</para></value>
+    public string Title { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Message body shown above the buttons.
+    /// <para>显示在按钮上方的消息正文。</para>
+    /// </summary>
+    /// <value>The message, at most 16,384 characters. <para>消息，至多 16,384 个字符。</para></value>
+    public string Message { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Buttons the user may press, in display order; one to eight buttons with distinct identifiers.
+    /// <para>用户可按下的按钮，按显示顺序排列；一至八个且标识符互不重复。</para>
+    /// </summary>
+    /// <value>The buttons, empty only when the caller relies on the host rejecting the request.
+    /// <para>按钮集合；仅当调用方依赖宿主拒绝请求时为空。</para></value>
+    public IReadOnlyList<WorkflowDialogButton> Buttons { get; init; } = [];
+
+    /// <summary>
+    /// Optional wait limit; expiry ends the request with <see cref="WorkflowDialogOutcome.TimedOut"/>.
+    /// <para>可选的等待时限；到期后请求以 <see cref="WorkflowDialogOutcome.TimedOut"/> 结束。</para>
+    /// </summary>
+    /// <value>The duration, or <see langword="null"/> to wait until the user responds.
+    /// <para>时长；为 <see langword="null"/> 时等待用户响应。</para></value>
+    public TimeSpan? Timeout { get; init; }
+}
+
+/// <summary>
+/// Terminal state of one modal dialog request.
+/// <para>单次模态对话框请求的终态。</para>
+/// </summary>
+public sealed record WorkflowDialogResult
+{
+    /// <summary>
+    /// How the dialog ended.
+    /// <para>对话框结束的方式。</para>
+    /// </summary>
+    /// <value>The terminal outcome. <para>终态。</para></value>
+    public WorkflowDialogOutcome Outcome { get; init; }
+
+    /// <summary>
+    /// Identifier of the pressed button; empty unless <see cref="Outcome"/> is <see cref="WorkflowDialogOutcome.Button"/>.
+    /// <para>被按下按钮的标识符；仅当 <see cref="Outcome"/> 为 <see cref="WorkflowDialogOutcome.Button"/> 时非空。</para>
+    /// </summary>
+    /// <value>The button identifier, or an empty string. <para>按钮标识符或空字符串。</para></value>
+    public string ButtonId { get; init; } = string.Empty;
+}
+
+/// <summary>
+/// Request to present one modal warning, error or information alert.
+/// <para>呈现一个模态警告、错误或提示的请求。</para>
+/// </summary>
+public sealed record WorkflowAlertRequest
+{
+    /// <summary>
+    /// Severity deciding the alert presentation.
+    /// <para>决定警告呈现方式的严重级别。</para>
+    /// </summary>
+    /// <value>The severity. <para>严重级别。</para></value>
+    public WorkflowAlertSeverity Severity { get; init; }
+
+    /// <summary>
+    /// Alert title; empty uses the host default.
+    /// <para>警告标题；为空时使用宿主默认值。</para>
+    /// </summary>
+    /// <value>The title, at most 1,024 characters. <para>标题，至多 1,024 个字符。</para></value>
+    public string Title { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Message body shown below the title.
+    /// <para>显示在标题下方的消息正文。</para>
+    /// </summary>
+    /// <value>The message, at most 16,384 characters. <para>消息，至多 16,384 个字符。</para></value>
+    public string Message { get; init; } = string.Empty;
+}
+
+/// <summary>
+/// Request to open a non-modal workflow progress display.
+/// <para>打开非模态工作流进度显示的请求。</para>
+/// </summary>
+public sealed record WorkflowProgressRequest
+{
+    /// <summary>
+    /// Display title; empty uses the host default.
+    /// <para>显示标题；为空时使用宿主默认值。</para>
+    /// </summary>
+    /// <value>The title, at most 1,024 characters. <para>标题，至多 1,024 个字符。</para></value>
+    public string Title { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Initial status message.
+    /// <para>初始状态消息。</para>
+    /// </summary>
+    /// <value>The message, at most 16,384 characters. <para>消息，至多 16,384 个字符。</para></value>
+    public string Message { get; init; } = string.Empty;
+
+    /// <summary>
+    /// Completed fraction in the inclusive range 0 to 1, or <see langword="null"/> for an indeterminate bar.
+    /// <para>完成比例，取值闭区间 0 到 1；为 <see langword="null"/> 时显示不确定进度条。</para>
+    /// </summary>
+    /// <value>The fraction, or <see langword="null"/> for indeterminate progress.
+    /// <para>完成比例；不确定进度时为 <see langword="null"/>。</para></value>
+    public double? Progress { get; init; }
 }

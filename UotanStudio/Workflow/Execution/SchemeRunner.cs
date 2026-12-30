@@ -193,13 +193,6 @@ public sealed record SchemeRunOptions
     public IReadOnlyDictionary<string, string> Inputs { get; init; } = new Dictionary<string, string>();
 
     /// <summary>
-    /// Discards patch artifacts instead of publishing them.
-    /// <para>丢弃补丁产物而不发布。</para>
-    /// </summary>
-    /// <value><see langword="true"/> for a preview-only run.<para>仅预览的运行时为 <see langword="true"/>。</para></value>
-    public bool Preview { get; init; }
-
-    /// <summary>
     /// Stage id at which a resumed run starts; earlier stages are not executed again.
     /// <para>续跑开始的阶段 ID；更早的阶段不会再次执行。</para>
     /// </summary>
@@ -291,8 +284,8 @@ public sealed class SchemeRunner
     /// </summary>
     /// <param name="package">Scheme to run; its format version and structure must be valid.
     /// <para>要运行的 Scheme；其格式版本与结构必须有效。</para></param>
-    /// <param name="options">Inputs, assets, resume point, preview flag and stage dependencies.
-    /// <para>输入、资产、续跑点、预览标志与阶段依赖。</para></param>
+    /// <param name="options">Inputs, assets, resume point and stage dependencies.
+    /// <para>输入、资产、续跑点与阶段依赖。</para></param>
     /// <param name="cancellationToken">Cancels the current stage and stops the run.<para>取消当前阶段并停止运行。</para></param>
     /// <returns>The aggregate result carrying one entry per declared stage.
     /// <para>携带每个声明阶段一条记录的总结果。</para></returns>
@@ -365,13 +358,6 @@ public sealed class SchemeRunner
                 if (graph.Nodes.Any(node => VisualPluginValidation.IsNonLocalNode(node.TypeKey)))
                 {
                     return Failure(LanguageService.Instance.GetString("Node_LocalOnly"));
-                }
-                foreach (var node in graph.Nodes)
-                {
-                    if (node.CompositePackage is { } child && VisualPluginValidation.Validate(child).FirstOrDefault() is { } error)
-                    {
-                        return Failure(error);
-                    }
                 }
                 graphs.Add(stage.Id, graph);
             }
@@ -540,7 +526,6 @@ public sealed class SchemeRunner
         var engineResult = await engine.ExecuteAsync(runtime.Nodes, runtime.Connections, cancellationToken,
             new NodeExecutionOptions
             {
-                Preview = options.Preview,
                 Interactions = options.Interactions,
                 Documents = options.Documents,
                 ScriptHost = options.ScriptHost,
