@@ -44,7 +44,6 @@ internal static class ViewModelViewRegistry
         [typeof(LkImageViewModel)] = new(() => new LkImageView(), IsDocumentStyle: true),
         [typeof(MtkPreloaderViewModel)] = new(() => new MtkPreloaderView(), IsDocumentStyle: true),
         [typeof(ImageViewModel)] = new(() => new ImageView()),
-        [typeof(WindowsImageTreeViewModel)] = new(() => new WindowsImageTreeView()),
         [typeof(AiAssistantViewModel)] = new(() => new AiAssistantView()),
         [typeof(AiSettingsViewModel)] = new(() => new AiSettingsView()),
         [typeof(ProjectExplorerViewModel)] = new(() => new ProjectExplorerView()),

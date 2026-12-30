@@ -34,9 +34,6 @@ public sealed partial class WorkspacePanelService : ObservableObject
     /// <summary>AI assistant panel key.<para>AI 助手停靠项键。</para></summary>
     public const string AiAssistant = "AiAssistant";
 
-    /// <summary>Windows image directory tree panel key.<para>Windows 镜像目录树停靠项键。</para></summary>
-    public const string WindowsImageTree = "WindowsImageTree";
-
     /// <summary>Properties panel key.<para>属性停靠项键。</para></summary>
     public const string Properties = "Properties";
 
@@ -56,7 +53,6 @@ public sealed partial class WorkspacePanelService : ObservableObject
         [PluginTool] = "Dock_Plugins",
         [ImagesView] = "Dock_ImagesView",
         [AiAssistant] = "Dock_AiAssistant",
-        [WindowsImageTree] = "Dock_WindowsImageTree",
         [Properties] = "Dock_Properties",
         [WorkspaceLog] = "Dock_Output",
         [AdbLog] = "Dock_AdbLog"
@@ -218,13 +214,6 @@ public sealed partial class WorkspacePanelService : ObservableObject
     /// <summary>Whether the AI assistant panel is visible.<para>AI 助手停靠项当前是否可见。</para></summary>
     [ObservableProperty]
     private bool _aiAssistantVisible;
-
-    /// <summary>
-    /// Whether the Windows image directory tree panel is visible (hidden on startup by default).
-    /// <para>Windows 镜像目录树停靠项当前是否可见（启动时默认隐藏）。</para>
-    /// </summary>
-    [ObservableProperty]
-    private bool _windowsImageTreeVisible;
 
     /// <summary>
     /// Whether the properties panel is currently visible.
@@ -600,9 +589,6 @@ public sealed partial class WorkspacePanelService : ObservableObject
                 break;
             case AiAssistant:
                 AiAssistantVisible = value;
-                break;
-            case WindowsImageTree:
-                WindowsImageTreeVisible = value;
                 break;
             case Properties:
                 PropertiesVisible = value;
