@@ -126,23 +126,14 @@
   <data name="Node_Effect_Unknown" xml:space="preserve">
     <value>Unknown or dynamic operation</value>
   </data>
-  <data name="Node_Safety_Preview" xml:space="preserve">
-    <value>Preview refused: {0}.</value>
-  </data>
   <data name="Node_Safety_NoEntry" xml:space="preserve">
     <value>An execution path to “{0}” bypasses Start. Connect its control input and remove bypasses.</value>
   </data>
   <data name="Node_Safety_BootValue" xml:space="preserve">
     <value>Boot parameter value</value>
   </data>
-  <data name="Node_Safety_Allowed" xml:space="preserve">
-    <value>Preview allowed</value>
-  </data>
   <data name="Node_Safety_Control" xml:space="preserve">
     <value>A control path from Start is required.</value>
-  </data>
-  <data name="Node_Safety_Composite" xml:space="preserve">
-    <value>Checks the actual nested operations. Validate before running.</value>
   </data>
   <data name="Node_Safety_TemplateEntry" xml:space="preserve">
     <value>This canvas already has a Start node. Insert the full template in an empty project to avoid a second entry.</value>
@@ -199,28 +190,19 @@
     <value>Stop</value>
   </data>
   <data name="Node_ImportTemplate" xml:space="preserve">
-    <value>Import workflow template or composite node</value>
+    <value>Import workflow template</value>
   </data>
   <data name="Node_ExportTemplate" xml:space="preserve">
     <value>Export workflow template</value>
   </data>
-  <data name="Node_ExportComposite" xml:space="preserve">
-    <value>Export and install composite node</value>
-  </data>
   <data name="Node_DefaultTemplateName" xml:space="preserve">
     <value>Workflow Template</value>
   </data>
-  <data name="Node_DefaultCompositeName" xml:space="preserve">
-    <value>Composite Node</value>
-  </data>
   <data name="Node_ImportSucceeded" xml:space="preserve">
-    <value>Added to the node canvas</value>
+    <value>Added to the workflow template list</value>
   </data>
   <data name="Node_TemplateExported" xml:space="preserve">
     <value>Workflow template exported</value>
-  </data>
-  <data name="Node_CompositeExported" xml:space="preserve">
-    <value>Composite node exported and installed</value>
   </data>
   <data name="Node_OperationFailed" xml:space="preserve">
     <value>Operation failed: {0}</value>
@@ -265,7 +247,7 @@
     <value>Outputs the absolute path of the selected project image.</value>
   </data>
   <data name="Node_Validation_Signature_Verify" xml:space="preserve">
-    <value>Assert AVB VBMeta signature</value>
+    <value>Verify AVB signature</value>
   </data>
   <data name="Node_Validation_VBMeta_Sign" xml:space="preserve">
     <value>Sign VBMeta</value>
@@ -321,12 +303,6 @@
   <data name="Node_Flow_Collection_ForEach" xml:space="preserve">
     <value>For Each</value>
   </data>
-  <data name="Node_Flow_Loop_While" xml:space="preserve">
-    <value>While</value>
-  </data>
-  <data name="Node_Flow_Loop_DoWhile" xml:space="preserve">
-    <value>Do While</value>
-  </data>
   <data name="Node_Flow_Loop_Break" xml:space="preserve">
     <value>Break</value>
   </data>
@@ -345,20 +321,11 @@
   <data name="Node_Desc_Flow_Collection_ForEach" xml:space="preserve">
     <value>Runs the loop body for each list item in order, providing the item and its zero-based index.</value>
   </data>
-  <data name="Node_Desc_Flow_Loop_While" xml:space="preserve">
-    <value>Passes the index to the condition workflow before each iteration. Runs the loop body only if the result is true.</value>
-  </data>
-  <data name="Node_Desc_Flow_Loop_DoWhile" xml:space="preserve">
-    <value>Runs the loop body once, then passes the next index to the condition workflow and repeats while the result is true.</value>
-  </data>
   <data name="Node_Desc_Flow_Loop_Break" xml:space="preserve">
     <value>Exits the innermost loop and follows its Completed output.</value>
   </data>
   <data name="Node_Desc_Flow_Loop_Continue" xml:space="preserve">
     <value>Skips the rest of the current iteration of the innermost loop.</value>
-  </data>
-  <data name="Node_Desc_Data_List_Map" xml:space="preserve">
-    <value>Runs the selected mapping workflow on each list item and returns the results in the original order.</value>
   </data>
   <data name="Node_Conn_Left" xml:space="preserve">
     <value>Left</value>
@@ -386,12 +353,6 @@
   </data>
   <data name="Node_Conn_Limit" xml:space="preserve">
     <value>Maximum iterations</value>
-  </data>
-  <data name="Node_Conn_MapOperation" xml:space="preserve">
-    <value>Mapping workflow</value>
-  </data>
-  <data name="Node_Conn_LoopCondition" xml:space="preserve">
-    <value>Condition workflow</value>
   </data>
   <data name="Node_Choice_Equal" xml:space="preserve">
     <value>Equal to</value>
@@ -423,9 +384,6 @@
   <data name="Node_Choice_Not" xml:space="preserve">
     <value>NOT</value>
   </data>
-  <data name="Node_Choice_NoComposite" xml:space="preserve">
-    <value>No composite nodes available</value>
-  </data>
   <data name="Node_Hint_SwitchCases" xml:space="preserve">
     <value>Enter one case per line. Matching is case-sensitive.</value>
   </data>
@@ -435,20 +393,8 @@
   <data name="Node_Error_ConditionOperator" xml:space="preserve">
     <value>Invalid condition operator.</value>
   </data>
-  <data name="Node_Error_MapOperation" xml:space="preserve">
-    <value>Select an installed, read-only composite node with exactly one data input and one data output.</value>
-  </data>
-  <data name="Node_Error_LoopCondition" xml:space="preserve">
-    <value>Select an installed, read-only composite node with a single numeric input and a single Boolean output.</value>
-  </data>
-  <data name="Node_Graph_InvalidConditionResult" xml:space="preserve">
-    <value>The loop condition must return a Boolean value.</value>
-  </data>
   <data name="Node_Graph_ExecutionLimit" xml:space="preserve">
     <value>The workflow exceeded the step count or nesting depth limit.</value>
-  </data>
-  <data name="Node_Graph_LoopLimit" xml:space="preserve">
-    <value>The loop exceeded its maximum number of iterations.</value>
   </data>
   <data name="Node_Graph_OutsideLoop" xml:space="preserve">
     <value>Break and Continue can only be used inside a loop.</value>
@@ -456,14 +402,11 @@
   <data name="Node_Graph_InvalidLoopCount" xml:space="preserve">
     <value>Enter a whole number from 0 to 10000 for the iteration count.</value>
   </data>
-  <data name="Node_Graph_InvalidLoopLimit" xml:space="preserve">
-    <value>Enter a whole number from 1 to 10000 for the maximum number of iterations.</value>
-  </data>
   <data name="Node_Conn_DefaultBranch" xml:space="preserve">
     <value>Default branch</value>
   </data>
   <data name="Node_Graph_StaticSetting" xml:space="preserve">
-    <value>Set this option in the properties panel. Connections and composite node interfaces cannot override it.</value>
+    <value>Set this option in the properties panel. Connections cannot override it.</value>
   </data>
   <data name="Node_Graph_AmbiguousLoop" xml:space="preserve">
     <value>A loop control node must belong to exactly one loop body.</value>
@@ -476,9 +419,6 @@
   </data>
   <data name="Node_Flow_Execution_Parallel" xml:space="preserve">
     <value>Parallel</value>
-  </data>
-  <data name="Node_Feedback_Progress_Report" xml:space="preserve">
-    <value>Progress Report</value>
   </data>
   <data name="Node_File_Artifact_Publish" xml:space="preserve">
     <value>Publish file</value>
@@ -550,7 +490,7 @@
     <value>Image</value>
   </data>
   <data name="Node_Conn_Mode" xml:space="preserve">
-    <value>Mode</value>
+    <value>Permissions</value>
   </data>
   <data name="Node_Conn_Status" xml:space="preserve">
     <value>Status</value>
@@ -589,10 +529,10 @@
     <value>Text</value>
   </data>
   <data name="Node_PortType_Number" xml:space="preserve">
-    <value>Number</value>
+    <value>Num</value>
   </data>
   <data name="Node_PortType_Boolean" xml:space="preserve">
-    <value>Boolean</value>
+    <value>Bool</value>
   </data>
   <data name="Node_Conn_ArchivePath" xml:space="preserve">
     <value>Archive Path</value>
@@ -678,9 +618,6 @@
   <data name="Node_Conn_Bundle" xml:space="preserve">
     <value>Bundle</value>
   </data>
-  <data name="Node_PluginWorkspace" xml:space="preserve">
-    <value>Automation Flow Workspace</value>
-  </data>
   <data name="Node_Prop_Category" xml:space="preserve">
     <value>Category</value>
   </data>
@@ -724,10 +661,10 @@
     <value>Cancelled</value>
   </data>
   <data name="Node_File_Text_Read" xml:space="preserve">
-    <value>Read configuration text</value>
+    <value>Read text</value>
   </data>
   <data name="Node_File_Text_Publish" xml:space="preserve">
-    <value>Write new configuration file</value>
+    <value>Write text</value>
   </data>
   <data name="Node_Config_Text_Edit" xml:space="preserve">
     <value>Patch text</value>
@@ -745,7 +682,7 @@
     <value>Target root</value>
   </data>
   <data name="Node_Conn_Pattern" xml:space="preserve">
-    <value>Relative path pattern</value>
+    <value>Relative path</value>
   </data>
   <data name="Node_Conn_ExpectedMatches" xml:space="preserve">
     <value>Expected matches</value>
@@ -802,10 +739,10 @@
     <value>Image text</value>
   </data>
   <data name="Node_Image_File_Attributes" xml:space="preserve">
-    <value>Image file attributes</value>
+    <value>File attributes</value>
   </data>
   <data name="Node_Image_Xattr_Edit" xml:space="preserve">
-    <value>Image extended attribute</value>
+    <value>Extended attributes</value>
   </data>
   <data name="Node_Config_InitRc_Edit" xml:space="preserve">
     <value>Edit Android init.rc</value>
@@ -895,7 +832,7 @@
     <value>Binary search</value>
   </data>
   <data name="Node_Conn_FileMode" xml:space="preserve">
-    <value>File mode</value>
+    <value>Overwrite policy</value>
   </data>
   <data name="Node_Choice_Compare" xml:space="preserve">
     <value>Compare</value>
@@ -991,10 +928,10 @@
     <value>Failure reason</value>
   </data>
   <data name="Node_Workspace_Directory_Open" xml:space="preserve">
-    <value>Open patch workspace</value>
+    <value>Open workspace</value>
   </data>
   <data name="Node_Workspace_Text_Stage" xml:space="preserve">
-    <value>Stage configuration change</value>
+    <value>Stage text</value>
   </data>
   <data name="Node_Workspace_File_Import" xml:space="preserve">
     <value>Add or replace file</value>
@@ -1015,22 +952,13 @@
     <value>Expected SHA-256</value>
   </data>
   <data name="Node_PortType_PatchWorkspace" xml:space="preserve">
-    <value>Patch workspace</value>
+    <value>PatchDir</value>
   </data>
   <data name="Node_Choice_Add" xml:space="preserve">
     <value>Add only</value>
   </data>
   <data name="Node_Choice_Upsert" xml:space="preserve">
     <value>Add or replace</value>
-  </data>
-  <data name="Node_Patch_Preview" xml:space="preserve">
-    <value>Preview</value>
-  </data>
-  <data name="Node_Patch_PreviewHint" xml:space="preserve">
-    <value>Run the workflow in preview mode to review changes without modifying the original files.</value>
-  </data>
-  <data name="Node_Patch_PreviewFinished" xml:space="preserve">
-    <value>Patch preview completed; original files were not changed.</value>
   </data>
   <data name="Node_Patch_RunFinished" xml:space="preserve">
     <value>Workflow completed</value>
@@ -1074,9 +1002,6 @@
   <data name="Node_PatchOutcome_Staged" xml:space="preserve">
     <value>Changes staged</value>
   </data>
-  <data name="Node_PatchOutcome_Previewed" xml:space="preserve">
-    <value>Preview (not applied)</value>
-  </data>
   <data name="Node_PatchOutcome_Applied" xml:space="preserve">
     <value>Patch applied</value>
   </data>
@@ -1094,9 +1019,6 @@
   </data>
   <data name="Node_PatchOutcome_RecoveryRequired" xml:space="preserve">
     <value>Recovery failed; backups retained</value>
-  </data>
-  <data name="Node_Patch_UnsupportedGraph" xml:space="preserve">
-    <value>This patch graph contains nodes outside staging or preview support. Use transaction-aware patch nodes; nothing was executed.</value>
   </data>
   <data name="Node_Config_Json_Edit" xml:space="preserve">
     <value>Edit JSON value</value>
@@ -1225,7 +1147,7 @@
     <value>Validated structure</value>
   </data>
   <data name="Node_Workspace_Asset_Stage" xml:space="preserve">
-    <value>Stage package resource</value>
+    <value>Stage asset</value>
   </data>
   <data name="Node_Conn_AssetID" xml:space="preserve">
     <value>Resource ID</value>
@@ -1234,13 +1156,13 @@
     <value>Resource</value>
   </data>
   <data name="Node_PortType_PatchAsset" xml:space="preserve">
-    <value>Package resource</value>
+    <value>Asset</value>
   </data>
   <data name="Node_Patch_AssetHint" xml:space="preserve">
-    <value>Use the resource ID from this composite&apos;s resource list. Reading or importing verifies its length and SHA-256.</value>
+    <value>Use the resource ID from the package&apos;s resource list. Reading or importing verifies its length and SHA-256.</value>
   </data>
   <data name="Node_Patch_MissingPackage" xml:space="preserve">
-    <value>This node requires a composite package resource scope. Open the composite editor or run the installed composite.</value>
+    <value>This node requires a package resource scope. Run the workflow from the package that provides the resource.</value>
   </data>
   <data name="Node_Patch_MissingAsset" xml:space="preserve">
     <value>Connect a package resource before reading or importing it.</value>
@@ -1256,9 +1178,6 @@
   </data>
   <data name="Plugin_PackageConflict" xml:space="preserve">
     <value>Cannot be enabled together with package: {0}</value>
-  </data>
-  <data name="Plugin_RuntimeUnavailable" xml:space="preserve">
-    <value>Package {0} was disabled, removed, updated or became unavailable. Refresh the composite before running it.</value>
   </data>
   <data name="Plugin_CodeRuntimeDisabled" xml:space="preserve">
     <value>This build runs ahead-of-time (AOT) or trimmed, so code-dependent automation flows cannot run. Data automation flows are unaffected, and JIT builds support every automation flow kind.</value>
@@ -1309,7 +1228,7 @@
     <value>No file changes applied; review individual applicability results</value>
   </data>
   <data name="Node_Flow_Applicability_Gate" xml:space="preserve">
-    <value>Gate patch application</value>
+    <value>Apply gate</value>
   </data>
   <data name="Node_Conn_Apply" xml:space="preserve">
     <value>Apply</value>
@@ -1330,73 +1249,10 @@
     <value>An application gate cannot run inside a loop or parallel body yet. Place it before the controller.</value>
   </data>
   <data name="Node_Patch_UnguardedMutation" xml:space="preserve">
-    <value>The file-changing node &apos;{0}&apos; is not exclusively controlled by an Apply output. Connect its flow input to the application path and remove bypass/Skip paths. A composite must expose a flow input to be controlled from outside.</value>
-  </data>
-  <data name="Node_Patch_CompositeLimit" xml:space="preserve">
-    <value>A patch run cannot invoke more than 4096 composite nodes.</value>
-  </data>
-  <data name="Node_Patch_CompositeReportHint" xml:space="preserve">
-    <value>Composite execution results are listed separately. Completed execution does not mean changes were published; check the overall publication result.</value>
-  </data>
-  <data name="Node_CompositeStatus_Running" xml:space="preserve">
-    <value>Executing</value>
-  </data>
-  <data name="Node_CompositeStatus_Succeeded" xml:space="preserve">
-    <value>Execution completed (publication is reported separately)</value>
-  </data>
-  <data name="Node_CompositeStatus_Failed" xml:space="preserve">
-    <value>Execution failed</value>
-  </data>
-  <data name="Node_CompositeStatus_Cancelled" xml:space="preserve">
-    <value>Execution cancelled</value>
-  </data>
-  <data name="Node_Patch_CompositeParent" xml:space="preserve">
-    <value>Inside invocation #{0}</value>
-  </data>
-  <data name="Node_Patch_CompositeRoot" xml:space="preserve">
-    <value>Root workflow invocation</value>
-  </data>
-  <data name="Node_CompositeApplicability_None" xml:space="preserve">
-    <value>Applicability not checked</value>
-  </data>
-  <data name="Node_CompositeApplicability_Observed" xml:space="preserve">
-    <value>Observed preflight states (including nested calls): {0}</value>
-  </data>
-  <data name="Node_CompositeApplicability_Applicable" xml:space="preserve">
-    <value>Applicable</value>
-  </data>
-  <data name="Node_CompositeApplicability_AlreadyApplied" xml:space="preserve">
-    <value>Already applied</value>
-  </data>
-  <data name="Node_CompositeApplicability_NotApplicable" xml:space="preserve">
-    <value>Not applicable</value>
-  </data>
-  <data name="Node_CompositeApplicability_Conflict" xml:space="preserve">
-    <value>Conflict</value>
-  </data>
-  <data name="Node_Patch_AttributionLimit" xml:space="preserve">
-    <value>A patch run cannot record more than 100000 file/invocation associations.</value>
-  </data>
-  <data name="Node_Patch_StagedBy" xml:space="preserve">
-    <value>Staged by: {0}. Later edits may replace earlier content; see the net change and publication result.</value>
-  </data>
-  <data name="Node_CompositeSkip_Condition" xml:space="preserve">
-    <value>Not invoked: condition selected another branch</value>
-  </data>
-  <data name="Node_CompositeSkip_UpstreamFailure" xml:space="preserve">
-    <value>Not invoked: an upstream node failed</value>
-  </data>
-  <data name="Node_Patch_CompositeReportTruncated" xml:space="preserve">
-    <value>The report reached its capacity; additional skipped composites are omitted.</value>
-  </data>
-  <data name="Node_CompositeSkip_PreflightRejected" xml:space="preserve">
-    <value>Not invoked: workflow preflight rejected execution</value>
-  </data>
-  <data name="Node_CompositeSkip_NotReached" xml:space="preserve">
-    <value>Not invoked: workflow ended without reaching this composite</value>
+    <value>The file-changing node &apos;{0}&apos; is not exclusively controlled by an Apply output. Connect its flow input to the application path and remove bypass/Skip paths.</value>
   </data>
   <data name="Node_Workspace_Partition_Resolve" xml:space="preserve">
-    <value>Resolve partition file path</value>
+    <value>Resolve partition path</value>
   </data>
   <data name="Node_Conn_Layout" xml:space="preserve">
     <value>Layout</value>
@@ -1480,13 +1336,13 @@
     <value>Replacement mask</value>
   </data>
   <data name="Node_Patch_BinaryReplaceHint" xml:space="preserve">
-    <value>Uses the binary search range, alignment, skip and exact count rules. Replacement and optional bit mask must match the find length; empty masks mean FF. Unselected replacement bits retain their original value. Overlapping replacement windows fail. Changes remain staged until the outer workflow succeeds; preview discards them. Use applicability checks to distinguish already-patched files.</value>
+    <value>Uses the binary search range, alignment, skip and exact count rules. Replacement and optional bit mask must match the find length; empty masks mean FF. Unselected replacement bits retain their original value. Overlapping replacement windows fail. Changes remain staged until the outer workflow succeeds. Use applicability checks to distinguish already-patched files.</value>
   </data>
   <data name="Node_Patch_BinaryPreviewHint" xml:space="preserve">
     <value>Replacement windows in staging order (before → after), not the final net diff. File publication is reported separately.</value>
   </data>
   <data name="Node_Patch_BinaryPreviewRow" xml:space="preserve">
-    <value>{0}, {1} bytes, {2}: {3} → {4} {5}</value>
+    <value>{0}, {1} bytes: {2} → {3} {4}</value>
   </data>
   <data name="Node_Patch_BytesTruncated" xml:space="preserve">
     <value>(first 64 bytes only)</value>
@@ -1504,7 +1360,7 @@
     <value>Mount point</value>
   </data>
   <data name="Node_Conn_FileSystemFilter" xml:space="preserve">
-    <value>Filesystem filter (optional)</value>
+    <value>Filesystem filter</value>
   </data>
   <data name="Node_Conn_FlagName" xml:space="preserve">
     <value>Flag name</value>
@@ -1654,7 +1510,7 @@
     <value>Expected GID</value>
   </data>
   <data name="Node_Conn_ExpectedMode" xml:space="preserve">
-    <value>Expected permission mode</value>
+    <value>Expected permissions</value>
   </data>
   <data name="Node_Patch_FsConfigHint" xml:space="preserve">
     <value>Edits the space-delimited metadata dialect consumed by UotanStudio builders. UID/GID are unsigned decimal; modes are decimal (493) or zero-prefixed octal (0755), not unprefixed Android octal. Query returns zero-prefixed octal. Select exactly one literal image path; duplicates fail. Edits emit decimal permissions and retain trailing capability data without interpreting or applying it. This changes sidecar text, not host permissions or an image directly. Rebuild integration, SELinux labels and xattrs require their own operations.</value>
@@ -1669,7 +1525,7 @@
     <value>Metadata only</value>
   </data>
   <data name="Node_Conn_FileKind" xml:space="preserve">
-    <value>File kind qualifier</value>
+    <value>File kind</value>
   </data>
   <data name="Node_Conn_Context" xml:space="preserve">
     <value>SELinux context</value>
@@ -1729,25 +1585,25 @@
     <value>Enter the target partition capacity in bytes. It is required and is not inferred from the input image size.</value>
   </data>
   <data name="Node_Patch_ImageWriteTextHint" xml:space="preserve">
-    <value>Replaces an existing regular file in a raw EXT4/EROFS image and stages a metadata-preserving rebuild. Expected hash optionally checks the old extracted file. Identical encoded bytes skip rebuilding. Capacity is required; extraction budget checks declared sizes. Preview discards the result; publication occurs only after the entire graph succeeds. Each changed write rebuilds the image. Links, new files, Sparse containers, AVB/signature updates and device validation are separate operations.</value>
+    <value>Replaces an existing regular file in a raw EXT4/EROFS image and stages a metadata-preserving rebuild. Expected hash optionally checks the old extracted file. Identical encoded bytes skip rebuilding. Capacity is required; extraction budget checks declared sizes. Publication occurs only after the entire graph succeeds. Each changed write rebuilds the image. Links, new files, Sparse containers, AVB/signature updates and device validation are separate operations.</value>
   </data>
   <data name="Node_Image_Edit_CollectText" xml:space="preserve">
-    <value>Collect image text edit</value>
+    <value>Collect text edit</value>
   </data>
   <data name="Node_Image_Edit_Apply" xml:space="preserve">
-    <value>Apply image text edits</value>
+    <value>Apply edit set</value>
   </data>
   <data name="Node_Conn_ImageEdits" xml:space="preserve">
     <value>Image edits</value>
   </data>
   <data name="Node_PortType_ImageEdits" xml:space="preserve">
-    <value>Image edits</value>
+    <value>Edits</value>
   </data>
   <data name="Node_Patch_ImageEditsRequired" xml:space="preserve">
     <value>Connect an image edit collection before applying it.</value>
   </data>
   <data name="Node_Patch_ImageBatchHint" xml:space="preserve">
-    <value>Chain collection nodes through Image edits; leave the first collection input unconnected. Each adds one distinct existing file without modifying the image. Limits: 256 files, 4 Mi characters per text and 16 Mi characters total. Apply validates all old hashes, rebuilds once and stages one image; preview discards it. Capacity is required. Collections are immutable so branches do not alter each other.</value>
+    <value>Chain collection nodes through Image edits; leave the first collection input unconnected. Each adds one distinct existing file without modifying the image. Limits: 256 files, 4 Mi characters per text and 16 Mi characters total. Apply validates all old hashes, rebuilds once and stages one image. Capacity is required. Collections are immutable so branches do not alter each other.</value>
   </data>
   <data name="Node_Patch_InvalidImageAttributes" xml:space="preserve">
     <value>UID/GID must be unsigned decimal integers; permission mode must contain three or four octal digits.</value>
@@ -1771,16 +1627,7 @@
     <value>Enter an even number of hexadecimal digits without spaces or prefixes, up to 64 KiB of bytes. Empty means an empty value.</value>
   </data>
   <data name="Node_Patch_ImageXattrEditHint" xml:space="preserve">
-    <value>Sets or deletes a user.* extended attribute on an existing raw EXT4/EROFS inode. Hex values use paired digits without spaces or 0x; empty sets an existing empty value. Delete removes the attribute. Optional old-value checks use Expected exists to distinguish absence from empty. Hardlink aliases share edits. Capacity is required; preview discards the rebuilt image. Identical sets and absent deletes are unchanged. Security, ACL and trusted namespaces require separate operations.</value>
-  </data>
-  <data name="Node_Encapsulate" xml:space="preserve">
-    <value>Encapsulate as composite</value>
-  </data>
-  <data name="Node_ExpandComposite" xml:space="preserve">
-    <value>Expand composite</value>
-  </data>
-  <data name="Node_CollapseComposite" xml:space="preserve">
-    <value>Collapse expanded composite</value>
+    <value>Sets or deletes a user.* extended attribute on an existing raw EXT4/EROFS inode. Hex values use paired digits without spaces or 0x; empty sets an existing empty value. Delete removes the attribute. Optional old-value checks use Expected exists to distinguish absence from empty. Hardlink aliases share edits. Capacity is required. Identical sets and absent deletes are unchanged. Security, ACL and trusted namespaces require separate operations.</value>
   </data>
   <data name="Node_InterfaceHint" xml:space="preserve">
     <value>Crossing connections and missing required inputs are selected automatically. Expose other parameters and edit names, order and defaults.</value>
@@ -1807,25 +1654,22 @@
     <value>File operations</value>
   </data>
   <data name="Node_Category_Lists" xml:space="preserve">
-    <value>Lists and mapping</value>
+    <value>Lists</value>
   </data>
   <data name="Node_Category_Bytes" xml:space="preserve">
     <value>Binary data</value>
   </data>
   <data name="Node_Data_List_FromText" xml:space="preserve">
-    <value>Split text into a list</value>
+    <value>Split text</value>
   </data>
   <data name="Node_Data_List_FromDirectory" xml:space="preserve">
-    <value>List directory contents</value>
+    <value>List directory</value>
   </data>
   <data name="Node_Data_List_ElementAt" xml:space="preserve">
     <value>Get list item</value>
   </data>
   <data name="Node_Data_List_Count" xml:space="preserve">
-    <value>Count list items</value>
-  </data>
-  <data name="Node_Data_List_Map" xml:space="preserve">
-    <value>Map List</value>
+    <value>List count</value>
   </data>
   <data name="Node_Data_Bytes_Concat" xml:space="preserve">
     <value>Concatenate bytes</value>
@@ -1852,7 +1696,7 @@
     <value>Inputs and resources</value>
   </data>
   <data name="Node_Category_Data" xml:space="preserve">
-    <value>Values and records</value>
+    <value>Data processing</value>
   </data>
   <data name="Node_Category_Validation" xml:space="preserve">
     <value>Detection and validation</value>
@@ -1868,9 +1712,6 @@
   </data>
   <data name="Node_Category_Interaction" xml:space="preserve">
     <value>Interaction and feedback</value>
-  </data>
-  <data name="Node_Category_Composite" xml:space="preserve">
-    <value>My composite nodes</value>
   </data>
   <data name="Node_Group_Favorites" xml:space="preserve">
     <value>Favorites</value>
@@ -2001,9 +1842,6 @@
   <data name="Node_Interaction_UnsupportedHost" xml:space="preserve">
     <value>This workflow requires an interactive host. No operations were started.</value>
   </data>
-  <data name="Node_Interaction_RecursiveGraph" xml:space="preserve">
-    <value>The workflow contains a recursive or excessively nested composite graph.</value>
-  </data>
   <data name="Node_Connection_SameDirection" xml:space="preserve">
     <value>Cannot connect: both ports have the same direction.</value>
   </data>
@@ -2019,12 +1857,6 @@
   <data name="Node_Connection_MaxReached" xml:space="preserve">
     <value>Cannot connect: a port has reached its connection limit.</value>
   </data>
-  <data name="Node_PortType_UiComponent" xml:space="preserve">
-    <value>UI component</value>
-  </data>
-  <data name="Node_PortType_UiForm" xml:space="preserve">
-    <value>Form</value>
-  </data>
   <data name="Node_PortType_Record" xml:space="preserve">
     <value>Record</value>
   </data>
@@ -2032,10 +1864,10 @@
     <value>List</value>
   </data>
   <data name="Node_PortType_Artifact" xml:space="preserve">
-    <value>File artifact</value>
+    <value>Artifact</value>
   </data>
   <data name="Node_File_Artifact_Open" xml:space="preserve">
-    <value>Open file artifact</value>
+    <value>Open artifact</value>
   </data>
   <data name="Node_Conn_Artifact" xml:space="preserve">
     <value>File artifact</value>
@@ -2050,19 +1882,19 @@
     <value>Workspace operations</value>
   </data>
   <data name="Node_Workspace_Document_Resolve" xml:space="preserve">
-    <value>Resolve open document</value>
+    <value>Resolve document</value>
   </data>
   <data name="Node_Workspace_Document_ReadText" xml:space="preserve">
-    <value>Read document text</value>
+    <value>Read document</value>
   </data>
   <data name="Node_Workspace_Document_ReplaceText" xml:space="preserve">
-    <value>Replace document text</value>
+    <value>Replace document</value>
   </data>
   <data name="Node_Family_Document" xml:space="preserve">
     <value>Open documents</value>
   </data>
   <data name="Node_PortType_Document" xml:space="preserve">
-    <value>Document snapshot</value>
+    <value>Doc</value>
   </data>
   <data name="Node_Conn_Document" xml:space="preserve">
     <value>Document</value>
@@ -2170,7 +2002,7 @@
     <value>This node cannot reach any End node.</value>
   </data>
   <data name="Node_Image_Xattr" xml:space="preserve">
-    <value>Image Extended Attributes</value>
+    <value>Extended attributes</value>
   </data>
   <data name="Node_Conn_Failed" xml:space="preserve">
     <value>Failed</value>
@@ -2322,9 +2154,6 @@
   <data name="Node_Choice_Count" xml:space="preserve">
     <value>Count</value>
   </data>
-  <data name="Node_Choice_Map" xml:space="preserve">
-    <value>Map</value>
-  </data>
   <data name="Node_Choice_FromDirectory" xml:space="preserve">
     <value>From Directory</value>
   </data>
@@ -2474,6 +2303,81 @@
   </data>
   <data name="Node_Family_Items" xml:space="preserve">
     <value>Items</value>
+  </data>
+  <data name="Node_Flow_Loop_While" xml:space="preserve">
+    <value>While</value>
+  </data>
+  <data name="Node_Flow_Loop_DoWhile" xml:space="preserve">
+    <value>Do While</value>
+  </data>
+  <data name="Node_Graph_InvalidLoopLimit" xml:space="preserve">
+    <value>Enter a whole number from 1 to 10000 for the maximum number of iterations.</value>
+  </data>
+  <data name="Node_Graph_LoopLimit" xml:space="preserve">
+    <value>The loop exceeded its maximum number of iterations.</value>
+  </data>
+  <data name="Node_Error_LoopOperand" xml:space="preserve">
+    <value>Enter a number for the loop condition value.</value>
+  </data>
+  <data name="Node_Desc_Flow_Loop_While" xml:space="preserve">
+    <value>Repeats the body while the loop index satisfies the comparison; the condition is checked before each iteration.</value>
+  </data>
+  <data name="Node_Desc_Flow_Loop_DoWhile" xml:space="preserve">
+    <value>Runs the body once, then repeats while the loop index satisfies the comparison.</value>
+  </data>
+  <data name="Node_Template_FieldName" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="Node_Template_FieldDescription" xml:space="preserve">
+    <value>Description</value>
+  </data>
+  <data name="Node_Template_FieldVersion" xml:space="preserve">
+    <value>Version</value>
+  </data>
+  <data name="Node_Template_ValidationError" xml:space="preserve">
+    <value>Enter a template name and a version in major.minor.patch form.</value>
+  </data>
+  <data name="Node_PortType_FilePath" xml:space="preserve">
+    <value>File</value>
+  </data>
+  <data name="Node_PortType_DirectoryPath" xml:space="preserve">
+    <value>Folder</value>
+  </data>
+  <data name="Node_PortType_ImagePath" xml:space="preserve">
+    <value>Image</value>
+  </data>
+  <data name="Node_PortType_FileList" xml:space="preserve">
+    <value>Files</value>
+  </data>
+  <data name="Node_PortType_DirectoryList" xml:space="preserve">
+    <value>Folders</value>
+  </data>
+  <data name="Node_PortType_ImageList" xml:space="preserve">
+    <value>Images</value>
+  </data>
+  <data name="Node_PortType_TextList" xml:space="preserve">
+    <value>Texts</value>
+  </data>
+  <data name="Node_PortType_NumberList" xml:space="preserve">
+    <value>Nums</value>
+  </data>
+  <data name="Node_PortType_ByteValue" xml:space="preserve">
+    <value>Bytes</value>
+  </data>
+  <data name="Node_PortType_Component" xml:space="preserve">
+    <value>UI</value>
+  </data>
+  <data name="Node_Category_Patching" xml:space="preserve">
+    <value>Patching</value>
+  </data>
+  <data name="Node_Category_Scripting" xml:space="preserve">
+    <value>Scripting</value>
+  </data>
+  <data name="Node_Category_Cipher" xml:space="preserve">
+    <value>Cipher</value>
+  </data>
+  <data name="Node_Category_Compression" xml:space="preserve">
+    <value>Compression</value>
   </data>
   <data name="Node_Desc_Firmware_Container_Unpack" xml:space="preserve">
     <value>Unpacks a firmware container into its component images.</value>

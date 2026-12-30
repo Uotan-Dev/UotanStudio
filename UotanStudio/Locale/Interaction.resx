@@ -57,155 +57,171 @@
   </resheader>
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
-  </resheader>  <data name="Interaction_Submit" xml:space="preserve">
-    <value>Submit</value>
+  </resheader>
+  <data name="Interaction_Ok" xml:space="preserve">
+    <value>OK</value>
   </data>
-  <data name="Interaction_Cancel" xml:space="preserve">
-    <value>Cancel</value>
+  <data name="Interaction_SensitiveValue" xml:space="preserve">
+    <value>Hidden sensitive value</value>
   </data>
-  <data name="Interaction_Browse" xml:space="preserve">
-    <value>Browse…</value>
+  <data name="Interaction_Alert_Info" xml:space="preserve">
+    <value>Information</value>
   </data>
-  <data name="Interaction_Error_Required" xml:space="preserve">
-    <value>A value or confirmation is required.</value>
+  <data name="Interaction_Alert_Warning" xml:space="preserve">
+    <value>Warning</value>
   </data>
-  <data name="Interaction_Error_Number" xml:space="preserve">
-    <value>Enter a valid number.</value>
+  <data name="Interaction_Alert_Error" xml:space="preserve">
+    <value>Error</value>
   </data>
-  <data name="Interaction_Error_Range" xml:space="preserve">
-    <value>The value is outside the allowed range.</value>
+  <data name="Node_UI_Panel_Create" xml:space="preserve">
+    <value>Create display panel</value>
   </data>
-  <data name="Interaction_Error_Choice" xml:space="preserve">
-    <value>Select one of the available options.</value>
+  <data name="Node_UI_Panel_Text" xml:space="preserve">
+    <value>Panel text row</value>
   </data>
-  <data name="Interaction_Error_Length" xml:space="preserve">
-    <value>The value exceeds the length limit.</value>
+  <data name="Node_UI_Panel_Value" xml:space="preserve">
+    <value>Panel value row</value>
   </data>
-  <data name="Interaction_Error_File" xml:space="preserve">
-    <value>Select an existing file.</value>
+  <data name="Node_UI_Panel_Progress" xml:space="preserve">
+    <value>Panel progress row</value>
   </data>
-  <data name="Interaction_Error_Directory" xml:space="preserve">
-    <value>Select an existing directory.</value>
+  <data name="Node_UI_Panel_Button" xml:space="preserve">
+    <value>Panel button</value>
   </data>
-  <data name="Interaction_Error_Path" xml:space="preserve">
-    <value>Enter a valid output path.</value>
+  <data name="Node_UI_Panel_Divider" xml:space="preserve">
+    <value>Panel divider</value>
   </data>
-  <data name="Node_UI_Condition_Equals" xml:space="preserve">
-    <value>Field equals condition</value>
+  <data name="Node_UI_Panel_Show" xml:space="preserve">
+    <value>Show display panel</value>
   </data>
-  <data name="Node_UI_Form_Create" xml:space="preserve">
-    <value>Create form</value>
+  <data name="Node_UI_Alert" xml:space="preserve">
+    <value>Show alert</value>
   </data>
-  <data name="Node_UI_Result_Read" xml:space="preserve">
-    <value>Read submitted field</value>
+  <data name="Node_UI_Progress_Open" xml:space="preserve">
+    <value>Open progress display</value>
   </data>
-  <data name="Interaction_Error_Type" xml:space="preserve">
-    <value>The field value has the wrong type.</value>
+  <data name="Node_UI_Progress_Update" xml:space="preserve">
+    <value>Update progress display</value>
   </data>
-  <data name="Node_UI_Notification_Show" xml:space="preserve">
-    <value>Show notification</value>
+  <data name="Node_UI_Progress_Close" xml:space="preserve">
+    <value>Close progress display</value>
   </data>
-  <data name="Node_Conn_FieldID" xml:space="preserve">
-    <value>Field ID</value>
+  <data name="Node_Desc_UI_Panel_Create" xml:space="preserve">
+    <value>Creates a display panel UI value; chain row nodes to build its rows and finish with the show node.</value>
+  </data>
+  <data name="Node_Desc_UI_Panel_Text" xml:space="preserve">
+    <value>Adds or updates a labeled text row in the panel UI value; the value can come from an upstream text port.</value>
+  </data>
+  <data name="Node_Desc_UI_Panel_Value" xml:space="preserve">
+    <value>Adds or updates a labeled row that formats an upstream value of any type in the panel UI value.</value>
+  </data>
+  <data name="Node_Desc_UI_Panel_Progress" xml:space="preserve">
+    <value>Adds or updates a progress row in the panel UI value with an upstream value and message.</value>
+  </data>
+  <data name="Node_Desc_UI_Panel_Button" xml:space="preserve">
+    <value>Adds or updates a custom button in the panel UI value; clicking it raises a panel event.</value>
+  </data>
+  <data name="Node_Desc_UI_Panel_Divider" xml:space="preserve">
+    <value>Adds a separator row that helps organize display panel sections in the panel UI value.</value>
+  </data>
+  <data name="Node_Desc_UI_Panel_Show" xml:space="preserve">
+    <value>Presents the complete display panel, waits for a button click, close or timeout, closes the panel and reports what occurred.</value>
+  </data>
+  <data name="Node_Desc_UI_Dialog" xml:space="preserve">
+    <value>Shows a modal dialog with custom buttons and reports the pressed button, a close or a timeout.</value>
+  </data>
+  <data name="Node_Desc_UI_Alert" xml:space="preserve">
+    <value>Shows a modal information, warning or error alert and reports whether it was acknowledged.</value>
+  </data>
+  <data name="Node_Desc_UI_Progress_Open" xml:space="preserve">
+    <value>Opens a non-modal workflow progress display and returns its UI value for chained updates.</value>
+  </data>
+  <data name="Node_Desc_UI_Progress_Update" xml:space="preserve">
+    <value>Updates the message and progress value of a progress display UI value and passes the value on.</value>
+  </data>
+  <data name="Node_Desc_UI_Progress_Close" xml:space="preserve">
+    <value>Closes a progress display UI value and releases its surface.</value>
+  </data>
+  <data name="Node_UI_Error_ButtonIdRequired" xml:space="preserve">
+    <value>A panel button needs a non-empty Button ID without whitespace.</value>
+  </data>
+  <data name="Node_UI_Error_InvalidRowId" xml:space="preserve">
+    <value>Row IDs must be 1 to 128 characters without whitespace or control characters.</value>
+  </data>
+  <data name="Node_UI_Error_InvalidButtons" xml:space="preserve">
+    <value>Each button line must use the form id=Label; up to 8 unique buttons.</value>
+  </data>
+  <data name="Node_UI_Error_InvalidAlertSeverity" xml:space="preserve">
+    <value>Alert severity must be Info, Warning or Error.</value>
+  </data>
+  <data name="Node_Conn_Title" xml:space="preserve">
+    <value>Title</value>
   </data>
   <data name="Node_Conn_Label" xml:space="preserve">
     <value>Label</value>
   </data>
-  <data name="Node_Conn_Description" xml:space="preserve">
-    <value>Description</value>
+  <data name="Node_Conn_TimedOut" xml:space="preserve">
+    <value>Timed out</value>
   </data>
-  <data name="Node_Conn_Required" xml:space="preserve">
-    <value>Required</value>
+  <data name="Node_Conn_UI" xml:space="preserve">
+    <value>UI value</value>
   </data>
-  <data name="Node_Conn_Default" xml:space="preserve">
-    <value>Default</value>
+  <data name="Node_Conn_RowID" xml:space="preserve">
+    <value>Row ID</value>
   </data>
-  <data name="Node_Conn_Options" xml:space="preserve">
-    <value>Options</value>
+  <data name="Node_Conn_ButtonID" xml:space="preserve">
+    <value>Button ID</value>
   </data>
-  <data name="Node_Conn_Minimum" xml:space="preserve">
-    <value>Minimum</value>
+  <data name="Node_Conn_Style" xml:space="preserve">
+    <value>Style</value>
   </data>
-  <data name="Node_Conn_Maximum" xml:space="preserve">
-    <value>Maximum</value>
+  <data name="Node_Conn_Enabled" xml:space="preserve">
+    <value>Enabled</value>
   </data>
-  <data name="Node_Conn_Sensitive" xml:space="preserve">
-    <value>Sensitive</value>
+  <data name="Node_Conn_Severity" xml:space="preserve">
+    <value>Severity</value>
   </data>
-  <data name="Node_Conn_VisibleWhen" xml:space="preserve">
-    <value>Visible when</value>
+  <data name="Node_Conn_Buttons" xml:space="preserve">
+    <value>Buttons</value>
   </data>
-  <data name="Node_Conn_EnabledWhen" xml:space="preserve">
-    <value>Enabled when</value>
+  <data name="Node_Conn_Button" xml:space="preserve">
+    <value>Button</value>
   </data>
-  <data name="Node_Conn_RequiredWhen" xml:space="preserve">
-    <value>Required when</value>
+  <data name="Node_Conn_Closed" xml:space="preserve">
+    <value>Closed</value>
+  </data>
+  <data name="Node_Conn_Acknowledged" xml:space="preserve">
+    <value>Acknowledged</value>
+  </data>
+  <data name="Node_Conn_Indeterminate" xml:space="preserve">
+    <value>Indeterminate</value>
+  </data>
+  <data name="Node_Conn_TimeoutSeconds" xml:space="preserve">
+    <value>Timeout (seconds)</value>
+  </data>
+  <data name="Node_Hint_UI_Panel" xml:space="preserve">
+    <value>Connect the UI output of the previous panel node; finish the chain with the show node.</value>
+  </data>
+  <data name="Node_Hint_UI_Progress" xml:space="preserve">
+    <value>Connect the UI output of an opened progress display.</value>
+  </data>
+  <data name="Node_Hint_UI_RowId" xml:space="preserve">
+    <value>Leave empty to keep a stable row for this node; reuse an explicit ID to update the same row from several nodes.</value>
+  </data>
+  <data name="Node_Hint_UI_ButtonId" xml:space="preserve">
+    <value>Stable button ID reported by the show node when this button is clicked; whitespace is not allowed.</value>
+  </data>
+  <data name="Node_Hint_UI_DialogButtons" xml:space="preserve">
+    <value>One button per line as id=Label; leave empty for a single localized OK button. Up to 8 buttons.</value>
+  </data>
+  <data name="Node_Hint_UI_Timeout" xml:space="preserve">
+    <value>Timeout in seconds; 0 waits until the user responds or the workflow is cancelled.</value>
   </data>
   <data name="Node_Conn_First" xml:space="preserve">
     <value>First component</value>
   </data>
   <data name="Node_Conn_Second" xml:space="preserve">
     <value>Second component</value>
-  </data>
-  <data name="Node_Conn_Expected" xml:space="preserve">
-    <value>Expected value</value>
-  </data>
-  <data name="Node_Conn_ValueType" xml:space="preserve">
-    <value>Value type</value>
-  </data>
-  <data name="Node_Conn_Content" xml:space="preserve">
-    <value>Content</value>
-  </data>
-  <data name="Node_Conn_SubmitLabel" xml:space="preserve">
-    <value>Submit label</value>
-  </data>
-  <data name="Node_Conn_CancelLabel" xml:space="preserve">
-    <value>Cancel label</value>
-  </data>
-  <data name="Node_Conn_Form" xml:space="preserve">
-    <value>Form</value>
-  </data>
-  <data name="Node_Conn_Submitted" xml:space="preserve">
-    <value>Submitted</value>
-  </data>
-  <data name="Node_Conn_Cancelled" xml:space="preserve">
-    <value>Cancelled</value>
-  </data>
-  <data name="Node_Conn_TimedOut" xml:space="preserve">
-    <value>Timed out</value>
-  </data>
-  <data name="Node_Conn_Selection" xml:space="preserve">
-    <value>Selection</value>
-  </data>
-  <data name="Node_Conn_Component" xml:space="preserve">
-    <value>Component</value>
-  </data>
-  <data name="Node_Conn_Handle" xml:space="preserve">
-    <value>Progress handle</value>
-  </data>
-  <data name="Interaction_SensitiveValue" xml:space="preserve">
-    <value>Hidden sensitive value</value>
-  </data>
-  <data name="Node_Conn_MaxLength" xml:space="preserve">
-    <value>Maximum length</value>
-  </data>
-  <data name="Node_Conn_Title" xml:space="preserve">
-    <value>Title</value>
-  </data>
-  <data name="Node_UI_Content_Create" xml:space="preserve">
-    <value>Interface Content</value>
-  </data>
-  <data name="Node_UI_Field_Create" xml:space="preserve">
-    <value>Form Field</value>
-  </data>
-  <data name="Node_UI_Field_Collect" xml:space="preserve">
-    <value>Repeat Fields</value>
-  </data>
-  <data name="Node_UI_Items_Create" xml:space="preserve">
-    <value>Repeating List</value>
-  </data>
-  <data name="Node_UI_Layout_Create" xml:space="preserve">
-    <value>Layout Container</value>
   </data>
   <data name="Node_Conn_Kind" xml:space="preserve">
     <value>Kind</value>

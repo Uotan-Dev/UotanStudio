@@ -184,7 +184,7 @@
     <value>打开设备 Shell</value>
   </data>
   <data name="Device_ScreenMirror" xml:space="preserve">
-    <value>屏幕投屏 (scrcpy)</value>
+    <value>屏幕投屏</value>
   </data>
   <data name="Device_OpenDeviceFiles" xml:space="preserve">
     <value>在多列文件浏览器中打开设备文件</value>
@@ -1133,5 +1133,26 @@
   </data>
   <data name="Device_FtdiCardLoadFailed" xml:space="preserve">
     <value>无法读取 EEPROM 配置。</value>
+  </data>
+  <data name="Device_KirinInfo" xml:space="preserve">
+    <value>麒麟模式信息</value>
+  </data>
+  <data name="Device_KirinMode" xml:space="preserve">
+    <value>模式</value>
+  </data>
+  <data name="Device_KirinUsbId" xml:space="preserve">
+    <value>USB ID</value>
+  </data>
+  <data name="Device_KirinInterface" xml:space="preserve">
+    <value>USB 接口</value>
+  </data>
+  <data name="Device_KirinTransport" xml:space="preserve">
+    <value>传输</value>
+  </data>
+  <data name="Device_KirinTransportUsb" xml:space="preserve">
+    <value>USB 原生</value>
+  </data>
+  <data name="Device_KirinTransportSerial" xml:space="preserve">
+    <value>串口回退</value>
   </data>
 </root>

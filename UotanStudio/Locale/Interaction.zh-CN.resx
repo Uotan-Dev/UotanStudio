@@ -57,155 +57,171 @@
   </resheader>
   <resheader name="writer">
     <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
-  </resheader>  <data name="Interaction_Submit" xml:space="preserve">
-    <value>提交</value>
+  </resheader>
+  <data name="Interaction_Ok" xml:space="preserve">
+    <value>确定</value>
   </data>
-  <data name="Interaction_Cancel" xml:space="preserve">
-    <value>取消</value>
+  <data name="Interaction_SensitiveValue" xml:space="preserve">
+    <value>隐藏的敏感值</value>
   </data>
-  <data name="Interaction_Browse" xml:space="preserve">
-    <value>浏览…</value>
+  <data name="Interaction_Alert_Info" xml:space="preserve">
+    <value>提示</value>
   </data>
-  <data name="Interaction_Error_Required" xml:space="preserve">
-    <value>请填写此项或勾选确认。</value>
+  <data name="Interaction_Alert_Warning" xml:space="preserve">
+    <value>警告</value>
   </data>
-  <data name="Interaction_Error_Number" xml:space="preserve">
-    <value>请输入有效数字。</value>
+  <data name="Interaction_Alert_Error" xml:space="preserve">
+    <value>错误</value>
   </data>
-  <data name="Interaction_Error_Range" xml:space="preserve">
-    <value>数值超出允许范围。</value>
+  <data name="Node_UI_Panel_Create" xml:space="preserve">
+    <value>创建显示面板</value>
   </data>
-  <data name="Interaction_Error_Choice" xml:space="preserve">
-    <value>请选择有效选项。</value>
+  <data name="Node_UI_Panel_Text" xml:space="preserve">
+    <value>面板文本行</value>
   </data>
-  <data name="Interaction_Error_Length" xml:space="preserve">
-    <value>内容超出长度限制。</value>
+  <data name="Node_UI_Panel_Value" xml:space="preserve">
+    <value>面板数值行</value>
   </data>
-  <data name="Interaction_Error_File" xml:space="preserve">
-    <value>请选择存在的文件。</value>
+  <data name="Node_UI_Panel_Progress" xml:space="preserve">
+    <value>面板进度行</value>
   </data>
-  <data name="Interaction_Error_Directory" xml:space="preserve">
-    <value>请选择存在的目录。</value>
+  <data name="Node_UI_Panel_Button" xml:space="preserve">
+    <value>面板按钮</value>
   </data>
-  <data name="Interaction_Error_Path" xml:space="preserve">
-    <value>请输入有效的输出路径。</value>
+  <data name="Node_UI_Panel_Divider" xml:space="preserve">
+    <value>面板分隔线</value>
   </data>
-  <data name="Node_UI_Condition_Equals" xml:space="preserve">
-    <value>字段相等条件</value>
+  <data name="Node_UI_Panel_Show" xml:space="preserve">
+    <value>呈现显示面板</value>
   </data>
-  <data name="Node_UI_Form_Create" xml:space="preserve">
-    <value>创建表单</value>
+  <data name="Node_UI_Alert" xml:space="preserve">
+    <value>显示警告</value>
   </data>
-  <data name="Node_UI_Result_Read" xml:space="preserve">
-    <value>读取提交字段</value>
+  <data name="Node_UI_Progress_Open" xml:space="preserve">
+    <value>打开进度显示</value>
   </data>
-  <data name="Interaction_Error_Type" xml:space="preserve">
-    <value>字段值类型不正确。</value>
+  <data name="Node_UI_Progress_Update" xml:space="preserve">
+    <value>更新进度显示</value>
   </data>
-  <data name="Node_UI_Notification_Show" xml:space="preserve">
-    <value>显示通知</value>
+  <data name="Node_UI_Progress_Close" xml:space="preserve">
+    <value>关闭进度显示</value>
   </data>
-  <data name="Node_Conn_FieldID" xml:space="preserve">
-    <value>字段标识</value>
+  <data name="Node_Desc_UI_Panel_Create" xml:space="preserve">
+    <value>创建显示面板 UI 值；串联行节点构建内容，最后由显示节点呈现。</value>
+  </data>
+  <data name="Node_Desc_UI_Panel_Text" xml:space="preserve">
+    <value>在面板 UI 值中添加或更新带标签的文本行；取值可来自上游文本端口。</value>
+  </data>
+  <data name="Node_Desc_UI_Panel_Value" xml:space="preserve">
+    <value>在面板 UI 值中添加或更新带标签的值行，把任意类型的上游取值格式化为显示文本。</value>
+  </data>
+  <data name="Node_Desc_UI_Panel_Progress" xml:space="preserve">
+    <value>在面板 UI 值中添加或更新进度行，进度值与消息可来自上游端口。</value>
+  </data>
+  <data name="Node_Desc_UI_Panel_Button" xml:space="preserve">
+    <value>在面板 UI 值中添加或更新自定义按钮；点击后产生面板事件。</value>
+  </data>
+  <data name="Node_Desc_UI_Panel_Divider" xml:space="preserve">
+    <value>在面板 UI 值中添加用于组织显示面板分区的分隔行。</value>
+  </data>
+  <data name="Node_Desc_UI_Panel_Show" xml:space="preserve">
+    <value>呈现完整显示面板，等待按钮点击、关闭或超时，随后关闭面板并报告实际发生的事件。</value>
+  </data>
+  <data name="Node_Desc_UI_Dialog" xml:space="preserve">
+    <value>显示带自定义按钮的模态对话框，并报告按下的按钮、关闭或超时。</value>
+  </data>
+  <data name="Node_Desc_UI_Alert" xml:space="preserve">
+    <value>显示模态的提示、警告或错误警告，并报告是否确认。</value>
+  </data>
+  <data name="Node_Desc_UI_Progress_Open" xml:space="preserve">
+    <value>打开非模态工作流进度显示，并返回用于串联更新的 UI 值。</value>
+  </data>
+  <data name="Node_Desc_UI_Progress_Update" xml:space="preserve">
+    <value>更新进度显示 UI 值的消息与进度值，并把该 UI 值传给下游。</value>
+  </data>
+  <data name="Node_Desc_UI_Progress_Close" xml:space="preserve">
+    <value>关闭进度显示 UI 值并释放其界面。</value>
+  </data>
+  <data name="Node_UI_Error_ButtonIdRequired" xml:space="preserve">
+    <value>面板按钮需要非空且不含空白的按钮 ID。</value>
+  </data>
+  <data name="Node_UI_Error_InvalidRowId" xml:space="preserve">
+    <value>行 ID 必须为 1 到 128 个字符，且不含空白或控制字符。</value>
+  </data>
+  <data name="Node_UI_Error_InvalidButtons" xml:space="preserve">
+    <value>每个按钮行必须使用 id=标签 形式，最多 8 个互不重复的按钮。</value>
+  </data>
+  <data name="Node_UI_Error_InvalidAlertSeverity" xml:space="preserve">
+    <value>警告级别必须是 Info、Warning 或 Error。</value>
+  </data>
+  <data name="Node_Conn_Title" xml:space="preserve">
+    <value>标题</value>
   </data>
   <data name="Node_Conn_Label" xml:space="preserve">
     <value>标签</value>
   </data>
-  <data name="Node_Conn_Description" xml:space="preserve">
-    <value>说明</value>
+  <data name="Node_Conn_TimedOut" xml:space="preserve">
+    <value>已超时</value>
   </data>
-  <data name="Node_Conn_Required" xml:space="preserve">
-    <value>必填</value>
+  <data name="Node_Conn_UI" xml:space="preserve">
+    <value>UI 对象</value>
   </data>
-  <data name="Node_Conn_Default" xml:space="preserve">
-    <value>默认值</value>
+  <data name="Node_Conn_RowID" xml:space="preserve">
+    <value>行 ID</value>
   </data>
-  <data name="Node_Conn_Options" xml:space="preserve">
-    <value>选项</value>
+  <data name="Node_Conn_ButtonID" xml:space="preserve">
+    <value>按钮 ID</value>
   </data>
-  <data name="Node_Conn_Minimum" xml:space="preserve">
-    <value>最小值</value>
+  <data name="Node_Conn_Style" xml:space="preserve">
+    <value>样式</value>
   </data>
-  <data name="Node_Conn_Maximum" xml:space="preserve">
-    <value>最大值</value>
+  <data name="Node_Conn_Enabled" xml:space="preserve">
+    <value>已启用</value>
   </data>
-  <data name="Node_Conn_Sensitive" xml:space="preserve">
-    <value>敏感输入</value>
+  <data name="Node_Conn_Severity" xml:space="preserve">
+    <value>级别</value>
   </data>
-  <data name="Node_Conn_VisibleWhen" xml:space="preserve">
-    <value>显示条件</value>
+  <data name="Node_Conn_Buttons" xml:space="preserve">
+    <value>按钮</value>
   </data>
-  <data name="Node_Conn_EnabledWhen" xml:space="preserve">
-    <value>启用条件</value>
+  <data name="Node_Conn_Button" xml:space="preserve">
+    <value>按钮</value>
   </data>
-  <data name="Node_Conn_RequiredWhen" xml:space="preserve">
-    <value>必填条件</value>
+  <data name="Node_Conn_Closed" xml:space="preserve">
+    <value>已关闭</value>
+  </data>
+  <data name="Node_Conn_Acknowledged" xml:space="preserve">
+    <value>已确认</value>
+  </data>
+  <data name="Node_Conn_Indeterminate" xml:space="preserve">
+    <value>不确定进度</value>
+  </data>
+  <data name="Node_Conn_TimeoutSeconds" xml:space="preserve">
+    <value>超时（秒）</value>
+  </data>
+  <data name="Node_Hint_UI_Panel" xml:space="preserve">
+    <value>连接上一个面板节点的 UI 输出；链条末尾接到显示节点。</value>
+  </data>
+  <data name="Node_Hint_UI_Progress" xml:space="preserve">
+    <value>连接已打开进度显示的 UI 输出。</value>
+  </data>
+  <data name="Node_Hint_UI_RowId" xml:space="preserve">
+    <value>留空时使用本节点固定的行标识；填写明确 ID 可在多个节点间更新同一行。</value>
+  </data>
+  <data name="Node_Hint_UI_ButtonId" xml:space="preserve">
+    <value>点击该按钮时由显示节点返回的稳定按钮 ID；不允许空白。</value>
+  </data>
+  <data name="Node_Hint_UI_DialogButtons" xml:space="preserve">
+    <value>每行一个按钮，格式为 id=标签；留空时仅显示一个本地化的“确定”按钮。最多 8 个按钮。</value>
+  </data>
+  <data name="Node_Hint_UI_Timeout" xml:space="preserve">
+    <value>超时秒数；0 表示一直等待用户响应或工作流取消。</value>
   </data>
   <data name="Node_Conn_First" xml:space="preserve">
     <value>第一个组件</value>
   </data>
   <data name="Node_Conn_Second" xml:space="preserve">
     <value>第二个组件</value>
-  </data>
-  <data name="Node_Conn_Expected" xml:space="preserve">
-    <value>期望值</value>
-  </data>
-  <data name="Node_Conn_ValueType" xml:space="preserve">
-    <value>值类型</value>
-  </data>
-  <data name="Node_Conn_Content" xml:space="preserve">
-    <value>内容</value>
-  </data>
-  <data name="Node_Conn_SubmitLabel" xml:space="preserve">
-    <value>提交按钮文本</value>
-  </data>
-  <data name="Node_Conn_CancelLabel" xml:space="preserve">
-    <value>取消按钮文本</value>
-  </data>
-  <data name="Node_Conn_Form" xml:space="preserve">
-    <value>表单</value>
-  </data>
-  <data name="Node_Conn_Submitted" xml:space="preserve">
-    <value>已提交</value>
-  </data>
-  <data name="Node_Conn_Cancelled" xml:space="preserve">
-    <value>已取消</value>
-  </data>
-  <data name="Node_Conn_TimedOut" xml:space="preserve">
-    <value>已超时</value>
-  </data>
-  <data name="Node_Conn_Selection" xml:space="preserve">
-    <value>选中项</value>
-  </data>
-  <data name="Node_Conn_Component" xml:space="preserve">
-    <value>组件</value>
-  </data>
-  <data name="Node_Conn_Handle" xml:space="preserve">
-    <value>进度句柄</value>
-  </data>
-  <data name="Interaction_SensitiveValue" xml:space="preserve">
-    <value>敏感值已隐藏</value>
-  </data>
-  <data name="Node_Conn_MaxLength" xml:space="preserve">
-    <value>最大长度</value>
-  </data>
-  <data name="Node_Conn_Title" xml:space="preserve">
-    <value>标题</value>
-  </data>
-  <data name="Node_UI_Content_Create" xml:space="preserve">
-    <value>界面内容</value>
-  </data>
-  <data name="Node_UI_Field_Create" xml:space="preserve">
-    <value>表单字段</value>
-  </data>
-  <data name="Node_UI_Field_Collect" xml:space="preserve">
-    <value>重复字段</value>
-  </data>
-  <data name="Node_UI_Items_Create" xml:space="preserve">
-    <value>重复列表</value>
-  </data>
-  <data name="Node_UI_Layout_Create" xml:space="preserve">
-    <value>布局容器</value>
   </data>
   <data name="Node_Conn_Kind" xml:space="preserve">
     <value>种类</value>

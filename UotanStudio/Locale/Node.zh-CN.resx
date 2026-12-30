@@ -126,23 +126,14 @@
   <data name="Node_Effect_Unknown" xml:space="preserve">
     <value>未知或动态操作</value>
   </data>
-  <data name="Node_Safety_Preview" xml:space="preserve">
-    <value>预览已拒绝：{0}。</value>
-  </data>
   <data name="Node_Safety_NoEntry" xml:space="preserve">
     <value>“{0}”存在未受开始节点控制的执行路径。请接入控制线，并移除旁路。</value>
   </data>
   <data name="Node_Safety_BootValue" xml:space="preserve">
     <value>启动参数值</value>
   </data>
-  <data name="Node_Safety_Allowed" xml:space="preserve">
-    <value>允许预览</value>
-  </data>
   <data name="Node_Safety_Control" xml:space="preserve">
     <value>必须连接受开始节点控制的执行线。</value>
-  </data>
-  <data name="Node_Safety_Composite" xml:space="preserve">
-    <value>按内部实际操作递归检查；运行前请校验工作流。</value>
   </data>
   <data name="Node_Safety_TemplateEntry" xml:space="preserve">
     <value>画布已有开始节点。请在空白节点项目中插入完整模板，避免新增独立执行路径。</value>
@@ -199,28 +190,19 @@
     <value>停止</value>
   </data>
   <data name="Node_ImportTemplate" xml:space="preserve">
-    <value>导入工作流模板或复合节点</value>
+    <value>导入工作流模板</value>
   </data>
   <data name="Node_ExportTemplate" xml:space="preserve">
     <value>导出工作流模板</value>
   </data>
-  <data name="Node_ExportComposite" xml:space="preserve">
-    <value>导出并安装复合节点</value>
-  </data>
   <data name="Node_DefaultTemplateName" xml:space="preserve">
     <value>工作流模板</value>
   </data>
-  <data name="Node_DefaultCompositeName" xml:space="preserve">
-    <value>复合节点</value>
-  </data>
   <data name="Node_ImportSucceeded" xml:space="preserve">
-    <value>已添加到节点画布</value>
+    <value>已添加到工作流模板列表</value>
   </data>
   <data name="Node_TemplateExported" xml:space="preserve">
     <value>已导出工作流模板</value>
-  </data>
-  <data name="Node_CompositeExported" xml:space="preserve">
-    <value>已导出并安装复合节点</value>
   </data>
   <data name="Node_OperationFailed" xml:space="preserve">
     <value>操作失败：{0}</value>
@@ -265,7 +247,7 @@
     <value>输出所选工程镜像的绝对路径。</value>
   </data>
   <data name="Node_Validation_Signature_Verify" xml:space="preserve">
-    <value>断言 AVB VBMeta 签名有效</value>
+    <value>校验 AVB 签名</value>
   </data>
   <data name="Node_Validation_VBMeta_Sign" xml:space="preserve">
     <value>签名 VBMeta</value>
@@ -321,17 +303,11 @@
   <data name="Node_Flow_Collection_ForEach" xml:space="preserve">
     <value>遍历列表</value>
   </data>
-  <data name="Node_Flow_Loop_While" xml:space="preserve">
-    <value>条件循环</value>
-  </data>
-  <data name="Node_Flow_Loop_DoWhile" xml:space="preserve">
-    <value>先执行后判断</value>
-  </data>
   <data name="Node_Flow_Loop_Break" xml:space="preserve">
     <value>跳出循环</value>
   </data>
   <data name="Node_Flow_Loop_Continue" xml:space="preserve">
-    <value>跳过本次循环</value>
+    <value>继续循环</value>
   </data>
   <data name="Node_Desc_Flow_Condition_Compare" xml:space="preserve">
     <value>按所选运算符比较左右两个数值，返回真或假。</value>
@@ -345,20 +321,11 @@
   <data name="Node_Desc_Flow_Collection_ForEach" xml:space="preserve">
     <value>依次为每个列表项执行循环体，提供当前项和从 0 开始的索引。</value>
   </data>
-  <data name="Node_Desc_Flow_Loop_While" xml:space="preserve">
-    <value>每轮开始前将索引传给条件流程。仅当结果为真时执行循环体。</value>
-  </data>
-  <data name="Node_Desc_Flow_Loop_DoWhile" xml:space="preserve">
-    <value>先执行一次循环体，再将下一轮的索引传给条件流程。结果为真时继续循环。</value>
-  </data>
   <data name="Node_Desc_Flow_Loop_Break" xml:space="preserve">
     <value>退出最内层循环，从该循环的“完成”端口继续执行。</value>
   </data>
   <data name="Node_Desc_Flow_Loop_Continue" xml:space="preserve">
     <value>跳过最内层循环本轮剩余的操作，继续下一轮判断。</value>
-  </data>
-  <data name="Node_Desc_Data_List_Map" xml:space="preserve">
-    <value>对每个列表项执行所选的映射流程，按原顺序返回结果列表。</value>
   </data>
   <data name="Node_Conn_Left" xml:space="preserve">
     <value>左值</value>
@@ -386,12 +353,6 @@
   </data>
   <data name="Node_Conn_Limit" xml:space="preserve">
     <value>循环次数上限</value>
-  </data>
-  <data name="Node_Conn_MapOperation" xml:space="preserve">
-    <value>映射流程</value>
-  </data>
-  <data name="Node_Conn_LoopCondition" xml:space="preserve">
-    <value>条件流程</value>
   </data>
   <data name="Node_Choice_Equal" xml:space="preserve">
     <value>等于</value>
@@ -423,9 +384,6 @@
   <data name="Node_Choice_Not" xml:space="preserve">
     <value>非</value>
   </data>
-  <data name="Node_Choice_NoComposite" xml:space="preserve">
-    <value>无可用复合节点</value>
-  </data>
   <data name="Node_Hint_SwitchCases" xml:space="preserve">
     <value>每行输入一个分支值，匹配时区分大小写。</value>
   </data>
@@ -435,35 +393,20 @@
   <data name="Node_Error_ConditionOperator" xml:space="preserve">
     <value>条件运算符无效。</value>
   </data>
-  <data name="Node_Error_MapOperation" xml:space="preserve">
-    <value>请选择已安装的只读复合节点。该节点必须只有一个数据输入和一个数据输出。</value>
-  </data>
-  <data name="Node_Error_LoopCondition" xml:space="preserve">
-    <value>请选择已安装的只读复合节点。该节点必须只有一个数值输入和一个布尔输出。</value>
-  </data>
-  <data name="Node_Graph_InvalidConditionResult" xml:space="preserve">
-    <value>循环条件必须返回布尔值。</value>
-  </data>
   <data name="Node_Graph_ExecutionLimit" xml:space="preserve">
     <value>工作流的执行步数或嵌套深度超出上限。</value>
   </data>
-  <data name="Node_Graph_LoopLimit" xml:space="preserve">
-    <value>循环次数超出上限。</value>
-  </data>
   <data name="Node_Graph_OutsideLoop" xml:space="preserve">
-    <value>“跳出循环”和“跳过本次循环”只能在循环体内使用。</value>
+    <value>“跳出循环”和“继续循环”只能在循环体内使用。</value>
   </data>
   <data name="Node_Graph_InvalidLoopCount" xml:space="preserve">
     <value>循环次数必须是 0 至 10000 之间的整数。</value>
-  </data>
-  <data name="Node_Graph_InvalidLoopLimit" xml:space="preserve">
-    <value>循环次数上限必须是 1 至 10000 之间的整数。</value>
   </data>
   <data name="Node_Conn_DefaultBranch" xml:space="preserve">
     <value>默认分支</value>
   </data>
   <data name="Node_Graph_StaticSetting" xml:space="preserve">
-    <value>配置项只能在属性面板中设置，不能通过连线或复合接口覆盖。</value>
+    <value>配置项只能在属性面板中设置，不能通过连线覆盖。</value>
   </data>
   <data name="Node_Graph_AmbiguousLoop" xml:space="preserve">
     <value>跳转节点只能属于一个循环体。</value>
@@ -476,9 +419,6 @@
   </data>
   <data name="Node_Flow_Execution_Parallel" xml:space="preserve">
     <value>并行</value>
-  </data>
-  <data name="Node_Feedback_Progress_Report" xml:space="preserve">
-    <value>进度报告</value>
   </data>
   <data name="Node_File_Artifact_Publish" xml:space="preserve">
     <value>发布文件</value>
@@ -550,7 +490,7 @@
     <value>镜像</value>
   </data>
   <data name="Node_Conn_Mode" xml:space="preserve">
-    <value>模式</value>
+    <value>权限</value>
   </data>
   <data name="Node_Conn_Status" xml:space="preserve">
     <value>状态</value>
@@ -678,9 +618,6 @@
   <data name="Node_Conn_Bundle" xml:space="preserve">
     <value>应用包</value>
   </data>
-  <data name="Node_PluginWorkspace" xml:space="preserve">
-    <value>自动化流工作区</value>
-  </data>
   <data name="Node_Prop_Category" xml:space="preserve">
     <value>类别</value>
   </data>
@@ -724,10 +661,10 @@
     <value>已取消</value>
   </data>
   <data name="Node_File_Text_Read" xml:space="preserve">
-    <value>读取配置文本</value>
+    <value>读取文本</value>
   </data>
   <data name="Node_File_Text_Publish" xml:space="preserve">
-    <value>写出新配置文件</value>
+    <value>写出文本</value>
   </data>
   <data name="Node_Config_Text_Edit" xml:space="preserve">
     <value>文本补丁</value>
@@ -745,7 +682,7 @@
     <value>目标根目录</value>
   </data>
   <data name="Node_Conn_Pattern" xml:space="preserve">
-    <value>相对路径模式</value>
+    <value>相对路径</value>
   </data>
   <data name="Node_Conn_ExpectedMatches" xml:space="preserve">
     <value>预期匹配数量</value>
@@ -802,10 +739,10 @@
     <value>镜像内文本</value>
   </data>
   <data name="Node_Image_File_Attributes" xml:space="preserve">
-    <value>镜像文件属性</value>
+    <value>文件属性</value>
   </data>
   <data name="Node_Image_Xattr_Edit" xml:space="preserve">
-    <value>镜像扩展属性</value>
+    <value>扩展属性</value>
   </data>
   <data name="Node_Config_InitRc_Edit" xml:space="preserve">
     <value>编辑 Android init.rc</value>
@@ -895,7 +832,7 @@
     <value>二进制搜索</value>
   </data>
   <data name="Node_Conn_FileMode" xml:space="preserve">
-    <value>文件模式</value>
+    <value>覆盖策略</value>
   </data>
   <data name="Node_Choice_Compare" xml:space="preserve">
     <value>比较</value>
@@ -991,10 +928,10 @@
     <value>失败原因</value>
   </data>
   <data name="Node_Workspace_Directory_Open" xml:space="preserve">
-    <value>打开补丁工作目录</value>
+    <value>打开工作目录</value>
   </data>
   <data name="Node_Workspace_Text_Stage" xml:space="preserve">
-    <value>暂存配置修改</value>
+    <value>暂存文本</value>
   </data>
   <data name="Node_Workspace_File_Import" xml:space="preserve">
     <value>添加或替换文件</value>
@@ -1022,15 +959,6 @@
   </data>
   <data name="Node_Choice_Upsert" xml:space="preserve">
     <value>新增或替换</value>
-  </data>
-  <data name="Node_Patch_Preview" xml:space="preserve">
-    <value>预览</value>
-  </data>
-  <data name="Node_Patch_PreviewHint" xml:space="preserve">
-    <value>试运行工作流，查看变更，不修改原文件。</value>
-  </data>
-  <data name="Node_Patch_PreviewFinished" xml:space="preserve">
-    <value>补丁预览完成，未修改原文件。</value>
   </data>
   <data name="Node_Patch_RunFinished" xml:space="preserve">
     <value>流程执行完成</value>
@@ -1074,9 +1002,6 @@
   <data name="Node_PatchOutcome_Staged" xml:space="preserve">
     <value>变更已暂存</value>
   </data>
-  <data name="Node_PatchOutcome_Previewed" xml:space="preserve">
-    <value>预览结果（未应用）</value>
-  </data>
   <data name="Node_PatchOutcome_Applied" xml:space="preserve">
     <value>补丁已应用</value>
   </data>
@@ -1094,9 +1019,6 @@
   </data>
   <data name="Node_PatchOutcome_RecoveryRequired" xml:space="preserve">
     <value>恢复失败，已保留备份文件</value>
-  </data>
-  <data name="Node_Patch_UnsupportedGraph" xml:space="preserve">
-    <value>补丁流程包含未接入暂存或预览机制的节点，未执行。请使用支持补丁事务的节点。</value>
   </data>
   <data name="Node_Config_Json_Edit" xml:space="preserve">
     <value>编辑 JSON 值</value>
@@ -1225,7 +1147,7 @@
     <value>结构检查通过</value>
   </data>
   <data name="Node_Workspace_Asset_Stage" xml:space="preserve">
-    <value>暂存包内资源</value>
+    <value>暂存资源</value>
   </data>
   <data name="Node_Conn_AssetID" xml:space="preserve">
     <value>资源 ID</value>
@@ -1237,10 +1159,10 @@
     <value>包内资源</value>
   </data>
   <data name="Node_Patch_AssetHint" xml:space="preserve">
-    <value>填写当前复合节点资源列表中的 ID。读取或导入时会校验长度和 SHA-256。</value>
+    <value>填写包资源列表中的 ID。读取或导入时会校验长度和 SHA-256。</value>
   </data>
   <data name="Node_Patch_MissingPackage" xml:space="preserve">
-    <value>此节点需要复合节点的资源上下文。请在复合节点编辑器中预览，或运行已安装的复合节点。</value>
+    <value>此节点需要包资源上下文。请从提供该资源的包中运行工作流。</value>
   </data>
   <data name="Node_Patch_MissingAsset" xml:space="preserve">
     <value>请先连接包内资源，再读取或导入。</value>
@@ -1256,9 +1178,6 @@
   </data>
   <data name="Plugin_PackageConflict" xml:space="preserve">
     <value>不能与以下包同时启用：{0}</value>
-  </data>
-  <data name="Plugin_RuntimeUnavailable" xml:space="preserve">
-    <value>包 {0} 已被禁用、移除、更新或变得不可用。请刷新复合节点后再执行。</value>
   </data>
   <data name="Plugin_CodeRuntimeDisabled" xml:space="preserve">
     <value>当前构建为 AOT 或裁剪发布，依赖代码的自动化流无法运行；数据自动化流不受影响，JIT 构建支持所有自动化流种类。</value>
@@ -1309,7 +1228,7 @@
     <value>未应用文件修改，请查看各节点的适用性结果</value>
   </data>
   <data name="Node_Flow_Applicability_Gate" xml:space="preserve">
-    <value>控制补丁应用</value>
+    <value>应用门控</value>
   </data>
   <data name="Node_Conn_Apply" xml:space="preserve">
     <value>应用</value>
@@ -1330,73 +1249,10 @@
     <value>暂不支持在循环或并行内部执行应用控制。请把它放在控制器之前。</value>
   </data>
   <data name="Node_Patch_UnguardedMutation" xml:space="preserve">
-    <value>文件修改节点“{0}”未受“应用”出口独占控制。请将它的流程输入接到应用路径，并移除绕过或跳过路径。复合节点需要公开流程输入，才能从外部控制。</value>
-  </data>
-  <data name="Node_Patch_CompositeLimit" xml:space="preserve">
-    <value>单次补丁运行最多调用 4096 个复合节点。</value>
-  </data>
-  <data name="Node_Patch_CompositeReportHint" xml:space="preserve">
-    <value>以下单独列出复合节点执行结果。执行完成不代表修改已发布，请同时查看整体发布结果。</value>
-  </data>
-  <data name="Node_CompositeStatus_Running" xml:space="preserve">
-    <value>正在执行</value>
-  </data>
-  <data name="Node_CompositeStatus_Succeeded" xml:space="preserve">
-    <value>执行完成（发布结果单独报告）</value>
-  </data>
-  <data name="Node_CompositeStatus_Failed" xml:space="preserve">
-    <value>执行失败</value>
-  </data>
-  <data name="Node_CompositeStatus_Cancelled" xml:space="preserve">
-    <value>执行已取消</value>
-  </data>
-  <data name="Node_Patch_CompositeParent" xml:space="preserve">
-    <value>所属外层调用：#{0}</value>
-  </data>
-  <data name="Node_Patch_CompositeRoot" xml:space="preserve">
-    <value>主流程调用</value>
-  </data>
-  <data name="Node_CompositeApplicability_None" xml:space="preserve">
-    <value>未检查适用性</value>
-  </data>
-  <data name="Node_CompositeApplicability_Observed" xml:space="preserve">
-    <value>已观察到的预检状态（包含嵌套调用）：{0}</value>
-  </data>
-  <data name="Node_CompositeApplicability_Applicable" xml:space="preserve">
-    <value>可应用</value>
-  </data>
-  <data name="Node_CompositeApplicability_AlreadyApplied" xml:space="preserve">
-    <value>已应用</value>
-  </data>
-  <data name="Node_CompositeApplicability_NotApplicable" xml:space="preserve">
-    <value>不适用</value>
-  </data>
-  <data name="Node_CompositeApplicability_Conflict" xml:space="preserve">
-    <value>冲突</value>
-  </data>
-  <data name="Node_Patch_AttributionLimit" xml:space="preserve">
-    <value>单次补丁运行最多记录 100000 个文件与调用的关联。</value>
-  </data>
-  <data name="Node_Patch_StagedBy" xml:space="preserve">
-    <value>暂存参与者：{0}。后续编辑可能覆盖先前内容，请同时查看最终净变更和发布结果。</value>
-  </data>
-  <data name="Node_CompositeSkip_Condition" xml:space="preserve">
-    <value>未调用：条件选择了其他分支</value>
-  </data>
-  <data name="Node_CompositeSkip_UpstreamFailure" xml:space="preserve">
-    <value>未调用：上游节点执行失败</value>
-  </data>
-  <data name="Node_Patch_CompositeReportTruncated" xml:space="preserve">
-    <value>报告已达到容量上限，后续被跳过的复合节点未列出。</value>
-  </data>
-  <data name="Node_CompositeSkip_PreflightRejected" xml:space="preserve">
-    <value>未调用：流程预检未通过</value>
-  </data>
-  <data name="Node_CompositeSkip_NotReached" xml:space="preserve">
-    <value>未调用：流程结束时尚未执行到此复合节点</value>
+    <value>文件修改节点“{0}”未受“应用”出口独占控制。请将它的流程输入接到应用路径，并移除绕过或跳过路径。</value>
   </data>
   <data name="Node_Workspace_Partition_Resolve" xml:space="preserve">
-    <value>解析分区文件路径</value>
+    <value>解析分区路径</value>
   </data>
   <data name="Node_Conn_Layout" xml:space="preserve">
     <value>目录布局</value>
@@ -1480,13 +1336,13 @@
     <value>替换掩码</value>
   </data>
   <data name="Node_Patch_BinaryReplaceHint" xml:space="preserve">
-    <value>沿用二进制查找的范围、对齐、跳过及精确命中数规则。替换字节和可选位掩码必须与查找模式等长，空掩码表示 FF。未选中的替换位保留原值；重叠替换窗口会失败。修改暂存至外层流程成功后才发布，预览会丢弃修改。请使用适用性检查区分已打补丁的文件。</value>
+    <value>沿用二进制查找的范围、对齐、跳过及精确命中数规则。替换字节和可选位掩码必须与查找模式等长，空掩码表示 FF。未选中的替换位保留原值；重叠替换窗口会失败。修改暂存至外层流程成功后才发布。请使用适用性检查区分已打补丁的文件。</value>
   </data>
   <data name="Node_Patch_BinaryPreviewHint" xml:space="preserve">
     <value>按暂存顺序记录的替换窗口（修改前 → 修改后），并非最终净差异。文件发布结果单独报告。</value>
   </data>
   <data name="Node_Patch_BinaryPreviewRow" xml:space="preserve">
-    <value>{0}，{1} 字节，{2}：{3} → {4} {5}</value>
+    <value>{0}，{1} 字节：{2} → {3} {4}</value>
   </data>
   <data name="Node_Patch_BytesTruncated" xml:space="preserve">
     <value>（仅显示前 64 字节）</value>
@@ -1504,7 +1360,7 @@
     <value>挂载点</value>
   </data>
   <data name="Node_Conn_FileSystemFilter" xml:space="preserve">
-    <value>文件系统筛选（可选）</value>
+    <value>文件系统筛选</value>
   </data>
   <data name="Node_Conn_FlagName" xml:space="preserve">
     <value>标志名称</value>
@@ -1654,7 +1510,7 @@
     <value>预期 GID</value>
   </data>
   <data name="Node_Conn_ExpectedMode" xml:space="preserve">
-    <value>预期权限模式</value>
+    <value>预期权限</value>
   </data>
   <data name="Node_Patch_FsConfigHint" xml:space="preserve">
     <value>编辑 UotanStudio 重建器读取的空格分隔元数据方言。UID/GID 为无符号十进制；权限使用十进制（493）或带前导零的八进制（0755），不采用无前导零的 Android 八进制写法。查询输出带前导零的八进制。按镜像内原始路径精确选择一条，重复则拒绝。编辑输出十进制权限，保留尾部能力数据但不解析或应用它。仅修改旁路元数据文本，不直接改变宿主权限或镜像。重建集成、SELinux 标签及扩展属性需使用相应操作。</value>
@@ -1669,7 +1525,7 @@
     <value>仅导出重打包元数据</value>
   </data>
   <data name="Node_Conn_FileKind" xml:space="preserve">
-    <value>文件类型限定</value>
+    <value>文件类型</value>
   </data>
   <data name="Node_Conn_Context" xml:space="preserve">
     <value>SELinux 上下文</value>
@@ -1729,13 +1585,13 @@
     <value>填写目标分区容量，单位为字节。此项必填，不会根据输入镜像大小推断。</value>
   </data>
   <data name="Node_Patch_ImageWriteTextHint" xml:space="preserve">
-    <value>替换原始 EXT4/EROFS 镜像内现有普通文件，保留元数据重建并暂存镜像。预期哈希可校验原文件内容；编码后字节相同则跳过重建。容量必填，解包预算检查声明大小。预览丢弃结果，整个节点图成功后才发布。每次不同内容写入都会重建镜像。链接、新建文件、Sparse 容器、AVB 与签名更新、设备验证需另行处理。</value>
+    <value>替换原始 EXT4/EROFS 镜像内现有普通文件，保留元数据重建并暂存镜像。预期哈希可校验原文件内容；编码后字节相同则跳过重建。容量必填，解包预算检查声明大小。整个节点图成功后才发布。每次不同内容写入都会重建镜像。链接、新建文件、Sparse 容器、AVB 与签名更新、设备验证需另行处理。</value>
   </data>
   <data name="Node_Image_Edit_CollectText" xml:space="preserve">
-    <value>收集镜像文本修改</value>
+    <value>收集文本修改</value>
   </data>
   <data name="Node_Image_Edit_Apply" xml:space="preserve">
-    <value>应用镜像文本修改集</value>
+    <value>应用修改集</value>
   </data>
   <data name="Node_Conn_ImageEdits" xml:space="preserve">
     <value>镜像修改集</value>
@@ -1747,7 +1603,7 @@
     <value>请连接镜像修改集后再应用。</value>
   </data>
   <data name="Node_Patch_ImageBatchHint" xml:space="preserve">
-    <value>通过“镜像修改集”串联收集节点，第一个收集节点的修改集输入留空。每个节点添加一个不同的现有文件修改，不立即改变镜像。最多 256 项，每份文本最多 4 Mi 字符，合计最多 16 Mi 字符。应用节点校验全部旧哈希，一次重建并暂存一个镜像；预览丢弃结果。容量必填。修改集不可变，分支之间互不修改。</value>
+    <value>通过“镜像修改集”串联收集节点，第一个收集节点的修改集输入留空。每个节点添加一个不同的现有文件修改，不立即改变镜像。最多 256 项，每份文本最多 4 Mi 字符，合计最多 16 Mi 字符。应用节点校验全部旧哈希，一次重建并暂存一个镜像。容量必填。修改集不可变，分支之间互不修改。</value>
   </data>
   <data name="Node_Patch_InvalidImageAttributes" xml:space="preserve">
     <value>UID/GID 必须是无符号十进制整数，权限必须是三位或四位八进制数字。</value>
@@ -1771,16 +1627,7 @@
     <value>请输入偶数位十六进制数字，不含空格或前缀，最多表示 64 KiB 字节。留空表示空值。</value>
   </data>
   <data name="Node_Patch_ImageXattrEditHint" xml:space="preserve">
-    <value>设置或删除原始 EXT4/EROFS 镜像内现有 inode 的 user.* 扩展属性。十六进制值使用成对数字，不含空格或 0x；留空会设置一个存在的空值，删除节点则移除属性。旧值校验通过“预期存在”区分缺失与空值。硬链接别名共享修改。容量必填，预览丢弃重建结果。相同值设置与删除不存在的属性保持不变。安全、ACL 和 trusted 命名空间需另行处理。</value>
-  </data>
-  <data name="Node_Encapsulate" xml:space="preserve">
-    <value>封装为复合节点</value>
-  </data>
-  <data name="Node_ExpandComposite" xml:space="preserve">
-    <value>展开复合节点</value>
-  </data>
-  <data name="Node_CollapseComposite" xml:space="preserve">
-    <value>重新折叠复合节点</value>
+    <value>设置或删除原始 EXT4/EROFS 镜像内现有 inode 的 user.* 扩展属性。十六进制值使用成对数字，不含空格或 0x；留空会设置一个存在的空值，删除节点则移除属性。旧值校验通过“预期存在”区分缺失与空值。硬链接别名共享修改。容量必填。相同值设置与删除不存在的属性保持不变。安全、ACL 和 trusted 命名空间需另行处理。</value>
   </data>
   <data name="Node_InterfaceHint" xml:space="preserve">
     <value>已自动选择跨边界连接和缺失的必填输入。可选中其他参数对外公开，并调整名称、顺序及默认值。</value>
@@ -1807,25 +1654,22 @@
     <value>文件操作</value>
   </data>
   <data name="Node_Category_Lists" xml:space="preserve">
-    <value>列表与映射</value>
+    <value>列表</value>
   </data>
   <data name="Node_Category_Bytes" xml:space="preserve">
     <value>二进制数据</value>
   </data>
   <data name="Node_Data_List_FromText" xml:space="preserve">
-    <value>文本拆分为列表</value>
+    <value>拆分文本</value>
   </data>
   <data name="Node_Data_List_FromDirectory" xml:space="preserve">
-    <value>列出目录内容</value>
+    <value>列出目录</value>
   </data>
   <data name="Node_Data_List_ElementAt" xml:space="preserve">
-    <value>按索引取列表项</value>
+    <value>取列表项</value>
   </data>
   <data name="Node_Data_List_Count" xml:space="preserve">
-    <value>统计列表项</value>
-  </data>
-  <data name="Node_Data_List_Map" xml:space="preserve">
-    <value>列表映射</value>
+    <value>列表计数</value>
   </data>
   <data name="Node_Data_Bytes_Concat" xml:space="preserve">
     <value>拼接字节</value>
@@ -1852,7 +1696,7 @@
     <value>输入与资源</value>
   </data>
   <data name="Node_Category_Data" xml:space="preserve">
-    <value>数值与记录</value>
+    <value>数据处理</value>
   </data>
   <data name="Node_Category_Validation" xml:space="preserve">
     <value>检测与校验</value>
@@ -1868,9 +1712,6 @@
   </data>
   <data name="Node_Category_Interaction" xml:space="preserve">
     <value>交互与反馈</value>
-  </data>
-  <data name="Node_Category_Composite" xml:space="preserve">
-    <value>我的复合节点</value>
   </data>
   <data name="Node_Group_Favorites" xml:space="preserve">
     <value>我的收藏</value>
@@ -2001,9 +1842,6 @@
   <data name="Node_Interaction_UnsupportedHost" xml:space="preserve">
     <value>此工作流需要支持用户交互的宿主，尚未执行任何操作。</value>
   </data>
-  <data name="Node_Interaction_RecursiveGraph" xml:space="preserve">
-    <value>工作流包含递归引用或嵌套层级过深的复合节点。</value>
-  </data>
   <data name="Node_Connection_SameDirection" xml:space="preserve">
     <value>无法连线：两个端口方向相同。</value>
   </data>
@@ -2019,12 +1857,6 @@
   <data name="Node_Connection_MaxReached" xml:space="preserve">
     <value>无法连线：端口已达到允许的连接数量上限。</value>
   </data>
-  <data name="Node_PortType_UiComponent" xml:space="preserve">
-    <value>界面组件</value>
-  </data>
-  <data name="Node_PortType_UiForm" xml:space="preserve">
-    <value>表单</value>
-  </data>
   <data name="Node_PortType_Record" xml:space="preserve">
     <value>记录</value>
   </data>
@@ -2035,7 +1867,7 @@
     <value>文件产物</value>
   </data>
   <data name="Node_File_Artifact_Open" xml:space="preserve">
-    <value>打开文件产物</value>
+    <value>打开产物</value>
   </data>
   <data name="Node_Conn_Artifact" xml:space="preserve">
     <value>文件产物</value>
@@ -2050,13 +1882,13 @@
     <value>工作区操作</value>
   </data>
   <data name="Node_Workspace_Document_Resolve" xml:space="preserve">
-    <value>定位已打开文档</value>
+    <value>定位文档</value>
   </data>
   <data name="Node_Workspace_Document_ReadText" xml:space="preserve">
-    <value>读取文档文本</value>
+    <value>读取文档</value>
   </data>
   <data name="Node_Workspace_Document_ReplaceText" xml:space="preserve">
-    <value>替换文档文本</value>
+    <value>替换文档</value>
   </data>
   <data name="Node_Family_Document" xml:space="preserve">
     <value>已打开文档</value>
@@ -2170,7 +2002,7 @@
     <value>该节点无法到达任何结束节点。</value>
   </data>
   <data name="Node_Image_Xattr" xml:space="preserve">
-    <value>镜像扩展属性</value>
+    <value>扩展属性</value>
   </data>
   <data name="Node_Conn_Failed" xml:space="preserve">
     <value>失败</value>
@@ -2322,9 +2154,6 @@
   <data name="Node_Choice_Count" xml:space="preserve">
     <value>计数</value>
   </data>
-  <data name="Node_Choice_Map" xml:space="preserve">
-    <value>映射</value>
-  </data>
   <data name="Node_Choice_FromDirectory" xml:space="preserve">
     <value>从目录创建</value>
   </data>
@@ -2474,6 +2303,81 @@
   </data>
   <data name="Node_Family_Items" xml:space="preserve">
     <value>列表项</value>
+  </data>
+  <data name="Node_Flow_Loop_While" xml:space="preserve">
+    <value>条件循环</value>
+  </data>
+  <data name="Node_Flow_Loop_DoWhile" xml:space="preserve">
+    <value>先执行后判断</value>
+  </data>
+  <data name="Node_Graph_InvalidLoopLimit" xml:space="preserve">
+    <value>循环次数上限必须是 1 至 10000 之间的整数。</value>
+  </data>
+  <data name="Node_Graph_LoopLimit" xml:space="preserve">
+    <value>循环次数超出上限。</value>
+  </data>
+  <data name="Node_Error_LoopOperand" xml:space="preserve">
+    <value>循环条件值必须是数字。</value>
+  </data>
+  <data name="Node_Desc_Flow_Loop_While" xml:space="preserve">
+    <value>循环索引满足比较条件时重复执行循环体；条件在每轮开始前判断。</value>
+  </data>
+  <data name="Node_Desc_Flow_Loop_DoWhile" xml:space="preserve">
+    <value>先执行一次循环体，再在循环索引满足比较条件时重复执行。</value>
+  </data>
+  <data name="Node_Template_FieldName" xml:space="preserve">
+    <value>名称</value>
+  </data>
+  <data name="Node_Template_FieldDescription" xml:space="preserve">
+    <value>描述</value>
+  </data>
+  <data name="Node_Template_FieldVersion" xml:space="preserve">
+    <value>版本号</value>
+  </data>
+  <data name="Node_Template_ValidationError" xml:space="preserve">
+    <value>请填写模板名称，并使用 主版本.次版本.修订号 格式的版本号。</value>
+  </data>
+  <data name="Node_PortType_FilePath" xml:space="preserve">
+    <value>文件路径</value>
+  </data>
+  <data name="Node_PortType_DirectoryPath" xml:space="preserve">
+    <value>目录路径</value>
+  </data>
+  <data name="Node_PortType_ImagePath" xml:space="preserve">
+    <value>镜像路径</value>
+  </data>
+  <data name="Node_PortType_FileList" xml:space="preserve">
+    <value>文件列表</value>
+  </data>
+  <data name="Node_PortType_DirectoryList" xml:space="preserve">
+    <value>目录列表</value>
+  </data>
+  <data name="Node_PortType_ImageList" xml:space="preserve">
+    <value>镜像列表</value>
+  </data>
+  <data name="Node_PortType_TextList" xml:space="preserve">
+    <value>文本列表</value>
+  </data>
+  <data name="Node_PortType_NumberList" xml:space="preserve">
+    <value>数值列表</value>
+  </data>
+  <data name="Node_PortType_ByteValue" xml:space="preserve">
+    <value>字节数据</value>
+  </data>
+  <data name="Node_PortType_Component" xml:space="preserve">
+    <value>组件</value>
+  </data>
+  <data name="Node_Category_Patching" xml:space="preserve">
+    <value>补丁应用</value>
+  </data>
+  <data name="Node_Category_Scripting" xml:space="preserve">
+    <value>脚本</value>
+  </data>
+  <data name="Node_Category_Cipher" xml:space="preserve">
+    <value>加解密</value>
+  </data>
+  <data name="Node_Category_Compression" xml:space="preserve">
+    <value>压缩与编解码</value>
   </data>
   <data name="Node_Desc_Firmware_Container_Unpack" xml:space="preserve">
     <value>将固件容器解包为组成镜像。</value>

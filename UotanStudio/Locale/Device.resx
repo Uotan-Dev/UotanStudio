@@ -184,7 +184,7 @@
     <value>Open device Shell</value>
   </data>
   <data name="Device_ScreenMirror" xml:space="preserve">
-    <value>Screen Mirror (scrcpy)</value>
+    <value>Screen Mirror</value>
   </data>
   <data name="Device_OpenDeviceFiles" xml:space="preserve">
     <value>Open Device Files (Multi-Column Browser)</value>
@@ -1133,5 +1133,26 @@
   </data>
   <data name="Device_FtdiCardLoadFailed" xml:space="preserve">
     <value>Could not read the EEPROM configuration.</value>
+  </data>
+  <data name="Device_KirinInfo" xml:space="preserve">
+    <value>Kirin Mode Information</value>
+  </data>
+  <data name="Device_KirinMode" xml:space="preserve">
+    <value>Mode</value>
+  </data>
+  <data name="Device_KirinUsbId" xml:space="preserve">
+    <value>USB ID</value>
+  </data>
+  <data name="Device_KirinInterface" xml:space="preserve">
+    <value>USB interface</value>
+  </data>
+  <data name="Device_KirinTransport" xml:space="preserve">
+    <value>Transport</value>
+  </data>
+  <data name="Device_KirinTransportUsb" xml:space="preserve">
+    <value>USB native</value>
+  </data>
+  <data name="Device_KirinTransportSerial" xml:space="preserve">
+    <value>Serial fallback</value>
   </data>
 </root>
